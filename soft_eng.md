@@ -14,6 +14,19 @@ Za plant ce se moc koristiti senzori:
 - vlaznosti zraka
 - bilo koji realno i sta vise njih to bolje, al to nosi i neke kompromise.
   
+## ESP
+
+Mikrokontroler koji ce se koristit je ESP, On ce prikupljat informacije od senzora koji su spojeni u biljku. On mora moci:
+
+1. Prikupljati informacije od senzora
+2. Slati informacije na server
+3. Primiti informacije od servera
+4. Omoguciti Ai da koriti tools sa kojima moze biti self sufficient.
+
+## Server
+
+Server ce bit koriten za komunikaciju izmedu esp i biljke. Tu ce se isto sadrziti Vektoriziran storage za memoriju biljke i podatci od korisnika. Server ce biti u pythonu i koristit ce se [FastAPI](https://fastapi.tiangolo.com/) za brzi razvoj i [Redis](https://redis.io/) za vektoriziran storage.
+
 ## plant ai hardware
 
 Zbog toga sta su Large Language Models (LLM) tako zahtjevni sa njima se nece moci raditi na plantu, jer mikrokontroler koji se koristi sa biljkom nema dovoljno snage za to. Zbog toga ce se koristiti Raspberry pi kojeg skuzimo da moze runnati model [PersonaGPT](https://huggingface.co/af1tang/personaGPT). Taj model nam omogucava da parametre biljke i okoline koristimo za generiranje teksta koji ce se koristiti za komunikaciju sa korisnikom.
@@ -64,7 +77,7 @@ Mora se doc do mogucnosti da je biljka pomocu toga potpuno samostalna i da se mo
 
 ### Plant social media
 
-Bilke trebaju moc pricat medusobno i sa time vodit razgovore i moguce nagovorit druge biljke da nes naprave il samo razgovarati o nicemu. Sa time ce se moc dobit i veca razumna moc, ako se ima vise biljki koje pricaju medusobno. Problem tu je da ako imamo jedan LLM koji runna na pi, jedna biljka mora prvo razmisliti sta planira napraviti, a za to joj treba vise outputa od LLM. Za to cemo onda omogucit da se doda jos pi kasnije kad se ima vise biljka.
+Biljke trebaju moc pricat medusobno i sa time vodit razgovore i moguce nagovorit druge biljke da nes naprave il samo razgovarati o nicemu. Sa time ce se moc dobit i veca razumna moc, ako se ima vise biljki koje pricaju medusobno. Problem tu je da ako imamo jedan LLM koji runna na pi, jedna biljka mora prvo razmisliti sta planira napraviti, a za to joj treba vise outputa od LLM. Za to cemo onda omogucit da se doda jos pi kasnije kad se ima vise biljka.
 
 ### biljka hardware software
 
@@ -75,6 +88,8 @@ Tu bi trebalo napraviti samo nacin da se informacije sa senzora posalju na neki 
 Aplikacija za mobitel ce bit zaduzena za pokazivanje svih informacija o biljkama korisniku i dat ce mu mogucnost da se prica sa biljkama specificno i da se moze upravljati sa stvarima koje biljke imaju mogucnost da rade (Dodat vode itd.)
 
 Tu mi dobivamo pare, jer ako postavimo da svo znanje koja biljka ima je na nasim serverima vektorizirano moc cemo im napralcivati mjesecno da ostane tamo i da ga mogu koristiti.
+
+Aplikacija ce bit napravljena pomocu fluttera i bit ce dostupna na androidu i iosu. Flutter je odabran jer je cross platform i ima dosta dobru podrsku za sve sto nam treba.
 
 ### Kompromisi
 
