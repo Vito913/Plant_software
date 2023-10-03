@@ -9,6 +9,7 @@ Mikorokontroler na boljci je zasluzan za sve sta se moze poslati i primiti sa i 
 Za plant ce se moc koristiti senzori:
 
 - vlaznosti zemlje
+- plodnosti zemlje
 - temperature
 - svjetlosti
 - vlaznosti zraka
@@ -21,7 +22,7 @@ Mikrokontroler koji ce se koristit je ESP, On ce prikupljat informacije od senzo
 1. Prikupljati informacije od senzora
 2. Slati informacije na server
 3. Primiti informacije od servera
-4. Omoguciti Ai da koriti tools sa kojima moze biti self sufficient.
+4. Omoguciti Ai da koristi tools sa kojima moze biti self sufficient.
 
 ## Server
 
