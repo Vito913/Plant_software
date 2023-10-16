@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:plant_software_app/src/welcomepage.dart';
 
-import 'src/app.dart';
 import 'src/settings/settings_controller.dart';
 import 'src/settings/settings_service.dart';
 
