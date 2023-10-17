@@ -1,22 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:plant_software_app/src/settings/settings_controller.dart';
 import './log_in.dart';
 
-void main() {
-  runApp(const MyApp());
-}
+class Main extends StatelessWidget {
+  const Main({super.key, required this.settingsController});
 
-class MyApp extends StatelessWidget {
-  const MyApp({Key? key}) : super(key: key);
-
+  final SettingsController settingsController;
+  static const string = '/WelcomeScreen';
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Plan\'t',
-      theme: ThemeData(
-        primarySwatch: Colors.green,
-      ),
-      home: const WelcomeScreen(),
-    );
+    return ListenableBuilder(
+        listenable: settingsController,
+        builder: (BuildContext context, Widget? child) {
+          return MaterialApp(
+            restorationScopeId: 'app',
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [
+              Locale('en', ''), // English, no country code
+            ],
+            onGenerateTitle: (BuildContext context) => 'Plan\'t',
+            title: 'Plan\'t',
+            theme: ThemeData(
+              primarySwatch: Colors.green,
+            ),
+            darkTheme: ThemeData.dark(),
+            themeMode: settingsController.themeMode,
+            onGenerateRoute: (RouteSettings routeSettings) {
+              return MaterialPageRoute<void>(
+                settings: routeSettings,
+                builder: (BuildContext context) {
+                  return const WelcomeScreen();
+                },
+              );
+            },
+          );
+        });
   }
 }
 
