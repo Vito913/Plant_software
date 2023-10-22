@@ -64,7 +64,9 @@ class _LogInScreenState extends State<LogInScreen> {
             ),
           ),
           ElevatedButton(
-            onPressed: () {},
+            onPressed: () {
+              Navigator.pushNamed(context, '/HomeScreen');
+            },
             child: const Text("Log In"),
           ),
         ],
