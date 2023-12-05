@@ -20,9 +20,8 @@ def get_time():
     Returns:
         datetime: The current time
     """
-    return datetime.now().strftime("%H:%M:%S")
-    
-
+    now = datetime.datetime.now()
+    return now.strftime("%H:%M:%S")
 
 def get_access_token(client_id, client_secret):
     url = "https://open.plantbook.io/api/v1/token/"
@@ -59,15 +58,26 @@ def get_plant_details(access_token,pid):
         print("Failed to get plant details. error code: {}".format(response.status_code))
         return None
 
-access_token = get_access_token(API_KEY, API_SECRET)
-if access_token:
-    plant = search_plants(access_token, "rose")
-    for i, plant in enumerate(plant["results"]):
-        print(f"{i+1}: {plant['display_pid']}")
-    index = int(input("Enter the number of the plant you want details for: ")) - 1
-    if 0 <= index < len(plant["results"]):
-        pid = plant["results"][index]["pid"]
-        details = get_plant_details(access_token, pid)
-        print(details)
+
+@tool
+def get_plant_info(plant_name):
+    """Gets the information about a plant and its optimal conditions for growth
+    Args:
+        plant_name (str): The name of the plant to get the information for
+    Returns:
+        Map: A map containing the information about the plant
+    """
+    # Gets the token for the api
+    token =get_access_token(API_KEY, API_SECRET)
+    
+    ## Add a way to select the pid from the name of a plant
+    search_results = search_plants(token, plant_name)
+    pid = search_results["results"][0]["pid"]
+
+    if token:
+        return get_plant_details(token, pid)
     else:
-        print("Invalid selection.")
+        return "no plant with that pid found"
+
+def get_tools():
+    return [get_time, get_plant_info]
