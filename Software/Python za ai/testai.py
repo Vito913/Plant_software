@@ -42,6 +42,9 @@ agent = (
         "agent_scratchpad": lambda x: format_to_openai_function_messages(x["intermediate_steps"]),
         "plant_pid": lambda x: x["plant_pid"],
         "chat_history": lambda x: x.get("chat_history"),
+        "humidity": lambda x: x["humidity"],
+        "temperature": lambda x: x["temperature"],
+        "soil": lambda x: x["soil_moisture"],
     }
     | prompt
     | llm_with_tools
@@ -62,3 +65,10 @@ chat_history.extend(
 )
 
 agent_executor.invoke({"input":input("how do you respond to that?"), "plant_pid":"Tabebuia rosea", "chat_history":chat_history})
+
+def run_agent(input,pid,sensor_info):
+    humidity = sensor_info["humidity"]
+    temperature = sensor_info["temperature"]
+    soil_moisture = sensor_info["soil_moisture"]
+    light = sensor_info["light"]
+    
