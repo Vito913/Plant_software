@@ -5,10 +5,11 @@
 #include <map>
 #include <ArduinoJson.h>
 #include <SPIFFS.h>
-#include <esp_efuse.h>
+#include <EEPROM.h>
+
 #define HUMIDITY_SENSOR_PIN 32
 #define DHTTYPE DHT11
-#define PASSWORD_SIZE 32
+#define PASSWORD_SIZE 40
 
 DHT dht(HUMIDITY_SENSOR_PIN, DHTTYPE);
 
@@ -32,19 +33,53 @@ void setup(){
     return;
   }
   file.close();
-  
+  String passwordString = "";
   //terminal setup
   Serial.begin(9600);
   Serial.println("Works");
   
-  // //wifi setup password retrieval (secure prolly)
-  // uint8_t password[PASSWORD_SIZE];
-  // esp_efuse_read_field_blob(3, password, PASSWORD_SIZE * 8)
+  EEPROM.begin(PASSWORD_SIZE);
+  char password[PASSWORD_SIZE];
+  for (int i = 0; i < PASSWORD_SIZE; i++) {
+    password[i] = EEPROM.read(i);
+  }
+  password[PASSWORD_SIZE - 1] = '\0';
+  if (password[0] == '\0'){
 
+    // Setup webserver to ask for password
+    server.on("/", handleRoot);
+    server.on("/setPassword", handleSetWifi);
+    server.begin();
+    while (password[0] == '\0') {
+      server.handleClient();
+      // save the input from the server onto the eeprom
+      if (server.hasArg("SSID") && server.hasArg("password")) {
+        for (int i = 0; i < strlen(ssid); i++) {
+          EEPROM.write(i, ssid[i]);
+        }
+        for (int i = 0; i < strlen(password); i++) {
+          EEPROM.write(i + strlen(ssid), password[i]);
+        }
+        EEPROM.commit();
+        // reset microcontroller
+        ESP.restart();
+      }
+    }
 
-  //wifi setup
+  } else {
+    passwordString = String(password);
+    char SSID[] = "";
+    for (int i = 0; i < strlen(ssid); i++) {
+      SSID[i] = EEPROM.read(i);
+    }
+    String SSIDString = String(SSID);
+    WiFi.begin(SSIDString.c_str(), passwordString.c_str());
+  }
+
+  // mositure sensor setup
   dht.begin();
-  WiFi.begin(ssid, password);
+  //wifi setup
+  
   while (WiFi.status() != WL_CONNECTED) {
     delay(1000);
     Serial.println("Connecting to WiFi..");
@@ -96,4 +131,27 @@ void informationPing(){
   String json;
   serializeJson(doc, json);
   server.send(250, "application/json", json);
+}
+
+void handleRoot(){
+  String html ="<form method ='post' action='/setPassword'>";
+  html += "ssid: <input type='text' name='ssid'><br>";
+  html += "Password: <input type='password' name='password'><br>";
+  html += "</form>";
+  server.send(200, "text/html", html);
+}
+void handleSetWifi(){
+  String ssid = server.arg("ssid");
+  String password = server.arg("password");
+  Serial.println(ssid);
+  Serial.println(password);
+  server.send(200, "text/plain", "ok");
+  // save the ssid and password to the eeprom
+  for (int i = 0; i < ssid.length(); i++) {
+    EEPROM.write(i, ssid[i]);
+  }
+  for (int i = 0; i < password.length(); i++) {
+    EEPROM.write(i + ssid.length(), password[i]);
+  }
+  EEPROM.commit();
 }
