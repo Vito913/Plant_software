@@ -2,5 +2,11 @@
     "cmake.configureOnOpen": true,
     "cSpell.words": [
         "webserver"
-    ]
+    ],
+    "files.associations": {
+        "array": "cpp",
+        "string": "cpp",
+        "string_view": "cpp"
+    },
+    "cmake.sourceDirectory": "C:/Users/vitov/Documents/Coding/github/Plant_software/Hardware/Mikrokontroller/Plan_t_ESP32/.pio/libdeps/az-delivery-devkit-v4/ArduinoJson"
 }
