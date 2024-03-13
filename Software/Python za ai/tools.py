@@ -1,15 +1,65 @@
-from langchain.agents import tool
 import datetime
 import requests
 import json
+from langchain.agents import tool
+from langchain.vectorstores import Chroma
+from langchain.document_loaders import TextLoader
+from langchain.agents import AgentExecutor
+from langchain.chat_models import ChatOpenAI
+from langchain.prompts.chat import ChatPromptTemplate, MessagesPlaceholder
+from langchain.tools.render import format_tool_to_openai_function
+from langchain.agents.format_scratchpad import format_to_openai_function_messages
+from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
+from langchain.agents import AgentExecutor
+from langchain.tools import StructuredTool
+from langchain.pydantic_v1 import BaseModel, Field
+from langchain.agents.agent_toolkits import (
+    VectorStoreInfo,
+    VectorStoreToolkit,
+    create_vectorstore_agent,
+)
+
+## initiate llm
+with open ("key","r") as f:
+    OPENAI_API_KEY = f.read()
+
+TEMPERATURE = 0.5
+MEMORY_KEY = "chat_history"
+
+llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=TEMPERATURE, openai_api_key=OPENAI_API_KEY)
+
 
 with open ("plant_keys.json", "r") as f:
-    templates = json.load(f)
-    API_KEY = templates["API_KEY"]
-    API_SECRET = templates["API_SECRET"]
-## Add a tool that can get the sensor information from the ESP32
+    template = json.load(f)
+    API_KEY = template["API_KEY"]
+    API_SECRET = template["API_SECRET"]
 
-## Add a tool that can interact with openplantbook and get the plant information
+
+with open ("prompts.json", "r") as f:
+    templates = json.load(f)
+## Create an agent that is only used to select tools
+
+# Creating a prompt for the tool agent
+tool_prompt = ChatPromptTemplate.from_messages(
+    [
+        (templates["tool_system"]),
+        MessagesPlaceholder(variable_name=MEMORY_KEY),
+        MessagesPlaceholder(variable_name="agent_scratchpad"),
+    ]
+)
+
+# Creating the tool agent
+agent = (
+    {
+        "tool_system": lambda x: x["tool_system"],
+        "agent_scratchpad": lambda x: format_to_openai_function_messages(x["intermediate_steps"]),
+        "chat_history": lambda x: x.get("chat_history"),
+    }
+    |tool_prompt
+    |llm
+    |OpenAIFunctionsAgentOutputParser()
+)
+
 
 ## Tool to get the exact time
 
@@ -60,25 +110,56 @@ def get_plant_details(access_token,pid):
 
 
 @tool
-def get_plant_info(plant_name):
+def get_plant_info(plant_name: str) -> dict | str:
+
     """Gets the information about a plant and its optimal conditions for growth
+    Uses the openplantbook api to get the information about the plant
+    Uses a tool agent to select the best option from the search results
     Args:
         plant_name (str): The name of the plant to get the information for
+        history ([str]): The history of the conversation to get more info about the plant
     Returns:
-        Map: A map containing the information about the plant
+        dict | str: The information about the plant or a message saying that the plant was not found
     """
     # Gets the token for the api
     token =get_access_token(API_KEY, API_SECRET)
-    
     ## Add a way to select the pid from the name of a plant
     search_results = search_plants(token, plant_name)
-    pid = search_results["results"][0]["pid"]
-
-    if token:
-        return get_plant_details(token, pid)
+    agent_tool = AgentExecutor(agent)
+    pid = agent_tool.execute({input:f"Here provided are the results of the search for the plant by the name, you need to specify which one of these is the plant id you are looking for and return just the pid(pid is the name of the plant usually in latin) {search_results['results'][0]['pid']}", "plant_name":plant_name,})
+    if isinstance(pid, str):
+        details = get_plant_details(token, pid)
+        if details:
+            return str(details)
+        else:
+            return "No plant with that pid found"
     else:
-        return "no plant with that pid found"
+        return "the agent didnt return a valid pid"
+
+# loader = TextLoader("data/plant_descriptions.txt")
+# documents = loader.load()
+# text_splitter = CharacterTextSplitter(chunk_size = 1000,chunk_overlap=0)
+# texts = text_splitter.split_documents(documents)
+# embeddings = OpenAIEmbeddings()
+# plant_store = Chroma.from_documents(texts, embeddings,collection_name="plants")
+
+# vectorstore_information = VectorStoreInfo(
+#     name = "plants",
+#     description="A vectorstore containing information about plants",
+#     vectorstore=plant_store,
+# )
+
+# toolkit = VectorStoreToolkit(vectorstore_info=vectorstore_information)
+class PlantInfoTool(BaseModel):
+    plant_name: str= Field(description="The name of the plant to get the information for, need to be singular")
+
+plant_lookup = StructuredTool.from_function(
+    func=get_plant_info,
+    name="lookup_plants",
+    description="This tool uses the openplantbook api to get the information about the plant",
+    args_schema=PlantInfoTool,
+)
 
 def get_tools():
-    return [get_time, get_plant_info]
+    return [get_time,plant_lookup]
 

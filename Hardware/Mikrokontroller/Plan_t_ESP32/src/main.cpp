@@ -8,22 +8,27 @@
 #include <EEPROM.h>
 #include <PubSubClient.h>
 
+// define where the pins are on the microcontroller
 #define HUMIDITY_SENSOR_PIN 32
 #define DHTTYPE DHT11
 #define TEMPERATURE_SENSOR_PIN 35
 #define LIGHT_SENSOR_PIN 33
 
-
+// set up humidity sensor
 DHT dht(HUMIDITY_SENSOR_PIN, DHTTYPE);
 
-const int SSID_MAX_LENGTH = 40;
-const int PASSWORD_MAX_LENGTH = 50;
+// Set up wifi password and ssid lengths
+const int SSID_MAX_LENGTH = 32;
+const int PASSWORD_MAX_LENGTH = 63;
 const int SSID_START_ADDRESS = 0;
 const int PASSWORD_START_ADDRESS = SSID_START_ADDRESS + SSID_MAX_LENGTH;
+
 const char* mqtt_server = "broker.hivemq.com";
 
+// Set up the wifi client to connect to the wifi network
 WiFiClient espClient;
 PubSubClient client(espClient);
+
 
 void setup(){
   // set pin modes
@@ -50,45 +55,17 @@ void setup(){
   // file.close();
 
 
-  // wifi manager setup
-  EEPROM.begin(PASSWORD_MAX_LENGTH + SSID_MAX_LENGTH);
-  char password[PASSWORD_MAX_LENGTH + 1];
-  char ssid[SSID_MAX_LENGTH + 1];
-  
-  // Read SSID from EEPROM
-  for (int i = 0; i < SSID_MAX_LENGTH; i++) {
-    ssid[i] = EEPROM.read(SSID_START_ADDRESS + i);
-  }
-  ssid[SSID_MAX_LENGTH] = '\0';
+  WiFiManager wm;
+  if (!wm.autoConnect("Plant Wifi")) {
+    Serial.println("Failed to connect");
+    //blink led on board
 
-  // Read password from EEPROM
-  for (int i = 0; i < PASSWORD_MAX_LENGTH; i++) {
-    password[i] = EEPROM.read(PASSWORD_START_ADDRESS + i);
-  }
-  password[PASSWORD_MAX_LENGTH] = '\0';
-
-  if (ssid[0] == '\0' || password[0] == '\0'){
-    WiFiManager wm;
-    if (!wm.autoConnect("Plant Wifi")) {
-      Serial.println("Failed to connect");
-      //blink led on board
-
-      // Consider what to do if the connection fails, e.g., restart the ESP
-      ESP.restart();
-    } else {
-      Serial.println("Connected to WiFi");
-    }
+    // Consider what to do if the connection fails, e.g., restart the ESP
+    ESP.restart();
   } else {
-    // Connect to WiFi using stored credentials
-    WiFi.begin(ssid, password);
-    if (WiFi.waitForConnectResult() != WL_CONNECTED) {
-      Serial.println("Failed to connect");
-      // Consider what to do if the connection fails, e.g., restart the ESP
-      ESP.restart();
-    } else {
-      Serial.println("Connected to WiFi");
-    }
+    Serial.println("Connected to WiFi");
   }
+  
 
   while (WiFi.status() != WL_CONNECTED) {
     delay(1000);
@@ -100,7 +77,7 @@ void setup(){
   client.setServer(mqtt_server, 1883);
 }
 
-
+// creates a json object with the sensor data
 std::map<std::string, std::string> dataPacketSensorData() {
   std::map<std::string, std::string> sensorData;  
   sensorData["temperature"] = String(dht.readTemperature()).c_str();
@@ -153,20 +130,30 @@ void reconnect(){
 }
 
 void loop(){
-  if (!client.connected()) {
-    reconnect();
-  }
-  client.loop();
   
   // print out the values of the sensors
   float humidity = dht.readHumidity();
   float temperature = dht.readTemperature();
   int light = analogRead(LIGHT_SENSOR_PIN);
+  int temperature2 = analogRead(TEMPERATURE_SENSOR_PIN);
+
 
   if (isnan(humidity) || isnan(temperature)) {
     Serial.println("Failed to read from DHT sensor!");
     return;
   }
+  delay(2000);
+  Serial.println("Temperature: " + String(temperature) + " C");
+  Serial.println("Humidity: " + String(humidity) + " %");
+  Serial.println("Light: " + String(light));
+  Serial.println("Temperature2: " + String(temperature2));
+
+  if (!client.connected()) {
+    reconnect();
+  }
+  client.loop();
+  
   String sensorData = "Temperature: " + String(temperature) + ", Humidity: " + String(humidity) + ", Light: " + String(light);
   client.publish("sensor/data", sensorData.c_str());
+
 }
