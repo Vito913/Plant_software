@@ -18,6 +18,8 @@ from langchain.agents.agent_toolkits import (
     VectorStoreToolkit,
     create_vectorstore_agent,
 )
+from transformers import pipeline
+
 
 ## initiate llm
 with open ("key","r") as f:
@@ -63,15 +65,6 @@ agent = (
 
 ## Tool to get the exact time
 
-@tool
-def get_time():
-    """Return the current time in the format HH:MM:SS
-
-    Returns:
-        datetime: The current time
-    """
-    now = datetime.datetime.now()
-    return now.strftime("%H:%M:%S")
 
 def get_access_token(client_id, client_secret):
     url = "https://open.plantbook.io/api/v1/token/"
@@ -110,6 +103,17 @@ def get_plant_details(access_token,pid):
 
 
 @tool
+def get_time():
+    """Return the current time in the format HH:MM:SS
+
+    Returns:
+        datetime: The current time
+    """
+    now = datetime.datetime.now()
+    return now.strftime("%H:%M:%S")
+
+
+@tool
 def get_plant_info(plant_name: str) -> dict | str:
 
     """Gets the information about a plant and its optimal conditions for growth
@@ -136,22 +140,25 @@ def get_plant_info(plant_name: str) -> dict | str:
     else:
         return "the agent didnt return a valid pid"
 
-# loader = TextLoader("data/plant_descriptions.txt")
-# documents = loader.load()
-# text_splitter = CharacterTextSplitter(chunk_size = 1000,chunk_overlap=0)
-# texts = text_splitter.split_documents(documents)
-# embeddings = OpenAIEmbeddings()
-# plant_store = Chroma.from_documents(texts, embeddings,collection_name="plants")
 
-# vectorstore_information = VectorStoreInfo(
-#     name = "plants",
-#     description="A vectorstore containing information about plants",
-#     vectorstore=plant_store,
-# )
 
-# toolkit = VectorStoreToolkit(vectorstore_info=vectorstore_information)
+
+@tool
+def get_emotions(text: str) -> dict:
+    """Get a dictionary of emotions from a piece of text
+
+    Args:
+        text (str): Text that will get classified
+
+    Returns:
+        dict: Dictionary with the emotions and their probabilities
+    """
+    classifier = pipeline("text-classification",model = "j-hartmann/emotion-english-distilroberta-base", top_k = None)
+    return classifier(text)
+
 class PlantInfoTool(BaseModel):
     plant_name: str= Field(description="The name of the plant to get the information for, need to be singular")
+
 
 plant_lookup = StructuredTool.from_function(
     func=get_plant_info,
@@ -161,5 +168,5 @@ plant_lookup = StructuredTool.from_function(
 )
 
 def get_tools():
-    return [get_time,plant_lookup]
+    return [get_time,plant_lookup, get_emotions]
 
