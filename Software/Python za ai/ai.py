@@ -1,0 +1,224 @@
+# real imports
+import datetime
+import requests
+import json
+
+from transformers import pipeline
+
+# langchain stuff
+from langchain.agents import tool, AgentExecutor
+from langchain.agents.format_scratchpad import format_to_openai_function_messages
+from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
+from langchain.prompts import PromptTemplate
+from langchain.prompts.chat import ChatPromptTemplate, MessagesPlaceholder
+from langchain.schema.messages import AIMessage, HumanMessage
+from langchain_core.utils.function_calling import convert_to_openai_function
+from langchain_openai import ChatOpenAI
+
+
+########## import information from files ##########
+
+
+# get openai api key
+with open ("key","r") as f:
+    OPENAI_API_KEY = f.read()
+
+with open ("plant_keys.json", "r") as f:
+    template = json.load(f)
+    API_KEY = template["API_KEY"]
+    API_SECRET = template["API_SECRET"]
+
+# open prompt
+with open ("prompts.json", "r") as f:
+    templates = json.load(f)
+
+
+
+########## LLM ##########
+# set up hyperparameters    
+TEMPERATURE = 0.5
+
+# set up LLM
+llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=TEMPERATURE, openai_api_key=OPENAI_API_KEY)
+
+
+########## HELPER FUNCTIONS ##########
+
+def get_access_token(client_id, client_secret):
+    url = "https://open.plantbook.io/api/v1/token/"
+    data = {
+        "grant_type": "client_credentials",
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "scope": "read"
+    }
+    response = requests.post(url, data=data)
+    if response.status_code == 200:
+        return response.json()["access_token"]
+    else:
+        print("Failed to get access token. error code: {}".format(response.status_code))
+        return None
+
+def search_plants(access_token, alias, limit=10, offset=0):
+    url = f"https://open.plantbook.io/api/v1/plant/search?alias={alias}&limit={limit}&offset={offset}"
+    headers = {"Authorization": f"Bearer {access_token}"}
+    response = requests.get(url, headers=headers)
+    if response.status_code == 200:
+        return response.json()
+    else:
+        print("Failed to search plants. error code: {}".format(response.status_code))
+        return "You were not able to find any plant with that name"
+    
+def get_plant_details(access_token,pid):
+    url = f"https://open.plantbook.io/api/v1/plant/detail/{pid}"
+    header = {"Authorization": f"Bearer {access_token}"}
+    response = requests.get(url, headers=header)
+    if response.status_code == 200:
+        return response.json()
+    else:
+        print("Failed to get plant details. error code: {}".format(response.status_code))
+        return None
+
+
+
+########## TOOLS ##########
+
+### TODO ###
+# add a tool that will allow the agent to message the user
+# add a tool that allows the agent to water the plant
+# add tool that allows the agent to get the weather
+# add a tool that allows the agent to contact other agents for help 
+
+@tool
+def get_time():
+    """Return the current time in the format HH:MM:SS
+
+    Returns:
+        datetime: The current time
+    """
+    now = datetime.datetime.now()
+    return now.strftime("%H:%M:%S")
+
+@tool
+def get_plant_information(plant_name):
+    """With the name of the plant, return the detailed description of the plant
+    args:
+        plant_name: str: name of the plant
+    returns:
+        dict: detailed description of the plant
+    """    
+    # Get the access token
+    token = get_access_token(API_KEY, API_SECRET)
+    # Search for the plant
+    search_result = search_plants(token, plant_name)
+    # Get PID of found plants
+    if not search_result or not search_result['results']:
+        return "No plants found for the given name."
+    # Return only the pid from the plants
+    pid_list = [result['pid'].lower() for result in search_result['results']]
+    
+    # generate a prompt for the llm
+    tool_template = PromptTemplate.from_template(
+                              template="Given the plant name '{plant_name}', select the most relevant plant ID (Latin name) and return just the latin name and nothing else from the following list: {pid_list}")
+    plant_id_str = tool_template.format(plant_name=plant_name, pid_list=", ".join(pid_list))
+    # creates a AI readable message
+    prompt_tool = AIMessage(content=plant_id_str)
+
+    # get the plant id using the llm
+    selected_plant_id = llm.invoke([prompt_tool])
+    # normalize the name so that it can be used to get the plant details
+    plant_latin =selected_plant_id.content.lower()
+    # return plant detail is exist
+    if plant_latin in pid_list:
+        # get the plant details
+        plant_details = get_plant_details(token, plant_latin)
+        if plant_details:
+            return plant_details
+        else:
+            return f"No details found for plant ID '{plant_latin}'."
+    else:
+        return "No plant found with that name"
+    
+@tool
+def get_emotions(text: str) -> dict:
+    """Get a dictionary of emotions from a piece of text
+
+    Args:
+        text (str): Text that will get classified
+
+    Returns:
+        dict: Dictionary with the emotions and their probabilities
+    """
+    classifier = pipeline("text-classification",model = "j-hartmann/emotion-english-distilroberta-base", top_k = None)
+    return classifier(text)
+
+    
+
+# get tools and functions for the agent
+tools = [get_time, get_plant_information, get_emotions]
+functions = [convert_to_openai_function(t) for t in tools]
+
+
+
+########## AGENT ##########
+
+### TODO ###
+# NEED to add a retrieve from server function here to get the information about the plant here instead of plant input
+# Add a template for the initial emotional state and response
+
+
+MEMORY_KEY = "chat_history"
+agent_prompt = ChatPromptTemplate.from_messages(
+    [
+        (templates["system"]),
+        MessagesPlaceholder(variable_name=MEMORY_KEY),
+        (templates["user_input"]),
+        (templates["plant_input"]),
+        MessagesPlaceholder(variable_name="agent_scratchpad"),
+    ]
+)
+
+# add tools to the llm
+llm_w_functions = llm.bind(functions=functions)
+
+# keep track of chat history
+chat_history = []
+
+# create the agent
+ai_agent = (
+    {
+        "plant_input": lambda x: x["plant_input"],
+        "agent_scratchpad": lambda x: format_to_openai_function_messages(x["intermediate_steps"]),
+        "plant_pid": lambda x: x["plant_pid"],
+        "chat_history": lambda x: x.get("chat_history"),
+        "user_input": lambda x: x["user_input"],
+     }
+    | agent_prompt
+    | llm_w_functions
+    | OpenAIFunctionsAgentOutputParser()
+)
+
+agent_executor = AgentExecutor(agent=ai_agent, tools=tools, verbose=True)
+
+# get user input for start of agent
+human_input = input("say something to the ai: ")
+
+# run the agent
+print("human input: ", human_input)
+print("chat history: ", chat_history)
+
+
+## run the agent 
+### TODO ###
+# add a way to call the agent when a flag is raised
+# create 2 ways of memory, one thats stored in the chat history, and one thats a summerised version of the chat history with emotional states
+
+output = agent_executor.invoke({"plant_input":" ","user_input":human_input, "plant_pid":"Tabebuia rosea", "chat_history":chat_history})
+chat_history.extend(
+    [
+    HumanMessage(content=human_input),
+    AIMessage(content=output["output"])
+    ]
+)
+
+agent_executor.invoke({"plant_input":"","user_input":"how do you respond to that", "plant_pid":"Tabebuia rosea", "chat_history":chat_history})
