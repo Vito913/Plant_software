@@ -153,6 +153,17 @@ def get_emotions(text: str) -> dict:
     return classifier(text)
 
     
+@tool
+def get_weather(location:str) -> dict:
+    """Get the weather for a given location
+
+    Args:
+        location (str): Location to get the weather for
+
+    Returns:
+        dict: Weather information
+    """
+    pass
 
 # get tools and functions for the agent
 tools = [get_time, get_plant_information, get_emotions]
@@ -220,5 +231,6 @@ chat_history.extend(
     AIMessage(content=output["output"])
     ]
 )
+
 
 agent_executor.invoke({"plant_input":"","user_input":"how do you respond to that", "plant_pid":"Tabebuia rosea", "chat_history":chat_history})

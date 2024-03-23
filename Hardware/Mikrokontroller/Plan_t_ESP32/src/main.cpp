@@ -115,6 +115,7 @@ void saveCredentialsCallback(){
     }
   }
 }
+
 void reconnect(){
   while (!client.connected()){
     Serial.println("Reconnecting to MQTT...");
