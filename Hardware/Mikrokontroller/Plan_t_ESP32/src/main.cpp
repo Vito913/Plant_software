@@ -13,6 +13,7 @@
 #define DHTTYPE DHT11
 #define TEMPERATURE_SENSOR_PIN 35
 #define LIGHT_SENSOR_PIN 33
+#define CAPACITIVE_MOISTURE_SENSOR_PIN 34
 
 // set up humidity sensor
 DHT dht(HUMIDITY_SENSOR_PIN, DHTTYPE);
@@ -23,7 +24,13 @@ const int PASSWORD_MAX_LENGTH = 63;
 const int SSID_START_ADDRESS = 0;
 const int PASSWORD_START_ADDRESS = SSID_START_ADDRESS + SSID_MAX_LENGTH;
 
-const char* mqtt_server = "broker.hivemq.com";
+const char* mqtt_server = "192.168.1.65";
+const int mqtt_port = 1884;
+
+// set up moisture constants
+const int dry = 3508;
+const int wet = 1350;
+
 
 // Set up the wifi client to connect to the wifi network
 WiFiClient espClient;
@@ -74,28 +81,40 @@ void setup(){
   Serial.println("Connected to the WiFi network");
   Serial.println(WiFi.localIP());
   // MQTT setup
-  client.setServer(mqtt_server, 1883);
+  client.setServer(mqtt_server, mqtt_port);
 }
 
 // creates a json object with the sensor data
-std::map<std::string, std::string> dataPacketSensorData() {
-  std::map<std::string, std::string> sensorData;  
-  sensorData["temperature"] = String(dht.readTemperature()).c_str();
-  sensorData["humidity"] = String(dht.readHumidity()).c_str();
-  sensorData["light"] = String(analogRead(LIGHT_SENSOR_PIN)).c_str();
-  return sensorData;
-}
-
-void informationPing(){
-  std::map<std::string, std::string> sensorData = dataPacketSensorData();
-  // send this data to the server that pinged it
-  StaticJsonDocument<200> doc;
-  for (const auto& kv : sensorData) {
-    doc[kv.first] = kv.second;
+String dataPacketSensorData() {
+  int numReadings = 10;
+  int total = 0;  
+  for(int i = 0; i < numReadings; i++) {
+      total += analogRead(CAPACITIVE_MOISTURE_SENSOR_PIN);
+      delay(100); // Wait for 100 milliseconds before the next reading
   }
+  int averageMoisture = total / numReadings;
+
+  std::map<std::string, std::string> sensorData;  
+  sensorData["capacitive_moisture"] = float(analogRead(constrain(map(averageMoisture, dry, wet, 0, 100), 0, 100)));
+  sensorData["temperature"] = float(dht.readTemperature());
+  sensorData["humidity"] = float(dht.readHumidity());
+  sensorData["light"] = float(analogRead(LIGHT_SENSOR_PIN));
+  
+  // Create a StaticJsonDocument. The size should be large enough to hold your data.
+  StaticJsonDocument<200> doc;
+
+  // Copy the data from the map to the JsonDocument.
+  for (const auto& pair : sensorData) {
+    doc[pair.first.c_str()] = pair.second.c_str();
+  }
+
+  // Convert the JsonDocument to a string.
   String json;
   serializeJson(doc, json);
+  return json;
 }
+
+
 
 void saveCredentialsCallback(){
   String ssid = WiFi.SSID();
@@ -132,29 +151,15 @@ void reconnect(){
 
 void loop(){
   
-  // print out the values of the sensors
-  float humidity = dht.readHumidity();
-  float temperature = dht.readTemperature();
-  int light = analogRead(LIGHT_SENSOR_PIN);
-  int temperature2 = analogRead(TEMPERATURE_SENSOR_PIN);
+  String json = dataPacketSensorData();
 
-
-  if (isnan(humidity) || isnan(temperature)) {
-    Serial.println("Failed to read from DHT sensor!");
-    return;
-  }
-  delay(2000);
-  Serial.println("Temperature: " + String(temperature) + " C");
-  Serial.println("Humidity: " + String(humidity) + " %");
-  Serial.println("Light: " + String(light));
-  Serial.println("Temperature2: " + String(temperature2));
-
-  if (!client.connected()) {
-    reconnect();
-  }
-  client.loop();
+  // if (!client.connected()) {
+  //   reconnect();
+  // }
+  // client.loop();
+  Serial.println(json.c_str());
   
-  String sensorData = "Temperature: " + String(temperature) + ", Humidity: " + String(humidity) + ", Light: " + String(light);
-  client.publish("sensor/data", sensorData.c_str());
+  // client.publish("test", json.c_str());
+
 
 }
