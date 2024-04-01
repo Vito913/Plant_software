@@ -1,11 +1,12 @@
 import datetime
 import requests
 import json
+from langchain.prompts import PromptTemplate
 from langchain.agents import tool
-from langchain.vectorstores import Chroma
-from langchain.document_loaders import TextLoader
+from langchain_community.vectorstores import Chroma
+from langchain_community.document_loaders import TextLoader
 from langchain.agents import AgentExecutor
-from langchain.chat_models import ChatOpenAI
+from langchain_openai import ChatOpenAI
 from langchain.prompts.chat import ChatPromptTemplate, MessagesPlaceholder
 from langchain.tools.render import format_tool_to_openai_function
 from langchain.agents.format_scratchpad import format_to_openai_function_messages
@@ -113,35 +114,44 @@ def get_time():
     return now.strftime("%H:%M:%S")
 
 
+
 @tool
 def get_plant_info(plant_name: str) -> dict | str:
-
-    """Gets the information about a plant and its optimal conditions for growth
-    Uses the openplantbook api to get the information about the plant
-    Uses a tool agent to select the best option from the search results
-    Args:
-        plant_name (str): The name of the plant to get the information for
-        history ([str]): The history of the conversation to get more info about the plant
-    Returns:
-        dict | str: The information about the plant or a message saying that the plant was not found
-    """
-    # Gets the token for the api
-    token =get_access_token(API_KEY, API_SECRET)
-    ## Add a way to select the pid from the name of a plant
+    """Gets the information about a plant and its optimal conditions for growth"""
+    token = get_access_token(API_KEY, API_SECRET)
     search_results = search_plants(token, plant_name)
-    agent_tool = AgentExecutor(agent)
-    pid = agent_tool.execute({input:f"Here provided are the results of the search for the plant by the name, you need to specify which one of these is the plant id you are looking for and return just the pid(pid is the name of the plant usually in latin) {search_results['results'][0]['pid']}", "plant_name":plant_name,})
-    if isinstance(pid, str):
-        details = get_plant_details(token, pid)
+
+    if not search_results or not search_results['results']:
+        return "No plants found for the given name."
+
+    plant_ids = [result['pid'] for result in search_results['results']]
+
+    # Create a prompt for the LLM to select the plant ID
+    prompt = PromptTemplate(
+        input_variables=["plant_name", "plant_ids"],
+        template="Given the plant name '{plant_name}', select the most relevant plant ID (Latin name) from the following list: {plant_ids}",
+    )
+
+    plant_id_str = prompt.format(plant_name=plant_name, plant_ids=", ".join(plant_ids))
+    plant_id = llm(plant_id_str)
+
+    # Parse the LLM's output to extract the selected plant ID
+    selected_plant_id = extract_plant_id(plant_id)
+
+    if selected_plant_id in plant_ids:
+        details = get_plant_details(token, selected_plant_id)
         if details:
             return str(details)
         else:
-            return "No plant with that pid found"
+            return f"No details found for plant ID '{selected_plant_id}'."
     else:
-        return "the agent didnt return a valid pid"
+        return "The LLM did not return a valid plant ID."
 
-
-
+def extract_plant_id(text: str) -> str:
+    # Implement a function to extract the plant ID from the LLM's output
+    # This will depend on the format of the output
+    # You may need to use regular expressions or other text processing techniques
+    pass
 
 @tool
 def get_emotions(text: str) -> dict:
