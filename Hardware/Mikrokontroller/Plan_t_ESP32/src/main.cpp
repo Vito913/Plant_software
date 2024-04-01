@@ -24,8 +24,8 @@ const int PASSWORD_MAX_LENGTH = 63;
 const int SSID_START_ADDRESS = 0;
 const int PASSWORD_START_ADDRESS = SSID_START_ADDRESS + SSID_MAX_LENGTH;
 
-const char* mqtt_server = "192.168.1.65";
-const int mqtt_port = 1884;
+const char* mqtt_server = "192.168.0.142"; // IP address of the MQTT broker (change to wlan0 of server)
+const int mqtt_port = 1884; // Port of the MQTT broker
 
 // set up moisture constants
 const int dry = 3508;
@@ -41,6 +41,8 @@ void setup(){
   // set pin modes
   pinMode(LIGHT_SENSOR_PIN, INPUT);
   pinMode(TEMPERATURE_SENSOR_PIN, INPUT);
+  pinMode(CAPACITIVE_MOISTURE_SENSOR_PIN, INPUT);
+  
   // moisture sensor setup
   dht.begin();
 
@@ -88,24 +90,30 @@ void setup(){
 String dataPacketSensorData() {
   int numReadings = 10;
   int total = 0;  
-  for(int i = 0; i < numReadings; i++) {
-      total += analogRead(CAPACITIVE_MOISTURE_SENSOR_PIN);
-      delay(100); // Wait for 100 milliseconds before the next reading
+  for(int i = 0; i < numReadings; i++) {    
+    int reading = analogRead(CAPACITIVE_MOISTURE_SENSOR_PIN);
+    Serial.print("Reading ");
+    Serial.print(i);
+    Serial.print(": ");
+    Serial.println(reading);
+    total += reading;
+    delay(100); // Wait for 100 milliseconds before the next reading
   }
   int averageMoisture = total / numReadings;
-
-  std::map<std::string, std::string> sensorData;  
-  sensorData["capacitive_moisture"] = float(analogRead(constrain(map(averageMoisture, dry, wet, 0, 100), 0, 100)));
-  sensorData["temperature"] = float(dht.readTemperature());
-  sensorData["humidity"] = float(dht.readHumidity());
-  sensorData["light"] = float(analogRead(LIGHT_SENSOR_PIN));
+  int mappedMoisture = constrain(map(averageMoisture, dry, wet, 0, 100), 0, 100);
+  std::map<std::string, float> sensorData;
+  Serial.println(mappedMoisture);  
+  sensorData["capacitive_moisture"] = mappedMoisture;
+  sensorData["temperature"] = dht.readTemperature();
+  sensorData["humidity"] = dht.readHumidity();
+  sensorData["light"] = analogRead(LIGHT_SENSOR_PIN);
   
   // Create a StaticJsonDocument. The size should be large enough to hold your data.
   StaticJsonDocument<200> doc;
 
   // Copy the data from the map to the JsonDocument.
   for (const auto& pair : sensorData) {
-    doc[pair.first.c_str()] = pair.second.c_str();
+    doc[pair.first.c_str()] = pair.second;
   }
 
   // Convert the JsonDocument to a string.
@@ -153,13 +161,11 @@ void loop(){
   
   String json = dataPacketSensorData();
 
-  // if (!client.connected()) {
-  //   reconnect();
-  // }
-  // client.loop();
-  Serial.println(json.c_str());
-  
-  // client.publish("test", json.c_str());
+  if (!client.connected()) {
+    reconnect();
+  }
+  client.loop();
 
+  client.publish("test", json.c_str());
 
 }
