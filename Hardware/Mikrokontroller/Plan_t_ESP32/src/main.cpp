@@ -14,6 +14,10 @@
 #define TEMPERATURE_SENSOR_PIN 35
 #define LIGHT_SENSOR_PIN 33
 #define CAPACITIVE_MOISTURE_SENSOR_PIN 34
+// led pins (for feedback to user and debugging)
+#define LED_PIN_RED 27
+#define LED_PIN_GREEN 26
+#define LED_PIN_YELLOW 25
 
 // set up humidity sensor
 DHT dht(HUMIDITY_SENSOR_PIN, DHTTYPE);
@@ -31,6 +35,11 @@ const int mqtt_port = 1884; // Port of the MQTT broker
 const int dry = 3508;
 const int wet = 1350;
 
+// set up light constraints
+const int maxLight = 4095;
+const int minLight = 3300;
+
+
 
 // Set up the wifi client to connect to the wifi network
 WiFiClient espClient;
@@ -38,11 +47,16 @@ PubSubClient client(espClient);
 
 
 void setup(){
-  // set pin modes
+  // set sensor pins to input
   pinMode(LIGHT_SENSOR_PIN, INPUT);
   pinMode(TEMPERATURE_SENSOR_PIN, INPUT);
   pinMode(CAPACITIVE_MOISTURE_SENSOR_PIN, INPUT);
-  
+
+  // set led pins to output
+  pinMode(LED_PIN_RED, OUTPUT);
+  pinMode(LED_PIN_GREEN, OUTPUT);
+  pinMode(LED_PIN_YELLOW, OUTPUT);
+
   // moisture sensor setup
   dht.begin();
 
@@ -88,40 +102,53 @@ void setup(){
 
 // creates a json object with the sensor data
 String dataPacketSensorData() {
-  int numReadings = 10;
-  int total = 0;  
-  for(int i = 0; i < numReadings; i++) {    
-    int reading = analogRead(CAPACITIVE_MOISTURE_SENSOR_PIN);
-    Serial.print("Reading ");
-    Serial.print(i);
-    Serial.print(": ");
-    Serial.println(reading);
-    total += reading;
-    delay(100); // Wait for 100 milliseconds before the next reading
+  // information from the soil moisture sensor
+  int reading = analogRead(CAPACITIVE_MOISTURE_SENSOR_PIN);
+  // map the moisture reading to a percentage
+  int mappedMoisture = constrain(map(reading, dry, wet, 0, 100), 0, 100);
+  
+  // information from the DHT sensor
+  int temperature = dht.readTemperature();
+  int humidity = dht.readHumidity();
+
+  // information from the light sensor
+  int light = analogRead(LIGHT_SENSOR_PIN);
+  int mappedLight = constrain(map(light, minLight, maxLight, 0, 100), 0, 100);
+  
+  StaticJsonDocument<200> sensorData;
+  
+  JsonArray lightData = sensorData.createNestedArray("lightData");
+
+  // get proper light data
+  if (light >= 50){
+    lightData.add("Bright Light");
+    lightData.add(mappedLight);
+  } else if (light > 15){
+    lightData.add("Medium Light");
+    lightData.add(mappedLight);
+  } else {
+    lightData.add("Low Light");
+    lightData.add(mappedLight);
   }
-  int averageMoisture = total / numReadings;
-  int mappedMoisture = constrain(map(averageMoisture, dry, wet, 0, 100), 0, 100);
-  std::map<std::string, float> sensorData;
-  Serial.println(mappedMoisture);  
   sensorData["capacitive_moisture"] = mappedMoisture;
   sensorData["temperature"] = dht.readTemperature();
   sensorData["humidity"] = dht.readHumidity();
-  sensorData["light"] = analogRead(LIGHT_SENSOR_PIN);
-  
-  // Create a StaticJsonDocument. The size should be large enough to hold your data.
-  StaticJsonDocument<200> doc;
-
-  // Copy the data from the map to the JsonDocument.
-  for (const auto& pair : sensorData) {
-    doc[pair.first.c_str()] = pair.second;
-  }
+  sensorData["light"] = mappedLight;
 
   // Convert the JsonDocument to a string.
   String json;
-  serializeJson(doc, json);
+  serializeJson(sensorData, json);
   return json;
 }
 
+void blinkLed(int pin, int times, int delayTime){
+  for (int i = 0; i < times; i++){
+    digitalWrite(pin, HIGH);
+    delay(delayTime);
+    digitalWrite(pin, LOW);
+    delay(delayTime);
+  }
+}
 
 
 void saveCredentialsCallback(){
@@ -148,24 +175,28 @@ void reconnect(){
     Serial.println("Reconnecting to MQTT...");
     if (client.connect("ESP32Client")){
       Serial.println("connected");
+      blinkLed(LED_PIN_GREEN, 2, 500);
     } else {
       Serial.print("failed with state ");
       Serial.print(client.state());
       Serial.println("Trying again in 2 seconds");
-      delay(2000);
+      blinkLed(LED_PIN_RED, 1, 1000);
     }
   }
 }
 
+
+
 void loop(){
   
   String json = dataPacketSensorData();
-
+  Serial.println(json.c_str());
   if (!client.connected()) {
     reconnect();
+    blinkLed(LED_PIN_GREEN, 2, 500);
   }
   client.loop();
 
   client.publish("test", json.c_str());
-
+  blinkLed(LED_PIN_GREEN, 1, 1000);
 }
