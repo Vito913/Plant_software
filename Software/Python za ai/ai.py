@@ -15,6 +15,8 @@ from langchain.schema.messages import AIMessage, HumanMessage
 from langchain_core.utils.function_calling import convert_to_openai_function
 from langchain_openai import ChatOpenAI
 
+# Database
+import mysql.connector
 
 ########## import information from files ##########
 
@@ -33,9 +35,17 @@ with open ("prompts.json", "r") as f:
     templates = json.load(f)
 
 
+# Get the credentials for the database
+with open ("../Backend/plant/credentials.json", "r") as f:
+    creds = json.load(f)
+
+
+
+
 
 ########## LLM ##########
-# set up hyperparameters    
+# set up hyperparameters
+# TODO : temperature can be changed based on emotional state    
 TEMPERATURE = 0.5
 
 # set up LLM
@@ -79,7 +89,36 @@ def get_plant_details(access_token,pid):
         print("Failed to get plant details. error code: {}".format(response.status_code))
         return None
 
-
+# function to convert flag to message
+def flag_to_message(flag):
+    if flag == "wl":
+        return "You are thirsty, it would be a good idea to drink some water"
+    elif flag == "wh":
+        return "You are drowning, and dont need to drink any more water"
+    elif flag == "ll":
+        # check if its currently day or night
+        now = datetime.datetime.now()
+        if now.hour >= 6 and now.hour <= 18:
+            return "You are in the dark, you might want to find some light"
+    elif flag == "lh":
+        return "The light is too bright, you might want to find some shade"
+    elif flag == "th":
+        return "You are too hot, cool down a little bit"
+    elif flag == "tl":
+        return "You are too cold, you might want to find some warmth"
+    elif flag == "hl":
+        return "The weather not humid enough, you might want to find some humidity"
+    elif flag == "hh":
+        return "The weather is too humid, you might want to find some dryness"
+    ## add more flags here
+    ## add user messaged you flag here
+    ## add plant 
+    
+def summarize_chat(chat_history):
+    """Summarize the chat history to shorter form for memory
+    """ 
+    chat_history_str = ' '.join(chat_history)
+    tool_prompt = PromptTemplate.from_template(f"Given the chat history, summarize the conversation in a few sentences. this is the chat history: {chat_history_str}")
 
 ########## TOOLS ##########
 
@@ -88,6 +127,33 @@ def get_plant_details(access_token,pid):
 # add a tool that allows the agent to water the plant
 # add tool that allows the agent to get the weather
 # add a tool that allows the agent to contact other agents for help 
+
+
+@tool
+def get_sensor_data():
+    """Returns the latest information about the environment
+    """
+    db = mysql.connector.connect(
+        host=creds["host"],
+        user=creds["user"],
+        password=creds["password"],
+        database=creds["database"])
+    cursor = db.cursor()
+    
+    sensor_types = ["light", "humidity", "temperature", "soil_moisture"]
+    sensor_data = {}
+    for sensor_type in sensor_types:
+        cursor.execute(f"SELECT value FROM reading WHERE sensor_id = (SELECT sensor_id FROM sensor WHERE sensor_type = '{sensor_type}') ORDER BY reading_id DESC LIMIT 1")
+        result = cursor.fetchone()
+        if result is not None:
+            sensor_data[sensor_type] = result[0]
+        else:
+            sensor_data[sensor_type] = None
+
+    return sensor_data
+
+
+
 
 @tool
 def get_time():
@@ -107,7 +173,7 @@ def get_plant_information(plant_name):
     returns:
         dict: detailed description of the plant
     """    
-    # Get the access token
+    # Get the access token for the plant API
     token = get_access_token(API_KEY, API_SECRET)
     # Search for the plant
     search_result = search_plants(token, plant_name)
@@ -142,7 +208,7 @@ def get_plant_information(plant_name):
 @tool
 def get_emotions(text: str) -> dict:
     """Get a dictionary of emotions from a piece of text
-
+        Tells you how much this text would affect the emotions of the reader
     Args:
         text (str): Text that will get classified
 
@@ -166,7 +232,7 @@ def get_weather(location:str) -> dict:
     pass
 
 # get tools and functions for the agent
-tools = [get_time, get_plant_information, get_emotions]
+tools = [get_time, get_plant_information, get_emotions, get_sensor_data]
 functions = [convert_to_openai_function(t) for t in tools]
 
 
@@ -184,7 +250,7 @@ agent_prompt = ChatPromptTemplate.from_messages(
         (templates["system"]),
         MessagesPlaceholder(variable_name=MEMORY_KEY),
         (templates["user_input"]),
-        (templates["plant_input"]),
+        (templates["environment_input"]),
         MessagesPlaceholder(variable_name="agent_scratchpad"),
     ]
 )
@@ -198,7 +264,7 @@ chat_history = []
 # create the agent
 ai_agent = (
     {
-        "plant_input": lambda x: x["plant_input"],
+        "environment_input": lambda x: x["environment_input"],
         "agent_scratchpad": lambda x: format_to_openai_function_messages(x["intermediate_steps"]),
         "plant_pid": lambda x: x["plant_pid"],
         "chat_history": lambda x: x.get("chat_history"),
@@ -224,7 +290,7 @@ print("chat history: ", chat_history)
 # add a way to call the agent when a flag is raised
 # create 2 ways of memory, one thats stored in the chat history, and one thats a summerised version of the chat history with emotional states
 
-output = agent_executor.invoke({"plant_input":" ","user_input":human_input, "plant_pid":"Tabebuia rosea", "chat_history":chat_history})
+output = agent_executor.invoke({"environment_input":" ","user_input":human_input, "plant_pid":"Tabebuia rosea", "chat_history":chat_history})
 chat_history.extend(
     [
     HumanMessage(content=human_input),
@@ -232,5 +298,3 @@ chat_history.extend(
     ]
 )
 
-
-agent_executor.invoke({"plant_input":"","user_input":"how do you respond to that", "plant_pid":"Tabebuia rosea", "chat_history":chat_history})
