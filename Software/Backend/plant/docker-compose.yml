@@ -1,0 +1,18 @@
+version: '3'
+services:
+  python_server_interacter:
+    build: .
+    volumes:
+      - .:/app
+    command: python3 server_code.py
+    environment:
+      - DATABASE_HOST=host.docker.internal
+    
+    flagger:
+      build: .
+      volumes:
+        - .:/app
+      command: python3 flagger.py
+      environment:
+        - DATABASE_HOST=host.docker.internal
+      
