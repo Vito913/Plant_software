@@ -2,12 +2,16 @@ import paho.mqtt.client as mqtt
 import mysql.connector
 import json
 
+
 # Mysql connection
+with open('credentials.json', 'r') as f:
+    credentials = json.load(f)
+
 db = mysql.connector.connect(
-    host="localhost",
-    user="Vito",
-    password="Ayylmao69!",
-    database="plant"
+    host=credentials['host'],
+    user=credentials['user'],
+    password=credentials['password'],
+    database=credentials['database']
 )
 
 cursor = db.cursor()
@@ -23,9 +27,13 @@ def on_message(client, userdata, msg):
     humidity = sensor_data['humidity']
     temperature = sensor_data['temperature']
     soil_moisture = sensor_data['capacitive_moisture']
-    print(light_status, " ", lux)
-    query = "INSERT INTO sensorReadings (lightPercent, lightCondition, humidity, temperature, capacitiveMoisture) VALUES (%s, %s, %s, %s, %s)"
-    cursor.execute(query, (lux,light_status,humidity,temperature,soil_moisture))
+
+    cursor.execute("INSERT INTO reading (sensor_id, value, comment) SELECT sensor_id, %s, %s FROM sensor WHERE sensor_type = 'light'", (lux, light_status))
+    cursor.execute("INSERT INTO reading (sensor_id, value) SELECT sensor_id, %s FROM sensor WHERE sensor_type = 'humidity'", (humidity,))
+    cursor.execute("INSERT INTO reading (sensor_id, value) SELECT sensor_id, %s FROM sensor WHERE sensor_type = 'temperature'", (temperature,))
+    cursor.execute("INSERT INTO reading (sensor_id, value) SELECT sensor_id, %s FROM sensor WHERE sensor_type = 'soil_moisture'", (soil_moisture,))
+    
+    
     db.commit()
 
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1)
