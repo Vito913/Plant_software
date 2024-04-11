@@ -40,6 +40,6 @@ client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1)
 client.on_connect = on_connect
 client.on_message = on_message
 
-client.connect("localhost", 1884,60)
+client.connect("localhost", 1884, 60)
 
 client.loop_forever()
