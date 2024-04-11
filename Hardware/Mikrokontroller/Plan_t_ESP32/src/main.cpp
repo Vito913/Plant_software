@@ -130,10 +130,11 @@ String dataPacketSensorData() {
     lightData.add("Low Light");
     lightData.add(mappedLight);
   }
+
+  // add the rest of the data to the json object
   sensorData["capacitive_moisture"] = mappedMoisture;
-  sensorData["temperature"] = dht.readTemperature();
-  sensorData["humidity"] = dht.readHumidity();
-  sensorData["light"] = mappedLight;
+  sensorData["temperature"] = temperature;
+  sensorData["humidity"] = humidity;
 
   // Convert the JsonDocument to a string.
   String json;
@@ -200,3 +201,4 @@ void loop(){
   client.publish("test", json.c_str());
   blinkLed(LED_PIN_GREEN, 1, 1000);
 }
+
