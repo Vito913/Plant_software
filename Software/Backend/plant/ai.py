@@ -126,8 +126,28 @@ def summarize_chat(chat_history):
     tool_prompt = PromptTemplate.from_template(f"Given the chat history, summarize the conversation in a few sentences. this is the chat history: {chat_history_str}")
 
     # get the plant id using the llm
-    text = llm.invoke([tool_prompt])
+    return llm.invoke([tool_prompt])
     
+    
+def combine_flags(flag_messages):
+    """Returns a generated message that combines the flag messages using an llm
+
+    Args:
+        flag_messages (list): a list containing flag messages
+    """
+    if flag_messages.length > 1:
+        for flag in flag_messages:
+            if flag == "hi":
+                return (flag, 1)
+            else:
+                flag = flag_to_message(flag)
+                flag_messages = " ".join(flag_messages)
+                tool_prompt = PromptTemplate.from_template(f"Given the following flag messages: '{flag_messages}', combine them into a single message thats as long as one of the messages.")
+                return (llm.invoke([tool_prompt]), 0)
+    else:
+        return (flag_messages[0], 0)
+    
+
 
 def load_chat_history():
     if os.path.exists("chat_history.json"):
@@ -181,8 +201,6 @@ def get_sensor_data():
     db.close()
 
     return sensor_data
-
-
 
 
 @tool
@@ -295,14 +313,15 @@ def run_agent(shared_dict):
     chat_history = load_chat_history()
         
     # check if the flag is a message
-    string = flag_to_message(shared_dict.get("flag"))
-    if string != "hi":
+    (string, author) = flag_to_message(shared_dict.get("flag"))
+    
+    if author == 0:
         environment_input = string
         human_input = ""
     else:
         environment_input = ""
         # add real user input
-        human_input = "hi"
+        human_input = string
     # create the agent
     ai_agent = (
         {

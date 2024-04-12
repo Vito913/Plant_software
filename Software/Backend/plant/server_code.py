@@ -27,11 +27,11 @@ def on_message(client, userdata, msg):
     humidity = sensor_data['humidity']
     temperature = sensor_data['temperature']
     soil_moisture = sensor_data['capacitive_moisture']
-
-    cursor.execute("INSERT INTO reading (sensor_id, value, comment) SELECT sensor_id, %s, %s FROM sensor WHERE sensor_type = 'light'", (lux, light_status))
-    cursor.execute("INSERT INTO reading (sensor_id, value) SELECT sensor_id, %s FROM sensor WHERE sensor_type = 'humidity'", (humidity,))
-    cursor.execute("INSERT INTO reading (sensor_id, value) SELECT sensor_id, %s FROM sensor WHERE sensor_type = 'temperature'", (temperature,))
-    cursor.execute("INSERT INTO reading (sensor_id, value) SELECT sensor_id, %s FROM sensor WHERE sensor_type = 'soil_moisture'", (soil_moisture,))
+    plant_id = sensor_data['plant_id']
+    cursor.execute("INSERT INTO reading (sensor_id, value, comment, plant_id) SELECT sensor_id, %s, %s, %s FROM sensor WHERE sensor_type = 'light' AND plant_id = %s", (lux, light_status, plant_id, plant_id))
+    cursor.execute("INSERT INTO reading (sensor_id, value, plant_id) SELECT sensor_id, %s, %s FROM sensor WHERE sensor_type = 'humidity' AND plant_id = %s", (humidity, plant_id, plant_id))
+    cursor.execute("INSERT INTO reading (sensor_id, value, plant_id) SELECT sensor_id, %s, %s FROM sensor WHERE sensor_type = 'temperature' AND plant_id = %s", (temperature, plant_id, plant_id))
+    cursor.execute("INSERT INTO reading (sensor_id, value, plant_id) SELECT sensor_id, %s, %s FROM sensor WHERE sensor_type = 'soil_moisture' AND plant_id = %s", (soil_moisture, plant_id, plant_id))
     
     
     db.commit()
