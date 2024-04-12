@@ -39,7 +39,7 @@ with open ("prompts.json", "r") as f:
 
 
 # Get the credentials for the database
-with open ("../Backend/plant/credentials.json", "r") as f:
+with open ("credentials.json", "r") as f:
     creds = json.load(f)
 
 
@@ -102,6 +102,7 @@ def flag_to_message(flag):
         now = datetime.datetime.now()
         if now.hour >= 6 and now.hour <= 18:
             return "You are in the dark, you might want to find some light"
+        
     elif flag == "lh":
         return "The light is too bright, you might want to find some shade"
     elif flag == "th":
@@ -113,10 +114,6 @@ def flag_to_message(flag):
     elif flag == "hh":
         return "The weather is too humid, you might want to find some dryness"
     ## add more flags here
-    elif flag == "hi":
-        # should be a message from the user
-        return "hi"
-    ## add user messaged you flag here
     ## add plant 
     
 def summarize_chat(chat_history):
@@ -138,7 +135,7 @@ def combine_flags(flag_messages):
     if flag_messages.length > 1:
         for flag in flag_messages:
             if flag == "hi":
-                return (flag, 1)
+                return (flag_messages, 1)
             else:
                 flag = flag_to_message(flag)
                 flag_messages = " ".join(flag_messages)
@@ -170,8 +167,14 @@ def save_chat_history(chat_history):
 
 
 @tool
-def get_sensor_data():
-    """Returns the latest information about the environment
+def get_sensor_data(plant_id: int = 1):
+    """
+    Get latest sensor data for the plant given a plant id
+    Your plant id is 1
+    Args:
+        plant_id: int: The id of the plant
+    Returns:
+        dict: The latest sensor data for the plant
     """
     db = mysql.connector.connect(
         host=creds["host"],
@@ -179,13 +182,11 @@ def get_sensor_data():
         password=creds["password"],
         database=creds["database"])
     cursor = db.cursor()
-    
     sensor_types = ["light", "humidity", "temperature", "soil_moisture"]
     sensor_data = {}
     for sensor_type in sensor_types:
-        cursor.execute(f"SELECT value FROM reading WHERE sensor_id = (SELECT sensor_id FROM sensor WHERE sensor_type = '{sensor_type}') ORDER BY reading_id DESC LIMIT 1")
+        cursor.execute(f"SELECT value FROM reading WHERE sensor_id = (SELECT sensor_id FROM sensor WHERE sensor_type = '{sensor_type}' AND plant_id = {plant_id}) ORDER BY reading_id DESC LIMIT 1")
         result = cursor.fetchone()
-        
         if result is not None:
         # checks what the sensor data is returning and converting it to a string and the unit of measurement
             if sensor_type == "light":
@@ -313,15 +314,16 @@ def run_agent(shared_dict):
     chat_history = load_chat_history()
         
     # check if the flag is a message
-    (string, author) = flag_to_message(shared_dict.get("flag"))
-    
+    string_or_dict, author = flag_to_message(shared_dict.get("flag"))
+    # if the author is a 0, then the message comes from the environment
+    # otherwise it comes from the user
     if author == 0:
-        environment_input = string
+        environment_input = string_or_dict
         human_input = ""
     else:
         environment_input = ""
         # add real user input
-        human_input = string
+        human_input = string_or_dict[1]
     # create the agent
     ai_agent = (
         {
@@ -357,7 +359,7 @@ def run_agent(shared_dict):
         save_chat_history(chat_history)
     call_count += 1
     shared_dict["flag"] = ""
-    
+
 # if __name__ == "__main__":
 #     parser = argparse.ArgumentParser()
 #     parser.add_argument("--flag", help="The flag that the agent will use to determine the prompt")
