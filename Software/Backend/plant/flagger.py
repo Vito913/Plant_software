@@ -1,10 +1,9 @@
-import schedule
 import time
 import mysql.connector
 import json
 
 
-def job():
+def flagger(shared_dict):
     with open('credentials.json', 'r') as f:
         credentials = json.load(f)
         
@@ -49,12 +48,6 @@ def job():
             if avg > optimal_stats['soil_moisture_max']:
                 flag = "wh"
         # send the flag to the ai.py script
-        
+        shared_dict[sensor_type] = flag
         db.close()
         
-
-schedule.every(5).minutes.do(job) 
-
-while True:
-    schedule.run_pending()
-    time.sleep(1)

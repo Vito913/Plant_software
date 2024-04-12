@@ -19,5 +19,14 @@ CREATE TABLE IF NOT EXISTS reading (
     FOREIGN KEY (sensor_id) REFERENCES sensor(sensor_id)
 );
 
+-- Create the chat_history table
+CREATE TABLE IF NOT EXISTS chat_history (
+    message_id INT AUTO_INCREMENT PRIMARY KEY,
+    message_type ENUM('human', 'ai') NOT NULL,
+    content TEXT NOT NULL,
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    -- add emotions here
+);
+
 -- Insert the sensor types
 INSERT INTO sensor (sensor_type) VALUES ('light'), ('humidity'), ('temperature'), ('soil_moisture');

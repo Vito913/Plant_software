@@ -5,6 +5,7 @@ import requests
 import json
 import argparse
 
+# huggingface stuff
 from transformers import pipeline
 
 # langchain stuff
@@ -112,6 +113,9 @@ def flag_to_message(flag):
     elif flag == "hh":
         return "The weather is too humid, you might want to find some dryness"
     ## add more flags here
+    elif flag == "hi":
+        # should be a message from the user
+        return "hi"
     ## add user messaged you flag here
     ## add plant 
     
@@ -284,16 +288,21 @@ agent_prompt = ChatPromptTemplate.from_messages(
 # add tools to the llm
 llm_w_functions = llm.bind(functions=functions)
 
-def run_agent(flag, pid):
-    
+call_count = 0
+
+def run_agent(shared_dict):
+    global call_count
     chat_history = load_chat_history()
         
     # check if the flag is a message
-    string = flag_to_message(flag)
-    if string:
+    string = flag_to_message(shared_dict.get("flag"))
+    if string != "hi":
         environment_input = string
+        human_input = ""
     else:
         environment_input = ""
+        # add real user input
+        human_input = "hi"
     # create the agent
     ai_agent = (
         {
@@ -310,26 +319,29 @@ def run_agent(flag, pid):
 
     agent_executor = AgentExecutor(agent=ai_agent, tools=tools, verbose=True)
 
-    # get user input for start of agent
-    human_input = input("say something to the ai: ")
-
-
+    
     output = agent_executor.invoke({"environment_input":environment_input,"user_input":human_input, "plant_pid":"Tabebuia rosea", "chat_history":chat_history})
     chat_history.extend(
         [
         HumanMessage(content=human_input),
-        HumanMessage(content=environment_input),
+        AIMessage(content=environment_input),
         AIMessage(content=output["output"])
         ]
     )
-    save_chat_history(chat_history)
-    ## add a function to summarize the chat history after 5 back and fourths
+
+    ## add a function to summarize the chat history after 4 back and fourths
+    if call_count % 4 == 0:
+        remember =  summarize_chat(chat_history)
+        chat_history = []
+        chat_history.extend([AIMessage(content=remember)])
+    else:
+        save_chat_history(chat_history)
+    call_count += 1
+    shared_dict["flag"] = ""
     
-    
-    
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--flag", help="The flag that the agent will use to determine the prompt")
-    args = parser.parse_args()
-    run_agent(flag=args.flag)
+# if __name__ == "__main__":
+#     parser = argparse.ArgumentParser()
+#     parser.add_argument("--flag", help="The flag that the agent will use to determine the prompt")
+#     args = parser.parse_args()
+#     run_agent(flag=args.flag)
     
