@@ -1,7 +1,9 @@
 # real imports
 import datetime
+import os
 import requests
 import json
+import argparse
 
 from transformers import pipeline
 
@@ -11,7 +13,7 @@ from langchain.agents.format_scratchpad import format_to_openai_function_message
 from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
 from langchain.prompts import PromptTemplate
 from langchain.prompts.chat import ChatPromptTemplate, MessagesPlaceholder
-from langchain.schema.messages import AIMessage, HumanMessage
+from langchain.schema.messages import AIMessage, HumanMessage, Message
 from langchain_core.utils.function_calling import convert_to_openai_function
 from langchain_openai import ChatOpenAI
 
@@ -38,7 +40,6 @@ with open ("prompts.json", "r") as f:
 # Get the credentials for the database
 with open ("../Backend/plant/credentials.json", "r") as f:
     creds = json.load(f)
-
 
 
 
@@ -120,6 +121,21 @@ def summarize_chat(chat_history):
     chat_history_str = ' '.join(chat_history)
     tool_prompt = PromptTemplate.from_template(f"Given the chat history, summarize the conversation in a few sentences. this is the chat history: {chat_history_str}")
 
+    # get the plant id using the llm
+    text = llm.invoke([tool_prompt])
+    
+
+def load_chat_history():
+    if os.path.exists("chat_history.json"):
+        with open("chat_history.json", "r") as f:
+            return json.load(f)
+    else:
+        return []
+
+def save_chat_history(chat_history):
+    with open("chat_history.json", "w") as f:
+        json.dump(chat_history, f)
+
 ########## TOOLS ##########
 
 ### TODO ###
@@ -145,10 +161,20 @@ def get_sensor_data():
     for sensor_type in sensor_types:
         cursor.execute(f"SELECT value FROM reading WHERE sensor_id = (SELECT sensor_id FROM sensor WHERE sensor_type = '{sensor_type}') ORDER BY reading_id DESC LIMIT 1")
         result = cursor.fetchone()
+        
         if result is not None:
-            sensor_data[sensor_type] = result[0]
+        # checks what the sensor data is returning and converting it to a string and the unit of measurement
+            if sensor_type == "light":
+                sensor_data[sensor_type] = f"{result[0]} %"
+            elif sensor_type == "humidity":
+                sensor_data[sensor_type] = f"{result[0]} %"
+            elif sensor_type == "temperature":
+                sensor_data[sensor_type] = f"{result[0]} °C"
+            elif sensor_type == "soil_moisture":
+                sensor_data[sensor_type] = f"{result[0]} %"
         else:
             sensor_data[sensor_type] = None
+    db.close()
 
     return sensor_data
 
@@ -258,43 +284,52 @@ agent_prompt = ChatPromptTemplate.from_messages(
 # add tools to the llm
 llm_w_functions = llm.bind(functions=functions)
 
-# keep track of chat history
-chat_history = []
+def run_agent(flag, pid):
+    
+    chat_history = load_chat_history()
+        
+    # check if the flag is a message
+    string = flag_to_message(flag)
+    if string:
+        environment_input = string
+    else:
+        environment_input = ""
+    # create the agent
+    ai_agent = (
+        {
+            "environment_input": lambda x: x["environment_input"],
+            "agent_scratchpad": lambda x: format_to_openai_function_messages(x["intermediate_steps"]),
+            "plant_pid": lambda x: x["plant_pid"],
+            "chat_history": lambda x: x.get("chat_history"),
+            "user_input": lambda x: x["user_input"],
+        }
+        | agent_prompt
+        | llm_w_functions
+        | OpenAIFunctionsAgentOutputParser()
+    )
 
-# create the agent
-ai_agent = (
-    {
-        "environment_input": lambda x: x["environment_input"],
-        "agent_scratchpad": lambda x: format_to_openai_function_messages(x["intermediate_steps"]),
-        "plant_pid": lambda x: x["plant_pid"],
-        "chat_history": lambda x: x.get("chat_history"),
-        "user_input": lambda x: x["user_input"],
-     }
-    | agent_prompt
-    | llm_w_functions
-    | OpenAIFunctionsAgentOutputParser()
-)
+    agent_executor = AgentExecutor(agent=ai_agent, tools=tools, verbose=True)
 
-agent_executor = AgentExecutor(agent=ai_agent, tools=tools, verbose=True)
-
-# get user input for start of agent
-human_input = input("say something to the ai: ")
-
-# run the agent
-print("human input: ", human_input)
-print("chat history: ", chat_history)
+    # get user input for start of agent
+    human_input = input("say something to the ai: ")
 
 
-## run the agent 
-### TODO ###
-# add a way to call the agent when a flag is raised
-# create 2 ways of memory, one thats stored in the chat history, and one thats a summerised version of the chat history with emotional states
-
-output = agent_executor.invoke({"environment_input":" ","user_input":human_input, "plant_pid":"Tabebuia rosea", "chat_history":chat_history})
-chat_history.extend(
-    [
-    HumanMessage(content=human_input),
-    AIMessage(content=output["output"])
-    ]
-)
-
+    output = agent_executor.invoke({"environment_input":environment_input,"user_input":human_input, "plant_pid":"Tabebuia rosea", "chat_history":chat_history})
+    chat_history.extend(
+        [
+        HumanMessage(content=human_input),
+        HumanMessage(content=environment_input),
+        AIMessage(content=output["output"])
+        ]
+    )
+    save_chat_history(chat_history)
+    ## add a function to summarize the chat history after 5 back and fourths
+    
+    
+    
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--flag", help="The flag that the agent will use to determine the prompt")
+    args = parser.parse_args()
+    run_agent(flag=args.flag)
+    

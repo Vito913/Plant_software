@@ -1,3 +1,13 @@
+transformers
+mysql-connector
+requests
+langchain
+langchain-openai
+langchain-community
+langchain-core
+langsmith
+mysql
 mysql-connector-python
 paho-mqtt
 schedule
+Chroma
