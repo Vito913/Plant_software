@@ -6,13 +6,18 @@ services:
       - .:/app
     command: python3 server_code.py
     environment:
+      - DATABASE_HOST=host.docker.internal  
+  flagger:
+    build: .
+    volumes:
+      - .:/app
+    command: python3 flagger.py
+    environment:
       - DATABASE_HOST=host.docker.internal
-    
-    flagger:
-      build: .
-      volumes:
-        - .:/app
-      command: python3 flagger.py
-      environment:
-        - DATABASE_HOST=host.docker.internal
-      
+  agent:
+    build: .
+    volumes:
+      - .:/app
+    command: python3 agent.py
+    environment:
+      - DATABASE_HOST=host.docker.internal
