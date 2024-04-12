@@ -120,10 +120,10 @@ String dataPacketSensorData() {
   JsonArray lightData = sensorData.createNestedArray("lightData");
 
   // get proper light data
-  if (light >= 50){
+  if (mappedLight >= 50){
     lightData.add("Bright Light");
     lightData.add(mappedLight);
-  } else if (light > 15){
+  } else if (mappedLight > 15){
     lightData.add("Medium Light");
     lightData.add(mappedLight);
   } else {
@@ -135,7 +135,7 @@ String dataPacketSensorData() {
   sensorData["capacitive_moisture"] = mappedMoisture;
   sensorData["temperature"] = temperature;
   sensorData["humidity"] = humidity;
-
+  sensorData["plant_id"] = 1;
   // Convert the JsonDocument to a string.
   String json;
   serializeJson(sensorData, json);
@@ -152,24 +152,6 @@ void blinkLed(int pin, int times, int delayTime){
 }
 
 
-void saveCredentialsCallback(){
-  String ssid = WiFi.SSID();
-  String password = WiFi.psk();
-  for(int i=0; i<SSID_MAX_LENGTH; i++){
-    if (i < ssid.length()){
-      EEPROM.write(SSID_START_ADDRESS + i, ssid[i]);
-    } else {
-      EEPROM.write(SSID_START_ADDRESS + i, '\0');
-    }
-  }
-  for(int i=0; i<PASSWORD_MAX_LENGTH; i++){
-    if (i < password.length()){
-      EEPROM.write(PASSWORD_START_ADDRESS + i, password[i]);
-    } else {
-      EEPROM.write(PASSWORD_START_ADDRESS + i, '\0');
-    }
-  }
-}
 
 void reconnect(){
   while (!client.connected()){
