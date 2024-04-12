@@ -1,8 +1,0 @@
-transformers
-mysql-connector
-requests
-langchain
-langchain-openai
-langchain-community
-langchain-core
-langsmith

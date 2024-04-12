@@ -27,25 +27,29 @@ def job():
                        """)
         avg = cursor.fetchone()[0]
         if sensor_type == 'light':
-            if avg < optimal_stats['lux_min']:
-                print(f"Light is too low:")
-            if avg > optimal_stats['lux_max']:
-                print(f"Light is too high:")
+            # todo: replace sensor for lux
+            continue
+            # if avg < optimal_stats['lux_min']:
+            #     flag = "ll"
+            # if avg > optimal_stats['lux_max']:
+            #     flag = "lh"
         elif sensor_type == 'humidity':
             if avg < optimal_stats['humidity_min']:
-                print(f"Humidity is too low:")
+                flag = "hl"
             if avg > optimal_stats['humidity_max']:
-                print(f"Humidity is too high:")
+                flag = "hh"
         elif sensor_type == 'temperature':
             if avg < optimal_stats['temperature_min']:
-                print(f"Temperature is too low:")
+                flag = "tl"
             if avg > optimal_stats['temperature_max']:
-                print(f"Temperature is too high:")
+                flag = "th"
         elif sensor_type == 'soil_moisture':
             if avg < optimal_stats['soil_moisture_min']:
-                print(f"Soil moisture is too low:")
+                flag = "wl"
             if avg > optimal_stats['soil_moisture_max']:
-                print(f"Soil moisture is too high:")
+                flag = "wh"
+        # send the flag to the ai.py script
+        
         db.close()
         
 
