@@ -39,12 +39,21 @@ const int wet = 1350;
 const int maxLight = 4095;
 const int minLight = 3300;
 
+int plant_id = 1;
 
 
 // Set up the wifi client to connect to the wifi network
 WiFiClient espClient;
 PubSubClient client(espClient);
 
+void blinkLed(int pin, int times, int delayTime){
+  for (int i = 0; i < times; i++){
+    digitalWrite(pin, HIGH);
+    delay(delayTime);
+    digitalWrite(pin, LOW);
+    delay(delayTime);
+  }
+}
 
 void setup(){
   // set sensor pins to input
@@ -62,46 +71,69 @@ void setup(){
 
   //terminal setup
   Serial.begin(9600);
-  Serial.println("Works");
   
 
-  // Data storage setup
-  // if (!SPIFFS.begin(true)){
-  //   Serial.println("An Error has occurred while mounting SPIFFS");
-  //   return;
-  // }
-  // File file = SPIFFS.open("files/test.txt", FILE_READ);
-  // if (!file) {
-  //   Serial.println("Failed to open file for reading");
-  //   return;
-  // }
-  // file.close();
-
+  // file storage setup
+  if (!SPIFFS.begin(true)){
+    Serial.println("An Error has occurred while mounting SPIFFS");
+    return;
+  }
+  if(!SPIFFS.exists("/files/text.json")){
+    Serial.println("Config file does not exist");
+    File configFile = SPIFFS.open("/files/text.json", "w");
+    if (!configFile){
+      Serial.println("Failed to create file");
+    }
+    configFile.close();
+  }
+  // check if file is there and read it
+  // if its empty, then write to it
+  // if its not empty, then read from it
+  File file = SPIFFS.open("/files/text.json", "r");
+  if (!file){
+    blinkLed(LED_PIN_YELLOW, 3, 250);
+    Serial.println("Failed to open file for reading");
+  }
+  if (file.size() == 0){
+    blinkLed(LED_PIN_YELLOW, 3, 250);
+    Serial.println("File is empty");
+  }
+  else {
+    size_t size = file.size();
+    std::unique_ptr<char[]> buf(new char[size]);
+    file.readBytes(buf.get(), size);
+    DynamicJsonDocument doc(1024);
+    deserializeJson(doc, buf.get());
+    plant_id = doc["plant_id"];
+    String plant_name = doc["plant_name"];
+    String plant_species = doc["plant_species"];
+  }
 
   WiFiManager wm;
   if (!wm.autoConnect("Plant Wifi")) {
     Serial.println("Failed to connect");
     //blink led on board
-
+    blinkLed(LED_PIN_RED, 3, 250);
     // Consider what to do if the connection fails, e.g., restart the ESP
     ESP.restart();
   } else {
     Serial.println("Connected to WiFi");
   }
   
-
   while (WiFi.status() != WL_CONNECTED) {
     delay(1000);
     Serial.println("Connecting to WiFi..");
+    blinkLed(LED_PIN_YELLOW, 1, 1000);
   }
   Serial.println("Connected to the WiFi network");
+  blinkLed(LED_PIN_GREEN, 3, 250);
   Serial.println(WiFi.localIP());
   // MQTT setup
   client.setServer(mqtt_server, mqtt_port);
 }
 
 // creates a json object with the sensor data
-String dataPacketSensorData() {
+String dataPacketSensorData(int plant_id) {
   // information from the soil moisture sensor
   int reading = analogRead(CAPACITIVE_MOISTURE_SENSOR_PIN);
   // map the moisture reading to a percentage
@@ -135,20 +167,11 @@ String dataPacketSensorData() {
   sensorData["capacitive_moisture"] = mappedMoisture;
   sensorData["temperature"] = temperature;
   sensorData["humidity"] = humidity;
-  sensorData["plant_id"] = 1;
+  sensorData["plant_id"] = plant_id;
   // Convert the JsonDocument to a string.
   String json;
   serializeJson(sensorData, json);
   return json;
-}
-
-void blinkLed(int pin, int times, int delayTime){
-  for (int i = 0; i < times; i++){
-    digitalWrite(pin, HIGH);
-    delay(delayTime);
-    digitalWrite(pin, LOW);
-    delay(delayTime);
-  }
 }
 
 
@@ -169,18 +192,20 @@ void reconnect(){
 }
 
 
-
 void loop(){
-  
-  String json = dataPacketSensorData();
+
+  String json = dataPacketSensorData(plant_id);
   Serial.println(json.c_str());
+
   if (!client.connected()) {
     reconnect();
+    // reconnected
     blinkLed(LED_PIN_GREEN, 2, 500);
   }
   client.loop();
 
   client.publish("test", json.c_str());
+  // information sent
   blinkLed(LED_PIN_GREEN, 1, 1000);
 }
 
