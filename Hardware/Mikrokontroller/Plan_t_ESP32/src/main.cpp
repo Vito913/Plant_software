@@ -11,9 +11,9 @@
 // define where the pins are on the microcontroller
 #define HUMIDITY_SENSOR_PIN 32
 #define DHTTYPE DHT11
-#define TEMPERATURE_SENSOR_PIN 35
 #define LIGHT_SENSOR_PIN 33
 #define CAPACITIVE_MOISTURE_SENSOR_PIN 34
+// #define SHOCK_SENSOR_PIN 36
 // led pins (for feedback to user and debugging)
 #define LED_PIN_RED 27
 #define LED_PIN_GREEN 26
@@ -39,8 +39,12 @@ const int wet = 1350;
 const int maxLight = 4095;
 const int minLight = 3300;
 
-int plant_id = 1;
+// set up plant information
+int plant_id;
+String plant_name;
+String plant_species;
 
+///int prevShockVal = LOW;
 
 // Set up the wifi client to connect to the wifi network
 WiFiClient espClient;
@@ -55,7 +59,6 @@ void blinkLed(int pin, int times, int delayTime){
     delay(delayTime);
   }
 }
-
 
 void callback(char* topic, byte* payload, unsigned int length){
   Serial.print("Message arrived [");
@@ -74,18 +77,18 @@ void callback(char* topic, byte* payload, unsigned int length){
       Serial.print("Failed to parse message");
       return;
     }
-    const char* plant_id = doc["plant_id"];
-    const char* plant_name = doc["plant_name"];
-    const char* plant_species = doc["plant_species"];
+    plant_id = doc["plant_id"].as<int>();
+    plant_name = doc["plant_name"].as<String>();
+    plant_species = doc["plant_species"].as<String>();
     // write the new plant id to the file
-    File file = SPIFFS.open("/files/text.json", "w");
+    File file = SPIFFS.open("/files/init.json", "w");
     if (!file){
       Serial.println("Failed to open file for writing");
       return;
     }
     serializeJson(doc, file);
     file.close();
-
+    Serial.println("Plant id has been updated");
     blinkLed(LED_PIN_GREEN, 1, 300);
     blinkLed(LED_PIN_YELLOW, 1, 300);
     blinkLed(LED_PIN_RED, 1, 300);
@@ -95,8 +98,8 @@ void callback(char* topic, byte* payload, unsigned int length){
 void setup(){
   // set sensor pins to input
   pinMode(LIGHT_SENSOR_PIN, INPUT);
-  pinMode(TEMPERATURE_SENSOR_PIN, INPUT);
   pinMode(CAPACITIVE_MOISTURE_SENSOR_PIN, INPUT);
+
 
   // set led pins to output
   pinMode(LED_PIN_RED, OUTPUT);
@@ -115,9 +118,9 @@ void setup(){
     Serial.println("An Error has occurred while mounting SPIFFS");
     return;
   }
-  if(!SPIFFS.exists("/files/text.json")){
+  if(!SPIFFS.exists("/files/init.json")){
     Serial.println("Config file does not exist");
-    File configFile = SPIFFS.open("/files/text.json", "w");
+    File configFile = SPIFFS.open("/files/init.json", "w");
     if (!configFile){
       Serial.println("Failed to create file");
     }
@@ -239,15 +242,26 @@ void loop(){
     client.subscribe("init");
   }
   client.loop();
-  
+
+  // int currentShockVal = digitalRead(SHOCK_SENSOR_PIN);
+  // if (currentShockVal != prevShockVal){
+  //  if (currentShockVal == HIGH){
+  //    client.publish("shock", "shock");
+  //    Serial.println("Shock detected");
+  //    currentShockVal = LOW;
+  //  }
+  //  prevShockVal = currentShockVal;
+  // }
   // if i can open the file on the microcontroller start sending data 
-  if (SPIFFS.exists("/files/text.json")){
+
+  if (SPIFFS.exists("/files/init.json")){
     String json = dataPacketSensorData(plant_id);
     Serial.println(json.c_str());
     client.publish("sensors", json.c_str());
   }
   else {
     client.publish("start", "start");
+    Serial.println("Begin start sequence");
     blinkLed(LED_PIN_RED, 1, 300);
     blinkLed(LED_PIN_YELLOW, 1, 300);
     blinkLed(LED_PIN_GREEN, 1, 300);
