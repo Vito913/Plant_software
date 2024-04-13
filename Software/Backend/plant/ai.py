@@ -14,7 +14,7 @@ from langchain.agents.format_scratchpad import format_to_openai_function_message
 from langchain.agents.output_parsers import OpenAIFunctionsAgentOutputParser
 from langchain.prompts import PromptTemplate
 from langchain.prompts.chat import ChatPromptTemplate, MessagesPlaceholder
-from langchain.schema.messages import AIMessage, HumanMessage, Message
+from langchain.schema.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.utils.function_calling import convert_to_openai_function
 from langchain_openai import ChatOpenAI
 
@@ -25,21 +25,21 @@ import mysql.connector
 
 
 # get openai api key
-with open ("key","r") as f:
+with open ("plant/key","r") as f:
     OPENAI_API_KEY = f.read()
 
-with open ("plant_keys.json", "r") as f:
+with open ("plant/plant_keys.json", "r") as f:
     template = json.load(f)
     API_KEY = template["API_KEY"]
     API_SECRET = template["API_SECRET"]
 
 # open prompt
-with open ("prompts.json", "r") as f:
+with open ("plant/prompts.json", "r") as f:
     templates = json.load(f)
 
 
 # Get the credentials for the database
-with open ("credentials.json", "r") as f:
+with open ("plant/credentials.json", "r") as f:
     creds = json.load(f)
 
 
@@ -102,7 +102,6 @@ def flag_to_message(flag):
         now = datetime.datetime.now()
         if now.hour >= 6 and now.hour <= 18:
             return "You are in the dark, you might want to find some light"
-        
     elif flag == "lh":
         return "The light is too bright, you might want to find some shade"
     elif flag == "th":
@@ -113,8 +112,8 @@ def flag_to_message(flag):
         return "The weather not humid enough, you might want to find some humidity"
     elif flag == "hh":
         return "The weather is too humid, you might want to find some dryness"
-    ## add more flags here
-    ## add plant 
+    elif flag == "mv":
+        return "someone is moving you around"
     
 def summarize_chat(chat_history):
     """Summarize the chat history to shorter form for memory
@@ -125,38 +124,50 @@ def summarize_chat(chat_history):
     # get the plant id using the llm
     return llm.invoke([tool_prompt])
     
-    
-def combine_flags(flag_messages):
+def combine_flags(shared_dict):
     """Returns a generated message that combines the flag messages using an llm
 
     Args:
         flag_messages (list): a list containing flag messages
     """
+    flag_messages = shared_dict.get("flag")
+    
     if flag_messages.length > 1:
         for flag in flag_messages:
             if flag == "hi":
-                return (flag_messages, 1)
+                return (shared_dict.get("message"), 1)
             else:
                 flag = flag_to_message(flag)
                 flag_messages = " ".join(flag_messages)
                 tool_prompt = PromptTemplate.from_template(f"Given the following flag messages: '{flag_messages}', combine them into a single message thats as long as one of the messages.")
                 return (llm.invoke([tool_prompt]), 0)
     else:
-        return (flag_messages[0], 0)
+        return (flag_to_message(flag_messages[0]), 0)
     
 
 
 def load_chat_history():
-    if os.path.exists("chat_history.json"):
-        with open("chat_history.json", "r") as f:
-            return json.load(f)
+    if os.path.exists("chat_history.txt"):
+        with open("chat_history.txt", "r") as f:
+            return f.readlines()
     else:
         return []
-
-def save_chat_history(chat_history):
-    with open("chat_history.json", "w") as f:
-        json.dump(chat_history, f)
-
+    
+def save_chat_history(chat_history, db):
+    with open("chat_history.txt", "w") as f:
+        for message in chat_history:
+            f.write(message)
+    cursor = db.cursor()
+    for message in chat_history:
+        if isinstance(message, HumanMessage):
+            cursor.execute(f"INSERT INTO chat_history (content, message_type, processed, plant_id) VALUES ('{message.content}','human',TRUE, 1)")
+        if isinstance(message, AIMessage):
+            cursor.execute(f"INSERT INTO chat_history (content, message_type, processed, plant_id) VALUES ('{message.content}','ai',TRUE, 1)")
+        if isinstance(message, SystemMessage):
+            cursor.execute(f"INSERT INTO chat_history (content, message_type, processed, plant_id) VALUES ('{message.content}','system',TRUE, 1)")
+    db.commit()
+    cursor.close()
+    
 ########## TOOLS ##########
 
 ### TODO ###
@@ -307,23 +318,23 @@ agent_prompt = ChatPromptTemplate.from_messages(
 # add tools to the llm
 llm_w_functions = llm.bind(functions=functions)
 
-call_count = 0
 
-def run_agent(shared_dict):
-    global call_count
+def run_agent(shared_dict, call_count, db):
+    
     chat_history = load_chat_history()
         
     # check if the flag is a message
-    string_or_dict, author = flag_to_message(shared_dict.get("flag"))
+    string, author = flag_to_message(shared_dict)
+    
     # if the author is a 0, then the message comes from the environment
     # otherwise it comes from the user
     if author == 0:
-        environment_input = string_or_dict
+        environment_input = string
         human_input = ""
     else:
         environment_input = ""
         # add real user input
-        human_input = string_or_dict[1]
+        human_input = string
     # create the agent
     ai_agent = (
         {
@@ -345,24 +356,16 @@ def run_agent(shared_dict):
     chat_history.extend(
         [
         HumanMessage(content=human_input),
-        AIMessage(content=environment_input),
+        SystemMessage(content=environment_input),
         AIMessage(content=output["output"])
         ]
     )
 
     ## add a function to summarize the chat history after 4 back and fourths
     if call_count % 4 == 0:
+        # can also add a side value corresponding to the agent's emotional state
         remember =  summarize_chat(chat_history)
         chat_history = []
         chat_history.extend([AIMessage(content=remember)])
-    else:
-        save_chat_history(chat_history)
-    call_count += 1
-    shared_dict["flag"] = ""
-
-# if __name__ == "__main__":
-#     parser = argparse.ArgumentParser()
-#     parser.add_argument("--flag", help="The flag that the agent will use to determine the prompt")
-#     args = parser.parse_args()
-#     run_agent(flag=args.flag)
-    
+    save_chat_history(chat_history, db)
+         

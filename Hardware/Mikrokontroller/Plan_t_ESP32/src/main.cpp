@@ -44,14 +44,51 @@ int plant_id = 1;
 
 // Set up the wifi client to connect to the wifi network
 WiFiClient espClient;
-PubSubClient client(espClient);
+PubSubClient client(espClient); 
 
+// create a helper function that is used to blink the led a certain number of times 
 void blinkLed(int pin, int times, int delayTime){
   for (int i = 0; i < times; i++){
     digitalWrite(pin, HIGH);
     delay(delayTime);
     digitalWrite(pin, LOW);
     delay(delayTime);
+  }
+}
+
+
+void callback(char* topic, byte* payload, unsigned int length){
+  Serial.print("Message arrived [");
+  Serial.print(topic);
+  Serial.print("] ");
+  String message;
+  for (int i = 0; i < length; i++){
+    message += (char)payload[i];
+  }
+  Serial.println(message);
+  // check if the message is to change the plant id
+  if (message.startsWith("{")){
+    DynamicJsonDocument doc(1024);
+    DeserializationError error = deserializeJson(doc, message);
+    if (error){
+      Serial.print("Failed to parse message");
+      return;
+    }
+    const char* plant_id = doc["plant_id"];
+    const char* plant_name = doc["plant_name"];
+    const char* plant_species = doc["plant_species"];
+    // write the new plant id to the file
+    File file = SPIFFS.open("/files/text.json", "w");
+    if (!file){
+      Serial.println("Failed to open file for writing");
+      return;
+    }
+    serializeJson(doc, file);
+    file.close();
+
+    blinkLed(LED_PIN_GREEN, 1, 300);
+    blinkLed(LED_PIN_YELLOW, 1, 300);
+    blinkLed(LED_PIN_RED, 1, 300);
   }
 }
 
@@ -130,6 +167,7 @@ void setup(){
   Serial.println(WiFi.localIP());
   // MQTT setup
   client.setServer(mqtt_server, mqtt_port);
+  client.setCallback(callback);
 }
 
 // creates a json object with the sensor data
@@ -193,19 +231,26 @@ void reconnect(){
 
 
 void loop(){
-
-  String json = dataPacketSensorData(plant_id);
-  Serial.println(json.c_str());
-
+  
   if (!client.connected()) {
     reconnect();
     // reconnected
     blinkLed(LED_PIN_GREEN, 2, 500);
+    client.subscribe("init");
   }
   client.loop();
-
-  client.publish("test", json.c_str());
-  // information sent
-  blinkLed(LED_PIN_GREEN, 1, 1000);
+  
+  // if i can open the file on the microcontroller start sending data 
+  if (SPIFFS.exists("/files/text.json")){
+    String json = dataPacketSensorData(plant_id);
+    Serial.println(json.c_str());
+    client.publish("sensors", json.c_str());
+  }
+  else {
+    client.publish("start", "start");
+    blinkLed(LED_PIN_RED, 1, 300);
+    blinkLed(LED_PIN_YELLOW, 1, 300);
+    blinkLed(LED_PIN_GREEN, 1, 300);
+  }
 }
 
