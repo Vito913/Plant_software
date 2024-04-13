@@ -3,7 +3,7 @@ import datetime
 import os
 import requests
 import json
-import argparse
+import logging
 
 # huggingface stuff
 from transformers import pipeline
@@ -20,6 +20,10 @@ from langchain_openai import ChatOpenAI
 
 # Database
 import mysql.connector
+
+
+#logging
+logger = logging.getLogger(__name__)
 
 ########## import information from files ##########
 
@@ -66,9 +70,10 @@ def get_access_token(client_id, client_secret):
     }
     response = requests.post(url, data=data)
     if response.status_code == 200:
+        logger.info("Successfully got access token for plant API")
         return response.json()["access_token"]
     else:
-        print("Failed to get access token. error code: {}".format(response.status_code))
+        logger.error("Failed to get access token. error code: {}".format(response.status_code))
         return None
 
 def search_plants(access_token, alias, limit=10, offset=0):
@@ -76,9 +81,10 @@ def search_plants(access_token, alias, limit=10, offset=0):
     headers = {"Authorization": f"Bearer {access_token}"}
     response = requests.get(url, headers=headers)
     if response.status_code == 200:
+        logger.info("Successfully searched for plants with name: {}".format(alias))
         return response.json()
     else:
-        print("Failed to search plants. error code: {}".format(response.status_code))
+        logger.error("Failed to search plants. error code: {}".format(response.status_code))
         return "You were not able to find any plant with that name"
     
 def get_plant_details(access_token,pid):
@@ -88,7 +94,7 @@ def get_plant_details(access_token,pid):
     if response.status_code == 200:
         return response.json()
     else:
-        print("Failed to get plant details. error code: {}".format(response.status_code))
+        logger.error("Failed to get plant details. error code: {}".format(response.status_code))
         return None
 
 # function to convert flag to message
@@ -118,9 +124,19 @@ def flag_to_message(flag):
 def summarize_chat(chat_history):
     """Summarize the chat history to shorter form for memory
     """ 
-    chat_history_str = ' '.join(chat_history)
-    tool_prompt = PromptTemplate.from_template(f"Given the chat history, summarize the conversation in a few sentences. this is the chat history: {chat_history_str}")
 
+    chat_history_str = ""
+    for message in chat_history:
+        if isinstance(message, HumanMessage):
+            chat_history_str += f"User: {message.content}\n"
+        if isinstance(message, AIMessage):
+            chat_history_str += f"AI: {message.content}\n"
+        if isinstance(message, SystemMessage):
+            chat_history_str += f"System: {message.content}\n"
+    
+        
+    
+    tool_prompt = PromptTemplate.from_template(f"Given the chat history, summarize the conversation in a few sentences. this is the chat history: {chat_history_str}")
     # get the plant id using the llm
     return llm.invoke([tool_prompt])
     
@@ -166,7 +182,7 @@ def save_chat_history(chat_history, db):
         if isinstance(message, SystemMessage):
             cursor.execute(f"INSERT INTO chat_history (content, message_type, processed, plant_id) VALUES ('{message.content}','system',TRUE, 1)")
     db.commit()
-    cursor.close()
+
     
 ########## TOOLS ##########
 
@@ -187,12 +203,12 @@ def get_sensor_data(plant_id: int = 1):
     Returns:
         dict: The latest sensor data for the plant
     """
-    db = mysql.connector.connect(
+    db1 = mysql.connector.connect(
         host=creds["host"],
         user=creds["user"],
         password=creds["password"],
         database=creds["database"])
-    cursor = db.cursor()
+    cursor = db1.cursor()
     sensor_types = ["light", "humidity", "temperature", "soil_moisture"]
     sensor_data = {}
     for sensor_type in sensor_types:
@@ -210,7 +226,7 @@ def get_sensor_data(plant_id: int = 1):
                 sensor_data[sensor_type] = f"{result[0]} %"
         else:
             sensor_data[sensor_type] = None
-    db.close()
+    db1.close()
 
     return sensor_data
 
@@ -360,7 +376,7 @@ def run_agent(shared_dict, call_count, db):
         AIMessage(content=output["output"])
         ]
     )
-
+    logger.info(f"Agent output: {output['output']}")
     ## add a function to summarize the chat history after 4 back and fourths
     if call_count % 4 == 0:
         # can also add a side value corresponding to the agent's emotional state

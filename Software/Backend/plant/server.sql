@@ -49,4 +49,4 @@ CREATE TABLE IF NOT EXISTS chat_history (
 
 
 -- Insert the sensor types
-INSERT INTO sensor (sensor_type) VALUES ('light'), ('humidity'), ('temperature'), ('soil_moisture');
+INSERT INTO sensor (sensor_type) VALUES ('light'), ('humidity'), ('temperature'), ('soil_moisture'), ('shock');
