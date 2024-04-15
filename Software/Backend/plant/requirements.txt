@@ -1,4 +1,7 @@
 transformers
+pytorch
+flax
+tensorflow
 mysql-connector
 requests
 langchain

@@ -29,21 +29,21 @@ logger = logging.getLogger(__name__)
 
 
 # get openai api key
-with open ("plant/key","r") as f:
+with open ("./key","r") as f:
     OPENAI_API_KEY = f.read()
 
-with open ("plant/plant_keys.json", "r") as f:
+with open ("./plant_keys.json", "r") as f:
     template = json.load(f)
     API_KEY = template["API_KEY"]
     API_SECRET = template["API_SECRET"]
 
 # open prompt
-with open ("plant/prompts.json", "r") as f:
+with open ("./prompts.json", "r") as f:
     templates = json.load(f)
 
 
 # Get the credentials for the database
-with open ("plant/credentials.json", "r") as f:
+with open ("./credentials.json", "r") as f:
     creds = json.load(f)
 
 
@@ -176,10 +176,13 @@ def save_chat_history(chat_history, db):
     cursor = db.cursor()
     for message in chat_history:
         if isinstance(message, HumanMessage):
+            logger.info(f"Inserting message: {message.content}")
             cursor.execute(f"INSERT INTO chat_history (content, message_type, processed, plant_id) VALUES ('{message.content}','human',TRUE, 1)")
         if isinstance(message, AIMessage):
+            logger.info(f"Inserting message: {message.content}")
             cursor.execute(f"INSERT INTO chat_history (content, message_type, processed, plant_id) VALUES ('{message.content}','ai',TRUE, 1)")
         if isinstance(message, SystemMessage):
+            logger.info(f"Inserting message: {message.content}")
             cursor.execute(f"INSERT INTO chat_history (content, message_type, processed, plant_id) VALUES ('{message.content}','system',TRUE, 1)")
     db.commit()
 
@@ -227,7 +230,7 @@ def get_sensor_data(plant_id: int = 1):
         else:
             sensor_data[sensor_type] = None
     db1.close()
-
+    logger.info(f"Sensor data received from server: {sensor_data}")
     return sensor_data
 
 
