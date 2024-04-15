@@ -3,19 +3,20 @@ from flagger import environ_flagger, message_flagger
 from ai import run_agent
 from server_code import MQTTService
 from database import Database
+from check_db import check_db
 # External files
 from datetime import datetime
 from collections import deque
-import asyncio
 import logging
 import json
+import argparse
 
 # start logging for the main file
 logger = logging.getLogger(__name__)
 
 
 # Mysql connection
-with open('plant/credentials.json', 'r') as f:
+with open('./credentials.json', 'r') as f:
     credentials = json.load(f)
 
 
@@ -23,10 +24,11 @@ db = Database(credentials).get_connection()
 shared_dict = deque()
 
 def main():
+    check_db()    
     last_run_second = datetime.now()
     last_run_mins_five = datetime.now()
     call_count = 0
-    mqtt = MQTTService(db)
+    mqtt = MQTTService()
     mqtt.start()
     while True:    
         if shared_dict:
@@ -34,26 +36,26 @@ def main():
             run_agent(one_dict,call_count,db)
             call_count += 1
         else:
-            if (datetime.now() - last_run_second).seconds >= 1:
-                last_run_second = datetime.now()
-                addition = message_flagger(db)
-                # check if the map is empty
-                if addition:
-                    shared_dict.append(addition)
-                    logger.info(f"Flagged: {addition}")
             if (datetime.now() - last_run_mins_five).seconds >= 300:
                 last_run_mins_five = datetime.now()
-                addition = environ_flagger(db)
+                addition = environ_flagger(db,1)
                 if addition:
                     shared_dict.append(addition)
                     logger.info(f"Flagged: {addition}")        
+            if (datetime.now() - last_run_second).seconds >= 1:
+                last_run_second = datetime.now()
+                addition = message_flagger(db,1)
+                if addition:
+                    shared_dict.append(addition)
+                    logger.info(f"Flagged: {addition}")
 
-
-        
-    
     
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.DEBUG)
-    
+    parser = argparse.ArgumentParser(prog="main file for plant project",
+                                     description="Runs the agent, and the interactions with the server")
+    parser.add_argument("--verbose", "-v", help="enable debug logging", action="store_true")
+    if parser.parse_args().verbose:
+        logging.basicConfig(level=logging.DEBUG)
+        logger.info("Debug logging enabled")
     logger.info("Starting main")
-    asyncio.run(main())
+    main()

@@ -13,12 +13,12 @@
 #define DHTTYPE DHT11
 #define LIGHT_SENSOR_PIN 33
 #define CAPACITIVE_MOISTURE_SENSOR_PIN 34
-// #define SHOCK_SENSOR_PIN 36
+
 // led pins (for feedback to user and debugging)
 #define LED_PIN_RED 27
 #define LED_PIN_GREEN 26
 #define LED_PIN_YELLOW 25
-
+#define SHOCK_SENSOR_PIN 36
 // set up humidity sensor
 DHT dht(HUMIDITY_SENSOR_PIN, DHTTYPE);
 
@@ -28,8 +28,8 @@ const int PASSWORD_MAX_LENGTH = 63;
 const int SSID_START_ADDRESS = 0;
 const int PASSWORD_START_ADDRESS = SSID_START_ADDRESS + SSID_MAX_LENGTH;
 
-const char* mqtt_server = "192.168.0.142"; // IP address of the MQTT broker (change to wlan0 of server)
-const int mqtt_port = 1884; // Port of the MQTT broker
+const char* mqtt_server = "172.19.0.3"; // IP address of the MQTT broker (change to wlan0 of server)
+const int mqtt_port = 1883; // Port of the MQTT broker
 
 // set up moisture constants
 const int dry = 3508;
@@ -44,7 +44,7 @@ int plant_id;
 String plant_name;
 String plant_species;
 
-///int prevShockVal = LOW;
+int prevShockVal = LOW;
 
 // Set up the wifi client to connect to the wifi network
 WiFiClient espClient;
@@ -99,7 +99,7 @@ void setup(){
   // set sensor pins to input
   pinMode(LIGHT_SENSOR_PIN, INPUT);
   pinMode(CAPACITIVE_MOISTURE_SENSOR_PIN, INPUT);
-
+  pinMode(SHOCK_SENSOR_PIN, INPUT);
 
   // set led pins to output
   pinMode(LED_PIN_RED, OUTPUT);
@@ -243,15 +243,15 @@ void loop(){
   }
   client.loop();
 
-  // int currentShockVal = digitalRead(SHOCK_SENSOR_PIN);
-  // if (currentShockVal != prevShockVal){
-  //  if (currentShockVal == HIGH){
-  //    client.publish("shock", "shock");
-  //    Serial.println("Shock detected");
-  //    currentShockVal = LOW;
-  //  }
-  //  prevShockVal = currentShockVal;
-  // }
+  int currentShockVal = digitalRead(SHOCK_SENSOR_PIN);
+  if (currentShockVal != prevShockVal){
+   if (currentShockVal == HIGH){
+     client.publish("shock", "shock");
+     Serial.println("Shock detected");
+     currentShockVal = LOW;
+   }
+   prevShockVal = currentShockVal;
+  }
   // if i can open the file on the microcontroller start sending data 
 
   if (SPIFFS.exists("/files/init.json")){
