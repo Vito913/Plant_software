@@ -8,6 +8,7 @@ langchain
 langchain-openai
 langchain-community
 langchain-core
+langchain-chroma
 langsmith
 mysql
 mysql-connector-python

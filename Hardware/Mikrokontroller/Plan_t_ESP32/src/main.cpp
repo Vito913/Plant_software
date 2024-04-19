@@ -28,7 +28,7 @@ const int PASSWORD_MAX_LENGTH = 63;
 const int SSID_START_ADDRESS = 0;
 const int PASSWORD_START_ADDRESS = SSID_START_ADDRESS + SSID_MAX_LENGTH;
 
-const char* mqtt_server = "172.19.0.3"; // IP address of the MQTT broker (change to wlan0 of server)
+const char* mqtt_server = "172.19.0.2"; // IP address of the MQTT broker (change to wlan0 of server)
 const int mqtt_port = 1883; // Port of the MQTT broker
 
 // set up moisture constants
@@ -78,8 +78,7 @@ void callback(char* topic, byte* payload, unsigned int length){
       return;
     }
     plant_id = doc["plant_id"].as<int>();
-    plant_name = doc["plant_name"].as<String>();
-    plant_species = doc["plant_species"].as<String>();
+
     // write the new plant id to the file
     File file = SPIFFS.open("/files/init.json", "w");
     if (!file){

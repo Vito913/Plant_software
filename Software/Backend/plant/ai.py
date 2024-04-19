@@ -16,7 +16,13 @@ from langchain.prompts import PromptTemplate
 from langchain.prompts.chat import ChatPromptTemplate, MessagesPlaceholder
 from langchain.schema.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.utils.function_calling import convert_to_openai_function
+from langchain_community.document_loaders import TextLoader
+from langchain_chroma import Chroma
 from langchain_openai import ChatOpenAI
+from langchain_community.embeddings.sentence_transformer import (
+    SentenceTransformerEmbeddings,
+)
+from langchain_text_splitters import CharacterTextSplitter
 
 # Database
 import mysql.connector
@@ -120,25 +126,19 @@ def flag_to_message(flag):
         return "The weather is too humid, you might want to find some dryness"
     elif flag == "mv":
         return "someone is moving you around"
+    elif flag == "test":
+        return "testWorks"
     
 def summarize_chat(chat_history):
-    """Summarize the chat history to shorter form for memory
+    """
+    Summarize the chat history to shorter form for memory
     """ 
-
-    chat_history_str = ""
-    for message in chat_history:
-        if isinstance(message, HumanMessage):
-            chat_history_str += f"User: {message.content}\n"
-        if isinstance(message, AIMessage):
-            chat_history_str += f"AI: {message.content}\n"
-        if isinstance(message, SystemMessage):
-            chat_history_str += f"System: {message.content}\n"
-    
-        
+    chat_history_str = "\n".join(f"{type(message).__name__}: {message.content}" for message in chat_history)
     
     tool_prompt = PromptTemplate.from_template(f"Given the chat history, summarize the conversation in a few sentences. this is the chat history: {chat_history_str}")
-    # get the plant id using the llm
-    return llm.invoke([tool_prompt])
+    tool_string = tool_prompt.format(chat_history_str=chat_history_str)
+    tool_message = SystemMessage(content=tool_string)
+    return llm.invoke([tool_message])
     
 def combine_flags(shared_dict):
     """Returns a generated message that combines the flag messages using an llm
@@ -146,9 +146,11 @@ def combine_flags(shared_dict):
     Args:
         flag_messages (list): a list containing flag messages
     """
+    # shared dict is a dictionary containing the flag messages
+    # flag_messages will be a list of flag messages   
     flag_messages = shared_dict.get("flag")
     
-    if flag_messages.length > 1:
+    if len(flag_messages) > 1:
         for flag in flag_messages:
             if flag == "hi":
                 return (shared_dict.get("message"), 1)
@@ -156,7 +158,12 @@ def combine_flags(shared_dict):
                 flag = flag_to_message(flag)
                 flag_messages = " ".join(flag_messages)
                 tool_prompt = PromptTemplate.from_template(f"Given the following flag messages: '{flag_messages}', combine them into a single message thats as long as one of the messages.")
-                return (llm.invoke([tool_prompt]), 0)
+                tool_string = tool_prompt.format(flag_messages=flag_messages)
+                tool_message = SystemMessage(content=tool_string)
+                logger.info(f"Flag messages: {flag_messages}")
+                message = llm.invoke([tool_message])
+                logger.info(f"Generated message: {message.content}")
+                return (message, 0)
     else:
         return (flag_to_message(flag_messages[0]), 0)
     
@@ -297,6 +304,25 @@ def get_emotions(text: str) -> dict:
     classifier = pipeline("text-classification",model = "j-hartmann/emotion-english-distilroberta-base", top_k = None)
     return classifier(text)
 
+@tool
+def get_history_context(query):
+    """
+    If you have a chat history, this tool will return the context of the query
+    args:
+        query: str: query to search in the chat history
+    """    
+
+    if os.path.exists("chat_history.txt"):
+        loader =TextLoader("chat_history.txt")
+        documents = loader.load()
+        text_splitter = CharacterTextSplitter(chunk_size=1000, chunk_overlap=0)
+        docs = text_splitter.split(documents)
+        embedding_function = SentenceTransformerEmbeddings(model_name="all-MiniLM-L6-v2")
+        db = Chroma.from_documents(docs, embedding_function)
+        docs = db.search(query)
+        return docs[0].page_content 
+    else:
+        return "No chat history found"
     
 @tool
 def get_weather(location:str) -> dict:
@@ -343,7 +369,7 @@ def run_agent(shared_dict, call_count, db):
     chat_history = load_chat_history()
         
     # check if the flag is a message
-    string, author = flag_to_message(shared_dict)
+    string, author = combine_flags(shared_dict)
     
     # if the author is a 0, then the message comes from the environment
     # otherwise it comes from the user
@@ -370,7 +396,6 @@ def run_agent(shared_dict, call_count, db):
 
     agent_executor = AgentExecutor(agent=ai_agent, tools=tools, verbose=True)
 
-    
     output = agent_executor.invoke({"environment_input":environment_input,"user_input":human_input, "plant_pid":"Tabebuia rosea", "chat_history":chat_history})
     chat_history.extend(
         [
@@ -379,6 +404,7 @@ def run_agent(shared_dict, call_count, db):
         AIMessage(content=output["output"])
         ]
     )
+
     logger.info(f"Agent output: {output['output']}")
     ## add a function to summarize the chat history after 4 back and fourths
     if call_count % 4 == 0:
