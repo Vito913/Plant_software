@@ -169,7 +169,9 @@ void setup(){
   Serial.println(WiFi.localIP());
   // MQTT setup
   client.setServer(mqtt_server, mqtt_port);
+  // Creates callback function for when a message is received
   client.setCallback(callback);
+
 }
 
 // creates a json object with the sensor data
@@ -266,4 +268,3 @@ void loop(){
     blinkLed(LED_PIN_GREEN, 1, 300);
   }
 }
-
