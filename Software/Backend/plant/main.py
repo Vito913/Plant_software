@@ -21,12 +21,14 @@ with open('./credentials.json', 'r') as f:
 
 
 db = Database(credentials).get_connection()
-shared_dict = deque()
+
 
 def main():
     check_db()    
+    shared_dict = deque()
     last_run_second = datetime.now()
     last_run_mins_five = datetime.now()
+    nothing_for_thirty = datetime.now()
     call_count = 0
     mqtt = MQTTService()
     mqtt.start()
@@ -41,13 +43,19 @@ def main():
                 addition = environ_flagger(db,1)
                 if addition:
                     shared_dict.append(addition)
-                    logger.info(f"Flagged: {addition}")        
+                    logger.info(f"Flagged: {addition}")  
+                    nothing_for_thirty = datetime.now()      
             if (datetime.now() - last_run_second).seconds >= 1:
                 last_run_second = datetime.now()
                 addition = message_flagger(db,1)
                 if addition:
                     shared_dict.append(addition)
                     logger.info(f"Flagged: {addition}")
+                    nothing_for_thirty = datetime.now()
+            if (datetime.now() - nothing_for_thirty).seconds >= 1800:
+                logger.info("Nothing to do for 30 minutes")
+                shared_dict.append({"huh": "nothing"})
+                nothing_for_thirty = datetime.now()
 
     
 if __name__ == "__main__":

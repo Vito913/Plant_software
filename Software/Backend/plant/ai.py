@@ -5,6 +5,9 @@ import requests
 import json
 import logging
 
+# Database
+import mysql.connector
+
 # huggingface stuff
 from transformers import pipeline
 
@@ -16,16 +19,15 @@ from langchain.prompts import PromptTemplate
 from langchain.prompts.chat import ChatPromptTemplate, MessagesPlaceholder
 from langchain.schema.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.utils.function_calling import convert_to_openai_function
-from langchain_community.document_loaders import TextLoader
-from langchain_chroma import Chroma
-from langchain_openai import ChatOpenAI
-from langchain_community.embeddings.sentence_transformer import (
-    SentenceTransformerEmbeddings,
-)
-from langchain_text_splitters import CharacterTextSplitter
 
-# Database
-import mysql.connector
+from langchain_openai import ChatOpenAI
+
+# from langchain_chroma import Chroma
+# from langchain_community.embeddings.sentence_transformer import (
+#     SentenceTransformerEmbeddings,
+# )
+# from langchain_text_splitters import CharacterTextSplitter
+# from langchain_community.document_loaders import TextLoader
 
 
 #logging
@@ -52,6 +54,35 @@ with open ("./prompts.json", "r") as f:
 with open ("./credentials.json", "r") as f:
     creds = json.load(f)
 
+
+##### Emotional model stuff #####
+
+emoMapping = {
+    "anger": [-0.51,0.59,0.25],
+    "digust": [-0.40,0.20,0.10],
+    "fear": [-0.64,0.60,-0.42],
+    "joy": [0.46,0.20,0.15],
+    "sadness": [-0.4,-0.2,-0.5],
+    "surprise": [0.30,0.67,0.25],
+    "neutral": [0.0,0.0,0.0]
+    }
+
+
+def update_emotionality(text:str,model_type:str,emotions: dict) -> dict:
+    
+    if model_type == "dimensionality":
+        classifier = pipeline("text-classification",model = "j-hartmann/emotion-english-distilroberta-base", top_k = None)
+        model_output = classifier(text)[0]
+        
+        for emotion_output in model_output:
+            emotion = emotion_output["label"]
+            score = emotion_output["score"]
+            if emotion in emoMapping:
+                emotions[emotion] = [score * pad_value for pad_value in emoMapping[emotion]]
+        return emotions
+    else:
+        return emotions
+    
 
 
 
@@ -126,6 +157,8 @@ def flag_to_message(flag):
         return "The weather is too humid, you might want to find some dryness"
     elif flag == "mv":
         return "someone is moving you around"
+    elif flag == "huh":
+        return "Huh, nothing happened in the past 30 minutes, what are you thinking about?"
     elif flag == "test":
         return "testWorks"
     
@@ -304,25 +337,25 @@ def get_emotions(text: str) -> dict:
     classifier = pipeline("text-classification",model = "j-hartmann/emotion-english-distilroberta-base", top_k = None)
     return classifier(text)
 
-@tool
-def get_history_context(query):
-    """
-    If you have a chat history, this tool will return the context of the query
-    args:
-        query: str: query to search in the chat history
-    """    
+# @tool
+# def get_history_context(query):
+#     """
+#     If you have a chat history, this tool will return the context of the query
+#     args:
+#         query: str: query to search in the chat history
+#     """    
 
-    if os.path.exists("chat_history.txt"):
-        loader =TextLoader("chat_history.txt")
-        documents = loader.load()
-        text_splitter = CharacterTextSplitter(chunk_size=1000, chunk_overlap=0)
-        docs = text_splitter.split(documents)
-        embedding_function = SentenceTransformerEmbeddings(model_name="all-MiniLM-L6-v2")
-        db = Chroma.from_documents(docs, embedding_function)
-        docs = db.search(query)
-        return docs[0].page_content 
-    else:
-        return "No chat history found"
+#     if os.path.exists("chat_history.txt"):
+#         loader =TextLoader("chat_history.txt")
+#         documents = loader.load()
+#         text_splitter = CharacterTextSplitter(chunk_size=1000, chunk_overlap=0)
+#         docs = text_splitter.split(documents)
+#         embedding_function = SentenceTransformerEmbeddings(model_name="all-MiniLM-L6-v2")
+#         db = Chroma.from_documents(docs, embedding_function)
+#         docs = db.search(query)
+#         return docs[0].page_content 
+#     else:
+#         return "No chat history found"
     
 @tool
 def get_weather(location:str) -> dict:
@@ -335,6 +368,7 @@ def get_weather(location:str) -> dict:
         dict: Weather information
     """
     pass
+
 
 # get tools and functions for the agent
 tools = [get_time, get_plant_information, get_emotions, get_sensor_data]
