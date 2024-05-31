@@ -70,16 +70,28 @@ emoMapping = {
 
 def update_emotionality(text:str,model_type:str,emotions: dict) -> dict:
     
+    # check what kind of emotional model is being used
     if model_type == "dimensionality":
+        logger.info("Using dimensionality model")
+        # Starts the classifier for the Ekman emotions
         classifier = pipeline("text-classification",model = "j-hartmann/emotion-english-distilroberta-base", top_k = None)
+        # Classifies the text
         model_output = classifier(text)[0]
-        
+        logger.info(f"Model output: {model_output}")
+        # for each emotion in the model output
         for emotion_output in model_output:
+            # get the emotion and the score
             emotion = emotion_output["label"]
             score = emotion_output["score"]
+            # check if the emotion is in the mapping
             if emotion in emoMapping:
-                emotions[emotion] = [score * pad_value for pad_value in emoMapping[emotion]]
-        return emotions
+                # update the emotions dictionary
+                emotions["pleasure"] = emotions["pleasure"] + emoMapping[emotion][0]*score
+                emotions["arousal"] = emotions["arousal"] + emoMapping[emotion][1]*score
+                emotions["dominance"] = emotions["dominance"] + emoMapping[emotion][2]*score
+            # return the updated emotions
+            logger.info(f"Emotions: {emotions}")
+            return emotions
     else:
         return emotions
     
@@ -273,6 +285,14 @@ def get_sensor_data(plant_id: int = 1):
     logger.info(f"Sensor data received from server: {sensor_data}")
     return sensor_data
 
+### Needs to be implemented as soon as the server is connected and working
+@tool
+def chat_w_user(message: str):
+    """Allows you to send a message to the user
+    args:
+        message: str: message to send to the user
+    """
+    print(message)
 
 @tool
 def get_time():
@@ -371,7 +391,7 @@ def get_weather(location:str) -> dict:
 
 
 # get tools and functions for the agent
-tools = [get_time, get_plant_information, get_emotions, get_sensor_data]
+tools = [get_time, get_plant_information, get_emotions, get_sensor_data, chat_w_user]
 functions = [convert_to_openai_function(t) for t in tools]
 
 
@@ -404,7 +424,9 @@ def run_agent(shared_dict, call_count, db):
         
     # check if the flag is a message
     string, author = combine_flags(shared_dict)
-    
+    if call_count == 0:
+        emotionality = [0,0,0]
+        update_emotionality
     # if the author is a 0, then the message comes from the environment
     # otherwise it comes from the user
     if author == 0:
