@@ -69,15 +69,12 @@ emoMapping = {
 
 
 def update_emotionality(text:str,model_type:str,emotions: dict) -> dict:
-    
     # check what kind of emotional model is being used
     if model_type == "dimensionality":
-        logger.info("Using dimensionality model")
         # Starts the classifier for the Ekman emotions
         classifier = pipeline("text-classification",model = "j-hartmann/emotion-english-distilroberta-base", top_k = None)
         # Classifies the text
         model_output = classifier(text)[0]
-        logger.info(f"Model output: {model_output}")
         # for each emotion in the model output
         for emotion_output in model_output:
             # get the emotion and the score
@@ -90,8 +87,7 @@ def update_emotionality(text:str,model_type:str,emotions: dict) -> dict:
                 emotions["arousal"] = emotions["arousal"] + emoMapping[emotion][1]*score
                 emotions["dominance"] = emotions["dominance"] + emoMapping[emotion][2]*score
             # return the updated emotions
-            logger.info(f"Emotions: {emotions}")
-            return emotions
+        return emotions
     else:
         return emotions
     
@@ -197,20 +193,20 @@ def combine_flags(shared_dict):
     
     if len(flag_messages) > 1:
         for flag in flag_messages:
-            if flag == "hi":
-                return (shared_dict.get("message"), 1)
-            else:
-                flag = flag_to_message(flag)
-                flag_messages = " ".join(flag_messages)
-                tool_prompt = PromptTemplate.from_template(f"Given the following flag messages: '{flag_messages}', combine them into a single message thats as long as one of the messages.")
-                tool_string = tool_prompt.format(flag_messages=flag_messages)
-                tool_message = SystemMessage(content=tool_string)
-                logger.info(f"Flag messages: {flag_messages}")
-                message = llm.invoke([tool_message])
-                logger.info(f"Generated message: {message.content}")
-                return (message, 0)
+            flag = flag_to_message(flag)
+            flag_messages = " ".join(flag_messages)
+            tool_prompt = PromptTemplate.from_template(f"Given the following flag messages: '{flag_messages}', combine them into a single message thats as long as one of the messages.")
+            tool_string = tool_prompt.format(flag_messages=flag_messages)
+            tool_message = SystemMessage(content=tool_string)
+            logger.info(f"Flag messages: {flag_messages}")
+            message = llm.invoke([tool_message])
+            logger.info(f"Generated message: {message.content}")
+            return (message, 0)
     else:
-        return (flag_to_message(flag_messages[0]), 0)
+        if flag == "hi":
+            return (shared_dict.get("message"), 1)
+        else:
+            return (flag_to_message(flag_messages[0]), 0)
     
 
 
@@ -410,6 +406,7 @@ agent_prompt = ChatPromptTemplate.from_messages(
         MessagesPlaceholder(variable_name=MEMORY_KEY),
         (templates["user_input"]),
         (templates["environment_input"]),
+        (templates["emotionality"]),
         MessagesPlaceholder(variable_name="agent_scratchpad"),
     ]
 )
@@ -425,8 +422,10 @@ def run_agent(shared_dict, call_count, db):
     # check if the flag is a message
     string, author = combine_flags(shared_dict)
     if call_count == 0:
-        emotionality = [0,0,0]
-        update_emotionality
+        emotionality = {"pleasure": 0, "arousal": 0, "dominance": 0}
+        emotionality=update_emotionality(string, "dimensionality", emotionality)
+    else:
+        emotionality = update_emotionality(string, "dimensionality", emotionality)
     # if the author is a 0, then the message comes from the environment
     # otherwise it comes from the user
     if author == 0:
@@ -440,6 +439,7 @@ def run_agent(shared_dict, call_count, db):
     ai_agent = (
         {
             "environment_input": lambda x: x["environment_input"],
+            "emotionality": lambda x: x["emotionality"],
             "agent_scratchpad": lambda x: format_to_openai_function_messages(x["intermediate_steps"]),
             "plant_pid": lambda x: x["plant_pid"],
             "chat_history": lambda x: x.get("chat_history"),
@@ -452,21 +452,31 @@ def run_agent(shared_dict, call_count, db):
 
     agent_executor = AgentExecutor(agent=ai_agent, tools=tools, verbose=True)
 
-    output = agent_executor.invoke({"environment_input":environment_input,"user_input":human_input, "plant_pid":"Tabebuia rosea", "chat_history":chat_history})
+    output = agent_executor.invoke(
+        {
+            "environment_input":environment_input,
+            "emotionality":emotionality,
+            "user_input":human_input,
+            "plant_pid":"Tabebuia rosea",
+            "chat_history":chat_history
+        })
+    
     chat_history.extend(
         [
         HumanMessage(content=human_input),
         SystemMessage(content=environment_input),
-        AIMessage(content=output["output"])
+        AIMessage(content=output["output"]),
+        ("emotionality", emotionality),
         ]
     )
-
+    
     logger.info(f"Agent output: {output['output']}")
     ## add a function to summarize the chat history after 4 back and fourths
     if call_count % 4 == 0:
         # can also add a side value corresponding to the agent's emotional state
         remember =  summarize_chat(chat_history)
         chat_history = []
-        chat_history.extend([AIMessage(content=remember)])
+        chat_history.extend([AIMessage(content=remember),
+                             ("emotionality", emotionality)])
     save_chat_history(chat_history, db)
          
