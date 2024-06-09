@@ -1,23 +1,24 @@
-version: '3'
 services:
-  python_server_interacter:
+  db:
+    image: mysql:latest
+    volumes:
+      - ./server.sql:/docker-entrypoint-initdb.d/server.sql
+    env_file:
+      credentials.env
+
+  mosquitto:
+    image: eclipse-mosquitto
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
+    ports:
+      - "1883:1883"
+
+  python_agent:
     build: .
+    command: sh -c "sleep 5s ; python3 main.py -v"
     volumes:
       - .:/app
-    command: python3 server_code.py
-    environment:
-      - DATABASE_HOST=host.docker.internal  
-  flagger:
-    build: .
-    volumes:
-      - .:/app
-    command: python3 flagger.py
-    environment:
-      - DATABASE_HOST=host.docker.internal
-  agent:
-    build: .
-    volumes:
-      - .:/app
-    command: python3 agent.py
-    environment:
-      - DATABASE_HOST=host.docker.internal
+    depends_on:
+      - db
+      - mosquitto
+

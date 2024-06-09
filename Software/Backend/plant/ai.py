@@ -403,10 +403,10 @@ MEMORY_KEY = "chat_history"
 agent_prompt = ChatPromptTemplate.from_messages(
     [
         (templates["system"]),
+        (templates["emotionality"]),
         MessagesPlaceholder(variable_name=MEMORY_KEY),
         (templates["user_input"]),
         (templates["environment_input"]),
-        (templates["emotionality"]),
         MessagesPlaceholder(variable_name="agent_scratchpad"),
     ]
 )

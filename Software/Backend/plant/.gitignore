@@ -4,4 +4,7 @@ plant_keys.json
 .vscode
 bee-movie.txt
 credentials.json
+credentials.env
+server.sql
+create_user.sql
 __pycache__
