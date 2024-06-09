@@ -54,7 +54,7 @@ def main():
                     nothing_for_thirty = datetime.now()
             if (datetime.now() - nothing_for_thirty).seconds >= 1800:
                 logger.info("Nothing to do for 30 minutes")
-                shared_dict.append({"huh": "nothing"})
+                shared_dict.append({"huh": None})
                 nothing_for_thirty = datetime.now()
 
     
