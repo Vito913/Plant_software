@@ -8,3 +8,4 @@ credentials.env
 server.sql
 create_user.sql
 __pycache__
+.secrets
