@@ -3,14 +3,11 @@ import json
 import logging
 from database import Database
 
-
 # Mysql connection
 with open('./credentials.json', 'r') as f:
     credentials = json.load(f)
 
-
 database = Database(credentials)
-
 
 lg = logging.getLogger(__name__)
 
@@ -63,15 +60,27 @@ def on_message(client, userdata, msg):
         lg.error("Unknown topic sent information: " + msg.topic)
         
 class MQTTService:
-    def __init__(self, host="mosquitto", port=1883, keepAlive =60):
-        self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
-        self.client.on_connect = on_connect
-        self.client.on_message = on_message
-        self.client.connect(host, port, keepAlive)
+    def __init__(self, host="mosquitto", mqtt_port=1883, websocket_port=9001, keepalive=60):
+        self.mqtt_client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+        self.mqtt_client.on_connect = on_connect
+        self.mqtt_client.on_message = on_message
+        self.mqtt_client.connect(host, mqtt_port, keepalive)
+
+        self.websocket_client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, transport="websockets")
+        self.websocket_client.on_connect = on_connect
+        self.websocket_client.on_message = on_message
+        self.websocket_client.connect(host, websocket_port, keepalive)
     
     def start(self):
-        self.client.loop_start()
+        self.mqtt_client.loop_start()
+        self.websocket_client.loop_start()
         
     def stop(self):
-        self.client.loop_stop()
-        self.client.disconnect()
+        self.mqtt_client.loop_stop()
+        self.mqtt_client.disconnect()
+        self.websocket_client.loop_stop()
+        self.websocket_client.disconnect()
+
+    def publish(self, topic, payload):
+        self.mqtt_client.publish(topic, payload)
+        self.websocket_client.publish(topic, payload)

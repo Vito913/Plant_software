@@ -1,14 +1,15 @@
 import requests
 import logging
-
 import database as db
 import datetime
 import json
+
 from langchain_openai import ChatOpenAI
 from langchain.agents import tool
 from langchain.prompts import PromptTemplate
 from langchain.schema.messages import AIMessage, SystemMessage
 
+import helper as help
 # Set up logger 
 
 logger = logging.getLogger(__name__)
@@ -28,68 +29,14 @@ with open ("./.secrets/credentials.json", "r") as f:
 with open ("./.secrets/key","r") as f:
     OPENAI_API_KEY = f.read()
 
-########## HELPER FUNCTIONS ##########
-
-def get_access_token(client_id, client_secret):
-    url = "https://open.plantbook.io/api/v1/token/"
-    data = {
-        "grant_type": "client_credentials",
-        "client_id": client_id,
-        "client_secret": client_secret,
-        "scope": "read"
-    }
-    response = requests.post(url, data=data)
-    if response.status_code == 200:
-        logger.info("Successfully got access token for plant API")
-        return response.json()["access_token"]
-    else:
-        logger.error("Failed to get access token. error code: {}".format(response.status_code))
-        return None
-
-def search_plants(access_token, alias, limit=10, offset=0):
-    url = f"https://open.plantbook.io/api/v1/plant/search?alias={alias}&limit={limit}&offset={offset}"
-    headers = {"Authorization": f"Bearer {access_token}"}
-    response = requests.get(url, headers=headers)
-    if response.status_code == 200:
-        logger.info("Successfully searched for plants with name: {}".format(alias))
-        return response.json()
-    else:
-        logger.error("Failed to search plants. error code: {}".format(response.status_code))
-        return "You were not able to find any plant with that name"
-    
-def get_plant_details(access_token,pid):
-    url = f"https://open.plantbook.io/api/v1/plant/detail/{pid}"
-    header = {"Authorization": f"Bearer {access_token}"}
-    response = requests.get(url, headers=header)
-    if response.status_code == 200:
-        return response.json()
-    else:
-        logger.error("Failed to get plant details. error code: {}".format(response.status_code))
-        return None
-    
-def summarize_chat(chat_history):
-    """
-    Summarize the chat history to shorter form for memory
-    """ 
-    chat_history_str = "\n".join(f"{type(message).__name__}: {message.content}" for message in chat_history)
-    
-    tool_prompt = PromptTemplate.from_template(f"Given the chat history, summarize the conversation in a few sentences. this is the chat history: {chat_history_str}")
-    tool_string = tool_prompt.format(chat_history_str=chat_history_str)
-    tool_message = SystemMessage(content=tool_string)
-    return llm.invoke([tool_message])
-    
-
-
-########## LLM Setup ##########    
-
-
+########## LLM Setup ##########
+# set up hyperparameters   
 TEMPERATURE = 0.5
 
 # set up LLM
 llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=TEMPERATURE, openai_api_key=OPENAI_API_KEY)
 
 ########## TOOLS ##########
-
 @tool("sensor_information_get")
 def get_sensor_data(plant_id: int = 1):
     """
@@ -152,9 +99,9 @@ def get_plant_information(plant_name):
         dict: detailed description of the plant
     """    
     # Get the access token for the plant API
-    token = get_access_token(API_KEY, API_SECRET)
+    token = help.get_access_token(API_KEY, API_SECRET)
     # Search for the plant
-    search_result = search_plants(token, plant_name)
+    search_result = help.search_plants(token, plant_name)
     # Get PID of found plants
     if not search_result or not search_result['results']:
         return "No plants found for the given name."
@@ -173,7 +120,7 @@ def get_plant_information(plant_name):
     # return plant detail is exist
     if plant_latin in pid_list:
         # get the plant details
-        plant_details = get_plant_details(token, plant_latin)
+        plant_details = help.get_plant_details(token, plant_latin)
         if plant_details:
             return plant_details
         else:
