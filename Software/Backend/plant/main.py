@@ -1,6 +1,7 @@
 # My files
 from flagger import environ_flagger, message_flagger
 from ai import run_agent
+from remade_ai import run_agent_2
 from server_code import MQTTService
 from database import Database
 from check_db import check_db
@@ -35,7 +36,7 @@ def main():
     while True:    
         if shared_dict:
             one_dict = shared_dict.popleft()
-            run_agent(one_dict,call_count,db)
+            run_agent_2(one_dict,call_count,db)
             call_count += 1
         else:
             if (datetime.now() - last_run_mins_five).seconds >= 300:
