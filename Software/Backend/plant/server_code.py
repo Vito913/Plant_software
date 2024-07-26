@@ -4,7 +4,7 @@ import logging
 from database import Database
 
 # Mysql connection
-with open('./credentials.json', 'r') as f:
+with open('./.secrets/credentials.json', 'r') as f:
     credentials = json.load(f)
 
 database = Database(credentials)
