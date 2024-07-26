@@ -9,6 +9,7 @@ langchain-openai
 langchain-community
 langchain-core
 langchain-chroma
+langgraph
 langsmith
 mysql
 mysql-connector-python
