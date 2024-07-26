@@ -15,11 +15,13 @@ services:
       - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
 
   python_agent:
-    build: .
-    command: sh -c "sleep 5s ; python3 main.py -v"
+    build:
+      context: .
+      dockerfile: Dockerfile
     volumes:
       - .:/app
+    env_file:
+      - .env
     depends_on:
       - db
       - mqtt
-
