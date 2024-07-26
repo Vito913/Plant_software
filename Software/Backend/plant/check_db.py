@@ -7,7 +7,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 def check_db():
-    with open('./credentials.json', 'r') as f:
+    with open('./.secrets/credentials.json', 'r') as f:
         credentials = json.load(f)
     
     while True:
