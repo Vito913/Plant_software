@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 # Mysql connection
-with open('./credentials.json', 'r') as f:
+with open('./.secrets/credentials.json', 'r') as f:
     credentials = json.load(f)
 
 
