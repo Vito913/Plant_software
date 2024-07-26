@@ -9,7 +9,7 @@ from typing import Annotated, TypedDict, Union
 # Langchain imports
 from langchain.schema.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
-from langchain.prompts import PromptTemplate, ChatPromptTemplate, MessagesPlaceholder
+from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.agents import AgentAction, AgentFinish
 from langchain.agents import create_openai_tools_agent
 from langgraph.graph import END, StateGraph
@@ -110,7 +110,7 @@ def should_continue(state:PlantState):
         return "continue"
     
 def final_appraisal(state:PlantState):
-    if 'agent_out' in state:
+    if 'agent_out' in state and state["agent_out"]:
         return "no"
     else:
         return "yes"
