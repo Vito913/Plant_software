@@ -5,12 +5,14 @@ from remade_ai import run_agent_2
 from server_code import MQTTService
 from database import Database
 from check_db import check_db
+
 # External files
 from datetime import datetime
 from collections import deque
 import logging
 import json
 import argparse
+import time
 
 # start logging for the main file
 logger = logging.getLogger(__name__)
@@ -31,8 +33,20 @@ def main():
     last_run_mins_five = datetime.now()
     nothing_for_thirty = datetime.now()
     call_count = 0
-    mqtt = MQTTService()
-    mqtt.start()
+    max_retries = 3
+    for attempt in range(max_retries):
+        try:
+            mqtt = MQTTService(host="mqtt")
+            mqtt.start()
+            logger.info("MQTT service started successfully")
+        except Exception as e:
+            logger.error(f"MQTT service failed to start on attempt {attempt + 1}")
+            logger.error(f"Error: {e}")
+            if attempt < max_retries - 1:
+                time.sleep(5)
+            else:
+                logger.critical("MQTT service failed to start after maximum retries, Exiting")
+                return
     while True:    
         if shared_dict:
             one_dict = shared_dict.popleft()
