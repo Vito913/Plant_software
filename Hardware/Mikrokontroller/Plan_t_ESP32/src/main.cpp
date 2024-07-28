@@ -22,12 +22,6 @@
 // set up humidity sensor
 DHT dht(HUMIDITY_SENSOR_PIN, DHTTYPE);
 
-// Set up wifi password and ssid lengths
-const int SSID_MAX_LENGTH = 32;
-const int PASSWORD_MAX_LENGTH = 63;
-const int SSID_START_ADDRESS = 0;
-const int PASSWORD_START_ADDRESS = SSID_START_ADDRESS + SSID_MAX_LENGTH;
-
 const char* mqtt_server = "172.19.0.2"; // IP address of the MQTT broker (change to wlan0 of server)
 const int mqtt_port = 1883; // Port of the MQTT broker
 
