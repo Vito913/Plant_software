@@ -12,7 +12,7 @@ database = Database(credentials)
 
 lg = logging.getLogger(__name__)
 
-credentials = {
+plant_information = {
     "plant_id": 1,
     "plant_name": "RoBERTa Thyme",
     "plant_species": "Thymus vulgaris"
@@ -25,6 +25,7 @@ def on_connect(client, userdata, flags, rc, properties=None):
     lg.info("Subscribed to sensors and start topics")
 
 def on_message(client, userdata, msg):
+    lg.info(f"Received message on topic {msg.topic}: {msg.payload}")
     db = database.get_connection()
     cursor = db.cursor()
     lg.info(msg.topic + " " + str(msg.payload))
@@ -47,7 +48,7 @@ def on_message(client, userdata, msg):
         database.close()
     elif msg.topic == "start":
         # If it gets anything at the start topic it sends the plant its credentials
-        credentials_json = json.dumps(credentials)
+        credentials_json = json.dumps(plant_information)
         client.publish("init", credentials_json)
         lg.info("Sent plant credentials to start topic")
         database.close()
