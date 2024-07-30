@@ -5,7 +5,7 @@ logger = logging.getLogger(__name__)
 
 def environ_flagger(db,plant_id):
     logger.info("Checking for environmental flags")        
-    with open('./plant.json', 'r') as f:
+    with open('./json/plant.json', 'r') as f:
         optimal_stats = json.load(f)
 
     flag = []
