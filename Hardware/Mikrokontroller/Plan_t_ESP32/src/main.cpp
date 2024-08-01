@@ -34,7 +34,7 @@ const char* plantDataFile = "/plant_data.json";
 // Variables for storing sensor data
 bool initializationComplete = false;
 unsigned long lastSensorPublish = 0;
-const unsigned long sensorPublishInterval = 5000; // Publish sensor data every 5 seconds
+const unsigned long sensorPublishInterval = 10000; // Publish sensor data every 10 seconds
 
 // mqtt variables 
 const char* mqtt_server = "192.168.137.1"; // IP address of the MQTT broker (change to wlan0 of server)
