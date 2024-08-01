@@ -1,38 +1,112 @@
-import mysql.connector
 from mysql.connector import Error
+from mysql.connector.pooling import MySQLConnectionPool
+import logging
+import json
+import time
+
+logger = logging.getLogger(__name__)
 
 class Database:
+    _instance = None
+    _pool = None
+
+    @classmethod
+    def get_instance(cls, credentials):
+        if cls._instance is None:
+            cls._instance = cls(credentials)
+        return cls._instance
+    
     def __init__(self, credentials):
         self.credentials = credentials
-        self.db = None
-        self.connect()
-
-    def connect(self):
+        self._create_pool()
+        
+    def _create_pool(self):
         try:
-            self.db = mysql.connector.connect(
-                host=self.credentials['host'],
+            self._pool = MySQLConnectionPool(
+                pool_name="pool",
+                pool_size=5,
+                host=self.credentials.get('host', 'db'),  # Default to 'db' for Docker
                 user=self.credentials['user'],
                 password=self.credentials['password'],
-                database=self.credentials['database']
+                database=self.credentials['database'],
+                port=self.credentials.get('port', 3306)
             )
+            logger.info("Connection pool created successfully")
         except Error as e:
-            print(f"Error connecting to MySQL database: {e}")
-
-    def get_connection(self):
-        if not self.db or not self.db.is_connected():
-            self.connect()
-        return self.db
-
-    def ensure_connection(self):
-        try:
-            if not self.db or not self.db.is_connected():
-                self.connect()
-                if not self.db or not self.db.is_connected():
-                    raise Error("Failed to establish database connection")
-        except Error as e:
-            print(f"Error ensuring database connection: {e}")
+            logger.error(f"Error creating connection pool: {e}")
             raise
+    
+    def get_connection(self):
+        if self._pool is None:
+            raise Error("Connection pool is not initialized")
+        try:
+            return self._pool.get_connection()
+        except Error as err:
+            logger.error(f"Error getting connection from pool: {err}")
+            raise
+    
+    def execute_query(self, query, params=None):
+        connection = None
+        cursor = None
+        try:
+            connection = self.get_connection()
+            cursor = connection.cursor(dictionary=True)
+            if params:
+                cursor.execute(query, params)
+            else:
+                cursor.execute(query)
+            if cursor.with_rows:
+                results = cursor.fetchall()
+            else:
+                results = None
+                connection.commit()
+            return results
+        except Error as err:
+            logger.error(f"Error executing query: {err}")
+            if connection:
+                connection.rollback()
+            raise
+        finally:
+            if cursor:
+                cursor.close()
+            if connection:
+                connection.close()
+        
+    def insert_data(self, table, data):
+        columns = ', '.join(data.keys())
+        placeholders = ', '.join(['%s'] * len(data))
+        query = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"
+        return self.execute_query(query, tuple(data.values()))
 
-    def close(self):
-        if self.db and self.db.is_connected():
-            self.db.close()
+    @classmethod
+    def check_db(cls):
+        try:
+            with open('./.secrets/credentials.json', 'r') as f:
+                credentials = json.load(f)
+        except FileNotFoundError:
+            logger.error("Credentials file not found. Ensure .secrets/credentials.json exists.")
+            return False
+        except json.JSONDecodeError:
+            logger.error("Invalid JSON in credentials file.")
+            return False
+        
+        max_retries = 5
+        for attempt in range(max_retries):
+            logger.info(f"Checking database connection (Attempt {attempt + 1}/{max_retries})")
+            try:
+                database = cls.get_instance(credentials)
+                connection = database.get_connection()
+                if connection.is_connected():
+                    logger.info("Connected to the database")
+                    tables = database.execute_query("SHOW TABLES")
+                    logger.info(f"Tables: {tables}")
+                    connection.close()
+                    return True
+            except Error as e:
+                logger.error(f"Database connection error: {e}")
+                if attempt < max_retries - 1:
+                    time.sleep(5)
+                else:
+                    logger.critical("Failed to connect to the database after maximum retries")
+                    raise
+        return False

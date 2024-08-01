@@ -9,16 +9,18 @@ def environ_flagger(db,plant_id):
         optimal_stats = json.load(f)
 
     flag = []
-    cursor = db.cursor()
-    sensor_types = ['light', 'humidity', 'temperature', 'soil_moisture']
+    sensor_types = ['light', 'humidity', 'temperature', 'soil_moisture', 'shock']
     for sensor_type in sensor_types:
-        cursor.execute(f"""
-                        SELECT AVG(value)
-                        FROM reading
-                        JOIN sensor ON reading.sensor_id = sensor.sensor_id
-                        WHERE sensor.sensor_type = '{sensor_type}' AND sensor.plant_id ={plant_id} AND reading.timestamp >= NOW() - INTERVAL 2 MINUTE
-                    """)
-        avg = cursor.fetchone()[0]
+        if sensor_type != 'shock':
+            query = f"""
+                SELECT AVG(value)
+                FROM reading
+                JOIN sensor ON reading.sensor_id = sensor.sensor_id
+                WHERE sensor.sensor_type = %s AND sensor.plant_id = %s AND reading.timestamp >= NOW() - INTERVAL 2 MINUTE
+            """
+        result = db.execute_query(query, (sensor_type, plant_id))
+        avg = result[0]["AVG(value)"] if result else None
+    
         if avg != None:
 
             if sensor_type == 'light':
@@ -43,53 +45,59 @@ def environ_flagger(db,plant_id):
                     flag.append("wl")
                 if avg > optimal_stats['soil_moisture_max']:
                     flag.append("wh")      
-            elif sensor_type == 'shock':
-                # check if there is a shock at any point
-                # if so return the shock flag
-                cursor.execute(f"""
-                       SELECT COUNT(*)
-                       FROM reading
-                       JOIN sensor ON reading.sensor_id = sensor.sensor_id
-                       WHERE sensor.sensor_type = 'shock' AND reading.value = 1 AND sensor.plant_id = {plant_id}
-                       """)
-                shock = cursor.fetchone()[0]
-                if shock > 0:
-                    flag.append("mv")
-                # set the shock values in the server
-                    cursor.execute(f"""
-                           UPDATE reading
-                           JOIN sensor ON reading.sensor_id = sensor.sensor_id
-                           SET reading.value = 0
-                           WHERE sensor.sensor_type = 'shock' AND sensor.plant_id = {plant_id}
-                           """)
         else:
-            logger.info(f"No data in sensors")
-            return None
-            
-    if flag != []:
-        logger.info(f"Flagged: {flag}")
-        return {"flag": flag}
-    else:
+            # check if there is a shock at any point
+            # if so return the shock flag
+
+            shock_query = """
+                SELECT COUNT(*)
+                FROM reading
+                JOIN sensor ON reading.sensor_id = sensor.sensor_id
+                WHERE sensor.sensor_type = 'shock' AND reading.value = 1 AND sensor.plant_id = %s
+            """
+            shock_result = db.execute_query(shock_query, (plant_id,))
+            shock = shock_result[0]['COUNT(*)'] if shock_result else 0
+
+            if shock > 0:
+                flag.append("mv")
+                # Reset shock values
+                update_query = """
+                    UPDATE reading
+                    JOIN sensor ON reading.sensor_id = sensor.sensor_id
+                    SET reading.value = 0
+                    WHERE sensor.sensor_type = 'shock' AND sensor.plant_id = %s
+                """
+                db.execute_query(update_query, (plant_id,))
+
+    if not flag:
         logger.info("No flags")
         return None
-        
     
-        
-def message_flagger(db,plant_id):
+    logger.info(f"Flags: {flag}")
+    return {"flag": flag}
+
+def message_flagger(db, plant_id):
     logger.info("Checking for messages")
-    cursor = db.cursor()
     try:
-        cursor.execute(f"SELECT * FROM chat_history WHERE processed = FALSE AND plant_id = {plant_id} LIMIT 1")
-        message = cursor.fetchone()
+        query = """
+            SELECT * FROM chat_history 
+            WHERE processed = FALSE AND plant_id = %s 
+            LIMIT 1
+        """
+        message = db.execute_query(query, (plant_id,))
+        
+        if message:
+            logger.info(f"Message: {message[0]['content']}")
+            update_query = """
+                UPDATE chat_history 
+                SET processed = TRUE 
+                WHERE chat_id = %s AND plant_id = %s
+            """
+            db.execute_query(update_query, (message[0]['chat_id'], plant_id))
+            return {"flag": "hi", "message": message[0]['content']}
+        else:
+            logger.info("No messages")
+            return None
     except Exception as e:
-        print(f"Failed to query chat_history table: {e}")    
-    # check if there is a message, and if so send it to the agent
-    if message:
-        logger.info(f"Message: {message[2]}")
-        cursor.execute(f"UPDATE message SET processed = TRUE WHERE id = {message[0]} AND plant_id = {plant_id}")
-        db.commit()
-        return {"flag": "hi", "message": message[2]}
-    else:
-        logger.info("No messages")
+        logger.error(f"Failed to query or update chat_history table: {e}")
         return None
-    
