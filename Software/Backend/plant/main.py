@@ -25,7 +25,6 @@ with open('./.secrets/credentials.json', 'r') as f:
 
 db = Database(credentials).get_connection()
 
-
 def main():
     check_db()    
     shared_dict = deque()
@@ -34,35 +33,42 @@ def main():
     nothing_for_thirty = datetime.now()
     call_count = 0
     max_retries = 3
+    mqtt_service = None
     for attempt in range(max_retries):
         try:
-            mqtt = MQTTService(host="mqtt")
-            mqtt.start()
+            mqtt_service = MQTTService(host="mqtt")
+            mqtt_service.start()
             logger.info("MQTT service started successfully")
+            break
         except Exception as e:
             logger.error(f"MQTT service failed to start on attempt {attempt + 1}")
-            logger.error(f"Error: {e}")
+            logger.error(f"Error: {str(e)}")
             if attempt < max_retries - 1:
                 time.sleep(5)
             else:
-                logger.critical("MQTT service failed to start after maximum retries, Exiting")
+                logger.critical("MQTT service failed to start after maximum retries. Exiting.")
                 return
+
+    if mqtt_service is None:
+        logger.critical("Failed to initialize MQTT service. Exiting.")
+        return
+
     while True:    
         if shared_dict:
             one_dict = shared_dict.popleft()
-            run_agent_2(one_dict,call_count,db)
+            run_agent_2(one_dict, call_count, db)
             call_count += 1
         else:
             if (datetime.now() - last_run_mins_five).seconds >= 300:
                 last_run_mins_five = datetime.now()
-                addition = environ_flagger(db,1)
+                addition = environ_flagger(db, 1)
                 if addition:
                     shared_dict.append(addition)
                     logger.info(f"Flagged: {addition}")  
                     nothing_for_thirty = datetime.now()      
             if (datetime.now() - last_run_second).seconds >= 1:
                 last_run_second = datetime.now()
-                addition = message_flagger(db,1)
+                addition = message_flagger(db, 1)
                 if addition:
                     shared_dict.append(addition)
                     logger.info(f"Flagged: {addition}")
@@ -72,13 +78,20 @@ def main():
                 shared_dict.append({"huh": None})
                 nothing_for_thirty = datetime.now()
 
-    
+        mqtt_service.client.loop()  # Process MQTT messages
+        time.sleep(0.1)  # Add a small delay to prevent tight looping
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(prog="main file for plant project",
                                      description="Runs the agent, and the interactions with the server")
     parser.add_argument("--verbose", "-v", help="enable debug logging", action="store_true")
-    if parser.parse_args().verbose:
+    args = parser.parse_args()
+    
+    if args.verbose:
         logging.basicConfig(level=logging.DEBUG)
         logger.info("Debug logging enabled")
+    else:
+        logging.basicConfig(level=logging.INFO)
+    
     logger.info("Starting main")
     main()
