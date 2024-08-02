@@ -2,15 +2,10 @@ import time
 import paho.mqtt.client as mqtt
 import json
 import logging
-from database import Database
 import socket
-import struct
 from collections import deque
-from mysql.connector import Error
-# Mysql connection
-with open('./.secrets/credentials.json', 'r') as f:
-    credentials = json.load(f)
-
+from threading import Lock
+from database import Database
 
 # Start Logging for the MQTT Service
 lg = logging.getLogger(__name__)
@@ -19,123 +14,46 @@ lg = logging.getLogger(__name__)
 plant_information = {
     "plant_id": 1,
     "plant_name": "RoBERTa Thyme",
-    "plant_species": "Thymus vulgaris"
+    "plant_species": "Thymus vulgaris",
 }
 
-class CustomMQTTClient(mqtt.Client):
-    def _handle_suback(self):
-        lg.debug("Entering custom _handle_suback method")
-        self._easy_log(mqtt.MQTT_LOG_DEBUG, "Received SUBACK")
-        try:
-            packet_length = len(self._in_packet['packet'])
-            lg.debug(f"SUBACK packet length: {packet_length}")
-            
-            if packet_length < 2:
-                lg.warning(f"SUBACK packet too short: {packet_length} bytes")
-                return mqtt.MQTT_ERR_PROTOCOL
-            
-            pack_format = f"!H{packet_length - 2}s"
-            lg.debug(f"Unpacking with format: {pack_format}")
-            
-            (mid, packet) = struct.unpack(pack_format, self._in_packet['packet'])
-            lg.debug(f"Unpacked SUBACK - MID: {mid}, Packet: {packet}")
-            
-            pack_format = f"!{len(packet)}B"
-            granted_qos = struct.unpack(pack_format, packet)
-            
-            lg.info(f"SUBACK received. MID: {mid}, Granted QoS: {granted_qos}")
-            
-            with self._callback_mutex:
-                on_subscribe = self.on_subscribe
 
-            if on_subscribe:
-                with self._in_callback_mutex:
-                    try:
-                        on_subscribe(self, self._userdata, mid, granted_qos)
-                    except Exception as err:
-                        self._easy_log(mqtt.MQTT_LOG_ERROR, f'Caught exception in on_subscribe: {err}')
-            
-            return mqtt.MQTT_ERR_SUCCESS
-        except struct.error as se:
-            lg.error(f"Struct error in _handle_suback: {se}")
-            lg.error(f"Packet: {self._in_packet['packet']}")
-            return mqtt.MQTT_ERR_PROTOCOL
-        except Exception as e:
-            lg.error(f"Unexpected error in _handle_suback: {e}")
-            return mqtt.MQTT_ERR_PROTOCOL
-
-    def _handle_publish(self):
-        lg.debug("Entering custom _handle_publish method")
-        rc = 0
-        
-        try:
-            header = self._in_packet['command']
-            message = mqtt.MQTTMessage()
-            message.dup = (header & 0x08) >> 3
-            message.qos = (header & 0x06) >> 1
-            message.retain = header & 0x01
-
-            pack_format = "!H" + str(len(self._in_packet['packet']) - 2) + 's'
-            lg.debug(f"Unpacking with format: {pack_format}")
-            (slen, packet) = struct.unpack(pack_format, self._in_packet['packet'])
-            lg.debug(f"Unpacked publish - slen: {slen}, packet length: {len(packet)}")
-
-            pack_format = '!' + str(slen) + 's' + str(len(packet) - slen) + 's'
-            lg.debug(f"Unpacking topic and payload with format: {pack_format}")
-            (topic, packet) = struct.unpack(pack_format, packet)
-
-            if isinstance(topic, bytes):
-                message.topic = topic.decode('utf-8')
-            else:
-                message.topic = topic
-            lg.debug(f"Decoded topic: {message.topic}")
-
-            if len(packet) > 0:
-                if message.qos > 0:
-                    pack_format = "!H" + str(len(packet) - 2) + 's'
-                    (message.mid, packet) = struct.unpack(pack_format, packet)
-                message.payload = packet
-
-            lg.info(f"Received PUBLISH (d{message.dup}, q{message.qos}, r{message.retain}, m{message.mid}, '{message.topic}', ...({len(message.payload)} bytes))")
-
-            self._handle_on_message(message)
-            if message.qos == 1:
-                self._send_puback(message.mid)
-            elif message.qos == 2:
-                self._send_pubrec(message.mid)
-            return rc
-        except struct.error as se:
-            lg.error(f"Struct error in _handle_publish: {se}")
-            lg.error(f"Packet: {self._in_packet['packet']}")
-            return mqtt.MQTT_ERR_PROTOCOL
-        except Exception as e:
-            lg.error(f"Unexpected error in _handle_publish: {e}")
-            lg.error(f"Packet: {self._in_packet['packet']}")
-            return mqtt.MQTT_ERR_PROTOCOL
 class MQTTService:
-    def __init__(self, host="mqtt", mqtt_port=1883, keepalive=60,client_class=CustomMQTTClient):
+    def __init__(
+        self,
+        database:Database,
+        host="mqtt",
+        mqtt_port=1883,
+        keepalive=60,
+        client_class=mqtt.Client,
+    ):
         self.host = host
         self.mqtt_port = mqtt_port
         self.keepalive = keepalive
-
-        lg.info(f"Initializing MQTT Service with host: {host}, MQTT port: {mqtt_port}")
-        self.client = client_class(mqtt.CallbackAPIVersion.VERSION2, protocol=mqtt.MQTTv311)
+        self.database = database
+        self.client = client_class(
+            mqtt.CallbackAPIVersion.VERSION2, protocol=mqtt.MQTTv311 # type: ignore
+        )
         self.client.on_connect = self.on_connect
         self.client.on_message = self.on_message
-        self.client.on_subscribe = self.on_subscribe
+        self.client.on_disconnect = self.on_disconnect
         self.client.enable_logger(lg)
-        self.database = Database.get_instance(credentials)
-        self.processed_messages = deque(maxlen=100)
+        self.processed_messages = deque(maxlen=20)
+        self.connected = False
+        self.lock = Lock()
 
     def on_connect(self, client, userdata, flags, rc, properties=None):
-        lg.info(f"Connected with result code {rc}")
-        client.subscribe("sensors")
-        client.subscribe("start")
-        client.subscribe("shock")
-        lg.info("Subscribed to sensors, start, and shock topics")
+        if rc == 0:
+            lg.info("Connected to MQTT broker")
+            self.connected = True
+            client.subscribe([("sensors", 1), ("start", 1), ("shock", 1)])
+            lg.info("Subscribed to sensors, start, and shock topics")
+        else:
+            lg.error(f"Failed to connect to MQTT broker with result code {rc}")
 
-    def on_subscribe(self, client, userdata, mid, granted_qos, properties=None):
-        lg.info(f"Subscribed successfully. MID: {mid}, Granted QoS: {granted_qos}")
+    def on_disconnect(self, client, userdata, rc):
+        lg.warning(f"Disconnected from MQTT broker with result code {rc}")
+        self.connected = False
 
     def on_message(self, client, userdata, msg):
         lg.info(f"Received message on topic {msg.topic}: {msg.payload}")
@@ -145,7 +63,7 @@ class MQTTService:
             elif msg.topic == "sensors":
                 self.handle_sensor_message(msg.payload)
             elif msg.topic == "shock":
-                self.handle_shock_message()
+                self.handle_shock_message(database =self.database)
             else:
                 lg.warning(f"Received message on unknown topic: {msg.topic}")
         except json.JSONDecodeError as e:
@@ -159,7 +77,7 @@ class MQTTService:
         lg.info("Received start message. Preparing to send init message.")
         credentials_json = json.dumps(plant_information)
         lg.info(f"Sending init message: {credentials_json}")
-        result = client.publish("init", credentials_json)
+        result = client.publish("init", credentials_json, qos=1)
         if result.rc == mqtt.MQTT_ERR_SUCCESS:
             lg.info("Successfully published init message")
         else:
@@ -170,61 +88,75 @@ class MQTTService:
             sensor_data = json.loads(payload)
             lg.info(f"Processing sensor data: {sensor_data}")
 
-            message_id = f"{time()}_{hash(payload)}"
-            if message_id in self.processed_messages:
-                lg.info(f"Duplicate message detected. Skipping processing for message ID: {message_id}")
-                return
+            message_id = f"{time.time()}_{hash(payload)}"
+            with self.lock:
+                if message_id in self.processed_messages:
+                    lg.info(
+                        f"Duplicate message detected. Skipping processing for message ID: {message_id}"
+                    )
+                    return
+                self.processed_messages.append(message_id)
 
-            self.processed_messages.append(message_id)
+            for sensor_type in ["light", "humidity", "temperature", "soil_moisture"]:
+                try:
+                    sensor_id = self.get_sensor_id(database = self.database,
+                        sensor_type= sensor_type, plant_id=plant_information["plant_id"]
+                    )  ## fix when more plants are added
+                    value = sensor_data[
+                        sensor_type if sensor_type != "light" else "light_intensity"
+                    ]
+                    comment = sensor_data.get(f"{sensor_type}_status", "")
 
-            self.database.insert_data("reading", {
-                "sensor_id": self.get_sensor_id("light"),
-                "value": sensor_data["light_intensity"],
-                "comment": sensor_data["light_status"]
-            })
-            self.database.insert_data('reading', {
-                'sensor_id': self.get_sensor_id('humidity'),
-                'value': sensor_data['humidity']
-            })
-            self.database.insert_data('reading', {
-                'sensor_id': self.get_sensor_id('temperature'),
-                'value': sensor_data['temperature']
-            })
-            self.database.insert_data('reading', {
-                'sensor_id': self.get_sensor_id('soil_moisture'),
-                'value': sensor_data['soil_moisture']
-            })
-            lg.info(f"Inserted sensor data into database for message ID: {message_id}")
+                    insert_result = self.database.insert_data(
+                        table="reading",
+                        data={
+                            "sensor_id": sensor_id,
+                            "value": value,
+                            "comment": comment,
+                        },
+                    )
+                    lg.info(
+                        f"Inserted {sensor_type} data: sensor_id={sensor_id}, value={value}, comment={comment}, result={insert_result}"
+                    )
+                except Exception as e:
+                    lg.error(f"Error inserting {sensor_type} data: {str(e)}")
+
+            lg.info(f"Completed processing sensor data for message ID: {message_id}")
         except Exception as e:
-            lg.error(f"Error inserting sensor data: {str(e)}")
+            lg.error(f"Error handling sensor message: {str(e)}")
             lg.error(f"Payload: {payload}")
-            
-    def handle_shock_message(self):
-        lg.info("Shock detected")
-        try:
-            self.database.insert_data('reading', {
-                'sensor_id': self.get_sensor_id('shock'),
-                'value': 1
-            })
-        except Exception as e:
-            lg.error(f"Error inserting shock data: {str(e)}")
-    
-    def publish(self, topic, payload):
-        result = self.client.publish(topic, payload)
-        if result.rc == mqtt.MQTT_ERR_SUCCESS:
-            lg.info(f"Published to {topic} with payload {payload}")
-        else:
-            lg.error(f"Failed to publish to {topic}. Result code: {result.rc}")
 
-    def get_sensor_id(self, sensor_type):
+    def handle_shock_message(self, database: Database):
+        lg.info("Shock detected")
+        if self.database:
+            try:
+                self.database.insert_data(
+                    table="reading",
+                    data={
+                        "sensor_id": self.get_sensor_id(
+                            sensor_type="shock",
+                            plant_id=plant_information["plant_id"],
+                            database=database,
+                        ),
+                        "value": 1,
+                    },
+                )
+            except Exception as e:
+                lg.error(f"Error inserting shock data: {str(e)}")
+        else:
+            lg.warning("Database not available. Skipping shock data insertion.")
+
+    def get_sensor_id(self, sensor_type, plant_id, database):
         try:
             result = self.database.execute_query(
-                "SELECT sensor_id FROM sensor WHERE sensor_type = %s",
-                (sensor_type,)
+                query="SELECT sensor_id FROM sensor WHERE sensor_type = %s AND plant_id = %s",
+                params=(sensor_type, plant_id),
             )
-            return result[0]['sensor_id'] if result else None
+            return result[0]["sensor_id"] if result else None
         except Exception as e:
-            self.logger.error(f"Error getting sensor ID for {sensor_type}: {str(e)}")
+            lg.error(
+                f"Error getting sensor ID for {sensor_type} and plant_id {plant_id}: {str(e)}"
+            )
             return None
 
     def start(self):
@@ -232,11 +164,22 @@ class MQTTService:
             lg.info(f"Attempting to resolve hostname {self.host}")
             ip_address = socket.gethostbyname(self.host)
             lg.info(f"Resolved hostname {self.host} to IP address {ip_address}")
-            
-            lg.info("Connecting MQTT client....")
-            self.client.connect(self.host, self.mqtt_port, self.keepalive)   
+
+            lg.info("Connecting MQTT client...")
+            self.client.connect(self.host, self.mqtt_port, self.keepalive)
             self.client.loop_start()
-            
+
+            # Wait for connection to be established
+            timeout = 10
+            start_time = time.time()
+            while not self.connected and time.time() - start_time < timeout:
+                time.sleep(0.1)
+
+            if not self.connected:
+                raise Exception(
+                    "Failed to connect to MQTT broker within timeout period"
+                )
+
             lg.info("MQTT client connected and loop started")
         except Exception as e:
             lg.error(f"Failed to connect to MQTT broker: {str(e)}")
@@ -246,4 +189,6 @@ class MQTTService:
         self.client.loop_stop()
         self.client.disconnect()
         lg.info("MQTT connection closed")
-            
+
+    def is_connected(self):
+        return self.connected
