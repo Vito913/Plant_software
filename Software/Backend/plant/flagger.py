@@ -14,31 +14,6 @@ def environ_flagger(db, plant_id):
     sensor_types = ['light', 'humidity', 'temperature', 'soil_moisture', 'shock']
 
     try:
-        # Diagnostic: Check for any data in the reading table
-        any_data_query = """
-        SELECT COUNT(*) as count FROM reading
-        """
-        any_data_result = db.execute_query(any_data_query)
-        logger.info(f"Total rows in reading table: {any_data_result[0]['count']}")
-
-        # Diagnostic: Check for recent data (last 10 minutes)
-        recent_data_query = """
-            SELECT sensor.sensor_type, reading.value, reading.timestamp
-            FROM reading
-            JOIN sensor ON reading.sensor_id = sensor.sensor_id
-            WHERE sensor.plant_id = %s AND reading.timestamp >= NOW() - INTERVAL 10 MINUTE
-            ORDER BY reading.timestamp DESC
-            LIMIT 10
-        """
-        recent_data_result = db.execute_query(recent_data_query, (plant_id,))
-        logger.info(f"Recent data check result (last 10 minutes): {recent_data_result}")
-
-        # Diagnostic: Check sensor table
-        sensor_query = """
-        SELECT * FROM sensor WHERE plant_id = %s
-        """
-        sensor_result = db.execute_query(sensor_query, (plant_id,))
-        logger.info(f"Sensors for plant_id {plant_id}: {sensor_result}")
 
         for sensor_type in sensor_types:
             query = """
@@ -65,9 +40,9 @@ def environ_flagger(db, plant_id):
                     if avg > optimal_stats['humidity_max']:
                         flag.append("hh")
                 elif sensor_type == 'temperature':
-                    if avg < optimal_stats['temperature_min']:
+                    if avg < optimal_stats['min_temp']:
                         flag.append("tl")
-                    if avg > optimal_stats['temperature_max']:
+                    if avg > optimal_stats['max_temp']:
                         flag.append("th")
                 elif sensor_type == 'soil_moisture':
                     if avg < optimal_stats['soil_moisture_min']:
@@ -77,7 +52,7 @@ def environ_flagger(db, plant_id):
             else:
                 logger.warning(f"No data found for {sensor_type} sensor in the last 5 minutes")
 
-        # Diagnostic: Check for any shock events
+
         shock_query = """
             SELECT COUNT(*) as shock_count
             FROM reading

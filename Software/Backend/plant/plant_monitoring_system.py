@@ -15,13 +15,14 @@ logger = logging.getLogger(__name__)
 
 class PlantMonitoringSystem:
     def __init__(self):
+        self.db: Database
+        self.mqtt_service: MQTTService
         self.shared_dict = deque()
         self.last_run_second = datetime.now()
         self.last_run_mins_five = datetime.now()
         self.nothing_for_thirty = datetime.now()
         self.call_count = 0
-        self.mqtt_service = None
-        self.db = None
+        
         self.running = False
 
     def initialize(self):
@@ -52,7 +53,7 @@ class PlantMonitoringSystem:
     def process_messages(self):
         while self.running:
             if self.shared_dict:
-                one_dict = self.shared_dict()
+                one_dict = self.shared_dict.popleft()
                 run_agent_2(one_dict, self.call_count, self.db)
                 self.call_count += 1
             else:
