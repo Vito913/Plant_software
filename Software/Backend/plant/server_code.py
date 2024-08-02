@@ -1,10 +1,12 @@
-import time
-import paho.mqtt.client as mqtt
 import json
 import logging
 import socket
+import time
 from collections import deque
 from threading import Lock
+
+import paho.mqtt.client as mqtt
+
 from database import Database
 
 # Start Logging for the MQTT Service
@@ -91,20 +93,21 @@ class MQTTService:
             message_id = f"{time.time()}_{hash(payload)}"
             with self.lock:
                 if message_id in self.processed_messages:
-                    lg.info(
-                        f"Duplicate message detected. Skipping processing for message ID: {message_id}"
-                    )
+                    lg.info(f"Duplicate message detected. Skipping processing for message ID: {message_id}")
                     return
                 self.processed_messages.append(message_id)
 
             for sensor_type in ["light", "humidity", "temperature", "soil_moisture"]:
                 try:
-                    sensor_id = self.get_sensor_id(database = self.database,
-                        sensor_type= sensor_type, plant_id=plant_information["plant_id"]
-                    )  ## fix when more plants are added
-                    value = sensor_data[
-                        sensor_type if sensor_type != "light" else "light_intensity"
-                    ]
+                    sensor_id = self.get_sensor_id(
+                        sensor_type=sensor_type,
+                        plant_id=plant_information["plant_id"],
+                    )
+                    if sensor_id is None:
+                        lg.error(f"Failed to get sensor_id for {sensor_type}. Skipping data insertion.")
+                        continue
+
+                    value = sensor_data[sensor_type if sensor_type != "light" else "light_intensity"]
                     comment = sensor_data.get(f"{sensor_type}_status", "")
 
                     insert_result = self.database.insert_data(
@@ -115,9 +118,7 @@ class MQTTService:
                             "comment": comment,
                         },
                     )
-                    lg.info(
-                        f"Inserted {sensor_type} data: sensor_id={sensor_id}, value={value}, comment={comment}, result={insert_result}"
-                    )
+                    lg.info(f"Inserted {sensor_type} data: sensor_id={sensor_id}, value={value}, comment={comment}, result={insert_result}")
                 except Exception as e:
                     lg.error(f"Error inserting {sensor_type} data: {str(e)}")
 
@@ -136,7 +137,6 @@ class MQTTService:
                         "sensor_id": self.get_sensor_id(
                             sensor_type="shock",
                             plant_id=plant_information["plant_id"],
-                            database=database,
                         ),
                         "value": 1,
                     },
@@ -146,17 +146,20 @@ class MQTTService:
         else:
             lg.warning("Database not available. Skipping shock data insertion.")
 
-    def get_sensor_id(self, sensor_type, plant_id, database):
+
+    def get_sensor_id(self, sensor_type, plant_id):
         try:
             result = self.database.execute_query(
                 query="SELECT sensor_id FROM sensor WHERE sensor_type = %s AND plant_id = %s",
-                params=(sensor_type, plant_id),
+                params=(sensor_type, plant_id)
             )
-            return result[0]["sensor_id"] if result else None
+            if result and len(result) > 0:
+                return result[0]["sensor_id"]
+            else:
+                lg.warning(f"No sensor found for type {sensor_type} and plant_id {plant_id}")
+                return None
         except Exception as e:
-            lg.error(
-                f"Error getting sensor ID for {sensor_type} and plant_id {plant_id}: {str(e)}"
-            )
+            lg.error(f"Error getting sensor ID for {sensor_type} and plant_id {plant_id}: {str(e)}")
             return None
 
     def start(self):
