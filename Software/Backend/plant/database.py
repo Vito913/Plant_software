@@ -45,7 +45,7 @@ class Database:
             logger.error(f"Error getting connection from pool: {err}")
             raise
     
-    def execute_query(self, query, params=None):
+    def execute_query(self, query:str, params:tuple):
         connection = None
         cursor = None
         try:
@@ -72,7 +72,7 @@ class Database:
             if connection:
                 connection.close()
         
-    def insert_data(self, table, data):
+    def insert_data(self, table:str, data:dict):
         columns = ', '.join(data.keys())
         placeholders = ', '.join(['%s'] * len(data))
         query = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"
@@ -98,7 +98,7 @@ class Database:
                 connection = database.get_connection()
                 if connection.is_connected():
                     logger.info("Connected to the database")
-                    tables = database.execute_query("SHOW TABLES")
+                    tables = database.execute_query("SHOW TABLES",params=())
                     logger.info(f"Tables: {tables}")
                     connection.close()
                     return True
