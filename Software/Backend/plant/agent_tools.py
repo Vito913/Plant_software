@@ -1,6 +1,6 @@
-import requests
+import os
 import logging
-import database as db
+from database import Database
 import datetime
 import json
 
@@ -27,16 +27,18 @@ with open ("./.secrets/credentials.json", "r") as f:
     creds = json.load(f)
 
 with open ("./.secrets/key","r") as f:
-    OPENAI_API_KEY = f.read()
+    os.environ["OPENAI_API_KEY"] = f.read()
+
 
 ########## LLM Setup ##########
 # set up hyperparameters   
 TEMPERATURE = 0.5
 
 # set up LLM
-llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=TEMPERATURE, openai_api_key=OPENAI_API_KEY)
+llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=TEMPERATURE)
 
 ########## TOOLS ##########
+
 @tool("sensor_information_get")
 def get_sensor_data(plant_id: int = 1):
     """
@@ -47,26 +49,39 @@ def get_sensor_data(plant_id: int = 1):
     Returns:
         dict: The latest sensor data for the plant
     """
-    db1 = db.Database(creds)
-    cursor = db1.cursor()
+    db_instance = Database.get_instance(creds)
     sensor_types = ["light", "humidity", "temperature", "soil_moisture"]
     sensor_data = {}
+    
     for sensor_type in sensor_types:
-        cursor.execute(f"SELECT value FROM reading WHERE sensor_id = (SELECT sensor_id FROM sensor WHERE sensor_type = '{sensor_type}' AND plant_id = {plant_id}) ORDER BY reading_id DESC LIMIT 1")
-        result = cursor.fetchone()
-        if result is not None:
-        # checks what the sensor data is returning and converting it to a string and the unit of measurement
+        query = """
+        SELECT value 
+        FROM reading 
+        WHERE sensor_id = (
+            SELECT sensor_id 
+            FROM sensor 
+            WHERE sensor_type = %s AND plant_id = %s
+        ) 
+        ORDER BY reading_id DESC 
+        LIMIT 1
+        """
+        params = (sensor_type, plant_id)
+        
+        result = db_instance.execute_query(query, params)
+        
+        if result and result[0]['value'] is not None:
+            value = result[0]['value']
             if sensor_type == "light":
-                sensor_data[sensor_type] = f"{result[0]} %"
+                sensor_data[sensor_type] = f"{value} %"
             elif sensor_type == "humidity":
-                sensor_data[sensor_type] = f"{result[0]} %"
+                sensor_data[sensor_type] = f"{value} %"
             elif sensor_type == "temperature":
-                sensor_data[sensor_type] = f"{result[0]} °C"
+                sensor_data[sensor_type] = f"{value} °C"
             elif sensor_type == "soil_moisture":
-                sensor_data[sensor_type] = f"{result[0]} %"
+                sensor_data[sensor_type] = f"{value} %"
         else:
             sensor_data[sensor_type] = None
-    db1.close()
+    
     logger.info(f"Sensor data received from server: {sensor_data}")
     return sensor_data
 

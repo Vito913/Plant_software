@@ -54,7 +54,7 @@ class PlantMonitoringSystem:
         while self.running:
             if self.shared_dict:
                 one_dict = self.shared_dict.popleft()
-                run_agent_2(one_dict, self.call_count, self.db)
+                run_agent_2(shared_dict=one_dict,call_count= self.call_count,db=self.db)
                 self.call_count += 1
             else:
                 time.sleep(0.1)

@@ -1,11 +1,11 @@
 """ Module with all the helper functions created for the agents.
 All of the functions here server to help other functions in other parts of the code.
 """
+from typing import Dict, List, Any
 import datetime
 import os
 import requests
 import logging
-
 from langchain.prompts import PromptTemplate
 from langchain.schema.messages import SystemMessage, HumanMessage, AIMessage
 from transformers import pipeline
@@ -75,31 +75,76 @@ emoMapping = {
     "neutral": [0.0,0.0,0.0]
     }
 
+def ekman_to_pad(ekman: List[Dict[str,Any]], emotions:Dict[str,float])-> Dict[str,float]:
+    pad = emotions
+    total_score = sum(emotions["score"] for emotions in ekman)
+    for emotion in ekman:
+        label = emotion["label"]
+        score = emotion["score"] / total_score
+        if label in emoMapping:
+            pad["pleasure"] += emoMapping[label][0] * score
+            pad["arousal"] += emoMapping[label][1] * score
+            pad["dominance"] += emoMapping[label][2] * score
+    return pad
 
-def update_emotionality(text:str,model_type:str,emotions: dict) -> dict:
-    # check what kind of emotional model is being used
-    if model_type == "dimensionality":
-        # Starts the classifier for the Ekman emotions
-        classifier = pipeline("text-classification",model = "j-hartmann/emotion-english-distilroberta-base", top_k = None)
-        # Classifies the text
-        model_output = classifier(text)[0]
-        # for each emotion in the model output
-        for emotion_output in model_output:
-            # get the emotion and the score
-            emotion = emotion_output["label"]
-            score = emotion_output["score"]
-            # check if the emotion is in the mapping
-            if emotion in emoMapping:
-                # update the emotions dictionary
-                emotions["pleasure"] = emotions["pleasure"] + emoMapping[emotion][0]*score
-                emotions["arousal"] = emotions["arousal"] + emoMapping[emotion][1]*score
-                emotions["dominance"] = emotions["dominance"] + emoMapping[emotion][2]*score
-            # return the updated emotions
-        return emotions
-    else:
-        return emotions
+# Global variable to store the classifier
+emotion_classifier = None
+
+def get_emotion_classifier():
+    global emotion_classifier
+    if emotion_classifier is None:
+        emotion_classifier = pipeline("text-classification", model="j-hartmann/emotion-english-distilroberta-base", top_k=None)
+    return emotion_classifier
+
+def simple_emotion_classifier(text: str) -> Dict[str, float]:
+    """A simple rule-based emotion classifier."""
+    positive_words = set(['happy', 'joy', 'love', 'excited', 'good'])
+    negative_words = set(['sad', 'angry', 'fear', 'bad', 'upset'])
     
+    words = text.lower().split()
+    positive_count = sum(word in positive_words for word in words)
+    negative_count = sum(word in negative_words for word in words)
+    
+    total = positive_count + negative_count
+    if total == 0:
+        return {'pleasure': 0, 'arousal': 0, 'dominance': 0}
+    
+    pleasure = (positive_count - negative_count) / total
+    arousal = (positive_count + negative_count) / len(words)
+    dominance = pleasure  # simplification
+    
+    return {
+        'pleasure': pleasure,
+        'arousal': arousal,
+        'dominance': dominance
+    }
 
+def update_emotionality(emotions: Dict[str,float],text:str, model_type:str) -> Dict[str,float]:
+    """
+    Update emotionality based on input text, using Ekman emotions and translating to PAD.
+    
+    Args:
+    text (str): Input text to analyze
+    model_type (str): Type of emotion model to use ('dimensionality' or 'simple')
+    emotions (Dict[str, float]): Current emotion state
+    
+    Returns:
+    Dict[str, float]: Updated emotions
+    """
+    try:
+        if model_type == "dimensionality":
+            classifier = get_emotion_classifier()
+            ekman_emotions = classifier(text)[0]        
+            new_emotions = ekman_to_pad(ekman_emotions, emotions)
+            return new_emotions
+        elif model_type == "simple":
+            new_emotions = simple_emotion_classifier(text)
+            return new_emotions
+        else:
+            raise ValueError(f"Invalid model type: {model_type}")
+    except Exception as e:
+        logger.error(f"Error in emotion classification: {e}")
+        return emotions  # Return original emotions if there's an error
 
 # function to convert flag to message
 def flag_to_message(flag):
@@ -129,33 +174,43 @@ def flag_to_message(flag):
     elif flag == "test":
         return "testWorks"
     
-    
-def combine_flags(shared_dict, llm):
-    """Returns a generated message that combines the flag messages using an llm
-
+def combine_flags(shared_dict: dict, llm) -> tuple:
+    """Returns a message corresponding to the flag found in shared_dict along with the author of the message.
     Args:
-        flag_messages (list): a list containing flag messages
+        shared_dict: a dictionary containing flag messages
+        llm: the language model to use
     """
     # shared dict is a dictionary containing the flag messages
     # flag_messages will be a list of flag messages   
     flag_messages = shared_dict.get("flag")
-    
+    if flag_messages is None:
+        return (SystemMessage(content="Nothing happened, huh, weird"), 0)
+
     if len(flag_messages) > 1:
+        # If there are multiple flags, combine them into a single message
+        combined_messages = []
         for flag in flag_messages:
-            flag = flag_to_message(flag)
-            flag_messages = " ".join(flag_messages)
-            tool_prompt = PromptTemplate.from_template(f"Given the following flag messages: '{flag_messages}', combine them into a single message thats as long as one of the messages.")
-            tool_string = tool_prompt.format(flag_messages=flag_messages)
-            tool_message = SystemMessage(content=tool_string)
-            logger.info(f"Flag messages: {flag_messages}")
-            message = llm.invoke([tool_message])
-            logger.info(f"Generated message: {message.content}")
-            return (message, 0)
-    else:
+            combined_messages.append(flag_to_message(flag))
+        combined_message = " ".join(combined_messages)
+        
+        # Create a prompt to combine the flag messages
+        tool_prompt = PromptTemplate.from_template(f"Given the following flag messages: '{combined_message}', combine them into a single message that's as long as one of the messages.")
+        tool_string = tool_prompt.format(flag_messages=combined_message)
+        tool_message = SystemMessage(content=tool_string)
+        
+        logger.info(f"Flag messages: {combined_message}")
+        message = llm.invoke([tool_message])
+        logger.info(f"Generated message: {message.content}")
+        return (message, 0)
+    elif len(flag_messages) == 1:
+        flag = flag_messages[0]
         if flag == "hi":
             return (shared_dict.get("message"), 1)
         else:
-            return (flag_to_message(flag_messages[0]), 0)
+            return (flag_to_message(flag), 0)
+    else:
+        # Handle the case where flag_messages is an empty list
+        return (SystemMessage(content="No flags found"), 0)
     
 
 def load_chat_history():
@@ -167,31 +222,38 @@ def load_chat_history():
     
 
 def load_chat_from_db(db):
-    cursor = db.cursor()
-    cursor.execute("SELECT * FROM chat_history")
+    query = "SELECT * FROM chat_history"
+    results = db.execute_query(query, params=())
     chat_history = []
-    for row in cursor.fetchall():
-        if row[2] == "human":
-            chat_history.append(HumanMessage(content=row[1]))
-        elif row[2] == "ai":
-            chat_history.append(AIMessage(content=row[1]))
-        elif row[2] == "system":
-            chat_history.append(SystemMessage(content=row[1]))
+    for row in results:
+        if row['message_type'] == "human":
+            chat_history.append(HumanMessage(content=row['content']))
+        elif row['message_type'] == "ai":
+            chat_history.append(AIMessage(content=row['content']))
+        elif row['message_type'] == "system":
+            chat_history.append(SystemMessage(content=row['content']))
     return chat_history
 
-def save_chat_history(chat_history, db):
-    with open("chat_history.txt", "w") as f:
-        for message in chat_history:
-            f.write(message)
-    cursor = db.cursor()
+
+def save_chat_history(chat_history, db, chat_file:bool):
+    if chat_file:
+        with open("chat_history.txt", "w") as f:
+            for message in chat_history:
+                f.write(str(message) + "\n")
+    else:
+        chat_history = load_chat_from_db(db)
+
     for message in chat_history:
+        content = message.content.replace("'", "''")  # Escape single quotes
+        message_type = ""
         if isinstance(message, HumanMessage):
-            logger.info(f"Inserting message: {message.content}")
-            cursor.execute(f"INSERT INTO chat_history (content, message_type, processed, plant_id) VALUES ('{message.content}','human',TRUE, 1)")
-        if isinstance(message, AIMessage):
-            logger.info(f"Inserting message: {message.content}")
-            cursor.execute(f"INSERT INTO chat_history (content, message_type, processed, plant_id) VALUES ('{message.content}','ai',TRUE, 1)")
-        if isinstance(message, SystemMessage):
-            logger.info(f"Inserting message: {message.content}")
-            cursor.execute(f"INSERT INTO chat_history (content, message_type, processed, plant_id) VALUES ('{message.content}','system',TRUE, 1)")
-    db.commit()
+            message_type = "human"
+        elif isinstance(message, AIMessage):
+            message_type = "ai"
+        elif isinstance(message, SystemMessage):
+            message_type = "system"
+        
+        query = "INSERT INTO chat_history (content, message_type, processed, plant_id) VALUES (%s, %s, TRUE, 1)"
+        params = (content, message_type)
+        logger.info(f"Inserting message: {content}")
+        db.execute_query(query, params)
