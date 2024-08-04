@@ -6,7 +6,7 @@
 #include <ArduinoJson.h>
 #include <SPIFFS.h>
 #include <PubSubClient.h>
-
+#include <Wire.h>
 ////////////// Define the pins on the microcontroller //////////////
 
 // define where the pins are on the microcontroller
@@ -14,18 +14,32 @@
 #define DHTTYPE DHT11
 #define LIGHT_SENSOR_PIN 33
 #define CAPACITIVE_MOISTURE_SENSOR_PIN 34
+#define SHOCK_SENSOR_PIN 36
+
+#define BH1745_ADDR 0x38 // I2C address of BH1745
+#define SDA_PIN 21 // Define SDA pin
+#define SCL_PIN 22 // Define SCL pin
+
+// BH1745 registers
+#define BH1745_SYSTEM_CONTROL 0x40
+#define BH1745_MODE_CONTROL1 0x41
+#define BH1745_MODE_CONTROL2 0x42
+#define BH1745_CLEAR_DATA_LSBs 0x50
 
 // led pins (for feedback to user and debugging)
 #define LED_PIN_RED 27
 #define LED_PIN_GREEN 26
 #define LED_PIN_YELLOW 25
-#define SHOCK_SENSOR_PIN 36
 
 ////////////////////////// Define variables //////////////////////////
 
 
 // set up humidity sensor
 DHT dht(HUMIDITY_SENSOR_PIN, DHTTYPE);
+
+// Function prototypes
+void initBH1745();
+uint16_t readBH1745Luminance();
 
 // File paths for stored data
 const char* initStatusFile = "/init_status.json";
@@ -95,8 +109,8 @@ String dataPacketSensorData(int plant_id) {
   
 
   // Light sensor data
-  int light = analogRead(LIGHT_SENSOR_PIN);
-  float mappedLight = constrain(map(light, minLight, maxLight, 0, 100.0), 0, 100.0);
+  uint16_t luminance = readBH1745Luminance();
+  float mappedLight = constrain(map(luminance, 0, 65535, 0, 100.0), 0, 100.0);
   sensorData["light_intensity"] = mappedLight;
   if (mappedLight >= 50.0) {
     sensorData["light_status"] = "Bright Light";
@@ -105,6 +119,7 @@ String dataPacketSensorData(int plant_id) {
   } else {
     sensorData["light_status"] = "Low Light";
   }
+
 
   // Soil moisture data
   int reading = analogRead(CAPACITIVE_MOISTURE_SENSOR_PIN);
@@ -229,6 +244,43 @@ void callback(char* topic, byte* payload, unsigned int length){
     }
 }
 
+void initBH1745() {
+  Wire.begin(SDA_PIN, SCL_PIN);
+  
+  // Initialize BH1745
+  Wire.beginTransmission(BH1745_ADDR);
+  Wire.write(BH1745_SYSTEM_CONTROL);
+  Wire.write(0x80); // Enable measurement
+  Wire.endTransmission();
+  
+  // Set measurement time to 320ms
+  Wire.beginTransmission(BH1745_ADDR);
+  Wire.write(BH1745_MODE_CONTROL1);
+  Wire.write(0x02); // 320ms measurement time
+  Wire.endTransmission();
+  
+  // Enable RGBC measurement
+  Wire.beginTransmission(BH1745_ADDR);
+  Wire.write(BH1745_MODE_CONTROL2);
+  Wire.write(0x10); // RGBC measurement active
+  Wire.endTransmission();
+}
+
+uint16_t readBH1745Luminance() {
+  uint16_t clear;
+  
+  Wire.beginTransmission(BH1745_ADDR);
+  Wire.write(BH1745_CLEAR_DATA_LSBs);
+  Wire.endTransmission(false);
+  
+  Wire.requestFrom(BH1745_ADDR, 2);
+  
+  if(Wire.available() >= 2) {
+    clear = Wire.read() | (Wire.read() << 8);
+  }
+  
+  return clear;
+}
 
 // reconnect to the mqtt broker
 void reconnect() {
@@ -268,6 +320,9 @@ void setup(){
 
     // moisture sensor setup
     dht.begin();
+    
+    // Initialize BH1745
+    initBH1745();
 
     //terminal setup
     Serial.begin(9600);
