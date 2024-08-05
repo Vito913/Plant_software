@@ -1,14 +1,19 @@
-""" Module with all the helper functions created for the agents.
+"""Module with all the helper functions created for the agents.
 All of the functions here server to help other functions in other parts of the code.
 """
-from typing import Dict, List, Any
+
 import datetime
-import os
-import requests
+import json
 import logging
+import os
+from typing import Any, Dict, List
+
+import requests
 from langchain.prompts import PromptTemplate
-from langchain.schema.messages import SystemMessage, HumanMessage, AIMessage
+from langchain.schema.messages import AIMessage, HumanMessage, SystemMessage
 from transformers import pipeline
+
+from database import Database
 
 logger = logging.getLogger(__name__)
 
@@ -19,15 +24,18 @@ def get_access_token(client_id, client_secret):
         "grant_type": "client_credentials",
         "client_id": client_id,
         "client_secret": client_secret,
-        "scope": "read"
+        "scope": "read",
     }
     response = requests.post(url, data=data)
     if response.status_code == 200:
         logger.info("Successfully got access token for plant API")
         return response.json()["access_token"]
     else:
-        logger.error("Failed to get access token. error code: {}".format(response.status_code))
+        logger.error(
+            "Failed to get access token. error code: {}".format(response.status_code)
+        )
         return None
+
 
 def search_plants(access_token, alias, limit=10, offset=0):
     url = f"https://open.plantbook.io/api/v1/plant/search?alias={alias}&limit={limit}&offset={offset}"
@@ -37,45 +45,57 @@ def search_plants(access_token, alias, limit=10, offset=0):
         logger.info("Successfully searched for plants with name: {}".format(alias))
         return response.json()
     else:
-        logger.error("Failed to search plants. error code: {}".format(response.status_code))
+        logger.error(
+            "Failed to search plants. error code: {}".format(response.status_code)
+        )
         return "You were not able to find any plant with that name"
-    
-def get_plant_details(access_token,pid):
+
+
+def get_plant_details(access_token, pid):
     url = f"https://open.plantbook.io/api/v1/plant/detail/{pid}"
     header = {"Authorization": f"Bearer {access_token}"}
     response = requests.get(url, headers=header)
     if response.status_code == 200:
         return response.json()
     else:
-        logger.error("Failed to get plant details. error code: {}".format(response.status_code))
+        logger.error(
+            "Failed to get plant details. error code: {}".format(response.status_code)
+        )
         return None
-    
+
+
 def summarize_chat(chat_history, llm):
     """
     Summarize the chat history to shorter form for memory
-    """ 
-    chat_history_str = "\n".join(f"{type(message).__name__}: {message.content}" for message in chat_history)
-    
-    tool_prompt = PromptTemplate.from_template(f"Given the chat history, summarize the conversation in a few sentences. this is the chat history: {chat_history_str}")
+    """
+    chat_history_str = "\n".join(
+        f"{type(message).__name__}: {message.content}" for message in chat_history
+    )
+
+    tool_prompt = PromptTemplate.from_template(
+        f"Given the chat history, summarize the conversation in a few sentences. this is the chat history: {chat_history_str}"
+    )
     tool_string = tool_prompt.format(chat_history_str=chat_history_str)
     tool_message = SystemMessage(content=tool_string)
     return llm.invoke([tool_message])
-    
 
 
 ##### Emotional model stuff #####
 
 emoMapping = {
-    "anger": [-0.51,0.59,0.25],
-    "digust": [-0.40,0.20,0.10],
-    "fear": [-0.64,0.60,-0.42],
-    "joy": [0.46,0.20,0.15],
-    "sadness": [-0.4,-0.2,-0.5],
-    "surprise": [0.30,0.67,0.25],
-    "neutral": [0.0,0.0,0.0]
-    }
+    "anger": [-0.51, 0.59, 0.25],
+    "digust": [-0.40, 0.20, 0.10],
+    "fear": [-0.64, 0.60, -0.42],
+    "joy": [0.46, 0.20, 0.15],
+    "sadness": [-0.4, -0.2, -0.5],
+    "surprise": [0.30, 0.67, 0.25],
+    "neutral": [0.0, 0.0, 0.0],
+}
 
-def ekman_to_pad(ekman: List[Dict[str,Any]], emotions:Dict[str,float])-> Dict[str,float]:
+
+def ekman_to_pad(
+    ekman: List[Dict[str, Any]], emotions: Dict[str, float]
+) -> Dict[str, float]:
     pad = emotions
     total_score = sum(emotions["score"] for emotions in ekman)
     for emotion in ekman:
@@ -87,64 +107,124 @@ def ekman_to_pad(ekman: List[Dict[str,Any]], emotions:Dict[str,float])-> Dict[st
             pad["dominance"] += emoMapping[label][2] * score
     return pad
 
+
 # Global variable to store the classifier
 emotion_classifier = None
+
 
 def get_emotion_classifier():
     global emotion_classifier
     if emotion_classifier is None:
-        emotion_classifier = pipeline("text-classification", model="j-hartmann/emotion-english-distilroberta-base", top_k=None)
+        emotion_classifier = pipeline(
+            "text-classification",
+            model="j-hartmann/emotion-english-distilroberta-base",
+            top_k=None,
+        )
     return emotion_classifier
+
 
 def simple_emotion_classifier(text: str) -> Dict[str, float]:
     """A simple rule-based emotion classifier."""
-    positive_words = set(['happy', 'joy', 'love', 'excited', 'good'])
-    negative_words = set(['sad', 'angry', 'fear', 'bad', 'upset'])
-    
+    positive_words = set(["happy", "joy", "love", "excited", "good"])
+    negative_words = set(["sad", "angry", "fear", "bad", "upset"])
+
     words = text.lower().split()
     positive_count = sum(word in positive_words for word in words)
     negative_count = sum(word in negative_words for word in words)
-    
+
     total = positive_count + negative_count
     if total == 0:
-        return {'pleasure': 0, 'arousal': 0, 'dominance': 0}
-    
+        return {"pleasure": 0, "arousal": 0, "dominance": 0}
+
     pleasure = (positive_count - negative_count) / total
     arousal = (positive_count + negative_count) / len(words)
     dominance = pleasure  # simplification
-    
-    return {
-        'pleasure': pleasure,
-        'arousal': arousal,
-        'dominance': dominance
-    }
 
-def update_emotionality(emotions: Dict[str,float],text:str, model_type:str) -> Dict[str,float]:
+    return {"pleasure": pleasure, "arousal": arousal, "dominance": dominance}
+
+
+
+def set_emotionality(
+    db: Database, plant_id: int, emotionality: Dict[str, float]
+) -> None:
+    """
+    Set the emotionality for a specific plant.
+
+    Args:
+    db (Database): Database instance
+    plant_id (int): ID of the plant
+    emotionality (Dict[str, float]): Emotionality dictionary with keys 'pleasure', 'arousal', 'dominance'
+    """
+    emotionality_json = json.dumps(emotionality)
+    query = """
+    INSERT INTO plant_emotionality (plant_id, emotionality)
+    VALUES (%s, %s)
+    ON DUPLICATE KEY UPDATE emotionality = VALUES(emotionality)
+    """
+    db.execute_query(query, (plant_id, emotionality_json))
+    logger.info(f"Emotionality set for plant {plant_id}: {emotionality}")
+
+
+def get_emotionality(db: Database, plant_id: int) -> Dict[str, float]:
+    """
+    Get the current emotionality for a specific plant.
+
+    Args:
+    db (Database): Database instance
+    plant_id (int): ID of the plant
+
+    Returns:
+    Dict[str, float]: Emotionality dictionary with keys 'pleasure', 'arousal', 'dominance'
+    """
+    query = "SELECT emotionality FROM plant_emotionality WHERE plant_id = %s"
+    result = db.execute_query(query, (plant_id,))
+
+    if result and result[0]["emotionality"]:
+        emotionality = json.loads(result[0]["emotionality"])
+        logger.info(f"Retrieved emotionality for plant {plant_id}: {emotionality}")
+        return emotionality
+    else:
+        default_emotionality = {"pleasure": 0.0, "arousal": 0.0, "dominance": 0.0}
+        logger.info(
+            f"No emotionality found for plant {plant_id}, returning default: {default_emotionality}"
+        )
+        return default_emotionality
+
+
+# Update the existing update_emotionality function to use the new setter
+def update_emotionality(
+    db: Database, plant_id: int, text: str, model_type: str
+) -> Dict[str, float]:
     """
     Update emotionality based on input text, using Ekman emotions and translating to PAD.
-    
+
     Args:
+    db (Database): Database instance
+    plant_id (int): ID of the plant
     text (str): Input text to analyze
     model_type (str): Type of emotion model to use ('dimensionality' or 'simple')
-    emotions (Dict[str, float]): Current emotion state
-    
+
     Returns:
     Dict[str, float]: Updated emotions
     """
     try:
+        current_emotions = get_emotionality(db, plant_id)
+
         if model_type == "dimensionality":
             classifier = get_emotion_classifier()
-            ekman_emotions = classifier(text)[0]        
-            new_emotions = ekman_to_pad(ekman_emotions, emotions)
-            return new_emotions
+            ekman_emotions = classifier(text)[0]
+            new_emotions = ekman_to_pad(ekman_emotions, current_emotions)
         elif model_type == "simple":
             new_emotions = simple_emotion_classifier(text)
-            return new_emotions
         else:
             raise ValueError(f"Invalid model type: {model_type}")
+
+        set_emotionality(db, plant_id, new_emotions)
+        return new_emotions
     except Exception as e:
         logger.error(f"Error in emotion classification: {e}")
-        return emotions  # Return original emotions if there's an error
+        return current_emotions  # Return original emotions if there's an error
+
 
 # function to convert flag to message
 def flag_to_message(flag):
@@ -170,10 +250,13 @@ def flag_to_message(flag):
     elif flag == "mv":
         return "someone is moving you around"
     elif flag == "huh":
-        return "Huh, nothing happened in the past 30 minutes, what are you thinking about?"
+        return (
+            "Huh, nothing happened in the past 30 minutes, what are you thinking about?"
+        )
     elif flag == "test":
         return "testWorks"
-    
+
+
 def combine_flags(shared_dict: dict, llm) -> tuple:
     """Returns a message corresponding to the flag found in shared_dict along with the author of the message.
     Args:
@@ -181,7 +264,7 @@ def combine_flags(shared_dict: dict, llm) -> tuple:
         llm: the language model to use
     """
     # shared dict is a dictionary containing the flag messages
-    # flag_messages will be a list of flag messages   
+    # flag_messages will be a list of flag messages
     flag_messages = shared_dict.get("flag")
     if flag_messages is None:
         return (SystemMessage(content="Nothing happened, huh, weird"), 0)
@@ -192,12 +275,14 @@ def combine_flags(shared_dict: dict, llm) -> tuple:
         for flag in flag_messages:
             combined_messages.append(flag_to_message(flag))
         combined_message = " ".join(combined_messages)
-        
+
         # Create a prompt to combine the flag messages
-        tool_prompt = PromptTemplate.from_template(f"Given the following flag messages: '{combined_message}', combine them into a single message that's as long as one of the messages.")
+        tool_prompt = PromptTemplate.from_template(
+            f"Given the following flag messages: '{combined_message}', combine them into a single message that's as long as one of the messages."
+        )
         tool_string = tool_prompt.format(flag_messages=combined_message)
         tool_message = SystemMessage(content=tool_string)
-        
+
         logger.info(f"Flag messages: {combined_message}")
         message = llm.invoke([tool_message])
         logger.info(f"Generated message: {message.content}")
@@ -211,7 +296,7 @@ def combine_flags(shared_dict: dict, llm) -> tuple:
     else:
         # Handle the case where flag_messages is an empty list
         return (SystemMessage(content="No flags found"), 0)
-    
+
 
 def load_chat_history():
     if os.path.exists("chat_history.txt"):
@@ -219,23 +304,23 @@ def load_chat_history():
             return f.readlines()
     else:
         return []
-    
+
 
 def load_chat_from_db(db):
     query = "SELECT * FROM chat_history"
     results = db.execute_query(query, params=())
     chat_history = []
     for row in results:
-        if row['message_type'] == "human":
-            chat_history.append(HumanMessage(content=row['content']))
-        elif row['message_type'] == "ai":
-            chat_history.append(AIMessage(content=row['content']))
-        elif row['message_type'] == "system":
-            chat_history.append(SystemMessage(content=row['content']))
+        if row["message_type"] == "human":
+            chat_history.append(HumanMessage(content=row["content"]))
+        elif row["message_type"] == "ai":
+            chat_history.append(AIMessage(content=row["content"]))
+        elif row["message_type"] == "system":
+            chat_history.append(SystemMessage(content=row["content"]))
     return chat_history
 
 
-def save_chat_history(chat_history, db, chat_file:bool):
+def save_chat_history(chat_history, db, chat_file: bool):
     if chat_file:
         with open("chat_history.txt", "w") as f:
             for message in chat_history:
@@ -252,7 +337,7 @@ def save_chat_history(chat_history, db, chat_file:bool):
             message_type = "ai"
         elif isinstance(message, SystemMessage):
             message_type = "system"
-        
+
         query = "INSERT INTO chat_history (content, message_type, processed, plant_id) VALUES (%s, %s, TRUE, 1)"
         params = (content, message_type)
         logger.info(f"Inserting message: {content}")
