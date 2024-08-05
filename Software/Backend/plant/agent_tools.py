@@ -157,5 +157,5 @@ def get_tools():
     tool_list.append(get_sensor_data)
     tool_list.append(get_time)
     tool_list.append(chat_w_user)
-    tool_list.append(get_plant_information)
+#    tool_list.append(get_plant_information)
     return tool_list
