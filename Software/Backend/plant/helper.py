@@ -6,7 +6,7 @@ import datetime
 import json
 import logging
 import os
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 import requests
 from langchain.prompts import PromptTemplate
@@ -36,6 +36,14 @@ def get_access_token(client_id, client_secret):
         )
         return None
 
+def get_time():
+    """
+    Get the current time as a formatted string.
+    
+    Returns:
+        str: Current time in the format 'YYYY-MM-DD HH:MM:SS'
+    """
+    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 def search_plants(access_token, alias, limit=10, offset=0):
     url = f"https://open.plantbook.io/api/v1/plant/search?alias={alias}&limit={limit}&offset={offset}"
@@ -82,7 +90,14 @@ def summarize_chat(chat_history, llm):
 
 ##### Emotional model stuff #####
 
-emoMapping = {
+
+
+
+def ekman_to_pad(
+ emotions: Dict[str, float]
+) -> Dict[str, float]:
+    
+    emoMapping = {
     "anger": [-0.51, 0.59, 0.25],
     "digust": [-0.40, 0.20, 0.10],
     "fear": [-0.64, 0.60, -0.42],
@@ -90,15 +105,11 @@ emoMapping = {
     "sadness": [-0.4, -0.2, -0.5],
     "surprise": [0.30, 0.67, 0.25],
     "neutral": [0.0, 0.0, 0.0],
-}
-
-
-def ekman_to_pad(
-    ekman: List[Dict[str, Any]], emotions: Dict[str, float]
-) -> Dict[str, float]:
+    }
+        
     pad = emotions
-    total_score = sum(emotions["score"] for emotions in ekman)
-    for emotion in ekman:
+    total_score = sum(emotions["score"] for emotions in emoMapping)
+    for emotion in emoMapping:
         label = emotion["label"]
         score = emotion["score"] / total_score
         if label in emoMapping:
@@ -342,3 +353,82 @@ def save_chat_history(chat_history, db, chat_file: bool):
         params = (content, message_type)
         logger.info(f"Inserting message: {content}")
         db.execute_query(query, params)
+
+
+def summarize_chat_history(chat_history: List[Dict[str, Any]], llm)-> str:
+    """
+    Summarize the chat history to a shorter form for memory.
+    """
+    chat_history_str = "\n".join(
+        f"{message["role"]}: {message["content"]}" for message in chat_history
+    )
+    prompt = f"""Summarize the following chat history in a few concise sentences, 
+    focusing on key events, emotions, and actions:
+
+    {chat_history_str}
+
+    Summary:"""
+
+    summary = llm.invoke([{"role": "system", "content": prompt}])
+    return summary.content
+
+def manage_memory(recent_interaction: List[Dict[str,Any]],
+                  summarized_history:str,
+                  new_interaction: Dict[str, Any],
+                  llm,
+                  max_recent: int = 5,
+                  max_memory_tokens: int = 1024) -> Tuple[List[Dict[str, Any]], str]:
+    """Manage the agent's memory by combining recent interactions and summarizied history.
+
+    Args:
+        recent_interaction (List[Dict[str,Any]]): List of recent interactions
+        summarized_history (str): String containing summarized history
+        new_interaction (Dict[str, Any]): New interaction to add to memory
+        llm (_type_): Language Model of Summarization
+        max_recent (int, optional): Maximum nymber of recent interactions to keep. Defaults to 5.
+        max_memory_tokens (int, optional): Maximum number of tokens for the entire memory. Defaults to 1024.
+
+    Returns:
+        Tuple[List[Dict[str, Any]], str]: Tuple containing updated reccent interactions and summarized history
+    """
+    recent_interaction.add(new_interaction)
+    if len(recent_interaction) > max_recent:
+        # Summarize the oldest interaction and add it to the summary
+        oldest_interaction = recent_interaction.pop(0)
+        summarized_history += f"\n{summarize_chat_history([oldest_interaction], llm)}"
+        
+        # If the summary is too long, summarize it again
+        if len(summarized_history.split()) > max_memory_tokens // 2:
+            summarized_history = summarize_chat_history(json.loads(summarized_history), llm)
+    
+    # Ensure the total memory doesn't exceed the token limit
+    total_memory = f"{summarized_history}\n" + "\n".join(str(i) for i in recent_interaction)
+    if len(total_memory.split()) > max_memory_tokens:
+        # Summarize recent interactions if needed
+        recent_summary = summarize_chat_history(recent_interaction, llm)
+        summarized_history = f"{summarized_history}\n{recent_summary}"
+        recent_interactions = [recent_interaction[-1]]  # Keep only the most recent interaction
+    
+    return recent_interactions, summarized_history
+
+def format_interaction(interaction: Dict[str, Any]) -> str:
+    """
+    Format an interaction for the agent's input.
+    """
+    time = interaction.get('time', 'Unknown time')
+    emotionality = interaction.get('emotionality', {})
+    summary = interaction.get('summary', 'No summary available')
+    
+    emotion_str = f"Pleasure: {emotionality.get('pleasure', 0):.2f}, " \
+                  f"Arousal: {emotionality.get('arousal', 0):.2f}, " \
+                  f"Dominance: {emotionality.get('dominance', 0):.2f}"
+    
+    return f"At {time} with mood [{emotion_str}]: {summary}"
+
+def prepare_agent_input(recent_interactions: List[Dict[str, Any]], 
+                        summarized_history: str) -> str:
+    """
+    Prepare the input for the agent combining summarized history and recent interactions.
+    """
+    recent_formatted = "\n".join(format_interaction(i) for i in recent_interactions)
+    return f"Summarized History:\n{summarized_history}\n\nRecent Interactions:\n{recent_formatted}"

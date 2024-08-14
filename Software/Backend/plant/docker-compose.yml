@@ -27,9 +27,18 @@ services:
     depends_on:
       - db
       - mqtt
+      - chroma
     networks:
       - app-network
 
+  chroma:
+    image: ghcr.io/chroma-core/chroma:latest
+    volumes:
+      - ./chroma_data:/chroma/chroma
+    ports:
+      - "8000:8000"
+    networks:
+      - app-network
 networks:
   app-network:
     driver: bridge

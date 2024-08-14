@@ -1,14 +1,14 @@
-import os
 import logging
 from database import Database
 import datetime
 import json
+import os
 
 from langchain_openai import ChatOpenAI
 from langchain.agents import tool
 from langchain.prompts import PromptTemplate
-from langchain.schema.messages import AIMessage, SystemMessage
-
+from langchain.schema.messages import AIMessage
+from chroma_manager import chroma_manager
 import helper as help
 # Set up logger 
 
@@ -21,21 +21,20 @@ with open ("./.secrets/plant_keys.json", "r") as f:
     API_KEY = template["API_KEY"]
     API_SECRET = template["API_SECRET"]
 
+with open ("./.secrets/key","r") as f:
+    os.environ["OPENAI_API_KEY"] = f.read()
+
 
 # Get the credentials for the database
 with open ("./.secrets/credentials.json", "r") as f:
     creds = json.load(f)
 
-with open ("./.secrets/key","r") as f:
-    os.environ["OPENAI_API_KEY"] = f.read()
-
-
 ########## LLM Setup ##########
 # set up hyperparameters   
-TEMPERATURE = 0.5
+TEMPERATURE = 0.8
 
 # set up LLM
-llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=TEMPERATURE)
+llm = ChatOpenAI(model="gpt-4o-mini", temperature=TEMPERATURE)
 
 ########## TOOLS ##########
 
@@ -144,6 +143,41 @@ def get_plant_information(plant_name):
         return "No plant found with that name"
    
 
+
+@tool("get_recent_interactions")
+def get_recent_interactions(n: int = 5):
+    """
+    Get the n most recent interactions from the Chroma database.
+    
+    Args:
+        n (int): Number of recent interactions to retrieve. Default is 5.
+    
+    Returns:
+        str: A JSON string containing a list of dictionaries with recent interactions.
+    """
+    interactions = chroma_manager.get_recent_interactions(n)
+    return json.dumps(interactions, indent=2)
+
+@tool("search_interactions_by_emotionality")
+def search_interactions_by_emotionality(emotionality: str, n: int = 3):
+    """
+    Search for interactions based on emotionality.
+    
+    Args:
+        emotionality (str): A JSON string representing the emotionality to search for.
+                            Format: '{"pleasure": 0.5, "arousal": -0.2, "dominance": 0.1}'
+        n (int): Number of similar interactions to retrieve. Default is 3.
+    
+    Returns:
+        str: A JSON string containing a list of dictionaries with similar interactions.
+    """
+    try:
+        emotionality_dict = json.loads(emotionality)
+        interactions = chroma_manager.search_by_emotionality(emotionality_dict, n)
+        return json.dumps(interactions, indent=2)
+    except json.JSONDecodeError:
+        return "Error: Invalid emotionality JSON string. Please provide a valid JSON string."
+
 # @tool("final_output")
 # def format_last_message(message:str, ):
 #     """Finalize the output message
@@ -157,5 +191,7 @@ def get_tools():
     tool_list.append(get_sensor_data)
     tool_list.append(get_time)
     tool_list.append(chat_w_user)
+    tool_list.append(get_recent_interactions)
+    tool_list.append(search_interactions_by_emotionality)
 #    tool_list.append(get_plant_information)
     return tool_list

@@ -68,8 +68,6 @@ class PlantState(TypedDict):
     intermediate_steps: Annotated[list[tuple[AgentAction, str]], operator.add]
     output: str
 
-# Create agents
-query_agent = create_openai_tools_agent(llm=llm, tools=tools, prompt=agent_prompt)
 
 tool_agent_prompt = ChatPromptTemplate.from_messages([
     ("system", "You are an AI assistant designed to use tools to gather information. "

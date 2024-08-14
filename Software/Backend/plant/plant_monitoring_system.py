@@ -7,9 +7,11 @@ from collections import deque
 import threading
 
 from flagger import environ_flagger, message_flagger
-from remade_ai import run_agent_2
+from agent import run_agent  # Updated import
 from server_code import MQTTService
 from database import Database
+import helper as help
+from chroma_manager import chroma_manager  # New import
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +24,8 @@ class PlantMonitoringSystem:
         self.last_run_mins_five = datetime.now()
         self.nothing_for_thirty = datetime.now()
         self.call_count = 0
+        self.recent_interactions = []
+        self.summarized_history = ""
         
         self.running = False
 
@@ -54,16 +58,38 @@ class PlantMonitoringSystem:
         while self.running:
             if self.shared_dict:
                 one_dict = self.shared_dict.popleft()
-                run_agent_2(shared_dict=one_dict,call_count= self.call_count,db=self.db)
+                agent_output = run_agent(shared_dict=one_dict, db=self.db, call_count=self.call_count)
                 self.call_count += 1
+
+                # Update recent interactions and summarized history
+                self.recent_interactions, self.summarized_history = help.manage_memory(
+                    self.recent_interactions,
+                    self.summarized_history,
+                    {"time": help.get_time(), "emotionality": agent_output['emotionality'], "summary": agent_output['output']},
+                    self.db.llm
+                )
+
+                # Log the output
+                logger.info(f"Agent output: {agent_output['output']}")
+                logger.info(f"Updated emotionality: {agent_output['emotionality']}")
+
+                # Update Chroma after the agent creates a final response
+                pad_values = agent_output['emotionality']['current_pad']
+                chroma_manager.add_interaction(
+                    time=help.get_time(),
+                    emotionality=pad_values,  # Only use PAD values
+                    summary=agent_output['output']
+                )
+
             else:
                 time.sleep(0.1)
+
 
     def check_flags(self):
         while self.running:
             current_time = datetime.now()
             
-            if (current_time - self.last_run_mins_five).seconds >=120: ## change here to 5 mins later
+            if (current_time - self.last_run_mins_five).seconds >= 300:  # Now checking every 5 minutes
                 self.last_run_mins_five = current_time
                 addition = environ_flagger(self.db, 1)
                 if addition:
@@ -81,7 +107,7 @@ class PlantMonitoringSystem:
 
             if (current_time - self.nothing_for_thirty).seconds >= 1800:
                 logger.info("Nothing to do for 30 minutes")
-                self.shared_dict.append({"huh": None})
+                self.shared_dict.append({"flag": ["huh"]})
                 self.nothing_for_thirty = current_time
 
             time.sleep(0.1)
@@ -111,3 +137,17 @@ class PlantMonitoringSystem:
             if self.mqtt_service:
                 self.mqtt_service.stop()
                 logger.info("MQTT service stopped successfully")
+            
+            # Save final state to Chroma
+            final_state = {
+                "recent_interactions": self.recent_interactions,
+                "summarized_history": self.summarized_history,
+                "emotionality": help.get_emotionality(self.db, 1)  # Assuming plant_id is 1
+            }
+            pad_values = final_state['emotionality']['current_pad']
+            chroma_manager.add_interaction(
+                time=help.get_time(),
+                emotionality=pad_values,  # Only use PAD values
+                summary=f"Final state: {json.dumps(final_state)}"
+            )
+            logger.info("Final state saved to Chroma")
