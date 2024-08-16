@@ -5,6 +5,8 @@ services:
       - ./server.sql:/docker-entrypoint-initdb.d/server.sql
     env_file:
       credentials.env
+    environment:
+      - TZ=UTC
     networks:
       - app-network
 
@@ -28,6 +30,8 @@ services:
       - db
       - mqtt
       - chroma
+    environment:
+      - TF_ENABLE_ONEDNN_OPTS=0
     networks:
       - app-network
 

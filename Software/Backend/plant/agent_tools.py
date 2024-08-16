@@ -81,7 +81,7 @@ def get_sensor_data(plant_id: int = 1):
         else:
             sensor_data[sensor_type] = None
     
-    logger.info(f"Sensor data received from server: {sensor_data}")
+    logger.debug(f"Sensor data received from server: {sensor_data}")
     return sensor_data
 
 

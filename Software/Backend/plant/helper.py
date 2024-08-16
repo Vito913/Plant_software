@@ -354,13 +354,12 @@ def save_chat_history(chat_history, db, chat_file: bool):
         logger.info(f"Inserting message: {content}")
         db.execute_query(query, params)
 
-
-def summarize_chat_history(chat_history: List[Dict[str, Any]], llm)-> str:
+def summarize_chat_history(chat_history: List[Dict[str, Any]], llm) -> str:
     """
     Summarize the chat history to a shorter form for memory.
     """
     chat_history_str = "\n".join(
-        f"{message["role"]}: {message["content"]}" for message in chat_history
+        f"{message['role']}: {message['content']}" for message in chat_history
     )
     prompt = f"""Summarize the following chat history in a few concise sentences, 
     focusing on key events, emotions, and actions:
@@ -372,29 +371,20 @@ def summarize_chat_history(chat_history: List[Dict[str, Any]], llm)-> str:
     summary = llm.invoke([{"role": "system", "content": prompt}])
     return summary.content
 
-def manage_memory(recent_interaction: List[Dict[str,Any]],
-                  summarized_history:str,
+def manage_memory(recent_interactions: List[Dict[str,Any]],
+                  summarized_history: str,
                   new_interaction: Dict[str, Any],
                   llm,
                   max_recent: int = 5,
                   max_memory_tokens: int = 1024) -> Tuple[List[Dict[str, Any]], str]:
-    """Manage the agent's memory by combining recent interactions and summarizied history.
-
-    Args:
-        recent_interaction (List[Dict[str,Any]]): List of recent interactions
-        summarized_history (str): String containing summarized history
-        new_interaction (Dict[str, Any]): New interaction to add to memory
-        llm (_type_): Language Model of Summarization
-        max_recent (int, optional): Maximum nymber of recent interactions to keep. Defaults to 5.
-        max_memory_tokens (int, optional): Maximum number of tokens for the entire memory. Defaults to 1024.
-
-    Returns:
-        Tuple[List[Dict[str, Any]], str]: Tuple containing updated reccent interactions and summarized history
-    """
-    recent_interaction.add(new_interaction)
-    if len(recent_interaction) > max_recent:
+    """Manage the agent's memory by combining recent interactions and summarized history."""
+    
+    # Add the new interaction to recent interactions
+    recent_interactions.append(new_interaction)
+    
+    if len(recent_interactions) > max_recent:
         # Summarize the oldest interaction and add it to the summary
-        oldest_interaction = recent_interaction.pop(0)
+        oldest_interaction = recent_interactions.pop(0)
         summarized_history += f"\n{summarize_chat_history([oldest_interaction], llm)}"
         
         # If the summary is too long, summarize it again
@@ -402,12 +392,12 @@ def manage_memory(recent_interaction: List[Dict[str,Any]],
             summarized_history = summarize_chat_history(json.loads(summarized_history), llm)
     
     # Ensure the total memory doesn't exceed the token limit
-    total_memory = f"{summarized_history}\n" + "\n".join(str(i) for i in recent_interaction)
+    total_memory = f"{summarized_history}\n" + "\n".join(str(i) for i in recent_interactions)
     if len(total_memory.split()) > max_memory_tokens:
         # Summarize recent interactions if needed
-        recent_summary = summarize_chat_history(recent_interaction, llm)
+        recent_summary = summarize_chat_history(recent_interactions, llm)
         summarized_history = f"{summarized_history}\n{recent_summary}"
-        recent_interactions = [recent_interaction[-1]]  # Keep only the most recent interaction
+        recent_interactions = [recent_interactions[-1]]  # Keep only the most recent interaction
     
     return recent_interactions, summarized_history
 

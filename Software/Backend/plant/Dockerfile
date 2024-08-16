@@ -17,4 +17,4 @@ RUN pip install -r requirements.txt
 # Copy the rest of the application
 COPY . .
 
-CMD ["python", "main.py", "-v"]
+CMD ["python", "main.py"]
