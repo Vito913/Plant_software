@@ -6,6 +6,9 @@ from datetime import datetime
 from collections import deque
 import threading
 
+from langchain_openai import ChatOpenAI
+
+from emotional_model import EmotionalResponse
 from flagger import environ_flagger, message_flagger
 from agent import run_agent  # Updated import
 from server_code import MQTTService
@@ -31,18 +34,27 @@ class PlantMonitoringSystem:
 
     def initialize(self):
         try:
+            logger.info("Checking database...")
             Database.check_db()
         except Exception as e:
             logger.error(f"Error checking database: {str(e)}")
             sys.exit(1)
-
+        logger.info("Database check successful")
         with open("./.secrets/credentials.json", 'r') as f:
             credentials = json.load(f)
         self.db = Database.get_instance(credentials)
         self.mqtt_service = MQTTService(host="mqtt", database=self.db)
         self.mqtt_service.start()
         logger.info("MQTT service started successfully")
-
+        
+        logger.info("Initializing emotional pipeline...")
+        # Initialize the EmotionalResponse
+        self.emotional_response = EmotionalResponse()
+        logger.info("Emotional pipeline initialized successfully")
+        self.last_run_mins_five = datetime.now()
+        self.last_run_second = datetime.now()
+        self.nothing_for_thirty = datetime.now()
+        
     def mqtt_loop(self):
         while self.running:
             if not self.mqtt_service.is_connected():
@@ -58,17 +70,19 @@ class PlantMonitoringSystem:
         while self.running:
             if self.shared_dict:
                 one_dict = self.shared_dict.popleft()
+                logger.info(f"Processing message: {one_dict}")
                 agent_output = run_agent(shared_dict=one_dict, db=self.db, call_count=self.call_count)
+                logger.info("Agent done processing message")
+                logger.info(f"Agent output: {agent_output}")
                 self.call_count += 1
-
                 # Update recent interactions and summarized history
+                logger.info("Managing memory")
                 self.recent_interactions, self.summarized_history = help.manage_memory(
                     self.recent_interactions,
                     self.summarized_history,
                     {"time": help.get_time(), "emotionality": agent_output['emotionality'], "summary": agent_output['output']},
-                    self.db.llm
+                    llm= ChatOpenAI(model="gpt-4o-mini",temperature=0.8)
                 )
-
                 # Log the output
                 logger.info(f"Agent output: {agent_output['output']}")
                 logger.info(f"Updated emotionality: {agent_output['emotionality']}")
@@ -89,7 +103,7 @@ class PlantMonitoringSystem:
         while self.running:
             current_time = datetime.now()
             
-            if (current_time - self.last_run_mins_five).seconds >= 300:  # Now checking every 5 minutes
+            if (current_time - self.last_run_mins_five).seconds >= 120: 
                 self.last_run_mins_five = current_time
                 addition = environ_flagger(self.db, 1)
                 if addition:
@@ -113,11 +127,14 @@ class PlantMonitoringSystem:
             time.sleep(0.1)
 
     def run(self):
+        # Check if the system is running
         self.running = True
+        # Create threads for MQTT, processing messages, and checking flags
         mqtt_thread = threading.Thread(target=self.mqtt_loop)
         process_thread = threading.Thread(target=self.process_messages)
         flag_thread = threading.Thread(target=self.check_flags)
 
+        # Start the threads
         mqtt_thread.start()
         process_thread.start()
         flag_thread.start()

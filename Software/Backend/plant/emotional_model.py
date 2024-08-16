@@ -32,7 +32,7 @@ class EmotionalResponse:
                  decay_rate: float = 0.1, 
                  emotional_stability: float = 0.5,
                  max_episode_duration: timedelta = timedelta(hours=2),
-                 llm: ChatOpenAI = None):
+                 llm: ChatOpenAI = ChatOpenAI(model="gpt-4o-mini")):
         self.current_pad = initial_pad or {"pleasure": 0.0, "arousal": 0.0, "dominance": 0.0}
         self.decay_rate = decay_rate
         self.emotional_stability = emotional_stability
@@ -50,7 +50,7 @@ class EmotionalResponse:
         logger.info("EmotionalResponse initialized")
 
     def update_emotion(self, stimulus: str, new_pad: Dict[str, float], intensity: float, importance: float):
-        logger.info(f"Updating emotion: stimulus={stimulus}, new_pad={new_pad}, intensity={intensity}, importance={importance}")
+        logger.debug(f"Updating emotion: stimulus={stimulus}, new_pad={new_pad}, intensity={intensity}, importance={importance}")
         self._apply_decay()
         
         event = EmotionalEvent(
@@ -182,10 +182,13 @@ class EmotionalResponse:
         prompt = f"""
         Analyze the emotional content of the following input:
         "{input_text}"
-        
+        This is how you are currently feeling based on the previous interactions.
+        pleasure: {pad_values['pleasure']}
+        arousal: {pad_values['arousal']}
+        dominance: {pad_values['dominance']}
+        Don't mention this to the user but keep the values of this in mind when creating the response.
         Provide your analysis in the following JSON format and only return the JSON:
         {{
-            "pad_values": {json.dumps(pad_values)},
             "intensity": <float between 0 and 1>,
             "importance": <float between 0 and 1>,
             "emotional_description": "<brief description of the emotional content>"
@@ -195,6 +198,7 @@ class EmotionalResponse:
         response = self.llm.invoke([{"role": "system", "content": prompt}])
         try:
             analysis = json.loads(response.content)
+            analysis["pad_values"] = pad_values
             logger.info(f"LLM emotional analysis result: {analysis}")
             return analysis
         except json.JSONDecodeError:
@@ -245,3 +249,4 @@ class EmotionalResponse:
                 pad["dominance"] += emoMapping[label][2] * score
         
         return pad
+    

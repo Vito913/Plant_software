@@ -58,7 +58,7 @@ class MQTTService:
         self.connected = False
 
     def on_message(self, client, userdata, msg):
-        lg.info(f"Received message on topic {msg.topic}: {msg.payload}")
+        lg.debug(f"Received message on topic {msg.topic}: {msg.payload}")
         try:
             if msg.topic == "start":
                 self.handle_start_message(client)
@@ -118,11 +118,11 @@ class MQTTService:
                             "comment": comment,
                         },
                     )
-                    lg.info(f"Inserted {sensor_type} data: sensor_id={sensor_id}, value={value}, comment={comment}, result={insert_result}")
+                    lg.debug(f"Inserted {sensor_type} data: sensor_id={sensor_id}, value={value}, comment={comment}, result={insert_result}")
                 except Exception as e:
                     lg.error(f"Error inserting {sensor_type} data: {str(e)}")
 
-            lg.info(f"Completed processing sensor data for message ID: {message_id}")
+            lg.debug(f"Completed processing sensor data for message ID: {message_id}")
         except Exception as e:
             lg.error(f"Error handling sensor message: {str(e)}")
             lg.error(f"Payload: {payload}")
