@@ -1,3 +1,0 @@
-# Exclude VS Code cached files
-.vscode/
-*.code-workspace
