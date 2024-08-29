@@ -28,8 +28,8 @@
 
 // led pins (for feedback to user and debugging)
 #define LED_PIN_RED 27
-#define LED_PIN_GREEN 26
-#define LED_PIN_YELLOW 25
+#define LED_PIN_GREEN 25
+#define LED_PIN_YELLOW 26
 
 ////////////////////////// Define variables //////////////////////////
 
