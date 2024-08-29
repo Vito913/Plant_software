@@ -60,6 +60,12 @@ CREATE TABLE IF NOT EXISTS plant_emotionality (
     FOREIGN KEY (plant_id) REFERENCES plants(plant_id)
 );
 
+CREATE TABLE IF NOT EXISTS chat_summary (
+    plant_id INT PRIMARY KEY,
+    summary TEXT,
+    FOREIGN KEY (plant_id) REFERENCES plants(plant_id)
+);
+
 -- Add an index on the updated_at column for faster queries
 CREATE INDEX idx_emotionality_updated_at ON plant_emotionality(updated_at);
 
@@ -76,6 +82,8 @@ INSERT INTO sensor (sensor_type, plant_id) VALUES
 ('soil_moisture', 1),
 ('shock', 1)
 ON DUPLICATE KEY UPDATE sensor_type = sensor_type;
+
+ALTER TABLE chat_history ADD COLUMN emotionality JSON;
 
 -- Grant necessary privileges to the user
 GRANT SELECT, INSERT, UPDATE, DELETE ON plant.plant_emotionality TO 'Vito'@'%';

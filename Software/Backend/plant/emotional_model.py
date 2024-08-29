@@ -7,8 +7,13 @@ from datetime import datetime, timedelta
 import heapq
 from transformers import pipeline
 from langchain_openai import ChatOpenAI
+import os
+
 
 logger = logging.getLogger(__name__)
+
+with open(".secrets/key") as f:
+    os.environ["OPENAI_API_KEY"] = f.read().strip()
 
 
 @dataclass
@@ -20,12 +25,18 @@ class EmotionalEvent:
     importance: float
 
 @dataclass
+@dataclass
 class EmotionalEpisode:
     event: EmotionalEvent
     start_time: datetime
     end_time: datetime = None
     duration: timedelta = None
     severity: float = 0.0
+
+    def __lt__(self, other):
+        if not isinstance(other, EmotionalEpisode):
+            return NotImplemented
+        return self.severity < other.severity
 
 class EmotionalResponse:
     def __init__(self, initial_pad: Dict[str, float] = None, 
@@ -81,6 +92,7 @@ class EmotionalResponse:
         
         logger.info(f"Emotion updated. Current PAD: {self.current_pad}")
 
+   
     def _update_emotional_episodes(self, event: EmotionalEvent):
         current_time = datetime.now()
         
@@ -92,12 +104,14 @@ class EmotionalResponse:
             logger.info(f"Closed episode: {episode}")
         
         # Check if the new event belongs to an existing active episode
-        for _, episode in self.active_episodes:
+        for i, (_, episode) in enumerate(self.active_episodes):
             if episode.event.stimulus == event.stimulus:
                 # Update the existing episode
                 episode.end_time = current_time
                 episode.duration = current_time - episode.start_time
                 episode.severity = max(episode.severity, event.intensity * event.importance)
+                # Re-heapify to maintain heap property
+                heapq.heapify(self.active_episodes)
                 logger.info(f"Updated existing episode: {episode}")
                 return
         
@@ -152,9 +166,15 @@ class EmotionalResponse:
 
     def appraise(self, state: Dict[str, Any]) -> Dict[str, Any]:
         logger.info("Starting emotional appraisal")
-        input_text = state.get("user_input") or state.get("environment_input", "")
+        input_text = state.get("input_text", "")
         
-        # Use LLM to analyze the emotional impact
+        # Ensure input_text is a non-empty string
+        input_text = input_text.strip() if isinstance(input_text, str) else str(input_text)
+        if not input_text:
+            logger.warning("Empty input for emotional appraisal")
+            return state
+        
+        # Perform emotional analysis
         llm_analysis = self._llm_emotional_analysis(input_text)
         
         # Combine LLM analysis with current appraisal function
@@ -174,6 +194,7 @@ class EmotionalResponse:
     
     def _llm_emotional_analysis(self, input_text: str) -> Dict[str, Any]:
         logger.info(f"Performing LLM emotional analysis on: {input_text}")
+        
         # Use emotion classifier to get initial PAD values
         emo_values = self.emotion_classifier(input_text)[0]
         pad_values = self._ekman_to_pad(emo_values)
@@ -249,4 +270,3 @@ class EmotionalResponse:
                 pad["dominance"] += emoMapping[label][2] * score
         
         return pad
-    

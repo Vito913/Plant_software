@@ -267,27 +267,15 @@ def flag_to_message(flag):
     elif flag == "test":
         return "testWorks"
 
-
-def combine_flags(shared_dict: dict, llm) -> tuple:
-    """Returns a message corresponding to the flag found in shared_dict along with the author of the message.
-    Args:
-        shared_dict: a dictionary containing flag messages
-        llm: the language model to use
-    """
-    # shared dict is a dictionary containing the flag messages
-    # flag_messages will be a list of flag messages
-    flag_messages = shared_dict.get("flag")
-    if flag_messages is None:
-        return (SystemMessage(content="Nothing happened, huh, weird"), 0)
+def combine_flags(shared_dict: dict, llm) -> Tuple[str, int]:
+    flag_messages = shared_dict.get("flag", [])
+    if not flag_messages:
+        return "Nothing happened, huh, weird", 0
 
     if len(flag_messages) > 1:
-        # If there are multiple flags, combine them into a single message
-        combined_messages = []
-        for flag in flag_messages:
-            combined_messages.append(flag_to_message(flag))
+        combined_messages = [flag_to_message(flag) for flag in flag_messages]
         combined_message = " ".join(combined_messages)
 
-        # Create a prompt to combine the flag messages
         tool_prompt = PromptTemplate.from_template(
             f"Given the following flag messages: '{combined_message}', combine them into a single message that's as long as one of the messages."
         )
@@ -297,25 +285,75 @@ def combine_flags(shared_dict: dict, llm) -> tuple:
         logger.info(f"Flag messages: {combined_message}")
         message = llm.invoke([tool_message])
         logger.info(f"Generated message: {message.content}")
-        return (message, 0)
+        return message.content, 0
     elif len(flag_messages) == 1:
         flag = flag_messages[0]
         if flag == "hi":
-            return (shared_dict.get("message"), 1)
+            return shared_dict.get("message", ""), 1
         else:
-            return (flag_to_message(flag), 0)
+            return flag_to_message(flag), 0
     else:
-        # Handle the case where flag_messages is an empty list
-        return (SystemMessage(content="No flags found"), 0)
+        return "No flags found", 0
 
+def save_chat_history(recent_interactions: List[Dict[str, Any]], summarized_history: str, db: Database, plant_id: int):
+    """
+    Save the chat history to the database.
+    """
+    # Save recent interactions
+    for interaction in recent_interactions:
+        query = """
+        INSERT INTO chat_history (content, message_type, processed, plant_id, emotionality)
+        VALUES (%s, %s, TRUE, %s, %s)
+        """
+        params = (
+            interaction['content'],
+            'ai' if interaction.get('role', '') == 'assistant' else 'human',
+            plant_id,
+            json.dumps(interaction.get('emotionality', {}))
+        )
+        db.execute_query(query, params)
+    
+    # Save summarized history
+    query = """
+    INSERT INTO chat_summary (plant_id, summary)
+    VALUES (%s, %s)
+    ON DUPLICATE KEY UPDATE summary = VALUES(summary)
+    """
+    params = (plant_id, summarized_history)
+    db.execute_query(query, params)
 
-def load_chat_history():
-    if os.path.exists("chat_history.txt"):
-        with open("chat_history.txt", "r") as f:
-            return f.readlines()
-    else:
-        return []
-
+def load_chat_history(db: Database, plant_id: int, max_recent: int = 5) -> Tuple[List[Dict[str, Any]], str]:
+    """
+    Load the chat history from the database.
+    """
+    # Load recent interactions
+    query = """
+    SELECT content, message_type, emotionality, timestamp
+    FROM chat_history
+    WHERE plant_id = %s
+    ORDER BY timestamp DESC
+    LIMIT %s
+    """
+    params = (plant_id, max_recent)
+    results = db.execute_query(query, params)
+    
+    recent_interactions = [
+        {
+            'content': row['content'],
+            'role': 'assistant' if row['message_type'] == 'ai' else 'human',
+            'emotionality': json.loads(row['emotionality']),
+            'time': row['timestamp'].strftime("%Y-%m-%d %H:%M:%S")
+        }
+        for row in results
+    ]
+    
+    # Load summarized history
+    query = "SELECT summary FROM chat_summary WHERE plant_id = %s"
+    params = (plant_id,)
+    result = db.execute_query(query, params)
+    summarized_history = result[0]['summary'] if result else ""
+    
+    return recent_interactions, summarized_history
 
 def load_chat_from_db(db):
     query = "SELECT * FROM chat_history"
@@ -331,40 +369,14 @@ def load_chat_from_db(db):
     return chat_history
 
 
-def save_chat_history(chat_history, db, chat_file: bool):
-    if chat_file:
-        with open("chat_history.txt", "w") as f:
-            for message in chat_history:
-                f.write(str(message) + "\n")
-    else:
-        chat_history = load_chat_from_db(db)
-
-    for message in chat_history:
-        content = message.content.replace("'", "''")  # Escape single quotes
-        message_type = ""
-        if isinstance(message, HumanMessage):
-            message_type = "human"
-        elif isinstance(message, AIMessage):
-            message_type = "ai"
-        elif isinstance(message, SystemMessage):
-            message_type = "system"
-
-        query = "INSERT INTO chat_history (content, message_type, processed, plant_id) VALUES (%s, %s, TRUE, 1)"
-        params = (content, message_type)
-        logger.info(f"Inserting message: {content}")
-        db.execute_query(query, params)
-
-def summarize_chat_history(chat_history: List[Dict[str, Any]], llm) -> str:
+def summarize_chat_history(chat_history: str, llm) -> str:
     """
     Summarize the chat history to a shorter form for memory.
     """
-    chat_history_str = "\n".join(
-        f"{message['role']}: {message['content']}" for message in chat_history
-    )
     prompt = f"""Summarize the following chat history in a few concise sentences, 
     focusing on key events, emotions, and actions:
 
-    {chat_history_str}
+    {chat_history}
 
     Summary:"""
 
@@ -379,25 +391,30 @@ def manage_memory(recent_interactions: List[Dict[str,Any]],
                   max_memory_tokens: int = 1024) -> Tuple[List[Dict[str, Any]], str]:
     """Manage the agent's memory by combining recent interactions and summarized history."""
     
+    # Ensure recent_interactions is a list
+    if not isinstance(recent_interactions, list):
+        recent_interactions = []
+    
     # Add the new interaction to recent interactions
     recent_interactions.append(new_interaction)
     
-    if len(recent_interactions) > max_recent:
-        # Summarize the oldest interaction and add it to the summary
-        oldest_interaction = recent_interactions.pop(0)
-        summarized_history += f"\n{summarize_chat_history([oldest_interaction], llm)}"
+    # If the number of interactions is divisible by 5, summarize the chat
+    if len(recent_interactions) % 5 == 0:
+        # Combine summarized history with recent interactions
+        full_history = summarized_history + "\n" + "\n".join(str(i) for i in recent_interactions)
         
-        # If the summary is too long, summarize it again
-        if len(summarized_history.split()) > max_memory_tokens // 2:
-            summarized_history = summarize_chat_history(json.loads(summarized_history), llm)
+        # Summarize the full history
+        summarized_history = summarize_chat_history(full_history, llm)
+        
+        # Clear recent interactions
+        recent_interactions = []
     
     # Ensure the total memory doesn't exceed the token limit
     total_memory = f"{summarized_history}\n" + "\n".join(str(i) for i in recent_interactions)
     if len(total_memory.split()) > max_memory_tokens:
-        # Summarize recent interactions if needed
-        recent_summary = summarize_chat_history(recent_interactions, llm)
-        summarized_history = f"{summarized_history}\n{recent_summary}"
-        recent_interactions = [recent_interactions[-1]]  # Keep only the most recent interaction
+        # If we exceed the token limit, summarize everything
+        summarized_history = summarize_chat_history(total_memory, llm)
+        recent_interactions = []
     
     return recent_interactions, summarized_history
 

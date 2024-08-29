@@ -88,7 +88,9 @@ def get_sensor_data(plant_id: int = 1):
 ### Needs to be implemented as soon as the server is connected and working
 @tool("message_user")
 def chat_w_user(message: str):
-    """Allows you to send a message to the user
+    """Allows you to send a message to the user 
+    This needs to be done at the end only once you have all the relevant information
+    Doing this will end the conversation and can be done only 2 times 
     args:
         message: str: message to send to the user
     """
@@ -190,7 +192,7 @@ def get_tools():
     tool_list = []
     tool_list.append(get_sensor_data)
     tool_list.append(get_time)
-    tool_list.append(chat_w_user)
+#    tool_list.append(chat_w_user)
     tool_list.append(get_recent_interactions)
     tool_list.append(search_interactions_by_emotionality)
 #    tool_list.append(get_plant_information)
