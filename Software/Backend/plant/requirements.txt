@@ -1,7 +1,6 @@
 tf-keras
 transformers
 torch
-flax
 tensorflow
 mysql-connector
 requests

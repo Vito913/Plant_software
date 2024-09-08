@@ -1,10 +1,12 @@
+version: '3'
+
 services:
   db:
     image: mysql:latest
     volumes:
       - ./server.sql:/docker-entrypoint-initdb.d/server.sql
     env_file:
-      credentials.env
+      - credentials.env
     environment:
       - TZ=UTC
     networks:
@@ -13,8 +15,8 @@ services:
   mqtt:
     image: eclipse-mosquitto:latest
     ports:
-      - "1883:1883"  # Standard MQTT port
-      - "9001:9001"  # WebSocket port
+      - "1883:1883"
+      - "9001:9001"
     volumes:
       - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
     networks:
@@ -43,6 +45,22 @@ services:
       - "8000:8000"
     networks:
       - app-network
+
+  message_agent:
+    build:
+      context: .
+      dockerfile: Dockerfile.flask
+    ports:
+      - "5000:5000"
+    depends_on:
+      - python_agent
+      - db
+      - mqtt
+    networks:
+      - app-network
+    volumes:
+      - .:/app
+
 networks:
   app-network:
     driver: bridge

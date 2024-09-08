@@ -1,0 +1,11 @@
+FROM python:3.9
+
+WORKDIR /app
+
+COPY lessquivaments.txt .
+
+RUN pip install -r lessquivaments.txt
+
+COPY . .
+
+CMD ["python", "flaskchat.py"]
