@@ -117,37 +117,51 @@ def ekman_to_pad(
             pad["dominance"] += emoMapping[label][2] * score
     return pad
 
+def set_emotionality(
+    db: Database, plant_id: int, emotionality: Dict[str, float]
+) -> None:
+    """
+    Set the emotionality for a specific plant.
 
+    Args:
+    db (Database): Database instance
+    plant_id (int): ID of the plant
+    emotionality (Dict[str, float]): Emotionality dictionary with keys 'pleasure', 'arousal', 'dominance'
+    """
+    emotionality_json = json.dumps(emotionality)
+    query = """
+    INSERT INTO plant_emotionality (plant_id, emotionality)
+    VALUES (%s, %s)
+    ON DUPLICATE KEY UPDATE emotionality = VALUES(emotionality)
+    """
+    db.execute_query(query, (plant_id, emotionality_json))
+    logger.info(f"Emotionality set for plant {plant_id}: {emotionality}")
 
-# def get_emotion_classifier():
-#     global emotion_classifier
-#     if emotion_classifier is None:
-#         emotion_classifier = pipeline(
-#             "text-classification",
-#             model="j-hartmann/emotion-english-distilroberta-base",
-#             top_k=None,
-#         )
-#     return emotion_classifier
+def get_emotionality(db: Database, plant_id: int) -> Dict[str, float]:
+    """
+    Get the current emotionality for a specific plant.
 
+    Args:
+    db (Database): Database instance
+    plant_id (int): ID of the plant
 
-# def simple_emotion_classifier(text: str) -> Dict[str, float]:
-#     """A simple rule-based emotion classifier."""
-#     positive_words = set(["happy", "joy", "love", "excited", "good"])
-#     negative_words = set(["sad", "angry", "fear", "bad", "upset"])
+    Returns:
+    Dict[str, float]: Emotionality dictionary with keys 'pleasure', 'arousal', 'dominance'
+    """
+    query = "SELECT emotionality FROM plant_emotionality WHERE plant_id = %s"
+    result = db.execute_query(query, (plant_id,))
 
-#     words = text.lower().split()
-#     positive_count = sum(word in positive_words for word in words)
-#     negative_count = sum(word in negative_words for word in words)
+    if result and result[0]["emotionality"]:
+        emotionality = json.loads(result[0]["emotionality"])
+        logger.info(f"Retrieved emotionality for plant {plant_id}: {emotionality}")
+        return emotionality
+    else:
+        default_emotionality = {"pleasure": 0.0, "arousal": 0.0, "dominance": 0.0}
+        logger.info(
+            f"No emotionality found for plant {plant_id}, returning default: {default_emotionality}"
+        )
+        return default_emotionality
 
-#     total = positive_count + negative_count
-#     if total == 0:
-#         return {"pleasure": 0, "arousal": 0, "dominance": 0}
-
-#     pleasure = (positive_count - negative_count) / total
-#     arousal = (positive_count + negative_count) / len(words)
-#     dominance = pleasure  # simplification
-
-#     return {"pleasure": pleasure, "arousal": arousal, "dominance": dominance}
 
 # function to convert flag to message
 def flag_to_message(flag):
@@ -178,13 +192,23 @@ def flag_to_message(flag):
         )
     elif flag == "test":
         return "testWorks"
+    else:
+        return f"Unknown flag: {flag}"
 
 def combine_flags(shared_dict: dict, llm) -> Tuple[str, int]:
     flag_messages = shared_dict.get("flag", [])
     if not flag_messages:
         return "Nothing happened, huh, weird", 0
-
-    if len(flag_messages) > 1:
+    
+    if len(flag_messages) == 1:
+        flag = flag_messages[0]
+        if flag == "hi":
+            return shared_dict.get("message", ""), 1
+        else:
+            return flag_to_message(flag), 0
+    elif len(flag_messages) > 1:
+        if "hi" in flag_messages:
+            return shared_dict.get("message", ""), 1
         combined_messages = [flag_to_message(flag) for flag in flag_messages]
         combined_message = " ".join(combined_messages)
 
@@ -198,42 +222,24 @@ def combine_flags(shared_dict: dict, llm) -> Tuple[str, int]:
         message = llm.invoke([tool_message])
         logger.info(f"Generated message: {message.content}")
         return message.content, 0
-    elif len(flag_messages) == 1:
-        flag = flag_messages[0]
-        if flag == "hi":
-            return shared_dict.get("message", ""), 1
-        else:
-            return flag_to_message(flag), 0
     else:
         return "No flags found", 0
-
-def save_chat_history(recent_interactions: List[Dict[str, Any]], summarized_history: str, db: Database, plant_id: int):
-    """
-    Save the chat history to the database.
-    """
-    # Save recent interactions
+    
+def save_chat_history(recent_interactions: List[Dict[str, Any]], db: Database, plant_id: int):
     for interaction in recent_interactions:
         query = """
         INSERT INTO chat_history (content, message_type, processed, plant_id, emotionality)
         VALUES (%s, %s, TRUE, %s, %s)
         """
+        message_type = 'ai' if interaction.get('role', '') == 'assistant' else 'human'
         params = (
             interaction['content'],
-            'ai' if interaction.get('role', '') == 'assistant' else 'human',
+            message_type,
             plant_id,
             json.dumps(interaction.get('emotionality', {}))
         )
         db.execute_query(query, params)
     
-    # Save summarized history
-    query = """
-    INSERT INTO chat_summary (plant_id, summary)
-    VALUES (%s, %s)
-    ON DUPLICATE KEY UPDATE summary = VALUES(summary)
-    """
-    params = (plant_id, summarized_history)
-    db.execute_query(query, params)
-
 def load_chat_history(db: Database, plant_id: int, max_recent: int = 5) -> Tuple[List[Dict[str, Any]], str]:
     """
     Load the chat history from the database.
@@ -253,7 +259,7 @@ def load_chat_history(db: Database, plant_id: int, max_recent: int = 5) -> Tuple
         {
             'content': row['content'],
             'role': 'assistant' if row['message_type'] == 'ai' else 'human',
-            'emotionality': json.loads(row['emotionality']),
+            'emotionality': json.loads(row['emotionality']) if row['emotionality'] else {},
             'time': row['timestamp'].strftime("%Y-%m-%d %H:%M:%S")
         }
         for row in results

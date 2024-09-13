@@ -1,11 +1,25 @@
-FROM python:3.9
+FROM python:3.9-slim
 
 WORKDIR /app
 
-COPY lessquivaments.txt .
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    default-libmysqlclient-dev \
+    pkg-config
 
+# Copy only the requirements file first to leverage Docker cache
+COPY lessquivaments.txt .
 RUN pip install -r lessquivaments.txt
 
-COPY . .
 
-CMD ["python", "flaskchat.py"]
+# Copy the rest of the application
+COPY flask_app.py .
+COPY .secrets /app/.secrets
+
+# Expose port for Flask
+EXPOSE 5000
+
+ENV NAME World
+
+CMD ["python", "flask_app.py"]
