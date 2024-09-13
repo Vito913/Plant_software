@@ -45,7 +45,7 @@ class Database:
             logger.error(f"Error getting connection from pool: {err}")
             raise
     
-    def execute_query(self, query:str, params:tuple):
+    def execute_query(self, query: str, params: tuple):
         connection = None
         cursor = None
         try:
@@ -54,6 +54,7 @@ class Database:
             if params:
                 cursor.execute(query, params)
             else:
+                logger.info(f"Executing query: {query}")
                 cursor.execute(query)
             if cursor.with_rows:
                 results = cursor.fetchall()
@@ -71,7 +72,7 @@ class Database:
                 cursor.close()
             if connection:
                 connection.close()
-        
+
     def insert_data(self, table:str, data:dict):
         columns = ', '.join(data.keys())
         placeholders = ', '.join(['%s'] * len(data))
@@ -79,7 +80,7 @@ class Database:
         return self.execute_query(query, tuple(data.values()))
 
     @classmethod
-    def check_db(cls):
+    def check_db(cls, max_retries:int =5)->bool:
         try:
             with open('./.secrets/credentials.json', 'r') as f:
                 credentials = json.load(f)
@@ -90,7 +91,6 @@ class Database:
             logger.error("Invalid JSON in credentials file.")
             return False
         
-        max_retries = 5
         for attempt in range(max_retries):
             logger.info(f"Checking database connection (Attempt {attempt + 1}/{max_retries})")
             try:

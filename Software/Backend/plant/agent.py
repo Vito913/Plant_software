@@ -324,7 +324,7 @@ def run_agent(shared_dict, db, call_count):
         new_interaction,
         llm,
     )
-    help.save_chat_history(updated_recent, updated_summary, db, plant_id)
+    help.save_chat_history(updated_recent, db, plant_id)
 
     logger.info("Agent run completed")
 

@@ -145,20 +145,33 @@ def get_plant_information(plant_name):
         return "No plant found with that name"
    
 
-
 @tool("get_recent_interactions")
-def get_recent_interactions(n: int = 5):
+def get_recent_interactions(n: int = 5) -> str:
     """
-    Get the n most recent interactions from the Chroma database.
-    
+    Retrieve the n most recent interactions from the Chroma database.
+
     Args:
-        n (int): Number of recent interactions to retrieve. Default is 5.
-    
+        n (int): The number of recent interactions to retrieve. Defaults to 5.
+
     Returns:
-        str: A JSON string containing a list of dictionaries with recent interactions.
+        str: A formatted string containing the recent interactions, including time, emotionality, and summary.
     """
-    interactions = chroma_manager.get_recent_interactions(n)
-    return json.dumps(interactions, indent=2)
+    try:
+        interactions = chroma_manager.get_recent_interactions(n)
+        formatted_interactions = []
+        for interaction in interactions:
+            formatted_interaction = (
+                f"Time: {interaction['time']}\n"
+                f"Emotionality: Pleasure={interaction['emotionality']['pleasure']:.2f}, "
+                f"Arousal={interaction['emotionality']['arousal']:.2f}, "
+                f"Dominance={interaction['emotionality']['dominance']:.2f}\n"
+                f"Summary: {interaction['summary']}\n"
+            )
+            formatted_interactions.append(formatted_interaction)
+        return "\n".join(formatted_interactions)
+    except Exception as e:
+        logger.error(f"Error retrieving recent interactions: {str(e)}")
+        return "Unable to retrieve recent interactions due to an error."
 
 @tool("search_interactions_by_emotionality")
 def search_interactions_by_emotionality(emotionality: str, n: int = 3):

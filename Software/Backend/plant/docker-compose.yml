@@ -1,5 +1,3 @@
-version: '3'
-
 services:
   db:
     image: mysql:latest
@@ -46,16 +44,27 @@ services:
     networks:
       - app-network
 
-  message_agent:
+  flask_api:
     build:
       context: .
       dockerfile: Dockerfile.flask
     ports:
       - "5000:5000"
     depends_on:
-      - python_agent
       - db
-      - mqtt
+    networks:
+      - app-network
+    volumes:
+      - .:/app
+
+  streamlit_app:
+    build:
+      context: .
+      dockerfile: Dockerfile.streamlit
+    ports:
+      - "8501:8501"
+    depends_on:
+      - flask_api
     networks:
       - app-network
     volumes:

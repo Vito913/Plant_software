@@ -21,7 +21,7 @@ class ChromaManager:
     def add_interaction(self, time: str, emotionality: Dict[str, float], summary: str):
         embedding = self.emotionality_to_embedding(emotionality)
         self.collection.add(
-            metadatas=[{"time": time}],
+            metadatas=[{"time": time, "emotionality": json.dumps(emotionality)}],
             documents=[summary],
             embeddings=[embedding],
             ids=[f"interaction_{time}"]
@@ -29,9 +29,8 @@ class ChromaManager:
         logger.info(f"Added interaction to Chroma: {time}")
 
     def get_recent_interactions(self, n: int = 5) -> List[Dict[str, Any]]:
-        results = self.collection.query(
-            query_texts=[""],
-            n_results=n,
+        results = self.collection.get(
+            limit=n,
             include=["metadatas", "documents"]
         )
         return self._process_results(results)
