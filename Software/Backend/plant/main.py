@@ -27,7 +27,7 @@ def main():
     
     # Create an instance of the PlantMonitoringSystem and run it
     # This is the main loop of the code
-    plant_system = PlantMonitoringSystem()
+    plant_system = PlantMonitoringSystem(plant_id="1", plant_type="Great Basil")
     # Checks if the database is running and if the mqtt service is started
     # correctly and properly initializes the system
     plant_system.initialize()

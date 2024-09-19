@@ -16,3 +16,4 @@ mysql-connector-python
 paho-mqtt
 schedule
 Chroma
+flask

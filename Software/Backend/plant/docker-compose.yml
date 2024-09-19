@@ -19,13 +19,15 @@ services:
       - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
     networks:
       - app-network
-
+    
   python_agent:
     build:
       context: .
       dockerfile: Dockerfile
     volumes:
       - .:/app
+    ports:
+      - "5000:5000"
     depends_on:
       - db
       - mqtt
@@ -43,20 +45,6 @@ services:
       - "8000:8000"
     networks:
       - app-network
-
-  flask_api:
-    build:
-      context: .
-      dockerfile: Dockerfile.flask
-    ports:
-      - "5000:5000"
-    depends_on:
-      - db
-    networks:
-      - app-network
-    volumes:
-      - .:/app
-
   streamlit_app:
     build:
       context: .
@@ -64,7 +52,7 @@ services:
     ports:
       - "8501:8501"
     depends_on:
-      - flask_api
+      - python_agent
     networks:
       - app-network
     volumes:

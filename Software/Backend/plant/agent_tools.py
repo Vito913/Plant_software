@@ -1,4 +1,5 @@
 import logging
+from typing import Dict
 from database import Database
 import datetime
 import json
@@ -145,16 +146,14 @@ def get_plant_information(plant_name):
         return "No plant found with that name"
    
 
-@tool("get_recent_interactions")
+@tool("what_happened")
 def get_recent_interactions(n: int = 5) -> str:
     """
-    Retrieve the n most recent interactions from the Chroma database.
-
-    Args:
-        n (int): The number of recent interactions to retrieve. Defaults to 5.
-
-    Returns:
-        str: A formatted string containing the recent interactions, including time, emotionality, and summary.
+    Get information about what happened recently
+    
+    params:
+        n: int: number of recent interactions to retrieve. Default is 5.
+    output:
     """
     try:
         interactions = chroma_manager.get_recent_interactions(n)
@@ -174,7 +173,7 @@ def get_recent_interactions(n: int = 5) -> str:
         return "Unable to retrieve recent interactions due to an error."
 
 @tool("search_interactions_by_emotionality")
-def search_interactions_by_emotionality(emotionality: str, n: int = 3):
+def search_interactions_by_emotionality(emotionality: Dict[str,float], n: int = 3):
     """
     Search for interactions based on emotionality.
     
@@ -206,7 +205,7 @@ def get_tools():
     tool_list.append(get_sensor_data)
     tool_list.append(get_time)
 #    tool_list.append(chat_w_user)
-    tool_list.append(get_recent_interactions)
-    tool_list.append(search_interactions_by_emotionality)
+    tool_list.append(get_recent_interactions) # could be used at the appraisal step
+    tool_list.append(search_interactions_by_emotionality) # could be used at the appraisal step
 #    tool_list.append(get_plant_information)
     return tool_list
