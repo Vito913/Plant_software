@@ -6,13 +6,15 @@ import datetime
 import json
 import logging
 from typing import Any, Dict, List, Tuple
+from unittest.mock import Base
 
 import requests
 from langchain.prompts import PromptTemplate
 from langchain.schema.messages import AIMessage, HumanMessage, SystemMessage
-from transformers import pipeline
 
+from langchain_core.messages import BaseMessage
 from database import Database
+from emotional_model import EmotionalResponse
 
 logger = logging.getLogger(__name__)
 
@@ -163,67 +165,116 @@ def get_emotionality(db: Database, plant_id: int) -> Dict[str, float]:
         return default_emotionality
 
 
-# function to convert flag to message
-def flag_to_message(flag):
-    if flag == "wl":
-        return "You are thirsty, it would be a good idea to drink some water"
-    elif flag == "wh":
-        return "You are drowning, and dont need to drink any more water"
-    elif flag == "ll":
-        # check if its currently day or night
-        now = datetime.datetime.now()
-        if now.hour >= 6 and now.hour <= 18:
-            return "You are in the dark, you might want to find some light"
-    elif flag == "lh":
-        return "The light is too bright, you might want to find some shade"
-    elif flag == "th":
-        return "You are too hot, cool down a little bit"
-    elif flag == "tl":
-        return "You are too cold, you might want to find some warmth"
-    elif flag == "hl":
-        return "The weather not humid enough, you might want to find some humidity"
-    elif flag == "hh":
-        return "The weather is too humid, you need to find some dryness"
-    elif flag == "mv":
-        return "someone is moving you around"
-    elif flag == "huh":
-        return (
-            "Huh, nothing happened in the past 30 minutes, what are you thinking about?"
-        )
-    elif flag == "test":
-        return "testWorks"
-    else:
-        return f"Unknown flag: {flag}"
+# # function to convert flag to message
+# def flag_to_message(flag):
+#     if flag == "wl":
+#         return "You are thirsty, it would be a good idea to get some water in your soil"
+#     elif flag == "wh":
+#         return "You are drowning, and dont need any more water"
+#     elif flag == "ll":
+#         # check if its currently day or night
+#         now = datetime.datetime.now()
+#         if now.hour >= 6 and now.hour <= 18:
+#             return "You are in the dark, you might want to find some light"
+#     elif flag == "lh":
+#         return "The light is too bright, you might want to find some shade"
+#     elif flag == "th":
+#         return "You are too hot, cool down a little bit"
+#     elif flag == "tl":
+#         return "You are too cold, you might want to find some warmth"
+#     elif flag == "hl":
+#         return "The weather not humid enough, you might want to find some humidity"
+#     elif flag == "hh":
+#         return "The weather is too humid, you need to find some dryness"
+#     elif flag == "mv":
+#         return "someone is moving you around"
+#     elif flag == "huh":
+#         return (
+#             "Huh, nothing happened in the past 30 minutes, what are you thinking about?"
+#         )
+#     elif flag == "hi":
+#         return "human information"
+#     elif flag == "test":
+#         return "testWorks"
+#     else:
+#         return f"Unknown flag: {flag}"
 
-def combine_flags(shared_dict: dict, llm) -> Tuple[str, int]:
-    flag_messages = shared_dict.get("flag", [])
-    if not flag_messages:
-        return "Nothing happened, huh, weird", 0
+# def combine_flags(shared_dict: dict, llm) -> Tuple[str, int]:
+#     flag_messages = shared_dict.get("flag", [])
+#     if not flag_messages:
+#         return "Nothing happened, huh, weird", 0
     
+#     if len(flag_messages) == 1:
+#         flag = flag_messages[0]
+#         if flag == "hi":
+#             return shared_dict.get("message", ""), 1
+#         else:
+#             return flag_to_message(flag), 0
+#     elif len(flag_messages) > 1:
+#         if "hi" in flag_messages:
+#             return shared_dict.get("message", ""), 1
+#         combined_messages = [flag_to_message(flag) for flag in flag_messages]
+#         combined_message = " ".join(combined_messages)
+
+#         tool_prompt = PromptTemplate.from_template(
+#             f"Given the following flag messages: '{combined_message}', combine them into a single message that's as long as one of the messages."
+#         )
+#         tool_string = tool_prompt.format(flag_messages=combined_message)
+#         tool_message = SystemMessage(content=tool_string)
+
+#         logger.info(f"Flag messages: {combined_message}")
+#         message = llm.invoke([tool_message])
+#         logger.info(f"Generated message: {message.content}")
+#         return message.content, 0
+#     else:
+#         return "No flags found", 0
+    
+def process_flags(shared_dict: Dict[str, List[str]], llm) -> Tuple[str, str]:
+    flag_messages = shared_dict.get("flag", [])
+    
+    if not flag_messages:
+        return "Nothing happened, huh, weird", "environment"
+
+    flag_mappings = {
+        "wl": "You are thirsty, it would be a good idea to get some water in your soil",
+        "wh": "You are drowning, and dont need any more water",
+        "ll": "You are in the dark, you might want to find some light" if 6 <= datetime.datetime.now().hour <= 18 else "",
+        "lh": "The light is too bright, you might want to find some shade",
+        "th": "You are too hot, cool down a little bit",
+        "tl": "You are too cold, you might want to find some warmth",
+        "hl": "The weather not humid enough, you might want to find some humidity",
+        "hh": "The weather is too humid, you need to find some dryness",
+        "mv": "Someone is moving you around",
+        "huh": "Huh, nothing happened in the past 30 minutes, what are you thinking about?",
+        "hi": "human information",
+        "test": "testWorks"
+    }
+
+    if "hi" in flag_messages:
+        return shared_dict.get("message", ""), "human"
+
     if len(flag_messages) == 1:
-        flag = flag_messages[0]
-        if flag == "hi":
-            return shared_dict.get("message", ""), 1
-        else:
-            return flag_to_message(flag), 0
-    elif len(flag_messages) > 1:
-        if "hi" in flag_messages:
-            return shared_dict.get("message", ""), 1
-        combined_messages = [flag_to_message(flag) for flag in flag_messages]
-        combined_message = " ".join(combined_messages)
+        return flag_mappings.get(flag_messages[0], f"Unknown flag: {flag_messages[0]}"), "environment"
 
-        tool_prompt = PromptTemplate.from_template(
-            f"Given the following flag messages: '{combined_message}', combine them into a single message that's as long as one of the messages."
-        )
-        tool_string = tool_prompt.format(flag_messages=combined_message)
-        tool_message = SystemMessage(content=tool_string)
+    # Multiple flags
+    combined_messages = [flag_mappings.get(flag, f"Unknown flag: {flag}") for flag in flag_messages]
+    combined_message = " ".join(combined_messages)
 
-        logger.info(f"Flag messages: {combined_message}")
-        message = llm.invoke([tool_message])
-        logger.info(f"Generated message: {message.content}")
-        return message.content, 0
-    else:
-        return "No flags found", 0
+    if len(combined_message) <= max(len(msg) for msg in combined_messages):
+        return combined_message, "environment"
+
+    # If the combined message is too long, use LLM to summarize
+    tool_prompt = PromptTemplate.from_template(
+        "Given the following flag messages: '{flag_messages}', combine them into a single message that's as long as one of the messages."
+    )
+    tool_string = tool_prompt.format(flag_messages=combined_message)
+    tool_message = SystemMessage(content=tool_string)
+
+    logger.info(f"Flag messages: {combined_message}")
+    message = llm.invoke([tool_message])
+    logger.info(f"Generated message: {message.content}")
+
+    return message.content, "environment"
     
 def save_chat_history(recent_interactions: List[Dict[str, Any]], db: Database, plant_id: int):
     for interaction in recent_interactions:
@@ -239,7 +290,6 @@ def save_chat_history(recent_interactions: List[Dict[str, Any]], db: Database, p
             json.dumps(interaction.get('emotionality', {}))
         )
         db.execute_query(query, params)
-    
 def load_chat_history(db: Database, plant_id: int, max_recent: int = 5) -> Tuple[List[Dict[str, Any]], str]:
     """
     Load the chat history from the database.
@@ -272,7 +322,6 @@ def load_chat_history(db: Database, plant_id: int, max_recent: int = 5) -> Tuple
     summarized_history = result[0]['summary'] if result else ""
     
     return recent_interactions, summarized_history
-
 def load_chat_from_db(db):
     query = "SELECT * FROM chat_history"
     results = db.execute_query(query, params=())
@@ -287,51 +336,52 @@ def load_chat_from_db(db):
     return chat_history
 
 
-def summarize_chat_history(chat_history: str, llm) -> str:
+def summarize_chat_history(chat_history: List[BaseMessage], llm) -> str:
     """
     Summarize the chat history to a shorter form for memory.
     """
+    chat_str = "\n".join([f"{msg.__class__.__name__}: {msg.content}" for msg in chat_history])
     prompt = f"""Summarize the following chat history in a few concise sentences, 
-    focusing on key events, emotions, and actions:
-
-    {chat_history}
-
+    focusing on key events, emotions, and actions also talk in the first person like i did this and that:
+    {chat_str}
     Summary:"""
 
-    summary = llm.invoke([{"role": "system", "content": prompt}])
+    summary = llm.invoke([prompt])
     return summary.content
 
-def manage_memory(recent_interactions: List[Dict[str,Any]],
-                  summarized_history: str,
-                  new_interaction: Dict[str, Any],
+def manage_memory(recent_interactions: List[BaseMessage],
+                  summarized_history: List[BaseMessage],
+                  emodel: EmotionalResponse,
                   llm,
                   max_recent: int = 5,
-                  max_memory_tokens: int = 1024) -> Tuple[List[Dict[str, Any]], str]:
+                  max_memory_tokens: int = 2048) -> Tuple[List[BaseMessage], List[BaseMessage]]:
     """Manage the agent's memory by combining recent interactions and summarized history."""
     
     # Ensure recent_interactions is a list
     if not isinstance(recent_interactions, list):
         recent_interactions = []
-    
-    # Add the new interaction to recent interactions
-    recent_interactions.append(new_interaction)
-    
+ 
     # If the number of interactions is divisible by 5, summarize the chat
     if len(recent_interactions) % max_recent == 0:
-        # Combine summarized history with recent interactions
-        full_history = summarized_history + "\n" + "\n".join(str(i) for i in recent_interactions)
+        full_history = summarized_history + recent_interactions
         
-        # Summarize the full history
-        summarized_history = summarize_chat_history(full_history, llm)
+        new_summary = summarize_chat_history(full_history, llm)
+
+        summary_message = SystemMessage(content=f"What happened recently:{new_summary}")
+        
+        summarized_history.append(summary_message)
         
         # Clear recent interactions
         recent_interactions = []
     
     # Ensure the total memory doesn't exceed the token limit
-    total_memory = f"{summarized_history}\n" + "\n".join(str(i) for i in recent_interactions)
-    if len(total_memory.split()) > max_memory_tokens:
-        # If we exceed the token limit, summarize everything
-        summarized_history = summarize_chat_history(total_memory, llm)
+
+    total_memory = summarized_history + recent_interactions
+    total_tokens = sum(len(msg.content.split()) for msg in total_memory)
+    
+    if total_tokens > max_memory_tokens:
+        new_summary = summarize_chat_history(total_memory, llm)
+        summarized_history = [SystemMessage(content=f"What happened recently: {new_summary}")]
         recent_interactions = []
     
     return recent_interactions, summarized_history
