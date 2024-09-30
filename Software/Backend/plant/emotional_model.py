@@ -203,13 +203,32 @@ class EmotionalResponse:
             logger.info(f"LLM emotional analysis result: {analysis}")
             return analysis
         except json.JSONDecodeError:
-            logger.error("Failed to parse LLM response. Using default values.")
-            return {
-                "pad_values": pad_values,
-                "intensity": 0.5,
-                "importance": 0.5,
-                "emotional_description": "Neutral",
-            }
+            logger.error("Failed to parse LLM response. Retrying with new prompt.")
+            
+            new_prompt = f"""
+            The previous response could not be parsed as JSON.
+            This is the returned response: {response.content}
+            Please provide the analysis in the following JSON format:
+            {{
+            "intensity": <float between 0 and 1>,
+            "importance": <float between 0 and 1>,
+            "emotional_description": "<affective state in 3 words or less >"
+        }}
+        """
+            response = self.llm.invoke(new_prompt)
+            try:
+                analysis = json.loads(response.content)
+                analysis["pad_values"] = pad_values
+                logger.info(f"LLM emotional analysis result: {analysis}")
+                return analysis
+            except json.JSONDecodeError:
+                logger.error("Failed to parse LLM response. Using default values.")
+                return {
+                    "pad_values": pad_values,
+                    "intensity": 0.5,
+                    "importance": 0.5,
+                    "emotional_description": "Neutral",
+                }
             
     @staticmethod
     def _ekman_to_pad(emotions: Dict[str, float]) -> PadValues:
@@ -264,6 +283,12 @@ class EmotionalResponse:
     def get_episodes(self) -> List[EmotionalEpisode]:
         return self.emotional_episodes
 
+    def get_highest_severity_pad(self) -> PadValues:
+        current_episode = self._get_current_episode()
+        if current_episode:
+            return current_episode.event.pad_values
+        return self.current_pad
+    
     def get_episode_description(self, episode: EmotionalEpisode) -> str:
         if episode.event.stimulus:
             return episode.event.stimulus

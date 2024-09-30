@@ -1,6 +1,6 @@
 <mxfile host="65bd71144e">
     <diagram id="CWNQVoKGGb-hi3zKUHHc" name="Page-1">
-        <mxGraphModel dx="934" dy="607" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+        <mxGraphModel dx="1306" dy="607" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -24,21 +24,24 @@
                 <mxCell id="6" value="Agent start" style="rounded=0;whiteSpace=wrap;html=1;" parent="4" vertex="1">
                     <mxGeometry x="290" y="20" width="120" height="60" as="geometry"/>
                 </mxCell>
-                <mxCell id="22" value="Current emotional&lt;br&gt;state" style="edgeStyle=none;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" parent="4" source="21" target="6" edge="1">
+                <mxCell id="22" value="Current emotional&lt;br&gt;state" style="edgeStyle=none;html=1;exitX=0.75;exitY=0;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" parent="4" source="21" target="6" edge="1">
                     <mxGeometry x="-0.4049" y="12" relative="1" as="geometry">
                         <mxPoint y="-1" as="offset"/>
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="21" value="Emotional model" style="rounded=0;whiteSpace=wrap;html=1;" parent="4" vertex="1">
-                    <mxGeometry x="80" y="160" width="110" height="30" as="geometry"/>
+                    <mxGeometry x="100" y="140" width="110" height="30" as="geometry"/>
                 </mxCell>
                 <mxCell id="28" value="Use appraisal to &lt;br&gt;interact with environment" style="edgeStyle=none;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="4" source="25" target="27" edge="1">
                     <mxGeometry x="-0.8564" y="25" relative="1" as="geometry">
                         <mxPoint as="offset"/>
                     </mxGeometry>
                 </mxCell>
+                <mxCell id="65" value="Update &lt;br&gt;emotions" style="edgeStyle=none;html=1;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;" edge="1" parent="4" source="25" target="21">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
                 <mxCell id="25" value="Apprise inputs" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;" parent="4" vertex="1">
-                    <mxGeometry x="290" y="100" width="110" height="30" as="geometry"/>
+                    <mxGeometry x="295" y="100" width="110" height="30" as="geometry"/>
                 </mxCell>
                 <mxCell id="33" value="give output" style="edgeStyle=none;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" parent="4" source="27" target="32" edge="1">
                     <mxGeometry x="0.3241" y="-4" relative="1" as="geometry">
@@ -73,7 +76,7 @@
                 <mxCell id="36" value="use tools" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;" parent="4" vertex="1">
                     <mxGeometry x="340" y="250" width="80" height="20" as="geometry"/>
                 </mxCell>
-                <mxCell id="64" value="check if message user needed" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;" parent="4" vertex="1">
+                <mxCell id="64" value="save message or send to user" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;" parent="4" vertex="1">
                     <mxGeometry x="220" y="300" width="120" height="30" as="geometry"/>
                 </mxCell>
                 <mxCell id="63" style="edgeStyle=none;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" parent="4" source="32" target="64" edge="1">
