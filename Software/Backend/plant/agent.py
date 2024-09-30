@@ -1,21 +1,20 @@
 import json
 import logging
 import os
-from typing import Any, Dict
+from typing import Any, Dict, List, Union
 
 from langchain_openai import ChatOpenAI
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langgraph.prebuilt import create_react_agent
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, StateGraph
-from typing import Annotated, List, TypedDict, Union, Tuple
+from typing import Annotated, TypedDict
 from langchain_core.agents import AgentAction, AgentFinish
 from langgraph.graph.message import add_messages
-from langchain_core.messages import BaseMessage
-from emotional_model import EmotionalResponse
+from emotional_model import EmotionalResponse, PadValues
 
 from agent_tools import get_tools
+
 # Set up logging
 logger = logging.getLogger(__name__)
 
@@ -28,102 +27,128 @@ with open("./.secrets/key2", "r") as f:
     langsmith = f.read().strip()
 
 # Set up environment variables for LangChain
-os.environ.update({
-    "LANGCHAIN_TRACING_V2": "true",
-    "LANGCHAIN_API_KEY": langsmith,
-    "LANGCHAIN_PROJECT": "plant",
-})
-
+os.environ.update(
+    {
+        "LANGCHAIN_TRACING_V2": "true",
+        "LANGCHAIN_API_KEY": langsmith,
+        "LANGCHAIN_PROJECT": "plant",
+    }
+)
 
 class PlantState(TypedDict):
-    chat_history: Annotated[List[BaseMessage], add_messages] # what happened recently in message format
     plant_type: str
-    current_message: BaseMessage # the current message
-    agent_out: Union[AgentAction, AgentFinish, None] # The output of the agent
-    intermediate_steps: List[Tuple[AgentAction, str]] # The intermediate steps used by the agent to remember steps
-    emotional_model: EmotionalResponse # The emotional model
-
+    messages: Annotated[List[BaseMessage], add_messages]
+    agent_out: Union[AgentAction, AgentFinish, None]
+    pad_before: PadValues
+    emotional_model: EmotionalResponse
+    is_last_step: bool
 
 # Set up tools, LLM, and agent
 tools = get_tools()
 llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7)
 
-prompts = ChatPromptTemplate.from_messages([
-    (templates["system"]),
-    ("system", "pad values of the current emotional state: {emotionality}"),
-    ("system", "Response mood: {current_episodes}"),
-    MessagesPlaceholder(variable_name="chat_history"),
-    MessagesPlaceholder(variable_name="current_input"),
-    MessagesPlaceholder(variable_name="agent_scratchpad"),
+# Create the prompt template
+prompt = ChatPromptTemplate.from_messages([
+    ("system", "You are a sentient {plant_type}. Your responses should reflect your current state and environment without explicitly mentioning technical terms that you will receive or percentages from the sensors. Keep your responses brief and natural, focusing on your needs and observations as a plant. Use the available tools to address your needs or improve your condition."),
+    ("system", "Your emotional state (PAD values): {emotionality}"),
+    ("system", "Your emotional episodes: {current_episodes}"),
+    MessagesPlaceholder(variable_name="messages"),
 ])
 
+# Define the state modifier function
+def state_modifier(state: PlantState):
+    emotional_model = state["emotional_model"]
+    if emotional_model is None:
+        logger.warning("Emotional model is None in state_modifier")
+        emotionality = "Unknown"
+        current_episodes = "None"
+    else:
+        emotionality = emotional_model.get_pad()
+        episodes = emotional_model.get_episodes()
+        current_episodes = " ".join([f"{episode['stimulus']} ({episode['intensity']})" for episode in episodes])
 
+    return prompt.invoke({
+        "plant_type": state.get("plant_type", "unknown"),
+        "emotionality": emotionality,
+        "current_episodes": current_episodes,
+        "messages": state["messages"],
+    })
 
-# Create the React agent using the prebuilt component
-react_agent = create_react_agent(
-    model=llm,
-    tools=tools,
-    messages_modifier=prompts
-    )
-
+# Function to preview the prompt
+def preview_prompt(state: PlantState) -> str:
+    messages = state_modifier(state)
+    
+    def format_message(msg):
+        if isinstance(msg, BaseMessage):
+            return f"{msg.type}: {msg.content}"
+        elif isinstance(msg, tuple):
+            return f"{msg[0]}: {msg[1]}"
+        else:
+            return str(msg)
+    
+    return "\n".join([format_message(msg) for msg in messages])
+# Create the React agent with the state modifier
+react_agent = create_react_agent(model=llm, tools=tools, state_modifier=state_modifier)
 
 def appraise(state: PlantState) -> PlantState:
     logger.info("Performing appraisal")
 
-    input_text = state['input_text']["output"] if state['agent_out'] is None else state['agent_out']['output']
-
-    if state['emotional_model'] is not None:
-        state['emotional_model'].appraise(input_text)
-        return {
-            "current_episodes": state['emotional_model'].get_episodes() ,
-        }
+    if state["emotional_model"] is not None:
+        if state["agent_out"] is None:
+            logger.info("performing appraisal on input text")
+            input_text = state["messages"][-1].content
+            state["emotional_model"].appraise(input_text)
+            return {"pad_before": state["emotional_model"].get_pad()}
+        else:
+            logger.info("performing appraisal on agent output")
+            input_text = state["agent_out"]["output"]
+            state["emotional_model"].appraise(input_text)
+            return state
     else:
         logger.warning("Emotional model is None, skipping appraisal")
-        return 
+        return state
+
 
 def agent_run(state: PlantState) -> PlantState:
     logger.info("Running agent")
-    current_episodes = state["emotional_model"].get_episodes()
-    descriptions = []
-    for episode in current_episodes:
-        descriptions.append(state["emotional_model"].get_episode_description(episode))
-    full_input = {
-        "plant_type": state["plant_type"],
-        "chat_history": ["chat_history"],
-        "emotionality": state["emotional_model"].get_pad(),
-        "current_episodes": descriptions,
-    }
+    response = react_agent.invoke(state)
+    logger.debug(f"Agent response: {response}")  # Log the full response for debugging
     
-    response = react_agent.invoke(full_input)
-    new_message = AIMessage(content=response["output"])
-    state["chat_history"] = state["chat_history"] + [new_message]
+    if isinstance(response, dict) and "messages" in response:
+        new_messages = response["messages"]
+        if new_messages and isinstance(new_messages[-1], AIMessage):
+            new_message = new_messages[-1]
+        else:
+            new_message = AIMessage(content="I couldn't generate a proper response.")
+    else:
+        new_message = AIMessage(content="Unexpected response format from the agent.")
+    
+    updated_messages = state["messages"] + [new_message]
     return {
-        "chat_history": state["chat_history"] + [new_message],
-        "intermediate_steps": response,
+        "agent_out": {"output": new_message.content},
+        "messages": updated_messages,
     }
-    
-# Create a checkpointer for persisting state
-checkpointer = MemorySaver()
 
-    
 def create_agent_workflow():
     workflow = StateGraph(PlantState)
 
     workflow.add_node("appraise", appraise)
     workflow.add_node("agent", agent_run)
-    workflow.add_node("second_appraisal", appraise)
-
+    workflow.add_node("second_appraise", appraise)
+    
     workflow.set_entry_point("appraise")
     workflow.add_edge("appraise", "agent")
-    workflow.add_edge("agent", "second_appraisal")
-    workflow.add_edge("second_appraisal", END)
-    return workflow.compile(checkpointer=checkpointer)
+    workflow.add_edge("agent", "second_appraise")
+    workflow.add_edge("second_appraise", END)
+    return workflow.compile()
 
 app = create_agent_workflow()
 
+
 def run_agent(
-    chat_history: List[BaseMessage] = [],
-    current_message: BaseMessage = None,
+    chat_history: List[Union[BaseMessage, tuple]] = [],
+    current_message: Union[BaseMessage, tuple] = None,
+    plant_type: str = "",
     call_count: int = 0,
     emotional_model: EmotionalResponse = None,
 ) -> Dict[str, Any]:
@@ -133,30 +158,33 @@ def run_agent(
         logger.warning("EmotionalResponse is None, initializing with default values")
         emotional_model = EmotionalResponse()
 
-    
-    
+    if current_message:
+        if isinstance(current_message, tuple):
+            current_message = HumanMessage(content=current_message[1])
+        chat_history.append(current_message)
+
     initial_state = PlantState(
-        chat_history=chat_history,
-        plant_type="great basil",  
+        messages=chat_history,
+        plant_type=plant_type,
         agent_out=None,
-        intermediate_steps=[],
+        pad_before=None,
         emotional_model=emotional_model,
-
+        is_last_step=False,
     )
-    config = {"configurable": {"thread_id": f"thread-{call_count}"}}  # noqa: F841
-    
+
+    # Preview the prompt before running the agent
+    prompt_preview = preview_prompt(initial_state)
+    logger.info(f"Prompt preview:\n{prompt_preview}")
+
+    config = {"configurable": {"thread_id": call_count}}
     # Run the agent
-    output = app.invoke(initial_state)
-    # Get the final message
-    final_message = output.get("agent_out", {}).get("output", "")
-    if not final_message:
-        final_message = "I'm not sure how to respond to that. Could you please rephrase or ask something else?"
+    output = app.invoke(input=initial_state, config=config)
 
-    final_emotionality = output["emotional_model"].get_focused_emotional_state()
-    
+    final_message = output["agent_out"]["output"] if output.get("agent_out") else "I'm not sure what I just did."
+    pad_before = output.get("pad_before")
     logger.info(f"Agent run completed. Final message: {final_message}")
-
+    
     return {
+        "pad_before": pad_before,
         "output": final_message,
-        "emotionality": final_emotionality,
     }

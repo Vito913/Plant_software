@@ -1,3 +1,4 @@
+from typing import Any, Dict
 from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool
 import logging
@@ -80,7 +81,7 @@ class Database:
         return self.execute_query(query, tuple(data.values()))
 
     @classmethod
-    def check_db(cls, max_retries:int =5)->bool:
+    def check_db(cls, max_retries:int =5,db_credentials:Dict[str,Any] ={})->bool:
         try:
             with open('./.secrets/credentials.json', 'r') as f:
                 credentials = json.load(f)

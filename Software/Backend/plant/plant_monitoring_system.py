@@ -10,7 +10,7 @@ from flask import Flask, request, jsonify
 from langchain_openai import ChatOpenAI
 import traceback
 from database import Database
-from emotional_model import EmotionalResponse
+from emotional_model import EmotionalResponse, PadValues
 from flagger import environ_flagger, message_flagger
 from agent import run_agent
 from server_code import MQTTService
@@ -47,15 +47,11 @@ class PlantMonitoringSystem:
             message = data.get("message")
             if not message:
                 return jsonify({"error": "No message provided"}), 400
-
             try:
                 logger.info(f"Received message: {message}")
-                self.add_message_to_db(message, "human")
                 self.shared_dict.append({"flag": ["hi"], "message": message})
-
                 # Process the message and get the response
                 response = self.process_messages()
-
                 if response:
                     logger.info(f"Sending response to frontend: {response}")
                     return jsonify({"status": "complete", "response": response}), 200
@@ -77,45 +73,35 @@ class PlantMonitoringSystem:
         def health_check():
             return jsonify({"status": "healthy"}), 200
 
-    def get_last_ai_message(self):
-        query = """
-        SELECT content FROM chat_history 
-        WHERE message_type = 'ai' AND plant_id = %s 
-        ORDER BY timestamp DESC LIMIT 1
-        """
-        result = self.db.execute_query(query, (self.plant_id,))
-        if result and result[0]["content"]:
-            logger.info(f"Retrieved AI message: {result[0]['content']}")
-            return result[0]["content"]
-        else:
-            logger.warning("No AI message found in the database")
-            return None
-
     def initialize(self):
-        try:
-            logger.info("Checking database...")
-            Database.check_db()
-        except Exception as e:
-            logger.error(f"Error checking database: {str(e)}")
-            sys.exit(1)
-        logger.info("Database check successful")
-        with open("./.secrets/credentials.json", "r") as f:
-            credentials = json.load(f)
-        self.db = Database.get_instance(credentials)
-        self.mqtt_service = MQTTService(host="mqtt", database=self.db)
-        self.mqtt_service.start()
-        logger.info("MQTT service started successfully")
-
         logger.info("Initializing emotional pipeline...")
         self.emotional_response = EmotionalResponse(
             initial_pad={"pleasure": 0, "arousal": 0, "dominance": 0},
             decay_rate=0.1,
             emotional_stability=0.5,
-            max_episode_duration= timedelta(hours=12),
+            max_episode_duration=timedelta(hours=12),
             llm=self.llm,
         )
         logger.info("Emotional pipeline initialized successfully")
+        try:
+            config_file = open("./.secrets/credentials.json", "r")
+        except FileNotFoundError:
+            logger.error("Config file not found. Exiting.")
+            sys.exit(1)
+        try:
+            logger.info("Checking database...")
+            Database.check_db(db_credentials=config_file)
+        except Exception as e:
+            logger.error(f"Error checking database: {str(e)}")
+            sys.exit(1)
+        logger.info("Database check successful")
 
+        self.db = Database.get_instance(config_file)
+        self.mqtt_service = MQTTService(host="mqtt", database=self.db)
+        self.mqtt_service.start()
+        logger.info("MQTT service started successfully")
+
+        
     def run(self):
         self.running = True
         mqtt_thread = threading.Thread(target=self.mqtt_loop)
@@ -148,9 +134,9 @@ class PlantMonitoringSystem:
             final_state = {
                 "recent_interactions": self.recent_interactions,
                 "summarized_history": self.summarized_history,
-                "emotionality": help.get_emotionality(self.db, self.plant_id),
             }
-            pad_values = final_state["emotionality"]["current_pad"]
+            
+            pad_values = self.emotional_response.get_highest_severity_pad()
             chroma_manager.add_interaction(
                 time=help.get_time(),
                 emotionality=pad_values,
@@ -184,44 +170,52 @@ class PlantMonitoringSystem:
                             one_dict,
                             llm=self.llm,
                         )
-                        
+
                         if sender == "human":
                             new_message = HumanMessage(content=content)
                         else:
                             new_message = SystemMessage(content=content)
                     else:
-                        # can fail here as there can be no message
-                        new_message = SystemMessage(content=one_dict["message"])
-                        
-
-                    chat_history = self.recent_interactions + self.summarized_history
-                    current_message = new_message
+                        logger.warning("No Flags to process")
+                    if self.call_count == 0:
+                        chat_history = [SystemMessage("gosh darn it i am alive")]
+                    else:
+                        chat_history = self.recent_interactions + [new_message]
                     agent_output = run_agent(
+                        plant_type=self.plant_type,
                         chat_history=chat_history,
-                        current_message=current_message,
+                        current_message=new_message,
                         call_count=self.call_count,
                         emotional_model=self.emotional_response,
                     )
                     logger.info("Agent done processing message")
                     logger.info(f"Agent output: {agent_output}")
                     self.call_count += 1
-                    
+
                     self.recent_interactions.append(new_message)
-                
+                    self.recent_interactions.append(AIMessage(agent_output["output"]))
                     # add the interaction to the recent interactions list
                     # Save the AI response to the database
                     self.add_message_to_db(
                         new_message.content,
                         sender,
-                        agent_output["intermediate_steps"]["emotionality"],
+                        agent_output["pad_before"],
                     )
-                    
+
                     self.add_message_to_db(
                         agent_output["output"],
                         "ai",
-                        agent_output["emotionality"]["current_pad"],
+                        self.emotional_response.get_pad(),
                     )
-                    
+
+                    self.recent_interactions, self.summarized_history = (
+                        help.manage_memory(
+                            recent_interactions=self.recent_interactions,
+                            summarized_history=self.summarized_history,
+                            emodel=self.emotional_response,
+                            llm = self.llm,
+                        )
+                    )
                     return agent_output["output"]  # Return the final output
                 except Exception as e:
                     logger.error(f"Error processing message: {str(e)}")
@@ -275,17 +269,27 @@ class PlantMonitoringSystem:
                 self.nothing_for_thirty = current_time
 
             time.sleep(0.1)
-
-    def add_message_to_db(self, message, message_type, pad_values=None,):
-        
-        query = """
-        INSERT INTO chat_history (content, message_type, processed, plant_id, emotionality)
-        VALUES (%s, %s, True, %s, %s)
+            
+    def add_message_to_db(self, content: str, sender: str, pad_values:PadValues) -> None:
         """
-        emotionality_json = json.dumps(pad_values) if (pad_values) else None
-        logger.info(
-            f"Adding message to database: {message}, type: {message_type}, emotionality: {pad_values}"
-        )
-        self.db.execute_query(
-            query, (message, message_type, self.plant_id, emotionality_json)
-        )
+        Add a message to the database.
+
+        Args:
+        content (str): The content of the message.
+        sender (str): The sender of the message ('human', 'ai', or 'system').
+        pad_values (Dict[str, float]): The PAD (Pleasure, Arousal, Dominance) values.
+
+        Returns:
+        None
+        """
+        try:
+            query = """
+            INSERT INTO chat_history (plant_id, message_type, content, emotionality)
+            VALUES (%s, %s, %s, %s)
+            """
+            emotionality_json = json.dumps(pad_values)
+            params = (self.plant_id, sender, content, emotionality_json)
+            self.db.execute_query(query, params)
+            logger.info(f"Added message to database: sender={sender}, content={content[:50]}...")
+        except Exception as e:
+            logger.error(f"Error adding message to database: {str(e)}")

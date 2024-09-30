@@ -2,7 +2,7 @@
 CREATE DATABASE IF NOT EXISTS plant;
 USE plant;
 
-CREATE USER IF NOT EXISTS 'Vito'@'%' IDENTIFIED BY 'Ayylmao69!';
+CREATE USER IF NOT EXISTS 'Vito'@'%' IDENTIFIED BY 'Ayylmao69!'; -- change line so password is not exposed lol 
 GRANT ALL PRIVILEGES ON plant.* TO 'Vito'@'%';
 FLUSH PRIVILEGES;
 
