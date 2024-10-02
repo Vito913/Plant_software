@@ -56,7 +56,7 @@ prompt = ChatPromptTemplate.from_messages([
 ])
 
 # Define the state modifier function
-def state_modifier(state: PlantState):
+def input_modifier(state: PlantState) -> PlantState:
     emotional_model = state["emotional_model"]
     if emotional_model is None:
         logger.warning("Emotional model is None in state_modifier")
@@ -76,7 +76,7 @@ def state_modifier(state: PlantState):
 
 # Function to preview the prompt
 def preview_prompt(state: PlantState) -> str:
-    messages = state_modifier(state)
+    messages = input_modifier(state)
     
     def format_message(msg):
         if isinstance(msg, BaseMessage):
