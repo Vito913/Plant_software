@@ -12,7 +12,7 @@ import traceback
 from database import Database
 from emotional_model import EmotionalResponse, PadValues
 from flagger import environ_flagger, message_flagger
-from agent import run_agent
+from agent2 import run_agent
 from server_code import MQTTService
 import helper as help
 from chroma_manager import chroma_manager
