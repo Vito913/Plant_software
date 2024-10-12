@@ -1,20 +1,19 @@
 import json
 import logging
-
+from database import Database as db
+import datetime
 
 logger = logging.getLogger(__name__)
 
 with open('./json/plant.json', 'r') as f:
     optimal_stats = json.load(f)
 
-def environ_flagger(db, plant_id):
+def environ_flagger(db:db, plant_id: int, recent_flags:list) -> dict:
     logger.info(f"Starting environ_flagger for plant_id: {plant_id}")
 
-    flag = []
+    flags = []
     sensor_types = ['light', 'humidity', 'temperature', 'soil_moisture', 'shock']
-
     try:
-
         for sensor_type in sensor_types:
             query = """
                 SELECT AVG(value) as avg_value, MAX(reading.timestamp) as last_reading
@@ -32,23 +31,25 @@ def environ_flagger(db, plant_id):
                 logger.info(f"Sensor type: {sensor_type}, avg: {avg}, last reading: {last_reading}")
 
                 if sensor_type == 'light':
-                    # TODO: replace sensor for lux
-                    continue
+                    if datetime.datetime.now().hour < 6 or datetime.datetime.now().hour > 18:
+                        if avg < 1:
+                            flags.append("ll")
+
                 elif sensor_type == 'humidity':
                     if avg < optimal_stats['humidity_min']:
-                        flag.append("hl")
+                        flags.append("hl")
                     if avg > optimal_stats['humidity_max']:
-                        flag.append("hh")
+                        flags.append("hh")
                 elif sensor_type == 'temperature':
                     if avg < optimal_stats['min_temp']:
-                        flag.append("tl")
+                        flags.append("tl")
                     if avg > optimal_stats['max_temp']:
-                        flag.append("th")
+                        flags.append("th")
                 elif sensor_type == 'soil_moisture':
                     if avg < optimal_stats['soil_moisture_min']:
-                        flag.append("wl")
+                        flags.append("wl")
                     if avg > optimal_stats['soil_moisture_max']:
-                        flag.append("wh")
+                        flags.append("wh")
             else:
                 logger.warning(f"No data found for {sensor_type} sensor in the last 5 minutes")
 
@@ -65,7 +66,7 @@ def environ_flagger(db, plant_id):
         shock_count = shock_result[0]['shock_count'] if shock_result else 0
 
         if shock_count > 0:
-            flag.append("mv")
+            flags.append("mv")
             # Reset shock values
             update_query = """
                 UPDATE reading
@@ -76,13 +77,26 @@ def environ_flagger(db, plant_id):
             """
             db.execute_query(update_query, (plant_id,))
 
-        if not flag:
-            logger.info("No flags")
+        if flags != []:
+
+            # add flags to map
+            returned_map = {"flag": flags}
+
+            # Count occurrences of current flags in recent_flags
+            flag_count = sum(1 for recent_flag, _ in recent_flags if set(recent_flag) == set(flags))
+
+            if flag_count > 0:
+                if flag_count == 1:
+                    returned_map["message"] = "This has happened recently"
+                elif flag_count == 2:
+                    returned_map["message"] = "This is the second time this has happened this hour"
+                elif flag_count >= 3:
+                    returned_map["message"] = "This is the third time this has happened this hour"
+
+            return returned_map
         else:
-            logger.info(f"Flags: {flag}")
-
-        return {"flag": flag} if flag else None
-
+            logger.info("No flags found")
+            return None
     except Exception as e:
         logger.error(f"Error in environ_flagger: {str(e)}")
         return None

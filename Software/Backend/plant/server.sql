@@ -2,7 +2,6 @@
 CREATE DATABASE IF NOT EXISTS plant;
 USE plant;
 
-CREATE USER IF NOT EXISTS 'Vito'@'%' IDENTIFIED BY 'Ayylmao69!'; -- change line so password is not exposed lol 
 GRANT ALL PRIVILEGES ON plant.* TO 'Vito'@'%';
 FLUSH PRIVILEGES;
 
@@ -47,6 +46,7 @@ CREATE TABLE IF NOT EXISTS chat_history (
     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     plant_id INT,
     processed BOOLEAN DEFAULT FALSE,
+    emotionality JSON,
     FOREIGN KEY (plant_id) REFERENCES plants(plant_id),
     INDEX idx_plant_timestamp (plant_id, timestamp),
     INDEX idx_processed (processed)
@@ -83,7 +83,6 @@ INSERT INTO sensor (sensor_type, plant_id) VALUES
 ('shock', 1)
 ON DUPLICATE KEY UPDATE sensor_type = sensor_type;
 
-ALTER TABLE chat_history ADD COLUMN emotionality JSON;
 
 -- Grant necessary privileges to the user
 GRANT SELECT, INSERT, UPDATE, DELETE ON plant.plant_emotionality TO 'Vito'@'%';

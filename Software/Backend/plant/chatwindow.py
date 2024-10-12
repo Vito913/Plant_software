@@ -1,7 +1,6 @@
 import streamlit as st
 import requests
 import json
-import time
 import logging
 
 logging.basicConfig(level=logging.INFO)
