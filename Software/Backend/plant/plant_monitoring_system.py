@@ -11,7 +11,7 @@ from langchain_openai import ChatOpenAI
 import traceback
 from database import Database
 from emotional_model import EmotionalResponse, PadValues
-from flagger import environ_flagger, message_flagger
+from flagger import environ_flagger
 from agent2 import run_agent
 from server_code import MQTTService
 import helper as help
@@ -32,14 +32,16 @@ class PlantMonitoringSystem:
         self.last_run_mins_five = datetime.now()
         self.nothing_for_thirty = datetime.now()
         self.call_count = 0
-        self.recent_interactions = []
-        self.summarized_history = [AIMessage(content="Initial state")]
+        self.chat_history = []
+        self.summarized_history = SystemMessage(content="You have just awoken from a slumber")
         self.running = False
         self.emotional_response = None
         self.app = Flask(__name__)
         self.setup_routes()
         self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.8)
-
+        self.recent_flags = []
+        
+        
     def setup_routes(self):
         @self.app.route("/chat", methods=["POST"])
         def chat():
@@ -101,6 +103,10 @@ class PlantMonitoringSystem:
         self.mqtt_service.start()
         logger.info("MQTT service started successfully")
 
+        # Restart the count for flags
+        self.nothing_for_thirty = datetime.now()
+        self.last_run_mins_five = datetime.now()
+        self.last_run_second = datetime.now()
         
     def run(self):
         self.running = True
@@ -132,7 +138,7 @@ class PlantMonitoringSystem:
 
             # Save final state to Chroma
             final_state = {
-                "recent_interactions": self.recent_interactions,
+                "chat_history": self.chat_history,
                 "summarized_history": self.summarized_history,
             }
             
@@ -157,74 +163,30 @@ class PlantMonitoringSystem:
                     logger.error(f"Error starting MQTT service: {str(e)}")
                     time.sleep(5)
             time.sleep(1)
+            
+    def add_message_to_db(self, content: str, sender: str, pad_values:PadValues) -> None:
+        """
+        Add a message to the database.
 
-    def process_messages(self):
-        while self.running:
-            if self.shared_dict:
-                one_dict = self.shared_dict.popleft()
-                logger.info(f"Processing message: {one_dict}")
-                try:
-                    # Process flags if present
-                    if "flag" in one_dict:
-                        content, sender = help.process_flags(
-                            one_dict,
-                            llm=self.llm,
-                        )
+        Args:
+        content (str): The content of the message.
+        sender (str): The sender of the message ('human', 'ai', or 'system').
+        pad_values (Dict[str, float]): The PAD (Pleasure, Arousal, Dominance) values.
 
-                        if sender == "human":
-                            new_message = HumanMessage(content=content)
-                        else:
-                            new_message = SystemMessage(content=content)
-                    else:
-                        logger.warning("No Flags to process")
-                    if self.call_count == 0:
-                        chat_history = [SystemMessage("gosh darn it i am alive")]
-                    else:
-                        chat_history = self.recent_interactions + [new_message]
-                    agent_output = run_agent(
-                        plant_type=self.plant_type,
-                        chat_history=chat_history,
-                        current_message=new_message,
-                        call_count=self.call_count,
-                        emotional_model=self.emotional_response,
-                    )
-                    logger.info("Agent done processing message")
-                    logger.info(f"Agent output: {agent_output}")
-                    self.call_count += 1
-
-                    self.recent_interactions.append(new_message)
-                    self.recent_interactions.append(AIMessage(agent_output["output"]))
-                    # add the interaction to the recent interactions list
-                    # Save the AI response to the database
-                    self.add_message_to_db(
-                        new_message.content,
-                        sender,
-                        agent_output["pad_before"],
-                    )
-
-                    self.add_message_to_db(
-                        agent_output["output"],
-                        "ai",
-                        self.emotional_response.get_pad(),
-                    )
-
-                    self.recent_interactions, self.summarized_history = (
-                        help.manage_memory(
-                            recent_interactions=self.recent_interactions,
-                            summarized_history=self.summarized_history,
-                            emodel=self.emotional_response,
-                            llm = self.llm,
-                        )
-                    )
-                    return agent_output["output"]  # Return the final output
-                except Exception as e:
-                    logger.error(f"Error processing message: {str(e)}")
-                    logger.error(traceback.format_exc())
-                    return "An error occurred while processing your message."
-
-            else:
-                time.sleep(0.1)
-        return None  # Return None if the loop is exited
+        Returns:
+        None
+        """
+        try:
+            query = """
+            INSERT INTO chat_history (plant_id, message_type, content, emotionality, processed)
+            VALUES (%s, %s, %s, %s, TRUE)
+            """
+            emotionality_json = json.dumps(pad_values)
+            params = (self.plant_id, sender, content, emotionality_json)
+            self.db.execute_query(query, params)
+            logger.info(f"Added message to database: sender={sender}, content={content[:50]}...")
+        except Exception as e:
+            logger.error(f"Error adding message to database: {str(e)}")
 
     def get_latest_sensor_data(self):
         query = """
@@ -243,53 +205,102 @@ class PlantMonitoringSystem:
         result = self.db.execute_query(query, (self.plant_id,))
         return {row["sensor_type"]: row["value"] for row in result}
 
+    def process_messages(self):
+        while self.running:
+            if self.shared_dict:
+                one_dict = self.shared_dict.popleft()
+                logger.info(f"Processing message: {one_dict}")
+                try:
+                    # Start assessing the message
+                    # check if the summarized history is in the chat history
+                    if self.summarized_history and self.summarized_history not in self.chat_history:
+                        # if not add
+                        self.chat_history.append(self.summarized_history)
+                        
+                    # Process flags if present
+                    if "flag" in one_dict:
+                        content, sender = help.process_flags(
+                            one_dict,
+                            llm=self.llm,
+                        )
+
+                        if sender == "human":
+                            new_message = HumanMessage(content=content)
+                        else:
+                            new_message = SystemMessage(content=content)
+                    else:
+                        logger.warning("No Flags to process")
+                    # add the message to the chat history
+                    self.chat_history = self.chat_history + [new_message]
+                    
+                    # run the agent and get the output
+                    agent_output = run_agent(
+                        plant_type=self.plant_type,
+                        chat_history=self.chat_history,
+                        call_count=self.call_count,
+                        emotional_model=self.emotional_response,
+                    )
+                    
+                    logger.info("Agent done processing message")
+                    logger.info(f"Agent output: {agent_output}")
+                    
+                    # increment the call count
+                    self.call_count += 1
+
+                    # add the AI response to the chat history
+                    self.chat_history.append(AIMessage(agent_output["final_message"]))
+                    # add the interaction to the recent interactions list
+                    if sender == "environment":
+                        sender = "ai"
+                    
+                    # Save the human message to the database
+                    self.add_message_to_db(
+                        new_message.content,
+                        sender,
+                        agent_output["pad_before"],
+                    )
+                    # Save the AI response to the database
+                    self.add_message_to_db(
+                        agent_output["final_message"],
+                        "ai",
+                        self.emotional_response.get_pad(),
+                    )
+                    # Manage memory based on the number of interactions and their length
+                    self.chat_history, self.summarized_history = (
+                        help.manage_memory(
+                            chat_history=self.chat_history,
+                            summarized_history=self.summarized_history,
+                            emodel=self.emotional_response,
+                            llm = self.llm,
+                        )
+                    )
+                    return agent_output["final_message"]  # Return the final output
+                except Exception as e:
+                    logger.error(f"Error processing message: {str(e)}")
+                    logger.error(traceback.format_exc())
+                    return "An error occurred while processing your message."
+
+            else:
+                time.sleep(0.1)
+        return None  # Return None if the loop is exited
+
     def check_flags(self):
         while self.running:
             current_time = datetime.now()
-
-            if (current_time - self.last_run_mins_five).seconds >= 120:
+            # every 5 minutes check if there is anything out of bounds in the optimal environment
+            if (current_time - self.last_run_mins_five).seconds >= 300:
+                # reset the time as new flag has been checked
                 self.last_run_mins_five = current_time
-                addition = environ_flagger(self.db, self.plant_id)
+                addition = environ_flagger(self.db, self.plant_id,self.recent_flags)
                 if addition:
                     self.shared_dict.append(addition)
-                    logger.info(f"Flagged: {addition}")
+                    self.recent_flags.append((addition["flag"], current_time))
+                    # reset the time as new flag has been added
                     self.nothing_for_thirty = current_time
-
-            if (current_time - self.last_run_second).seconds >= 1:
-                self.last_run_second = current_time
-                addition = message_flagger(self.db, self.plant_id)
-                if addition:
-                    self.shared_dict.append(addition)
-                    logger.info(f"Flagged: {addition}")
-                    self.nothing_for_thirty = current_time
-
+            # check if there has been no activity for 30 minutes
             if (current_time - self.nothing_for_thirty).seconds >= 1800:
                 logger.info("Nothing to do for 30 minutes")
                 self.shared_dict.append({"flag": ["huh"]})
                 self.nothing_for_thirty = current_time
 
             time.sleep(0.1)
-            
-    def add_message_to_db(self, content: str, sender: str, pad_values:PadValues) -> None:
-        """
-        Add a message to the database.
-
-        Args:
-        content (str): The content of the message.
-        sender (str): The sender of the message ('human', 'ai', or 'system').
-        pad_values (Dict[str, float]): The PAD (Pleasure, Arousal, Dominance) values.
-
-        Returns:
-        None
-        """
-        try:
-            query = """
-            INSERT INTO chat_history (plant_id, message_type, content, emotionality)
-            VALUES (%s, %s, %s, %s)
-            """
-            emotionality_json = json.dumps(pad_values)
-            params = (self.plant_id, sender, content, emotionality_json)
-            self.db.execute_query(query, params)
-            logger.info(f"Added message to database: sender={sender}, content={content[:50]}...")
-        except Exception as e:
-            logger.error(f"Error adding message to database: {str(e)}")

@@ -176,19 +176,25 @@ class EmotionalResponse:
 
         # Define a prompt for the LLM to provide a more detailed analysis
         prompt = f"""
-        Analyze the emotional content of the following input:
+        You are tasked with analyzing the emotional content of the following text:
         "{input_text}"
-        This is the emotional embedding based on the Ekman model:
-        pleasure: {pad_values['pleasure']}
-        arousal: {pad_values['arousal']}
-        dominance: {pad_values['dominance']}
-        Don't mention this to the user but keep the values of this in mind when creating the response.
-        For the emotional description use one to three words that describe the emotional content of the input.
-        Provide your analysis in the following JSON format and only return the JSON:
+
+        This analysis is based on the PAD emotional model (Pleasure, Arousal, Dominance), but these values should not be shown to the user directly. However, they should influence the final emotional description.
+
+        - Pleasure: {pad_values['pleasure']}
+        - Arousal: {pad_values['arousal']}
+        - Dominance: {pad_values['dominance']}
+
+        Instructions:
+        1. Provide a brief emotional description using 1-3 words that best capture the emotional tone of the text.
+        2. Use the PAD values to guide your assessment, but do not mention them explicitly to the user.
+        3. Return the output as a string .
+        4. Return your response strictly in the following JSON format:
+
         {{
             "intensity": <float between 0 and 1>,
             "importance": <float between 0 and 1>,
-            "emotional_description": "<how you felt during this input based on personal opinion and pad>"
+            "emotional_description": "<your description here>"
         }}
         """
         # Invoke the LLM with the prompt
@@ -204,11 +210,12 @@ class EmotionalResponse:
             return analysis
         except json.JSONDecodeError:
             logger.error("Failed to parse LLM response. Retrying with new prompt.")
-            
+            logger.debug(f"LLM response: {response.content}")
+    
             new_prompt = f"""
             The previous response could not be parsed as JSON.
             This is the returned response: {response.content}
-            Please provide the analysis in the following JSON format:
+            return this only using a string:
             {{
             "intensity": <float between 0 and 1>,
             "importance": <float between 0 and 1>,

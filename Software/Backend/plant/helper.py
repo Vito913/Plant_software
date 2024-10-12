@@ -37,14 +37,16 @@ def get_access_token(client_id, client_secret):
         )
         return None
 
+
 def get_time():
     """
     Get the current time as a formatted string.
-    
+
     Returns:
         str: Current time in the format 'YYYY-MM-DD HH:MM:SS'
     """
     return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
 
 def search_plants(access_token, alias, limit=10, offset=0):
     url = f"https://open.plantbook.io/api/v1/plant/search?alias={alias}&limit={limit}&offset={offset}"
@@ -92,22 +94,17 @@ def summarize_chat(chat_history, llm):
 ##### Emotional model stuff #####
 
 
-
-
-def ekman_to_pad(
- emotions: Dict[str, float]
-) -> Dict[str, float]:
-    
+def ekman_to_pad(emotions: Dict[str, float]) -> Dict[str, float]:
     emoMapping = {
-    "anger": [-0.51, 0.59, 0.25],
-    "digust": [-0.40, 0.20, 0.10],
-    "fear": [-0.64, 0.60, -0.42],
-    "joy": [0.46, 0.20, 0.15],
-    "sadness": [-0.4, -0.2, -0.5],
-    "surprise": [0.30, 0.67, 0.25],
-    "neutral": [0.0, 0.0, 0.0],
+        "anger": [-0.51, 0.59, 0.25],
+        "digust": [-0.40, 0.20, 0.10],
+        "fear": [-0.64, 0.60, -0.42],
+        "joy": [0.46, 0.20, 0.15],
+        "sadness": [-0.4, -0.2, -0.5],
+        "surprise": [0.30, 0.67, 0.25],
+        "neutral": [0.0, 0.0, 0.0],
     }
-        
+
     pad = emotions
     total_score = sum(emotions["score"] for emotions in emoMapping)
     for emotion in emoMapping:
@@ -118,6 +115,7 @@ def ekman_to_pad(
             pad["arousal"] += emoMapping[label][1] * score
             pad["dominance"] += emoMapping[label][2] * score
     return pad
+
 
 def set_emotionality(
     db: Database, plant_id: int, emotionality: Dict[str, float]
@@ -138,6 +136,7 @@ def set_emotionality(
     """
     db.execute_query(query, (plant_id, emotionality_json))
     logger.info(f"Emotionality set for plant {plant_id}: {emotionality}")
+
 
 def get_emotionality(db: Database, plant_id: int) -> Dict[str, float]:
     """
@@ -165,17 +164,14 @@ def get_emotionality(db: Database, plant_id: int) -> Dict[str, float]:
         return default_emotionality
 
 
-    
 def process_flags(shared_dict: Dict[str, List[str]], llm) -> Tuple[str, str]:
     flag_messages = shared_dict.get("flag", [])
-    
-    if not flag_messages:
-        return "Nothing happened, huh, weird", "environment"
 
+    
     flag_mappings = {
         "wl": "You are thirsty, it would be a good idea to get some water in your soil",
         "wh": "You are drowning, and dont need any more water",
-        "ll": "You are in the dark, you might want to find some light" if 6 <= datetime.datetime.now().hour <= 18 else "",
+        "ll": "You are in the dark, you might want to find some light",
         "lh": "The light is too bright, you might want to find some shade",
         "th": "You are too hot, cool down a little bit",
         "tl": "You are too cold, you might want to find some warmth",
@@ -184,18 +180,29 @@ def process_flags(shared_dict: Dict[str, List[str]], llm) -> Tuple[str, str]:
         "mv": "Someone is moving you around",
         "huh": "Huh, nothing happened in the past 30 minutes, what are you thinking about?",
         "hi": "human information",
-        "test": "testWorks"
+        "test": "testWorks",
     }
-
+    
     if "hi" in flag_messages:
         return shared_dict.get("message", ""), "human"
 
+    # multiple occurrences of the same flag
+    flag_message = shared_dict.get("message", "")
+    
     if len(flag_messages) == 1:
-        return flag_mappings.get(flag_messages[0], f"Unknown flag: {flag_messages[0]}"), "environment"
+        final_message = flag_mappings.get(flag_messages[0], f"Unknown flag: {flag_messages[0]}")
+        if flag_message != "":
+            final_message += f" {flag_message}"
+        return final_message, "environment"
 
     # Multiple flags
-    combined_messages = [flag_mappings.get(flag, f"Unknown flag: {flag}") for flag in flag_messages]
+    combined_messages = [
+        flag_mappings.get(flag, f"Unknown flag: {flag}") for flag in flag_messages
+    ]
     combined_message = " ".join(combined_messages)
+
+    if flag_message != "":
+        combined_message += f" {flag_message}"
 
     if len(combined_message) <= max(len(msg) for msg in combined_messages):
         return combined_message, "environment"
@@ -212,9 +219,11 @@ def process_flags(shared_dict: Dict[str, List[str]], llm) -> Tuple[str, str]:
     logger.info(f"Generated message: {message.content}")
 
     return message.content, "environment"
-    
-    
-def load_chat_history(db: Database, plant_id: int, max_recent: int = 5) -> Tuple[List[Dict[str, Any]], str]:
+
+
+def load_chat_history(
+    db: Database, plant_id: int, max_recent: int = 5
+) -> Tuple[List[Dict[str, Any]], str]:
     """
     Load the chat history from the database.
     """
@@ -228,76 +237,93 @@ def load_chat_history(db: Database, plant_id: int, max_recent: int = 5) -> Tuple
     """
     params = (plant_id, max_recent)
     results = db.execute_query(query, params)
-    
-    recent_interactions = [
+
+    chat_history = [
         {
-            'content': row['content'],
-            'role': 'assistant' if row['message_type'] == 'ai' else 'human',
-            'emotionality': json.loads(row['emotionality']) if row['emotionality'] else {},
-            'time': row['timestamp'].strftime("%Y-%m-%d %H:%M:%S")
+            "content": row["content"],
+            "role": "assistant" if row["message_type"] == "ai" else "human",
+            "emotionality": json.loads(row["emotionality"])
+            if row["emotionality"]
+            else {},
+            "time": row["timestamp"].strftime("%Y-%m-%d %H:%M:%S"),
         }
         for row in results
     ]
-    
+
     # Load summarized history
     query = "SELECT summary FROM chat_summary WHERE plant_id = %s"
     params = (plant_id,)
     result = db.execute_query(query, params)
-    summarized_history = result[0]['summary'] if result else ""
-    
-    return recent_interactions, summarized_history
+    summarized_history = result[0]["summary"] if result else ""
+
+    return chat_history, summarized_history
 
 
 def summarize_chat_history(chat_history: List[BaseMessage], llm) -> str:
     """
     Summarize the chat history to a shorter form for memory.
     """
-    chat_str = "\n".join([f"{msg.__class__.__name__}: {msg.content}" for msg in chat_history])
-    prompt = f"""Summarize the following chat history in a few concise sentences, 
-    focusing on key events, emotions, and actions also talk in the first person like i did this and that:
+    chat_str = "\n".join(
+        [f"{msg.__class__.__name__}: {msg.content}" for msg in chat_history]
+    )
+    prompt = f"""
+    Reflect on the following chat history and summarize it in a few concise sentences. Use the first person to describe key events, emotions, and actions that occurred during the conversation, as if you're recounting your own participation. Focus on:
+    1. Major events or turning points in the conversation.
+    2. Notable emotions that were expressed by either party.
+    3. Actions taken or decisions made by me (the model) during the conversation.
+    Make sure to describe it as if you, the model, are narrating your involvement in the conversation.
+    4. Maximum 4 sentences
+    Chat History:
     {chat_str}
-    Summary:"""
+
+    Summary (in first-person): 
+    """
 
     summary = llm.invoke([prompt])
     return summary.content
 
-def manage_memory(recent_interactions: List[BaseMessage],
-                  summarized_history: List[BaseMessage],
-                  emodel: EmotionalResponse,
-                  llm,
-                  max_recent: int = 8,
-                  max_memory_tokens: int = 2048) -> Tuple[List[BaseMessage], List[BaseMessage]]:
-    """Manage the agent's memory by combining recent interactions and summarized history."""
-    
-    # If the number of interactions is divisible by 7, summarize the chat
-    if len(recent_interactions) % max_recent == 0:
-        full_history = summarized_history + recent_interactions
-        
-        new_summary = summarize_chat_history(full_history, llm)
 
-        summary_message = SystemMessage(content=f"What just happened:{new_summary}")
-        
-        summarized_history.append(summary_message)
+def manage_memory(
+    chat_history: List[BaseMessage],
+    summarized_history: BaseMessage,
+    emodel: EmotionalResponse,
+    llm,
+    max_recent: int = 8,  # change in future
+    max_memory_tokens: int = 2048,
+) -> Tuple[List[BaseMessage], List[BaseMessage]]:
+    """Manage the agent's memory by combining recent interactions and summarized history."""
+
+    # If the number of interactions is divisible by 8, summarize the chat
+    if len(chat_history) % max_recent == 0:
+        new_summary = summarize_chat_history(chat_history, llm)
+
+        summarized_history = SystemMessage(content=f"What just happened:{new_summary}")
+
         chroma_manager.add_interaction(
             time=get_time(),
             emotionality=emodel.get_highest_severity_pad(),
-            summary=new_summary
+            summary=new_summary,
         )
         # Clear recent interactions
-        recent_interactions = []
-    
+        chat_history = chat_history[-1:]
+
     # Ensure the total memory doesn't exceed the token limit
-    total_memory = summarized_history + recent_interactions
-    total_tokens = sum(len(msg.content.split()) for msg in total_memory)
-    
-    if total_tokens > max_memory_tokens:
-        new_summary = summarize_chat_history(total_memory, llm)
-        summarized_history = [SystemMessage(content=f"What happened recently: {new_summary}")]
+
+    tokens_in_chat_history = sum(len(msg.content.split()) for msg in chat_history)
+    if summarized_history is not None:
+        tokens_in_summarized_history = len(summarized_history.content)
+    else:
+        tokens_in_summarized_history = 0
+    if (tokens_in_chat_history + tokens_in_summarized_history) > max_memory_tokens:
+        new_summary = summarize_chat_history(chat_history, llm)
+        summarized_history = SystemMessage(
+            content=f"What happened recently: {new_summary}"
+        )
         chroma_manager.add_interaction(
             time=get_time(),
             emotionality=emodel.get_highest_severity_pad(),
-            summary=new_summary
+            summary=new_summary,
         )
-        recent_interactions = []
-    
-    return recent_interactions, summarized_history
+        chat_history = chat_history[-1:]
+
+    return chat_history, summarized_history
