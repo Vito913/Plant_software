@@ -17,3 +17,4 @@ paho-mqtt
 schedule
 Chroma
 flask
+pandas
