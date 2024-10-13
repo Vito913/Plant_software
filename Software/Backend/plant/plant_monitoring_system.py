@@ -6,13 +6,12 @@ from datetime import datetime, timedelta
 from collections import deque
 import threading
 from flask import Flask, request, jsonify
-
 from langchain_openai import ChatOpenAI
 import traceback
 from database import Database
 from emotional_model import EmotionalResponse, PadValues
 from flagger import environ_flagger
-from agent2 import run_agent
+from agent import run_agent
 from server_code import MQTTService
 import helper as help
 from chroma_manager import chroma_manager
@@ -41,39 +40,6 @@ class PlantMonitoringSystem:
         self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.8)
         self.recent_flags = []
         
-        
-    def setup_routes(self):
-        @self.app.route("/chat", methods=["POST"])
-        def chat():
-            data = request.json
-            message = data.get("message")
-            if not message:
-                return jsonify({"error": "No message provided"}), 400
-            try:
-                logger.info(f"Received message: {message}")
-                self.shared_dict.append({"flag": ["hi"], "message": message})
-                # Process the message and get the response
-                response = self.process_messages()
-                if response:
-                    logger.info(f"Sending response to frontend: {response}")
-                    return jsonify({"status": "complete", "response": response}), 200
-                else:
-                    logger.warning("No response generated")
-                    return jsonify(
-                        {
-                            "status": "processing",
-                            "message": "No response generated. Please try again.",
-                        }
-                    ), 202
-            except Exception as e:
-                logger.error(f"Error processing message: {str(e)}")
-                return jsonify(
-                    {"error": "An error occurred processing your message"}
-                ), 500
-
-        @self.app.route("/health", methods=["GET"])
-        def health_check():
-            return jsonify({"status": "healthy"}), 200
 
     def initialize(self):
         logger.info("Initializing emotional pipeline...")
@@ -164,46 +130,6 @@ class PlantMonitoringSystem:
                     time.sleep(5)
             time.sleep(1)
             
-    def add_message_to_db(self, content: str, sender: str, pad_values:PadValues) -> None:
-        """
-        Add a message to the database.
-
-        Args:
-        content (str): The content of the message.
-        sender (str): The sender of the message ('human', 'ai', or 'system').
-        pad_values (Dict[str, float]): The PAD (Pleasure, Arousal, Dominance) values.
-
-        Returns:
-        None
-        """
-        try:
-            query = """
-            INSERT INTO chat_history (plant_id, message_type, content, emotionality, processed)
-            VALUES (%s, %s, %s, %s, TRUE)
-            """
-            emotionality_json = json.dumps(pad_values)
-            params = (self.plant_id, sender, content, emotionality_json)
-            self.db.execute_query(query, params)
-            logger.info(f"Added message to database: sender={sender}, content={content[:50]}...")
-        except Exception as e:
-            logger.error(f"Error adding message to database: {str(e)}")
-
-    def get_latest_sensor_data(self):
-        query = """
-        SELECT sensor_type, value
-        FROM reading
-        JOIN sensor ON reading.sensor_id = sensor.sensor_id
-        WHERE sensor.plant_id = %s
-        AND reading.timestamp = (
-            SELECT MAX(timestamp)
-            FROM reading r2
-            JOIN sensor s2 ON r2.sensor_id = s2.sensor_id
-            WHERE s2.sensor_type = sensor.sensor_type
-            AND s2.plant_id = sensor.plant_id
-        )
-        """
-        result = self.db.execute_query(query, (self.plant_id,))
-        return {row["sensor_type"]: row["value"] for row in result}
 
     def process_messages(self):
         while self.running:
@@ -214,7 +140,7 @@ class PlantMonitoringSystem:
                     # Start assessing the message
                     # check if the summarized history is in the chat history
                     if self.summarized_history and self.summarized_history not in self.chat_history:
-                        # if not add
+                        # if not add it to the chat history
                         self.chat_history.append(self.summarized_history)
                         
                     # Process flags if present
@@ -251,7 +177,7 @@ class PlantMonitoringSystem:
                     self.chat_history.append(AIMessage(agent_output["final_message"]))
                     # add the interaction to the recent interactions list
                     if sender == "environment":
-                        sender = "ai"
+                        sender = "system"
                     
                     # Save the human message to the database
                     self.add_message_to_db(
@@ -262,9 +188,11 @@ class PlantMonitoringSystem:
                     # Save the AI response to the database
                     self.add_message_to_db(
                         agent_output["final_message"],
-                        "ai",
+                        "system",
                         self.emotional_response.get_pad(),
                     )
+                    
+                    current_summary = self.summarized_history
                     # Manage memory based on the number of interactions and their length
                     self.chat_history, self.summarized_history = (
                         help.manage_memory(
@@ -274,12 +202,18 @@ class PlantMonitoringSystem:
                             llm = self.llm,
                         )
                     )
+                    if current_summary != self.summarized_history:
+                        self.add_message_to_db(
+                            content=self.summarized_history.content,
+                            sender="ai",
+                            pad_values = self.emotional_response.get_pad(),
+                            summary=True,
+                        )
                     return agent_output["final_message"]  # Return the final output
                 except Exception as e:
                     logger.error(f"Error processing message: {str(e)}")
                     logger.error(traceback.format_exc())
                     return "An error occurred while processing your message."
-
             else:
                 time.sleep(0.1)
         return None  # Return None if the loop is exited
@@ -303,4 +237,99 @@ class PlantMonitoringSystem:
                 self.shared_dict.append({"flag": ["huh"]})
                 self.nothing_for_thirty = current_time
 
-            time.sleep(0.1)
+            time.sleep(0.2)
+        
+    def setup_routes(self):
+        """Sets up the routes for the API.
+
+        Returns:
+            json: the response that the API should return
+        """
+        # Route for sending 
+        @self.app.route("/chat", methods=["POST"])
+        def chat():
+            data = request.json
+            message = data.get("message")
+            if not message:
+                return jsonify({"error": "No message provided"}), 400
+            try:
+                logger.info(f"Received message: {message}")
+                self.shared_dict.append({"flag": ["hi"], "message": message})
+                # Process the message and get the response
+                response = self.process_messages()
+                if response:
+                    logger.info(f"Sending response to frontend: {response}")
+                    return jsonify({"status": "complete", "response": response}), 200
+                else:
+                    logger.warning("No response generated")
+                    return jsonify(
+                        {
+                            "status": "processing",
+                            "message": "No response generated. Please try again.",
+                        }
+                    ), 202
+            except Exception as e:
+                logger.error(f"Error processing message: {str(e)}")
+                return jsonify(
+                    {"error": "An error occurred processing your message"}
+                ), 500
+                
+        # Route for health check
+        @self.app.route("/health", methods=["GET"])
+        def health_check():
+            return jsonify({"status": "healthy"}), 200
+        
+        # Route for getting chat history        
+        @self.app.route("/get_chat", methods=["GET"])
+        def get_chat():
+            query = """
+            SELECT JSON_ARRAYAGG(
+                JSON_OBJECT(
+                    'chat_id', chat_id,
+                    'message_type', message_type,
+                    'content', content,
+                    'timestamp', timestamp,
+                    'emotionality', emotionality
+                )
+            ) AS chat_history
+            FROM chat_history
+            WHERE plant_id = %s
+            ORDER BY timestamp ASC
+            """
+            try:
+                response = self.db.execute_query(query, (self.plant_id,))
+                
+                if response and response[0]['chat_history']:
+                    chat_history = json.loads(response[0]['chat_history'])
+                    logger.info(f"Retrieved {len(chat_history)} chat history entries")
+                    return jsonify({"data": chat_history}), 200
+                else:
+                    logger.info("No chat history found")
+                    return jsonify({"data": []}), 200
+            except Exception as e:
+                logger.error(f"Error retrieving chat history: {str(e)}")
+                logger.error(traceback.format_exc())
+                return jsonify({"error": "An error occurred retrieving chat history", "details": str(e)}), 500
+            
+    def add_message_to_db(self, content: str, sender: str, pad_values:PadValues,summary:bool= False) -> None:
+        """
+        Add a message to the database.
+
+        Args:
+        content (str): The content of the message.
+        sender (str): The sender of the message ('human', 'ai', or 'system').
+        pad_values (Dict[str, float]): The PAD (Pleasure, Arousal, Dominance) values.
+        summary (bool): Whether the message is a summary of the chat history.
+
+        """
+        try:
+            query = """
+            INSERT INTO chat_history (plant_id, message_type, content, emotionality, processed, summary)
+            VALUES (%s, %s, %s, %s, TRUE, %s)
+            """
+            emotionality_json = json.dumps(pad_values)
+            params = (self.plant_id, sender, content, emotionality_json, summary)
+            self.db.execute_query(query, params)
+            logger.info(f"Added message to database: sender={sender}, content={content[:50]}...")
+        except Exception as e:
+            logger.error(f"Error adding message to database: {str(e)}")

@@ -1,18 +1,20 @@
+import io
 import streamlit as st
 import requests
 import json
 import logging
+import pandas as pd
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Update the API endpoint to use the python_agent service name
-API_ENDPOINT = "http://python_agent:5000/chat"
+API_ENDPOINT = "http://python_agent:5000/"
 
 st.title("Chat with Your Plant")
 
 # Initialize chat history
-if 'messages' not in st.session_state:
+if "messages" not in st.session_state:
     st.session_state.messages = []
 
 # Display chat messages from history on app rerun
@@ -22,34 +24,39 @@ for message in st.session_state.messages:
         if "emotionality" in message:
             st.text(f"Plant's mood: {json.dumps(message['emotionality'], indent=2)}")
 
+
 # Function to send message and update chat
 def send_message(prompt):
     # Display user message in chat message container
     st.chat_message("user").markdown(prompt)
     # Add user message to chat history
     st.session_state.messages.append({"role": "user", "content": prompt})
-    
+
     try:
         logger.info(f"Sending request to API: {prompt}")
-        response = requests.post(API_ENDPOINT, json={"message": prompt}, timeout=30)
+        response = requests.post(
+            API_ENDPOINT + "chat", json={"message": prompt}, timeout=30
+        )
         logger.info(f"Received response from API. Status code: {response.status_code}")
         logger.info(f"Response content: {response.text}")
         response.raise_for_status()
         response_data = response.json()
         logger.info(f"Parsed response data: {response_data}")
-        
+
         if response_data.get("status") == "complete":
             plant_response = response_data.get("response")
             logger.info(f"Displaying plant response: {plant_response}")
             # Display assistant response in chat message container
             with st.chat_message("assistant"):
                 st.markdown(plant_response)
-            
+
             # Add assistant response to chat history
-            st.session_state.messages.append({
-                "role": "assistant", 
-                "content": plant_response,
-            })
+            st.session_state.messages.append(
+                {
+                    "role": "assistant",
+                    "content": plant_response,
+                }
+            )
         elif response_data.get("status") == "processing":
             st.info("The plant is still thinking. Please wait a moment and try again.")
         else:
@@ -58,10 +65,55 @@ def send_message(prompt):
     except requests.RequestException as e:
         logger.error(f"Request failed: {str(e)}")
         st.error(f"Failed to get response from the plant. Error: {str(e)}")
-        st.session_state.messages.append({
-            "role": "assistant",
-            "content": "I'm having trouble communicating right now. Please try again later."
-        })
+        st.session_state.messages.append(
+            {
+                "role": "assistant",
+                "content": "I'm having trouble communicating right now. Please try again later.",
+            }
+        )
+def download_chat_history():
+    try:
+        response = requests.get(API_ENDPOINT + "get_chat", timeout=60)
+        response.raise_for_status()
+        data = response.json().get("data", [])
+        
+        logger.info(f"Received data: {data[:2] if data else 'No data'}")  # Log first two entries or 'No data' if empty
+        
+        if data == []:
+            logger.warning("No chat history data received")
+            return None
+        
+        df = pd.DataFrame(data)
+        logger.info(f"DataFrame columns: {df.columns}")
+        
+        if 'timestamp' not in df.columns:
+            logger.error("'timestamp' column not found in the data")
+            return None
+        
+        # Convert timestamp to datetime object
+        df["timestamp"] = pd.to_datetime(df["timestamp"], errors='coerce')
+        
+        # Sort values
+        df = df.sort_values("timestamp")
+        
+        # Check for any NaT values after conversion
+        if df['timestamp'].isna().any():
+            logger.warning("Some timestamp values could not be parsed")
+        
+        csv_buffer = io.StringIO()
+        df.to_csv(csv_buffer, index=False)
+        csv_data = csv_buffer.getvalue()
+        return csv_data
+        
+    except requests.RequestException as e:
+        logger.error(f"Request failed: {str(e)}")
+        st.sidebar.error("Failed to download chat history. Please try again later.")
+        return None
+    except Exception as e:
+        logger.error(f"Unexpected error in download_chat_history: {str(e)}")
+        st.sidebar.error(f"An unexpected error occurred: {str(e)}")
+        return None
+
 
 # Main chat input
 if prompt := st.chat_input("What is your message?", key="main_chat_input"):
@@ -69,7 +121,9 @@ if prompt := st.chat_input("What is your message?", key="main_chat_input"):
 
 # Add some information about the plant
 st.sidebar.title("About Your Plant")
-st.sidebar.info("This is RoBERTa Thyme, your AI-powered plant companion. Feel free to chat and ask about its well-being!")
+st.sidebar.info(
+    "This is RoBERTa Thyme, your AI-powered plant companion. Feel free to chat and ask about its well-being!"
+)
 
 # Add example questions
 st.sidebar.title("Example Questions")
@@ -81,3 +135,16 @@ example_questions = [
 for i, question in enumerate(example_questions):
     if st.sidebar.button(question, key=f"example_question_{i}"):
         send_message(question)
+
+st.sidebar.title("Download Chat History")
+if st.sidebar.button("Download Chat History"):
+    csv_data = download_chat_history()
+    if csv_data is not None:
+        st.sidebar.download_button(
+            label="Download Chat History CSV",
+            data=csv_data,
+            file_name="chat_history.csv",
+            mime="text/csv",
+        )
+    else:
+        st.sidebar.error("Failed to prepare chat history. Please try again.")

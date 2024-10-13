@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS chat_history (
     message_type ENUM('human', 'ai', 'system') NOT NULL,
     content TEXT NOT NULL,
     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    summary BOOLEAN DEFAULT FALSE,
     plant_id INT,
     processed BOOLEAN DEFAULT FALSE,
     emotionality JSON,
@@ -51,6 +52,7 @@ CREATE TABLE IF NOT EXISTS chat_history (
     INDEX idx_plant_timestamp (plant_id, timestamp),
     INDEX idx_processed (processed)
 );
+
 
 -- Add the plant_emotionality table
 CREATE TABLE IF NOT EXISTS plant_emotionality (
