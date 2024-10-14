@@ -28,8 +28,8 @@
 
 // led pins (for feedback to user and debugging)
 #define LED_PIN_RED 27
-#define LED_PIN_GREEN 25
-#define LED_PIN_YELLOW 26
+#define LED_PIN_GREEN 26
+#define LED_PIN_YELLOW 25
 
 ////////////////////////// Define variables //////////////////////////
 
@@ -51,7 +51,7 @@ unsigned long lastSensorPublish = 0;
 const unsigned long sensorPublishInterval = 10000; // Publish sensor data every 10 seconds
 
 // mqtt variables 
-const char* mqtt_server = "192.168.137.1"; // IP address of the MQTT broker (change to wlan0 of server)
+const char* mqtt_server = "plantagent.zapto.org"; // IP address of the MQTT broker (change to wlan0 of server)
 const int mqtt_port = 1883; // Port of the MQTT broker
 
 // set up moisture constants
