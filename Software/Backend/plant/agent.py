@@ -35,8 +35,6 @@ os.environ.update(
     }
 )
 
-
-
 class PlantState(TypedDict):
     plant_type: str # The type of plant
     messages: Annotated[List[BaseMessage], add_messages] # Chat history
