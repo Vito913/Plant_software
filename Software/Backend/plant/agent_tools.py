@@ -171,41 +171,89 @@ def get_recent_interactions(n: int = 5) -> str:
     except Exception as e:
         logger.error(f"Error retrieving recent interactions: {str(e)}")
         return "Unable to retrieve recent interactions due to an error."
-
-@tool("search_interactions_by_emotionality")
-def search_interactions_by_emotionality(emotionality: Dict[str,float], n: int = 3):
+    
+@tool("search_memory")
+def search_memory(query: str, n: int = 5) -> str:
     """
-    Search for interactions based on emotionality.
+    Search the agent's memory for relevant interactions based on a text query.
+    
+    Args:
+        query (str): The text query to search for in the memory.
+        n (int): Number of similar interactions to retrieve. Default is 5.
+    
+    Returns:
+        str: A formatted string containing the most relevant interactions.
+    """
+    try:
+        interactions = chroma_manager.search_by_text(query, n)
+        return format_interactions(interactions)
+    except Exception as e:
+        logger.error(f"Error searching memory: {str(e)}")
+        return "Unable to search memory due to an error."
+
+@tool("search_by_emotionality")
+def search_by_emotionality(emotionality: str, n: int = 5) -> str:
+    """
+    Search the agent's memory for relevant interactions based on emotionality.
     
     Args:
         emotionality (str): A JSON string representing the emotionality to search for.
-                            Format: '{"pleasure": 0.5, "arousal": -0.2, "dominance": 0.1}'
-        n (int): Number of similar interactions to retrieve. Default is 3.
+                            Format: {"pleasure": 0.5, "arousal": -0.2, "dominance": 0.1}
+        n (int): Number of similar interactions to retrieve. Default is 5.
     
     Returns:
-        str: A JSON string containing a list of dictionaries with similar interactions.
+        str: A formatted string containing the most relevant interactions.
     """
     try:
         emotionality_dict = json.loads(emotionality)
         interactions = chroma_manager.search_by_emotionality(emotionality_dict, n)
-        return json.dumps(interactions, indent=2)
+        return format_interactions(interactions)
     except json.JSONDecodeError:
         return "Error: Invalid emotionality JSON string. Please provide a valid JSON string."
+    except Exception as e:
+        logger.error(f"Error searching by emotionality: {str(e)}")
+        return "Unable to search by emotionality due to an error."
 
-# @tool("final_output")
-# def format_last_message(message:str, ):
-#     """Finalize the output message
-#     Args:
-#         message: str: The message to finalize
-#     """
-#     return ""
+@tool("search_by_text_only")
+def search_by_text_only(query: str, n: int = 5) -> str:
+    """
+    Search the agent's memory for relevant interactions based on text only, ignoring emotionality.
+    
+    Args:
+        query (str): The text query to search for in the memory.
+        n (int): Number of similar interactions to retrieve. Default is 5.
+    
+    Returns:
+        str: A formatted string containing the most relevant interactions.
+    """
+    try:
+        interactions = chroma_manager.search_by_text(query, n)
+        return format_interactions(interactions)
+    except Exception as e:
+        logger.error(f"Error searching by text only: {str(e)}")
+        return "Unable to search by text only due to an error."
+
+
+def format_interactions(interactions):
+    formatted_interactions = []
+    for interaction in interactions:
+        formatted_interaction = (
+            f"Time: {interaction['time']}\n"
+            f"Emotionality: Pleasure={interaction['emotionality']['pleasure']:.2f}, "
+            f"Arousal={interaction['emotionality']['arousal']:.2f}, "
+            f"Dominance={interaction['emotionality']['dominance']:.2f}\n"
+            f"Summary: {interaction['summary']}\n"
+        )
+        formatted_interactions.append(formatted_interaction)
+    return "\n\n".join(formatted_interactions)
+
 
 def get_tools():
     tool_list = []
     tool_list.append(get_sensor_data)
     tool_list.append(get_time)
-#    tool_list.append(chat_w_user)
-    tool_list.append(get_recent_interactions) # could be used at the appraisal step
-    tool_list.append(search_interactions_by_emotionality) # could be used at the appraisal step
-#    tool_list.append(get_plant_information)
+    tool_list.append(get_recent_interactions)
+    tool_list.append(search_memory)
+    tool_list.append(search_by_emotionality)
+    tool_list.append(search_by_text_only)
     return tool_list

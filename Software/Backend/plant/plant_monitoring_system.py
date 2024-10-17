@@ -188,7 +188,7 @@ class PlantMonitoringSystem:
                     # Save the AI response to the database
                     self.add_message_to_db(
                         agent_output["final_message"],
-                        "system",
+                        "ai",
                         self.emotional_response.get_pad(),
                     )
                     
