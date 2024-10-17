@@ -18,3 +18,4 @@ schedule
 Chroma
 flask
 pandas
+scikit-learn
