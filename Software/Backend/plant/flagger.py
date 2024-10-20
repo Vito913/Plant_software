@@ -21,10 +21,10 @@ def environ_flagger(db:db, plant_id: int, recent_flags:list) -> dict:
                 JOIN sensor ON reading.sensor_id = sensor.sensor_id
                 WHERE sensor.sensor_type = %s AND sensor.plant_id = %s AND reading.timestamp >= NOW() - INTERVAL 5 MINUTE
             """
-            logger.info(f"Executing query for {sensor_type}: {query}")
+            logger.debug(f"Executing query for {sensor_type}: {query}")
             result = db.execute_query(query, (sensor_type, plant_id))
-            logger.info(f"Query result for {sensor_type}: {result}")
-            
+            logger.debug(f"Query result for {sensor_type}: {result}")
+
             if result and result[0]['avg_value'] is not None:
                 avg = result[0]['avg_value']
                 last_reading = result[0]['last_reading']
@@ -51,7 +51,7 @@ def environ_flagger(db:db, plant_id: int, recent_flags:list) -> dict:
                     if avg > optimal_stats['soil_moisture_max']:
                         flags.append("wh")
             else:
-                logger.warning(f"No data found for {sensor_type} sensor in the last 5 minutes")
+                logger.debug(f"No data found for {sensor_type} sensor in the last 5 minutes")
 
 
         shock_query = """
@@ -62,7 +62,7 @@ def environ_flagger(db:db, plant_id: int, recent_flags:list) -> dict:
             AND reading.timestamp >= NOW() - INTERVAL 5 MINUTE
         """
         shock_result = db.execute_query(shock_query, (plant_id,))
-        logger.info(f"Shock query result: {shock_result}")
+        logger.debug(f"Shock query result: {shock_result}")
         shock_count = shock_result[0]['shock_count'] if shock_result else 0
 
         if shock_count > 0:
