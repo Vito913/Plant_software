@@ -39,7 +39,7 @@ class PlantMonitoringSystem:
         self.setup_routes()
         self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.8)
         self.recent_flags = []
-        
+
 
     def initialize(self):
         logger.info("Initializing emotional pipeline...")
@@ -215,7 +215,7 @@ class PlantMonitoringSystem:
                     logger.error(traceback.format_exc())
                     return "An error occurred while processing your message."
             else:
-                time.sleep(0.1)
+                time.sleep(1)
         return None  # Return None if the loop is exited
 
     def check_flags(self):
@@ -237,7 +237,15 @@ class PlantMonitoringSystem:
                 self.shared_dict.append({"flag": ["huh"]})
                 self.nothing_for_thirty = current_time
 
-            time.sleep(0.2)
+            
+            # check if any of the flags expired
+            if self.recent_flags:
+                self.recent_flags = [
+                    # remove the flag if it has been more than an hour
+                    (flag, time) for flag, time in self.recent_flags if (current_time - time).seconds <= 3600
+                ]
+            
+            time.sleep(1)
         
     def setup_routes(self):
         """Sets up the routes for the API.

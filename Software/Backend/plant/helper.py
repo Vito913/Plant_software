@@ -179,7 +179,7 @@ def process_flags(shared_dict: Dict[str, List[str]], llm) -> Tuple[str, str]:
         "hh": "The weather is too humid, you need to find some dryness",
         "mv": "Someone is moving you around",
         "huh": "Huh, nothing happened in the past 30 minutes, what are you thinking about?",
-        "hi": "human information",
+        "hi": "",
         "test": "testWorks",
     }
     

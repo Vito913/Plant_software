@@ -24,7 +24,7 @@ def environ_flagger(db:db, plant_id: int, recent_flags:list) -> dict:
             logger.info(f"Executing query for {sensor_type}: {query}")
             result = db.execute_query(query, (sensor_type, plant_id))
             logger.info(f"Query result for {sensor_type}: {result}")
-
+            
             if result and result[0]['avg_value'] is not None:
                 avg = result[0]['avg_value']
                 last_reading = result[0]['last_reading']
