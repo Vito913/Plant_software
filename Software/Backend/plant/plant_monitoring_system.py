@@ -101,7 +101,6 @@ class PlantMonitoringSystem:
             api_thread.join()
             if self.mqtt_service:
                 self.mqtt_service.stop()
-
             # Save final state to Chroma
             final_state = {
                 "chat_history": self.chat_history,
@@ -131,7 +130,7 @@ class PlantMonitoringSystem:
             time.sleep(1)
             
 
-    def process_messages(self):
+    def process_messages(self,return_message = False):
         while self.running:
             if self.shared_dict:
                 one_dict = self.shared_dict.popleft()
@@ -209,11 +208,13 @@ class PlantMonitoringSystem:
                             pad_values = self.emotional_response.get_pad(),
                             summary=True,
                         )
-                    return agent_output["final_message"]  # Return the final output
+                    if return_message:
+                        return agent_output["final_message"]
+
                 except Exception as e:
                     logger.error(f"Error processing message: {str(e)}")
                     logger.error(traceback.format_exc())
-                    return "An error occurred while processing your message."
+
             else:
                 time.sleep(1)
         return None  # Return None if the loop is exited
@@ -225,7 +226,7 @@ class PlantMonitoringSystem:
             if (current_time - self.last_run_mins_five).seconds >= 300:
                 # reset the time as new flag has been checked
                 self.last_run_mins_five = current_time
-                addition = environ_flagger(self.db, self.plant_id,self.recent_flags)
+                addition = environ_flagger(self.db, self.plant_id, self.recent_flags)
                 if addition:
                     self.shared_dict.append(addition)
                     self.recent_flags.append((addition["flag"], current_time))
@@ -237,7 +238,6 @@ class PlantMonitoringSystem:
                 self.shared_dict.append({"flag": ["huh"]})
                 self.nothing_for_thirty = current_time
 
-            
             # check if any of the flags expired
             if self.recent_flags:
                 self.recent_flags = [
@@ -264,7 +264,7 @@ class PlantMonitoringSystem:
                 logger.info(f"Received message: {message}")
                 self.shared_dict.append({"flag": ["hi"], "message": message})
                 # Process the message and get the response
-                response = self.process_messages()
+                response = self.process_messages(return_message=True)
                 if response:
                     logger.info(f"Sending response to frontend: {response}")
                     return jsonify({"status": "complete", "response": response}), 200
