@@ -288,42 +288,48 @@ def manage_memory(
     summarized_history: BaseMessage,
     emodel: EmotionalResponse,
     llm,
-    max_recent: int = 8,  # change in future
+    max_recent: int = 8,
     max_memory_tokens: int = 2048,
-) -> Tuple[List[BaseMessage], List[BaseMessage]]:
+) -> Tuple[List[BaseMessage], BaseMessage]:
     """Manage the agent's memory by combining recent interactions and summarized history."""
-
-    # If the number of interactions is divisible by 8, summarize the chat
-    if len(chat_history) % max_recent == 0:
+    
+    logger.info(f"Managing memory - Current chat history length: {len(chat_history)}")
+    
+    # Force summarization if chat history exceeds max_recent
+    if len(chat_history) >= max_recent:
+        logger.info(f"Chat history length ({len(chat_history)}) exceeded max_recent ({max_recent}). Summarizing...")
         new_summary = summarize_chat_history(chat_history, llm)
-
-        summarized_history = SystemMessage(content=f"What just happened:{new_summary}")
-
+        summarized_history = SystemMessage(content=f"Previous interactions: {new_summary}")
+        
+        # Add to chroma
         chroma_manager.add_interaction(
             time=get_time(),
             emotionality=emodel.get_highest_severity_pad(),
-            summary=new_summary,
+            summary=new_summary
         )
-        # Clear recent interactions
+        # Keep only the most recent message
         chat_history = chat_history[-1:]
+        logger.info("Memory summarized and chat history trimmed")
+        return chat_history, summarized_history
 
-    # Ensure the total memory doesn't exceed the token limit
-
-    tokens_in_chat_history = sum(len(msg.content.split()) for msg in chat_history)
-    if summarized_history is not None:
-        tokens_in_summarized_history = len(summarized_history.content)
-    else:
-        tokens_in_summarized_history = 0
-    if (tokens_in_chat_history + tokens_in_summarized_history) > max_memory_tokens:
+    # Check token limit
+    tokens_in_chat = sum(len(msg.content.split()) for msg in chat_history)
+    tokens_in_summary = len(summarized_history.content.split()) if summarized_history else 0
+    total_tokens = tokens_in_chat + tokens_in_summary
+    
+    logger.info(f"Total tokens: {total_tokens}, Max tokens: {max_memory_tokens}")
+    
+    if total_tokens > max_memory_tokens:
+        logger.info(f"Token limit ({max_memory_tokens}) exceeded. Summarizing...")
         new_summary = summarize_chat_history(chat_history, llm)
-        summarized_history = SystemMessage(
-            content=f"What happened recently: {new_summary}"
-        )
+        summarized_history = SystemMessage(content=f"Previous interactions: {new_summary}")
+        
         chroma_manager.add_interaction(
             time=get_time(),
             emotionality=emodel.get_highest_severity_pad(),
-            summary=new_summary,
+            summary=new_summary
         )
         chat_history = chat_history[-1:]
-
+        logger.info("Memory summarized due to token limit")
+    
     return chat_history, summarized_history

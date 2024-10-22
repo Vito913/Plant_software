@@ -130,94 +130,89 @@ class PlantMonitoringSystem:
             time.sleep(1)
             
 
-    def process_messages(self,return_message = False):
+    def process_messages(self, return_message=False):
         while self.running:
             if self.shared_dict:
                 one_dict = self.shared_dict.popleft()
                 logger.info(f"Processing message: {one_dict}")
                 try:
-                    # Start assessing the message
-                    # check if the summarized history is in the chat history
+                    # Ensure the summarized history is in chat history
                     if self.summarized_history and self.summarized_history not in self.chat_history:
-                        # if not add it to the chat history
                         self.chat_history.append(self.summarized_history)
-                        
-                    # Process flags if present
+                    
+                    # Process flags and create message
                     if "flag" in one_dict:
-                        content, sender = help.process_flags(
-                            one_dict,
-                            llm=self.llm,
+                        content, sender = help.process_flags(one_dict, llm=self.llm)
+                        new_message = (
+                            HumanMessage(content=content) if sender == "human" 
+                            else SystemMessage(content=content)
                         )
-
-                        if sender == "human":
-                            new_message = HumanMessage(content=content)
-                        else:
-                            new_message = SystemMessage(content=content)
                     else:
                         logger.warning("No Flags to process")
-                    # add the message to the chat history
-                    self.chat_history = self.chat_history + [new_message]
+                        continue
                     
-                    # run the agent and get the output
+                    # Add new message and get agent response
+                    self.chat_history.append(new_message)
                     agent_output = run_agent(
                         plant_type=self.plant_type,
                         chat_history=self.chat_history,
                         call_count=self.call_count,
                         emotional_model=self.emotional_response,
                     )
-                    
-                    logger.info("Agent done processing message")
-                    logger.info(f"Agent output: {agent_output}")
-                    
-                    # increment the call count
                     self.call_count += 1
-
-                    # add the AI response to the chat history
-                    self.chat_history.append(AIMessage(agent_output["final_message"]))
-                    # add the interaction to the recent interactions list
+    
+                    # Add AI response to chat history
+                    ai_message = AIMessage(content=agent_output["final_message"])
+                    self.chat_history.append(ai_message)
+    
+                    # Save messages to database
                     if sender == "environment":
                         sender = "system"
-                    
-                    # Save the human message to the database
                     self.add_message_to_db(
                         new_message.content,
                         sender,
-                        agent_output["pad_before"],
+                        agent_output["pad_before"]
                     )
-                    # Save the AI response to the database
                     self.add_message_to_db(
-                        agent_output["final_message"],
+                        ai_message.content,
                         "ai",
-                        self.emotional_response.get_pad(),
+                        self.emotional_response.get_pad()
                     )
+    
+                    # Manage memory
+                    tokens_in_chat = sum(len(msg.content.split()) for msg in self.chat_history)
+                    logger.info(f"Current token count: {tokens_in_chat}")
                     
                     current_summary = self.summarized_history
-                    # Manage memory based on the number of interactions and their length
-                    self.chat_history, self.summarized_history = (
-                        help.manage_memory(
-                            chat_history=self.chat_history,
-                            summarized_history=self.summarized_history,
-                            emodel=self.emotional_response,
-                            llm = self.llm,
-                        )
+                    self.chat_history, self.summarized_history = help.manage_memory(
+                        chat_history=self.chat_history,
+                        summarized_history=self.summarized_history,
+                        emodel=self.emotional_response,
+                        llm=self.llm,
+                        max_recent=8,  # Explicitly set max_recent
+                        max_memory_tokens=2048  # Explicitly set max_tokens
                     )
+    
+                    # Save new summary if it changed
                     if current_summary != self.summarized_history:
+                        logger.info("Summary changed, saving to database")
                         self.add_message_to_db(
                             content=self.summarized_history.content,
                             sender="ai",
-                            pad_values = self.emotional_response.get_pad(),
-                            summary=True,
+                            pad_values=self.emotional_response.get_pad(),
+                            summary=True
                         )
+    
                     if return_message:
                         return agent_output["final_message"]
-
+    
                 except Exception as e:
                     logger.error(f"Error processing message: {str(e)}")
                     logger.error(traceback.format_exc())
-
+    
             else:
                 time.sleep(1)
-        return None  # Return None if the loop is exited
+        return None
 
     def check_flags(self):
         while self.running:
