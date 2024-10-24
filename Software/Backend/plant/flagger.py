@@ -46,9 +46,7 @@ def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: dat
                 match sensor_type:
                     case 'light':
                         if is_night:
-                            if avg < 1:
-                                flags.append("nll")
-                            else:
+                            if avg > 1:
                                 flags.append("nlh")
                         else:
                             if avg < 2:
@@ -144,7 +142,8 @@ def humidity_spike(db:db, plant_id: int, treshold: int) -> Optional[Dict]:
             AND r.timestamp < (
                 SELECT MAX(timestamp)
                 FROM reading
-                WHERE sensor_id = s.sensor_id)
+                WHERE sensor_id = s.sensor_id
+            )
         """
         avg_result = db.execute_query(avg_query, (plant_id,))
         # Further processing of results...

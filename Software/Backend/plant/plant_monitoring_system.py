@@ -144,7 +144,7 @@ class PlantMonitoringSystem:
             
             pad_values = self.emotional_response.get_highest_severity_pad()
             chroma_manager.add_interaction(
-                time=help.get_time(),
+                time=help.get_time().strftime("%Y-%m-%d %H:%M:%S"),
                 emotionality=pad_values,
                 summary=f"Final state: {json.dumps(final_state)}",
             )
