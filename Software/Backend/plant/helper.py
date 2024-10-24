@@ -112,6 +112,7 @@ def process_flags(shared_dict: Dict[str, List[str]], llm) -> Tuple[str, str]:
         "hs": "there was a spike in humidity, either someone watered me or I'm next to an open window while it's raining.",
         "hd": "there was a drop in humidity, how could that have happened?",
         "mv": "someone is moving me around.",
+        "dr": "I feel a draft",
         "huh": "i feel bored, nothing happened in the past 30 minutes, what am I thinking about currently?",
         "wat": "i have been watered, I am now good to go.",
         "hi": "",
