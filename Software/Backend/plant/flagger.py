@@ -165,13 +165,12 @@ def humidity_spike(db:db, plant_id: int, treshold: int) -> Optional[Dict]:
             AND s.plant_id = %s
             AND r.timestamp >= NOW() - INTERVAL 5 MINUTE
             AND r.timestamp < (
-                SELECT MAX(timestamp) 
-                FROM reading r2 
-                JOIN sensor s2 ON r2.sensor_id = s2.sensor_id 
-                WHERE s2.sensor_type = 'humidity' AND s2.plant_id = %s
+                SELECT MAX(timestamp)
+                FROM reading
+                WHERE sensor_id = s.sensor_id
             )
         """
-        avg_result = db.execute_query(avg_query, (plant_id, plant_id))
+        avg_result = db.execute_query(avg_query, (plant_id,))
         
         logger.debug(f"Latest reading: {latest_result}")
         logger.debug(f"Average reading: {avg_result}")
@@ -200,5 +199,5 @@ def humidity_spike(db:db, plant_id: int, treshold: int) -> Optional[Dict]:
             return None
             
     except Exception as e:
-        logger.error(f"Error in humidity_spike: {str(e)}")
+        logger.error(f"Error executing query: {e}")
         return None
