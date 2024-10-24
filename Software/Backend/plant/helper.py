@@ -2,7 +2,7 @@
 All of the functions here server to help other functions in other parts of the code.
 """
 
-import datetime
+from datetime import datetime
 
 import logging
 from typing import Dict, List, Tuple
@@ -65,9 +65,9 @@ def get_plant_details(access_token, pid):
 
 ########## ENVIRONMENTAL FLAGGING HELPERS ##########
 
-def get_time(timezone: str = 'Europe/Zagreb') -> datetime.datetime:
+def get_time(timezone: str = 'Europe/Zagreb') -> datetime:
     tz = pytz.timezone(timezone)
-    return datetime.datetime.now(tz).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(tz).strftime("%Y-%m-%d %H:%M:%S")
 
 def get_time_of_day() -> str:
     """Return the time of day period."""
