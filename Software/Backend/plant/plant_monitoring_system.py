@@ -46,7 +46,7 @@ class PlantMonitoringSystem:
         
         self.shared_dict = deque()
 
-        self.last_run_mins_five = datetime.now() -timedelta(minutes=5) # check flags
+        self.last_run_mins_five = datetime.now() - timedelta(minutes=5) # check flags
         self.nothing_for_thirty = datetime.now() # prompt the agent every 30 minutes to do something
         self.has_been_watered = datetime.now() # used to remind the sensor that the water is not too high 
         self.every_ten = datetime.now() # check if drastic changes have been made in humidity
