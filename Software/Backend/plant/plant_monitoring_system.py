@@ -50,8 +50,8 @@ class PlantMonitoringSystem:
         self.nothing_for_thirty = datetime.now() # prompt the agent every 30 minutes to do something
         self.has_been_watered = datetime.now() # used to remind the sensor that the water is not too high 
         self.every_ten = datetime.now() # check if drastic changes have been made in humidity
-        
-        self.call_count = 0
+        self.last_watered = datetime.now() - timedelta(hours=1) # check if the plant has been watered, init for 1h ago so check is valid
+        self.call_count = 0 
         
         # chat history and summarized history
         self.chat_history = []
@@ -256,25 +256,28 @@ class PlantMonitoringSystem:
             if (current_time - self.last_run_mins_five).seconds >= 300:
                 # reset the time as new flag has been checked
                 self.last_run_mins_five = current_time
-                addition = environ_flagger(self.db, self.plant_id, self.recent_flags)
+                addition = environ_flagger(self.db, self.plant_id, self.recent_flags,self.last_watered)
                 if addition:
                     self.shared_dict.append(addition)
                     self.recent_flags.append((addition["flag"], current_time))
                     # reset the time as new flag has been added
                     self.nothing_for_thirty = current_time
+                    if addition["flag"] == ["wat"]:
+                        self.has_been_watered = current_time
             # check if there has been no activity for 30 minutes
             if (current_time - self.nothing_for_thirty).seconds >= 1800:
                 logger.info("Nothing to do for 30 minutes")
                 self.shared_dict.append({"flag": ["huh"]})
                 self.nothing_for_thirty = current_time
 
-            if (current_time -self.every_ten).seconds > 10:
+            if (current_time -self.every_ten).seconds > 30:
                 self.every_ten = current_time
                 flag = humidity_spike(self.db, self.plant_id, treshold=10)
                 if flag:
                     self.shared_dict.append(flag)
                     self.recent_flags.append((flag["flag"], current_time))
                     self.nothing_for_thirty = current_time
+
             # check if any of the flags expired
             if self.recent_flags:
                 self.recent_flags = [
@@ -378,3 +381,4 @@ class PlantMonitoringSystem:
             logger.info(f"Added message to database: sender={sender}, content={content[:50]}...")
         except Exception as e:
             logger.error(f"Error adding message to database: {str(e)}")
+            

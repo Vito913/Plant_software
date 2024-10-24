@@ -138,20 +138,13 @@ def environ_flagger(db:db, plant_id: int, recent_flags:list, watered_time:dateti
         logger.error(f"Error in environ_flagger: {str(e)}")
         return None
 
-def humidity_spike(db, plant_id: int, treshold: int) -> Optional[Dict]:
+def humidity_spike(db:db, plant_id: int, treshold: int) -> Optional[Dict]:
     """
     Detects sudden changes in humidity by comparing the latest reading to the 5-minute average.
-    
-    Args:
-        db: Database instance
-        plant_id: ID of the plant being monitored
-        
-    Returns:
-        Dict with flag indicating humidity change, or None if no significant change
     """
     logger.info(f"Checking for humidity spike for plant_id: {plant_id}")
     try:
-        # Get the latest humidity reading
+        # Get the latest humidity reading using execute_query
         latest_query = """
             SELECT r.value as latest_value
             FROM reading r
@@ -161,6 +154,7 @@ def humidity_spike(db, plant_id: int, treshold: int) -> Optional[Dict]:
             ORDER BY r.timestamp DESC
             LIMIT 1
         """
+        latest_result = db.execute_query(latest_query, (plant_id,))
         
         # Get the 5-minute average excluding the latest reading
         avg_query = """
@@ -177,20 +171,14 @@ def humidity_spike(db, plant_id: int, treshold: int) -> Optional[Dict]:
                 WHERE s2.sensor_type = 'humidity' AND s2.plant_id = %s
             )
         """
-        
-        with db.cursor() as cursor:
-            cursor.execute(latest_query, (plant_id,))
-            latest_result = cursor.fetchone()
-            
-            cursor.execute(avg_query, (plant_id, plant_id))
-            avg_result = cursor.fetchone()
+        avg_result = db.execute_query(avg_query, (plant_id, plant_id))
         
         logger.debug(f"Latest reading: {latest_result}")
         logger.debug(f"Average reading: {avg_result}")
         
         if latest_result and avg_result:
-            latest_value = latest_result['latest_value']
-            avg_value = avg_result['avg_value']
+            latest_value = latest_result[0]['latest_value'] if latest_result else None
+            avg_value = avg_result[0]['avg_value'] if avg_result else None
             
             if latest_value is not None and avg_value is not None:
                 # Calculate the percentage difference
