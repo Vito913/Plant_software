@@ -67,7 +67,7 @@ def get_plant_details(access_token, pid):
 
 def get_time(timezone: str = 'Europe/Zagreb') -> datetime:
     tz = pytz.timezone(timezone)
-    return datetime.now(tz).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(tz)
 
 def get_time_of_day() -> str:
     """Return the time of day period."""
@@ -86,9 +86,9 @@ def get_time_of_day() -> str:
         return "night"
 
 
-def check_if_night(timezone: str = 'Europe/Zagreb') -> bool:
+def check_if_night() -> bool:
     """return True if it is night time, False otherwise"""
-    current_time = get_time(timezone)
+    current_time = get_time()
     current_hour = current_time.hour
     # Define night as between 8 PM (20:00) and 6 AM (06:00)
     return current_hour < 6 or current_hour >= 20
