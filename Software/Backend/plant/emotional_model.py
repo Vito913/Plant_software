@@ -44,6 +44,44 @@ class EmotionalEpisode:
         return self.severity < other.severity
 
 class EmotionalResponse:
+    """
+    The EmotionalResponse class models the emotional state of an entity over time using the PAD (Pleasure, Arousal, Dominance) emotional model.
+    It processes emotional stimuli, updates the emotional state, and manages emotional episodes.
+
+    Attributes:
+        current_pad (PadValues): The current PAD values representing the emotional state.
+        decay_rate (float): The rate at which emotions decay over time.
+        emotional_stability (float): A factor that influences how resistant the emotional state is to change.
+        max_episode_duration (timedelta): The maximum duration an emotional episode can last.
+        emotional_events (List[EmotionalEvent]): A list of all emotional events that have occurred.
+        emotional_episodes (List[EmotionalEpisode]): A list of all emotional episodes that have been created.
+        active_episodes (List[Tuple[float, EmotionalEpisode]]): A heap of active emotional episodes, sorted by severity.
+        emotional_memory (Dict[str, List[EmotionalEvent]]): A dictionary storing emotional events by stimulus.
+        llm (ChatOpenAI): The language model used for emotional analysis.
+        emotion_classifier (pipeline): The emotion classification pipeline.
+
+    Methods:
+        appraise(input_text: str) -> Dict[str, Any]:
+            Appraises the emotional content of the input text and updates the emotional state.
+
+        get_episodes() -> List[EmotionalEpisode]:
+            Returns a list of all emotional episodes.
+
+        get_highest_severity_pad() -> PadValues:
+            Returns the PAD values of the current most severe emotional episode.
+
+        get_episode_description(episode: EmotionalEpisode) -> str:
+            Returns a description of the given emotional episode.
+
+        get_emotional_memory() -> Dict[str, List[EmotionalEvent]]:
+            Returns the emotional memory.
+
+        get_pad() -> PadValues:
+            Returns the current PAD values.
+
+        get_focused_emotional_state() -> Dict[str, Any]:
+            Returns a focused view of the current emotional state, including the current PAD values, the most severe episode, and the latest event.
+    """
     def __init__(
         self,
         initial_pad: PadValues = {"pleasure": 0.0, "arousal": 0.0, "dominance": 0.0},

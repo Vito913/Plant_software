@@ -4,6 +4,7 @@ from mysql.connector.pooling import MySQLConnectionPool
 import logging
 import json
 import time
+import threading
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,24 @@ class Database:
         query = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"
         return self.execute_query(query, tuple(data.values()))
 
+
+    def schedule_hourly_cleanup(self):
+        def cleanup():
+            while True:
+                self.remove_old_sensor_data()
+                time.sleep(3600)  # Sleep for one hour
+
+        cleanup_thread = threading.Thread(target=cleanup, daemon=True)
+        cleanup_thread.start()
+
+    def remove_old_sensor_data(self):
+        query = """
+        DELETE r FROM reading r
+        JOIN sensor s ON r.sensor_id = s.sensor_id
+        WHERE r.timestamp < NOW() - INTERVAL 1 HOUR
+        """
+        self.execute_query(query, ())
+        
     @classmethod
     def check_db(cls, max_retries:int =5,db_credentials:Dict[str,Any] ={})->bool:
         try:

@@ -41,6 +41,8 @@ class PlantState(TypedDict):
     pad_before: PadValues # The PAD values before last appraisal
     emotional_model: EmotionalResponse # The emotional model
     first_appraisal: bool # Whether this is the first appraisal or not
+    memory_about: str
+    memory_emotions: list[PadValues]
     
     
 def tools_condition(state: PlantState):

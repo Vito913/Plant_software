@@ -1,24 +1,37 @@
 import json
 import logging
+
 from database import Database as db
-import datetime
+from datetime import datetime
+import helper as help
+from typing import Optional, Dict
 
 logger = logging.getLogger(__name__)
 
 with open('./json/plant.json', 'r') as f:
     optimal_stats = json.load(f)
 
-def environ_flagger(db:db, plant_id: int, recent_flags:list) -> dict:
+def environ_flagger(db:db, plant_id: int, recent_flags:list, watered_time:datetime) -> dict:
     logger.info(f"Starting environ_flagger for plant_id: {plant_id}")
-
+    is_night = help.check_if_night()
+    
+    has_been_watered = False
+    if watered_time:
+        time_diff = datetime.now() - watered_time
+        if time_diff.total_seconds() < 3600:
+            has_been_watered = True
+    
     flags = []
     sensor_types = ['light', 'humidity', 'temperature', 'soil_moisture', 'shock']
     try:
         for sensor_type in sensor_types:
+            # Modify the SQL query to include standard deviation calculation
             query = """
-                SELECT AVG(value) as avg_value, MAX(reading.timestamp) as last_reading
-                FROM reading
-                JOIN sensor ON reading.sensor_id = sensor.sensor_id
+                SELECT AVG(reading.value) as avg_value, 
+                       STDDEV(reading.value) as std_dev, 
+                       MAX(reading.timestamp) as last_reading
+                FROM sensor_readings reading
+                JOIN sensors sensor ON reading.sensor_id = sensor.id
                 WHERE sensor.sensor_type = %s AND sensor.plant_id = %s AND reading.timestamp >= NOW() - INTERVAL 5 MINUTE
             """
             logger.debug(f"Executing query for {sensor_type}: {query}")
@@ -27,29 +40,52 @@ def environ_flagger(db:db, plant_id: int, recent_flags:list) -> dict:
 
             if result and result[0]['avg_value'] is not None:
                 avg = result[0]['avg_value']
+                std_dev = result[0]['std_dev']
                 last_reading = result[0]['last_reading']
-                logger.info(f"Sensor type: {sensor_type}, avg: {avg}, last reading: {last_reading}")
+                logger.info(f"Sensor type: {sensor_type}, avg: {avg}, std_dev: {std_dev}, last reading: {last_reading}")
+    
+                match sensor_type:
+                    # check the reading for the light sensor
+                    case 'light':
+                        # if its night time return no worries flag
+                        if is_night:
+                            if avg < 1:
+                                flags.append("nll")
+                            else:
+                                flags.append("nlh")
+                        else:
+                            if avg < 2:
+                                flags.append("ll")
+                            else:
+                                flags.append("lh")
 
-                if sensor_type == 'light':
-                    if datetime.datetime.now().hour < 6 or datetime.datetime.now().hour > 18:
-                        if avg < 1:
-                            flags.append("ll")
+                    case 'humidity':
+                        if avg < optimal_stats['humidity_min']:
+                            flags.append("hl")
+                        if avg > optimal_stats['humidity_max']:
+                            flags.append("hh")
+                        # Detect draft conditions
+                        if std_dev > 2.0 and result[0]['humidity'] < 40:
+                            flags.append("dr")  # Draft detected
 
-                elif sensor_type == 'humidity':
-                    if avg < optimal_stats['humidity_min']:
-                        flags.append("hl")
-                    if avg > optimal_stats['humidity_max']:
-                        flags.append("hh")
-                elif sensor_type == 'temperature':
-                    if avg < optimal_stats['min_temp']:
-                        flags.append("tl")
-                    if avg > optimal_stats['max_temp']:
-                        flags.append("th")
-                elif sensor_type == 'soil_moisture':
-                    if avg < optimal_stats['soil_moisture_min']:
-                        flags.append("wl")
-                    if avg > optimal_stats['soil_moisture_max']:
-                        flags.append("wh")
+                    case 'temperature':
+                        if avg < optimal_stats['min_temp']:
+                            flags.append("tl")
+                        if avg > optimal_stats['max_temp']:
+                            flags.append("th")
+
+                    case 'soil_moisture':
+                        if has_been_watered:
+                            continue
+                        else:
+                            if avg < optimal_stats['soil_moisture_min']:
+                                flags.append("wl")
+                            if avg > optimal_stats['soil_moisture_max']:
+                                if any(flag == "hl" for flag, _ in recent_flags):
+                                    flags.append("wat")
+                                else:
+                                    flags.append("wh")
+                                
             else:
                 logger.debug(f"No data found for {sensor_type} sensor in the last 5 minutes")
 
@@ -61,6 +97,7 @@ def environ_flagger(db:db, plant_id: int, recent_flags:list) -> dict:
             WHERE sensor.sensor_type = 'shock' AND reading.value = 1 AND sensor.plant_id = %s
             AND reading.timestamp >= NOW() - INTERVAL 5 MINUTE
         """
+        
         shock_result = db.execute_query(shock_query, (plant_id,))
         logger.debug(f"Shock query result: {shock_result}")
         shock_count = shock_result[0]['shock_count'] if shock_result else 0
@@ -101,28 +138,79 @@ def environ_flagger(db:db, plant_id: int, recent_flags:list) -> dict:
         logger.error(f"Error in environ_flagger: {str(e)}")
         return None
 
-def message_flagger(db, plant_id):
-    logger.info("Checking for messages")
+def humidity_spike(db, plant_id: int, treshold: int) -> Optional[Dict]:
+    """
+    Detects sudden changes in humidity by comparing the latest reading to the 5-minute average.
+    
+    Args:
+        db: Database instance
+        plant_id: ID of the plant being monitored
+        
+    Returns:
+        Dict with flag indicating humidity change, or None if no significant change
+    """
+    logger.info(f"Checking for humidity spike for plant_id: {plant_id}")
     try:
-        query = """
-            SELECT * FROM chat_history 
-            WHERE processed = FALSE AND plant_id = %s 
+        # Get the latest humidity reading
+        latest_query = """
+            SELECT r.value as latest_value
+            FROM reading r
+            JOIN sensor s ON r.sensor_id = s.sensor_id
+            WHERE s.sensor_type = 'humidity' 
+            AND s.plant_id = %s
+            ORDER BY r.timestamp DESC
             LIMIT 1
         """
-        message = db.execute_query(query, (plant_id,))
         
-        if message:
-            logger.info(f"Message: {message[0]['content']}")
-            update_query = """
-                UPDATE chat_history 
-                SET processed = TRUE 
-                WHERE chat_id = %s AND plant_id = %s
-            """
-            db.execute_query(update_query, (message[0]['chat_id'], plant_id))
-            return {"flag": "hi", "message": message[0]['content']}
+        # Get the 5-minute average excluding the latest reading
+        avg_query = """
+            SELECT AVG(r.value) as avg_value
+            FROM reading r
+            JOIN sensor s ON r.sensor_id = s.sensor_id
+            WHERE s.sensor_type = 'humidity' 
+            AND s.plant_id = %s
+            AND r.timestamp >= NOW() - INTERVAL 5 MINUTE
+            AND r.timestamp < (
+                SELECT MAX(timestamp) 
+                FROM reading r2 
+                JOIN sensor s2 ON r2.sensor_id = s2.sensor_id 
+                WHERE s2.sensor_type = 'humidity' AND s2.plant_id = %s
+            )
+        """
+        
+        with db.cursor() as cursor:
+            cursor.execute(latest_query, (plant_id,))
+            latest_result = cursor.fetchone()
+            
+            cursor.execute(avg_query, (plant_id, plant_id))
+            avg_result = cursor.fetchone()
+        
+        logger.debug(f"Latest reading: {latest_result}")
+        logger.debug(f"Average reading: {avg_result}")
+        
+        if latest_result and avg_result:
+            latest_value = latest_result['latest_value']
+            avg_value = avg_result['avg_value']
+            
+            if latest_value is not None and avg_value is not None:
+                # Calculate the percentage difference
+                difference_percent = ((latest_value - avg_value) / avg_value) * 100 if avg_value != 0 else 0
+                
+                logger.info(f"Latest humidity: {latest_value}, Average: {avg_value}, Difference: {difference_percent}%")
+                
+                # Check for significant changes (>10% difference)
+                if abs(difference_percent) > treshold:
+                    if difference_percent > 0:
+                        return {"flag": ["hs"]}  # humidity spike
+                    else:
+                        return {"flag": ["hd"]}  # humidity drop
+            else:
+                logger.debug("No valid data found for humidity sensor in the last 5 minutes")
+                return None
         else:
-            logger.info("No messages")
+            logger.debug("No data found for humidity sensor in the last 5 minutes")
             return None
+            
     except Exception as e:
-        logger.error(f"Failed to query or update chat_history table: {e}")
+        logger.error(f"Error in humidity_spike: {str(e)}")
         return None
