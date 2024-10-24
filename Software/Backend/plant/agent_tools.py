@@ -1,5 +1,4 @@
 import logging
-from typing import Dict
 from database import Database
 import datetime
 import json

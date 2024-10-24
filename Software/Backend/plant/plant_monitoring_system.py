@@ -10,7 +10,7 @@ from langchain_openai import ChatOpenAI
 import traceback
 from database import Database
 from emotional_model import EmotionalResponse, PadValues
-from flagger import environ_flagger
+from flagger import environ_flagger, humidity_spike
 from agent import run_agent
 from server_code import MQTTService
 import helper as help
@@ -21,31 +21,58 @@ logger = logging.getLogger(__name__)
 
 
 class PlantMonitoringSystem:
+    """PlantMonitoringSystem is a class designed to monitor plant conditions,
+    interact with users, and manage an AI agent for plant care. 
+
+    Methods:
+        __init__(plant_id: int, plant_type: str): Initializes the PlantMonitoringSystem with the given plant ID and type.
+        initialize(): Initializes the emotional pipeline, database, and MQTT service.
+        run(): Starts the main loop and threads for MQTT, message processing, flag checking, and API.
+        run_api(): Runs the Flask API.
+        mqtt_loop(): Handles the MQTT service loop.
+        process_messages(return_message=False): Processes messages from the shared dictionary.
+        check_flags(): Checks for environmental flags and prompts the agent if necessary.
+        setup_routes(): Sets up the routes for the Flask API.
+        add_message_to_db(content: str, sender: str, pad_values: PadValues, summary: bool = False): Adds a message to the database."""
+        
     def __init__(self, plant_id: int, plant_type: str):
+        self.running = False #see if system is running
+        
         self.plant_id = plant_id
         self.plant_type = plant_type
+        
         self.db: Database = None
         self.mqtt_service = None
+        
         self.shared_dict = deque()
-        self.last_run_second = datetime.now()
-        self.last_run_mins_five = datetime.now()
-        self.nothing_for_thirty = datetime.now()
+
+        self.last_run_mins_five = datetime.now() # check flags
+        self.nothing_for_thirty = datetime.now() # prompt the agent every 30 minutes to do something
+        self.has_been_watered = datetime.now() # used to remind the sensor that the water is not too high 
+        self.every_ten = datetime.now() # check if drastic changes have been made in humidity
+        
         self.call_count = 0
+        
+        # chat history and summarized history
         self.chat_history = []
         self.summarized_history = SystemMessage(content="You have just awoken from a slumber")
-        self.running = False
+
         self.emotional_response = None
+
         self.app = Flask(__name__)
         self.setup_routes()
+
         self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.8)
+
         self.recent_flags = []
 
 
     def initialize(self):
         logger.info("Initializing emotional pipeline...")
+        # initializes the emotional model pipeline, might take up to a couple of minutes to load.
         self.emotional_response = EmotionalResponse(
             initial_pad={"pleasure": 0, "arousal": 0, "dominance": 0},
-            decay_rate=0.1,
+            decay_rate=0.01,
             emotional_stability=0.5,
             max_episode_duration=timedelta(hours=12),
             llm=self.llm,
@@ -64,15 +91,18 @@ class PlantMonitoringSystem:
             sys.exit(1)
         logger.info("Database check successful")
 
+        # connect to that database
         self.db = Database.get_instance(config_file)
+        
+        # connect to the MQTT service
         self.mqtt_service = MQTTService(host="mqtt", database=self.db)
+        # start the service 
         self.mqtt_service.start()
         logger.info("MQTT service started successfully")
 
         # Restart the count for flags
         self.nothing_for_thirty = datetime.now()
         self.last_run_mins_five = datetime.now()
-        self.last_run_second = datetime.now()
         
     def run(self):
         self.running = True
@@ -80,11 +110,14 @@ class PlantMonitoringSystem:
         process_thread = threading.Thread(target=self.process_messages)
         flag_thread = threading.Thread(target=self.check_flags)
         api_thread = threading.Thread(target=self.run_api)
-
+        cleanup_thread = threading.Thread(target=self.db.schedule_hourly_cleanup, daemon=True)
+        
+        # starts the threads
         mqtt_thread.start()
         process_thread.start()
         flag_thread.start()
         api_thread.start()
+        cleanup_thread.start()
 
         try:
             while self.running:
@@ -99,6 +132,8 @@ class PlantMonitoringSystem:
             process_thread.join()
             flag_thread.join()
             api_thread.join()
+            cleanup_thread.join()
+
             if self.mqtt_service:
                 self.mqtt_service.stop()
             # Save final state to Chroma
@@ -138,7 +173,7 @@ class PlantMonitoringSystem:
                 try:
                     # Ensure the summarized history is in chat history
                     if self.summarized_history and self.summarized_history not in self.chat_history:
-                        self.chat_history.append(self.summarized_history)
+                        self.chat_history.insert(0,self.summarized_history)
                     
                     # Process flags and create message
                     if "flag" in one_dict:
@@ -233,6 +268,13 @@ class PlantMonitoringSystem:
                 self.shared_dict.append({"flag": ["huh"]})
                 self.nothing_for_thirty = current_time
 
+            if (current_time -self.every_ten).seconds > 10:
+                self.every_ten = current_time
+                flag = humidity_spike(self.db, self.plant_id, treshold=10)
+                if flag:
+                    self.shared_dict.append(flag)
+                    self.recent_flags.append((flag["flag"], current_time))
+                    self.nothing_for_thirty = current_time
             # check if any of the flags expired
             if self.recent_flags:
                 self.recent_flags = [
