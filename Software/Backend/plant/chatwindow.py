@@ -139,19 +139,41 @@ def download_sensor_data():
                     'sensor_type': sensor_type,
                     'value': reading['value'],
                     'timestamp': reading['timestamp'],
-                    'comment': reading['comment']
+                    'comment': reading.get('comment', '')  # Use get() with default empty string
                 })
         
+        # Create initial dataframe
         df = pd.DataFrame(all_readings)
         
         # Convert timestamp to datetime
         df['timestamp'] = pd.to_datetime(df['timestamp'])
         
+        # Pivot the dataframe to have sensor types as columns
+        # First pivot the values
+        df_values = df.pivot(
+            index='timestamp',
+            columns='sensor_type',
+            values='value'
+        )
+        
+        # Then pivot the comments and add '_comment' suffix to column names
+        df_comments = df.pivot(
+            index='timestamp',
+            columns='sensor_type',
+            values='comment'
+        ).add_suffix('_comment')
+        
+        # Combine the values and comments
+        final_df = pd.concat([df_values, df_comments], axis=1)
+        
+        # Reset index to make timestamp a column
+        final_df.reset_index(inplace=True)
+        
         # Sort by timestamp
-        df = df.sort_values('timestamp')
+        final_df = final_df.sort_values('timestamp')
         
         csv_buffer = io.StringIO()
-        df.to_csv(csv_buffer, index=False)
+        final_df.to_csv(csv_buffer, index=False)
         return csv_buffer.getvalue()
         
     except requests.RequestException as e:

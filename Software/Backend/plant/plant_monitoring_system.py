@@ -9,7 +9,7 @@ from flask import Flask, request, jsonify
 from langchain_openai import ChatOpenAI
 import traceback
 from database import Database
-from emotional_model import EmotionalResponse, PadValues
+from emotional_model import EmotionalResponse
 from flagger import environ_flagger, humidity_spike
 from agent import run_agent
 from server_code import MQTTService

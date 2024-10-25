@@ -1,7 +1,6 @@
 tf-keras
 transformers
-torch
-tensorflow
+tensorflow-aarch64
 mysql-connector
 requests
 langchain
@@ -19,3 +18,5 @@ Chroma
 flask
 pandas
 scikit-learn
+--extra-index-url https://torch.kmtea.eu/whl/stable.html
+torch
