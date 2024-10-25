@@ -3,7 +3,8 @@ All of the functions here server to help other functions in other parts of the c
 """
 
 from datetime import datetime
-
+from database import Database as db
+import json
 import logging
 from typing import Dict, List, Tuple
 import pytz
@@ -13,7 +14,7 @@ from langchain.schema.messages import SystemMessage
 
 from langchain_core.messages import BaseMessage
 from chroma_manager import chroma_manager
-from emotional_model import EmotionalResponse
+from emotional_model import EmotionalResponse, PadValues
 
 logger = logging.getLogger(__name__)
 
@@ -216,7 +217,6 @@ def manage_memory(
         new_summary = summarize_chat_history(chat_history, llm)
         summarized_history = SystemMessage(content=f"Previous interactions: {new_summary}")
         
-        # Add to chroma
         chroma_manager.add_interaction(
             time=get_time().strftime("%Y-%m-%d, %H:%M:%S"),
             emotionality=emodel.get_highest_severity_pad(),
@@ -225,26 +225,33 @@ def manage_memory(
         # Keep only the most recent message
         chat_history = chat_history[-1:]
         logger.info("Memory summarized and chat history trimmed")
-        return chat_history, summarized_history
-
-    # Check token limit
-    tokens_in_chat = sum(len(msg.content.split()) for msg in chat_history)
-    tokens_in_summary = len(summarized_history.content.split()) if summarized_history else 0
-    total_tokens = tokens_in_chat + tokens_in_summary
-    
-    logger.info(f"Total tokens: {total_tokens}, Max tokens: {max_memory_tokens}")
-    
-    if total_tokens > max_memory_tokens:
-        logger.info(f"Token limit ({max_memory_tokens}) exceeded. Summarizing...")
-        new_summary = summarize_chat_history(chat_history, llm)
-        summarized_history = SystemMessage(content=f"Previous interactions: {new_summary}")
-        
-        chroma_manager.add_interaction(
-            time=get_time(),
-            emotionality=emodel.get_highest_severity_pad(),
-            summary=new_summary
-        )
-        chat_history = chat_history[-1:]
-        logger.info("Memory summarized due to token limit")
     
     return chat_history, summarized_history
+
+########## SAVE TO DATABASE  ##########
+
+        
+def add_message_to_db(db:db, plant_id:int, content: str, sender: str, pad_values:PadValues,summary:bool= False) -> None:
+    """
+    Add a message to the database.
+
+    Args:
+    db (Database): The database object.
+    plant_id (int): The ID of the plant.
+    content (str): The content of the message.
+    sender (str): The sender of the message ('human', 'ai', or 'system').
+    pad_values (Dict[str, float]): The PAD (Pleasure, Arousal, Dominance) values.
+    summary (bool): Whether the message is a summary of the chat history.
+
+    """
+    try:
+        query = """
+        INSERT INTO chat_history (plant_id, message_type, content, emotionality, processed, summary)
+        VALUES (%s, %s, %s, %s, TRUE, %s)
+        """
+        emotionality_json = json.dumps(pad_values)
+        params = (plant_id, sender, content, emotionality_json, summary)
+        db.execute_query(query, params)
+        logger.info(f"Added message to database: sender={sender}, content={content[:50]}...")
+    except Exception as e:
+        logger.error(f"Error adding message to database: {str(e)}")
