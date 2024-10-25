@@ -218,7 +218,7 @@ def manage_memory(
         
         # Add to chroma
         chroma_manager.add_interaction(
-            time=get_time(),
+            time=get_time().strftime("%Y-%m-%d, %H:%M:%S"),
             emotionality=emodel.get_highest_severity_pad(),
             summary=new_summary
         )
