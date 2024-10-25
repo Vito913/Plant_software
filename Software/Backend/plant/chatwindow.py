@@ -71,7 +71,9 @@ def send_message(prompt):
                 "content": "I'm having trouble communicating right now. Please try again later.",
             }
         )
+
 def download_chat_history():
+    
     try:
         response = requests.get(API_ENDPOINT + "get_chat", timeout=60)
         response.raise_for_status()

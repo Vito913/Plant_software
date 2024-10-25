@@ -33,7 +33,7 @@ class PlantMonitoringSystem:
         process_messages(return_message=False): Processes messages from the shared dictionary.
         check_flags(): Checks for environmental flags and prompts the agent if necessary.
         setup_routes(): Sets up the routes for the Flask API.
-        add_message_to_db(content: str, sender: str, pad_values: PadValues, summary: bool = False): Adds a message to the database."""
+        """
         
     def __init__(self, plant_id: int, plant_type: str):
         self.running = False #see if system is running
@@ -203,15 +203,19 @@ class PlantMonitoringSystem:
                     # Save messages to database
                     if sender == "environment":
                         sender = "system"
-                    self.add_message_to_db(
-                        new_message.content,
-                        sender,
-                        agent_output["pad_before"]
+                    help.add_message_to_db(
+                        db=self.db,
+                        plant_id=self.plant_id,
+                        content=new_message.content,
+                        sender=sender,
+                        pad_values=agent_output["pad_before"]
                     )
-                    self.add_message_to_db(
-                        ai_message.content,
-                        "ai",
-                        self.emotional_response.get_pad()
+                    help.add_message_to_db(
+                        db=self.db,
+                        plant_id=self.plant_id,
+                        content=ai_message.content,
+                        sender="ai",
+                        pad_values=self.emotional_response.get_pad()
                     )
     
                     # Manage memory
@@ -231,7 +235,9 @@ class PlantMonitoringSystem:
                     # Save new summary if it changed
                     if current_summary != self.summarized_history:
                         logger.info("Summary changed, saving to database")
-                        self.add_message_to_db(
+                        help.add_message_to_db(
+                            db=self.db,
+                            plant_id=self.plant_id,
                             content=self.summarized_history.content,
                             sender="ai",
                             pad_values=self.emotional_response.get_pad(),
@@ -359,26 +365,61 @@ class PlantMonitoringSystem:
                 logger.error(traceback.format_exc())
                 return jsonify({"error": "An error occurred retrieving chat history", "details": str(e)}), 500
             
-    def add_message_to_db(self, content: str, sender: str, pad_values:PadValues,summary:bool= False) -> None:
-        """
-        Add a message to the database.
-
-        Args:
-        content (str): The content of the message.
-        sender (str): The sender of the message ('human', 'ai', or 'system').
-        pad_values (Dict[str, float]): The PAD (Pleasure, Arousal, Dominance) values.
-        summary (bool): Whether the message is a summary of the chat history.
-
-        """
-        try:
+        @self.app.route("/get_sensor_data", methods=["GET"])
+        def get_sensor_data(self):
             query = """
-            INSERT INTO chat_history (plant_id, message_type, content, emotionality, processed, summary)
-            VALUES (%s, %s, %s, %s, TRUE, %s)
+            SELECT
+                s.sensor_type,
+                r.value,
+                r.timestamp,
+                r.comment
+            FROM sensor s
+            JOIN reading r ON s.sensor_id = r.sensor_id
+            WHERE s.plant_id = %s
+            ORDER BY s.sensor_type, r.timestamp ASC
             """
-            emotionality_json = json.dumps(pad_values)
-            params = (self.plant_id, sender, content, emotionality_json, summary)
-            self.db.execute_query(query, params)
-            logger.info(f"Added message to database: sender={sender}, content={content[:50]}...")
-        except Exception as e:
-            logger.error(f"Error adding message to database: {str(e)}")
+            try:
+                response = self.db.execute_query(query, (self.plant_id,))
+                if not response:
+                    return jsonify({"status": "error", "message": "No sensor data found"}), 404
+
+                sensor_data = {}
+                total_readings = 0
+                earliest_timestamp = None
+                latest_timestamp = None
+                for row in response:
+                    sensor_type = row['sensor_type']
+                    if sensor_type not in sensor_data:
+                        sensor_data[sensor_type] = []
+                    sensor_data[sensor_type].append({
+                        'value': row['value'],
+                        'timestamp': row['timestamp'].isoformat(),
+                        'comment': row['comment']
+                    })
+                    total_readings += 1
+                    if earliest_timestamp is None or row['timestamp'] < earliest_timestamp:
+                        earliest_timestamp = row['timestamp']
+                    if latest_timestamp is None or row['timestamp'] > latest_timestamp:
+                        latest_timestamp = row['timestamp']
+
+                formatted_data = {
+                    'sensor_data': sensor_data,
+                    'metadata': {
+                        'total_readings': total_readings,
+                        'earliest_timestamp': earliest_timestamp.isoformat() if earliest_timestamp else None,
+                        'latest_timestamp': latest_timestamp.isoformat() if latest_timestamp else None,
+                        'sensor_types': list(sensor_data.keys())
+                    }
+                }
+
+                return jsonify(formatted_data), 200
+
+            except Exception as e:
+                logger.error(f"Error retrieving sensor data: {str(e)}")
+                logger.error(traceback.format_exc())
+                return jsonify({"status": "error", "message": "An error occurred retrieving sensor data", "details": str(e)}), 500
+        
+        
+        
+        
             

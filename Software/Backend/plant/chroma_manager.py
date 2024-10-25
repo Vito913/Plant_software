@@ -53,8 +53,16 @@ class ChromaManager:
             emotion_embedding = self.emotionality_to_embedding(emotionality)
             text_embedding = self.embeddings.embed_query(summary)
             
+            # Add dimension validation
+            if len(text_embedding) != self.text_embedding_dim:
+                raise ValueError(f"Text embedding dimension mismatch. Expected {self.text_embedding_dim}, got {len(text_embedding)}")
+            
             # Combine embeddings
             combined_embedding = self.combine_embeddings(emotion_embedding, text_embedding)
+            
+            # Verify final dimension
+            if len(combined_embedding) != self.total_dim:
+                raise ValueError(f"Combined embedding dimension mismatch. Expected {self.total_dim}, got {len(combined_embedding)}")
             
             # Add to collection
             self.collection.add(
