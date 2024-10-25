@@ -26,6 +26,7 @@ services:
       dockerfile: Dockerfile
     volumes:
       - .:/app
+      - ~/.cache/huggingface:/root/.cache/huggingface
     ports:
       - "5000:5000"
     depends_on:
@@ -33,7 +34,8 @@ services:
       - mqtt
       - chroma
     environment:
-      - TF_ENABLE_ONEDNN_OPTS=0
+      - HF_HUB_DOWNLOAD_TIMEOUT=500
+      - HF_HUB_DOWNLOAD_RETRY_COUNT=5
     networks:
       - app-network
 
