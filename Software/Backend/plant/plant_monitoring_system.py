@@ -366,7 +366,7 @@ class PlantMonitoringSystem:
                 return jsonify({"error": "An error occurred retrieving chat history", "details": str(e)}), 500
             
         @self.app.route("/get_sensor_data", methods=["GET"])
-        def get_sensor_data(self):
+        def get_sensor_data():
             query = """
             SELECT
                 s.sensor_type,
