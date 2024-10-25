@@ -110,14 +110,14 @@ class PlantMonitoringSystem:
         process_thread = threading.Thread(target=self.process_messages)
         flag_thread = threading.Thread(target=self.check_flags)
         api_thread = threading.Thread(target=self.run_api)
-        cleanup_thread = threading.Thread(target=self.db.schedule_hourly_cleanup, daemon=True)
+        #cleanup_thread = threading.Thread(target=self.db.schedule_hourly_cleanup, daemon=True)
         
         # starts the threads
         mqtt_thread.start()
         process_thread.start()
         flag_thread.start()
         api_thread.start()
-        cleanup_thread.start()
+        #cleanup_thread.start()
 
         try:
             while self.running:
@@ -132,7 +132,7 @@ class PlantMonitoringSystem:
             process_thread.join()
             flag_thread.join()
             api_thread.join()
-            cleanup_thread.join()
+        #    cleanup_thread.join()
 
             if self.mqtt_service:
                 self.mqtt_service.stop()
