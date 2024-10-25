@@ -117,6 +117,52 @@ def download_chat_history():
         return None
 
 
+def download_sensor_data():
+    try:
+        response = requests.get(API_ENDPOINT + "get_sensor_data", timeout=60)
+        response.raise_for_status()
+        data = response.json()
+        
+        logger.info(f"Received sensor data with {len(data.get('sensor_data', {}))} sensor types")
+        
+        if not data.get('sensor_data'):
+            logger.warning("No sensor data received")
+            return None
+            
+        # Create a list to store all readings
+        all_readings = []
+        
+        # Flatten the nested structure
+        for sensor_type, readings in data['sensor_data'].items():
+            for reading in readings:
+                all_readings.append({
+                    'sensor_type': sensor_type,
+                    'value': reading['value'],
+                    'timestamp': reading['timestamp'],
+                    'comment': reading['comment']
+                })
+        
+        df = pd.DataFrame(all_readings)
+        
+        # Convert timestamp to datetime
+        df['timestamp'] = pd.to_datetime(df['timestamp'])
+        
+        # Sort by timestamp
+        df = df.sort_values('timestamp')
+        
+        csv_buffer = io.StringIO()
+        df.to_csv(csv_buffer, index=False)
+        return csv_buffer.getvalue()
+        
+    except requests.RequestException as e:
+        logger.error(f"Request failed: {str(e)}")
+        st.sidebar.error("Failed to download sensor data. Please try again later.")
+        return None
+    except Exception as e:
+        logger.error(f"Unexpected error in download_sensor_data: {str(e)}")
+        st.sidebar.error(f"An unexpected error occurred: {str(e)}")
+        return None
+
 # Main chat input
 if prompt := st.chat_input("What is your message?", key="main_chat_input"):
     send_message(prompt)
@@ -150,3 +196,17 @@ if st.sidebar.button("Download Chat History"):
         )
     else:
         st.sidebar.error("Failed to prepare chat history. Please try again.")
+
+# Add Download Sensor Data button below the Chat History button
+st.sidebar.title("Download Sensor Data")
+if st.sidebar.button("Download Sensor Data"):
+    csv_data = download_sensor_data()
+    if csv_data is not None:
+        st.sidebar.download_button(
+            label="Download Sensor Data CSV",
+            data=csv_data,
+            file_name="sensor_data.csv",
+            mime="text/csv",
+        )
+    else:
+        st.sidebar.error("Failed to prepare sensor data. Please try again.")
