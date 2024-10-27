@@ -34,7 +34,7 @@ class PlantAgent:
         self.call_count = 0
         
         # Initialize LLM first
-        self.llm = ChatOpenAI(model="", temperature=0.7) if llm is None else llm
+        self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7) if llm is None else llm
         
         # Initialize tools with the LLM
         self.tools = get_tools(llm=self.llm)

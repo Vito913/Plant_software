@@ -13,7 +13,7 @@ import helper as help
 # Set up logger 
 
 logger = logging.getLogger(__name__)
-
+llm = ChatOpenAI(model="gpt-4o-mini")
 
 ########## API KEYS ##########
 with open ("./.secrets/plant_keys.json", "r") as f:
@@ -101,7 +101,7 @@ def get_time():
     return now.strftime("%H:%M:%S")
 
 @tool("get_plant_information")
-def get_plant_information(plant_name, llm=None):
+def get_plant_information(plant_name):
     """With the name of the plant, return the detailed description of the plant
     args:
         plant_name: str: name of the plant
@@ -109,9 +109,6 @@ def get_plant_information(plant_name, llm=None):
     returns:
         dict: detailed description of the plant
     """    
-    if not llm:
-        raise ValueError("LLM instance must be provided")
-        
     # Get the access token for the plant API
     token = help.get_access_token(API_KEY, API_SECRET)
     # Search for the plant
@@ -241,16 +238,14 @@ def format_interactions(interactions):
     return "\n\n".join(formatted_interactions)
 
 
-def get_tools(llm=None):
+def get_tools():
     """Get list of available tools
     args:
         llm: ChatOpenAI instance to use for tools that require LLM capabilities
     returns:
         list: List of available tools
     """
-    if not llm:
-        raise ValueError("LLM instance must be provided")
-        
+
     tool_list = []
     tool_list.append(get_sensor_data)
     tool_list.append(get_time)
@@ -258,6 +253,5 @@ def get_tools(llm=None):
     tool_list.append(search_memory)
     tool_list.append(search_by_emotionality)
     tool_list.append(search_by_text_only)
-    # Bind llm to get_plant_information using lambda
-    tool_list.append(lambda plant_name: get_plant_information(plant_name, llm))
+    tool_list.append(get_plant_information)
     return tool_list
