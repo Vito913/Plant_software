@@ -255,3 +255,19 @@ def add_message_to_db(db:db, plant_id:int, content: str, sender: str, pad_values
         logger.info(f"Added message to database: sender={sender}, content={content[:50]}...")
     except Exception as e:
         logger.error(f"Error adding message to database: {str(e)}")
+        
+   
+############### TOOL HELPERS ###############
+def tools_condition(state: Dict):
+    if isinstance(state, list):
+        ai_message = state[-1]
+    elif isinstance(state, dict) and (messages := state.get("messages", [])):
+        ai_message = messages[-1]
+    elif messages := getattr(state, "messages", []):
+        ai_message = messages[-1]
+    else:
+        raise ValueError(f"No messages found in input state to tool_edge: {state}")
+    if hasattr(ai_message, "tool_calls") and len(ai_message.tool_calls) > 0:
+        return "tools"
+    return "second_appraise"
+    

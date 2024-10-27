@@ -3,7 +3,7 @@ import logging
 
 from database import Database as db
 from datetime import datetime
-import helper as help
+import helper as helper
 from typing import Optional, Dict
 
 logger = logging.getLogger(__name__)
@@ -13,7 +13,7 @@ with open('./json/plant.json', 'r') as f:
 
 def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: datetime) -> dict:
     logger.info(f"Starting environ_flagger for plant_id: {plant_id}")
-    is_night = help.check_if_night()
+    is_night = helper.check_if_night()
     
     has_been_watered = False
     if watered_time:
@@ -22,14 +22,20 @@ def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: dat
             has_been_watered = True
     
     flags = []
-    sensor_types = ['light', 'humidity', 'temperature', 'soil_moisture', 'shock']
+    # Add new light-related sensor types
+    sensor_types = [
+        'light', 'humidity', 'temperature', 'soil_moisture', 'shock',
+        'light_red', 'light_green', 'light_blue', 'light_clear', 'color_temperature'
+    ]
+    
     try:
         for sensor_type in sensor_types:
             # Modify the SQL query to include standard deviation calculation
             query = """
                 SELECT AVG(r.value) as avg_value, 
-                       STDDEV(r.value) as std_dev, 
-                       MAX(r.timestamp) as last_reading
+                       STDDEV(r.value) as std_dev,
+                       MAX(r.timestamp) as last_reading,
+                       MAX(r.comment) as latest_comment
                 FROM reading r
                 JOIN sensor s ON r.sensor_id = s.sensor_id
                 WHERE s.sensor_type = %s AND s.plant_id = %s AND r.timestamp >= NOW() - INTERVAL 5 MINUTE
@@ -37,43 +43,79 @@ def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: dat
             logger.debug(f"Executing query for {sensor_type}: {query}")
             result = db.execute_query(query, (sensor_type, plant_id))
             logger.debug(f"Query result for {sensor_type}: {result}")
+            
             if result and result[0]['avg_value'] is not None:
                 avg = result[0]['avg_value']
                 std_dev = result[0]['std_dev']
                 last_reading = result[0]['last_reading']
-                logger.info(f"Sensor type: {sensor_type}, avg: {avg}, std_dev: {std_dev}, last reading: {last_reading}")
+                comment = result[0]['latest_comment']
+                logger.info(f"Sensor type: {sensor_type}, avg: {avg}, std_dev: {std_dev}, last reading: {last_reading}, comment: {comment}")
     
                 match sensor_type:
                     case 'light':
                         if is_night:
                             if avg > 1:
-                                flags.append("nlh")
+                                flags.append("nlh")  # Night Light High
                         else:
                             if avg < 2:
-                                flags.append("ll")
-                            else:
-                                flags.append("lh")
+                                flags.append("ll")   # Light Low
+                            elif avg > optimal_stats.get('light_max', 100):
+                                flags.append("lh")   # Light High
+                            
+                            # Check RGB balance
+                            rgb_query = """
+                                SELECT 
+                                    MAX(CASE WHEN s.sensor_type = 'light_red' THEN r.value END) as red,
+                                    MAX(CASE WHEN s.sensor_type = 'light_green' THEN r.value END) as green,
+                                    MAX(CASE WHEN s.sensor_type = 'light_blue' THEN r.value END) as blue
+                                FROM reading r
+                                JOIN sensor s ON r.sensor_id = s.sensor_id
+                                WHERE s.sensor_type IN ('light_red', 'light_green', 'light_blue')
+                                AND s.plant_id = %s
+                                AND r.timestamp >= NOW() - INTERVAL 1 MINUTE
+                            """
+                            rgb_result = db.execute_query(rgb_query, (plant_id,))
+                            if rgb_result and rgb_result[0]['red'] is not None:
+                                red = rgb_result[0]['red']
+                                green = rgb_result[0]['green']
+                                blue = rgb_result[0]['blue']
+                                
+                                # Check if the light is too red/blue (might indicate wrong light type)
+                                if red > (green * 2) and red > (blue * 2):
+                                    flags.append("rl")  # Red Light dominant
+                                elif blue > (red * 2) and blue > (green * 2):
+                                    flags.append("bl")  # Blue Light dominant
+                    
+                    case 'color_temperature':
+                        # Check if color temperature is in optimal range
+                        if avg < optimal_stats.get('color_temp_min', 2700):
+                            flags.append("ctl")  # Color Temperature Low
+                        elif avg > optimal_stats.get('color_temp_max', 6500):
+                            flags.append("cth")  # Color Temperature High
+                    
+                    # Keep existing sensor type checks
                     case 'humidity':
                         if avg < optimal_stats['humidity_min']:
                             flags.append("hl")
                         if avg > optimal_stats['humidity_max']:
                             flags.append("hh")
-                        if std_dev > 2.0 and result[0]['humidity'] < 40:
+                        if std_dev > 2.0 and avg < 40:
                             flags.append("dr")
+                    
                     case 'temperature':
                         if avg < optimal_stats['min_temp']:
                             flags.append("tl")
                         if avg > optimal_stats['max_temp']:
                             flags.append("th")
+                    
                     case 'soil_moisture':
-                        if has_been_watered:
-                            continue
-                        else:
+                        if not has_been_watered:
                             if avg < optimal_stats['soil_moisture_min']:
                                 flags.append("wl")
                             if avg > optimal_stats['soil_moisture_max']:
                                 if any(flag == "hl" for flag, _ in recent_flags):
                                     flags.append("wat")
+                    
                     case 'shock':
                         shock_query = """
                             SELECT COUNT(*) as shock_count
@@ -83,7 +125,6 @@ def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: dat
                             AND r.timestamp >= NOW() - INTERVAL 5 MINUTE
                         """
                         shock_result = db.execute_query(shock_query, (plant_id,))
-                        logger.debug(f"Shock query result: {shock_result}")
                         shock_count = shock_result[0]['shock_count'] if shock_result else 0
                         if shock_count > 0:
                             flags.append("mv")
@@ -95,6 +136,8 @@ def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: dat
                                 AND reading.timestamp >= NOW() - INTERVAL 5 MINUTE
                             """
                             db.execute_query(update_query, (plant_id,))
+
+        # Rest of the function remains the same...
         if flags:
             returned_map = {"flag": flags}
             flag_count = sum(1 for recent_flag, _ in recent_flags if set(recent_flag) == set(flags))
