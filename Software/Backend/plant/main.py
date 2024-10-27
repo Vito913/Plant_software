@@ -27,7 +27,7 @@ def main():
     # Loads langsmith API key for tracking and testing
     with open("./.secrets/key2", "r") as f:
         langsmith = f.read().strip()
-    with open("./secrets/key", "r") as f:
+    with open("./.secrets/key", "r") as f:
         openai_key = f.read().strip()
     # Set up environment variables for LangChain
     os.environ.update({
