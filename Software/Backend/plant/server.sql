@@ -86,6 +86,15 @@ INSERT INTO sensor (sensor_type, plant_id) VALUES
 ON DUPLICATE KEY UPDATE sensor_type = sensor_type;
 
 
+-- Add the new sensor types for detailed light measurements
+INSERT INTO sensor (sensor_type, plant_id) VALUES 
+('light_red', 1),
+('light_green', 1),
+('light_blue', 1),
+('light_clear', 1),
+('color_temperature', 1)
+ON DUPLICATE KEY UPDATE sensor_type = sensor_type;
+
 -- Grant necessary privileges to the user
 GRANT SELECT, INSERT, UPDATE, DELETE ON plant.plant_emotionality TO 'Vito'@'%';
 FLUSH PRIVILEGES;

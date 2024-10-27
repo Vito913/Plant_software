@@ -97,7 +97,57 @@ class MQTTService:
                     return
                 self.processed_messages.append(message_id)
 
-            for sensor_type in ["light", "humidity", "temperature", "soil_moisture"]:
+            # Handle light sensor data
+            try:
+                light_sensor_id = self.get_sensor_id(
+                    sensor_type="light",
+                    plant_id=plant_information["plant_id"],
+                )
+                if light_sensor_id is not None:
+                    self.database.insert_data(
+                        table="reading",
+                        data={
+                            "sensor_id": light_sensor_id,
+                            "value": sensor_data["light_lux"],
+                            "comment": sensor_data.get("light_status", ""),
+                        },
+                    )
+
+                # Handle RGB values
+                rgb_data = sensor_data.get("light_rgb", {})
+                for color in ["red", "green", "blue", "clear"]:
+                    rgb_sensor_id = self.get_sensor_id(
+                        sensor_type=f"light_{color}",
+                        plant_id=plant_information["plant_id"],
+                    )
+                    if rgb_sensor_id is not None:
+                        self.database.insert_data(
+                            table="reading",
+                            data={
+                                "sensor_id": rgb_sensor_id,
+                                "value": rgb_data.get(color, 0),
+                            },
+                        )
+
+                # Handle color temperature
+                color_temp_sensor_id = self.get_sensor_id(
+                    sensor_type="color_temperature",
+                    plant_id=plant_information["plant_id"],
+                )
+                if color_temp_sensor_id is not None:
+                    self.database.insert_data(
+                        table="reading",
+                        data={
+                            "sensor_id": color_temp_sensor_id,
+                            "value": sensor_data.get("color_temperature", 0),
+                            "comment": sensor_data.get("dominant_color", ""),
+                        },
+                    )
+            except Exception as e:
+                lg.error(f"Error processing light sensor data: {str(e)}")
+
+            # Handle other sensors
+            for sensor_type in ["humidity", "temperature", "soil_moisture"]:
                 try:
                     sensor_id = self.get_sensor_id(
                         sensor_type=sensor_type,
@@ -107,18 +157,15 @@ class MQTTService:
                         lg.error(f"Failed to get sensor_id for {sensor_type}. Skipping data insertion.")
                         continue
 
-                    value = sensor_data[sensor_type if sensor_type != "light" else "light_intensity"]
-                    comment = sensor_data.get(f"{sensor_type}_status", "")
-
+                    value = sensor_data[sensor_type]
                     insert_result = self.database.insert_data(
                         table="reading",
                         data={
                             "sensor_id": sensor_id,
                             "value": value,
-                            "comment": comment,
                         },
                     )
-                    lg.debug(f"Inserted {sensor_type} data: sensor_id={sensor_id}, value={value}, comment={comment}, result={insert_result}")
+                    lg.debug(f"Inserted {sensor_type} data: sensor_id={sensor_id}, value={value}, result={insert_result}")
                 except Exception as e:
                     lg.error(f"Error inserting {sensor_type} data: {str(e)}")
 

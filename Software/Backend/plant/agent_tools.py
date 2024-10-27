@@ -29,12 +29,6 @@ with open ("./.secrets/key","r") as f:
 with open ("./.secrets/credentials.json", "r") as f:
     creds = json.load(f)
 
-########## LLM Setup ##########
-# set up hyperparameters   
-TEMPERATURE = 0.8
-
-# set up LLM
-llm = ChatOpenAI(model="gpt-4o-mini", temperature=TEMPERATURE)
 
 ########## TOOLS ##########
 
@@ -107,13 +101,17 @@ def get_time():
     return now.strftime("%H:%M:%S")
 
 @tool("get_plant_information")
-def get_plant_information(plant_name):
+def get_plant_information(plant_name, llm=None):
     """With the name of the plant, return the detailed description of the plant
     args:
         plant_name: str: name of the plant
+        llm: ChatOpenAI instance to use for processing
     returns:
         dict: detailed description of the plant
     """    
+    if not llm:
+        raise ValueError("LLM instance must be provided")
+        
     # Get the access token for the plant API
     token = help.get_access_token(API_KEY, API_SECRET)
     # Search for the plant
@@ -124,18 +122,14 @@ def get_plant_information(plant_name):
     # Return only the pid from the plants
     pid_list = [result['pid'].lower() for result in search_result['results']]
     
-    # generate a prompt for the llm
     tool_template = PromptTemplate.from_template(
-                              template="Given the plant name '{plant_name}', select the most relevant plant ID (Latin name) and return just the latin name and nothing else from the following list: {pid_list}")
+        template="Given the plant name '{plant_name}', select the most relevant plant ID (Latin name) and return just the latin name and nothing else from the following list: {pid_list}")
     plant_id_str = tool_template.format(plant_name=plant_name, pid_list=", ".join(pid_list))
-    # creates a AI readable message
-    # get the plant id using the llm
+    
     selected_plant_id = llm.invoke([AIMessage(content=plant_id_str)])
-    # normalize the name so that it can be used to get the plant details
-    plant_latin =selected_plant_id.content.lower()
-    # return plant detail is exist
+    plant_latin = selected_plant_id.content.lower()
+    
     if plant_latin in pid_list:
-        # get the plant details
         plant_details = help.get_plant_details(token, plant_latin)
         if plant_details:
             return plant_details
@@ -143,7 +137,6 @@ def get_plant_information(plant_name):
             return f"No details found for plant ID '{plant_latin}'."
     else:
         return "No plant found with that name"
-   
 
 @tool("what_happened")
 def get_recent_interactions(n: int = 5) -> str:
@@ -190,6 +183,7 @@ def search_memory(query: str, n: int = 5) -> str:
         logger.error(f"Error searching memory: {str(e)}")
         return "Unable to search memory due to an error."
 
+# needs more work and testing
 @tool("search_by_emotionality")
 def search_by_emotionality(emotionality: str, n: int = 5) -> str:
     """
@@ -247,7 +241,16 @@ def format_interactions(interactions):
     return "\n\n".join(formatted_interactions)
 
 
-def get_tools():
+def get_tools(llm=None):
+    """Get list of available tools
+    args:
+        llm: ChatOpenAI instance to use for tools that require LLM capabilities
+    returns:
+        list: List of available tools
+    """
+    if not llm:
+        raise ValueError("LLM instance must be provided")
+        
     tool_list = []
     tool_list.append(get_sensor_data)
     tool_list.append(get_time)
@@ -255,4 +258,6 @@ def get_tools():
     tool_list.append(search_memory)
     tool_list.append(search_by_emotionality)
     tool_list.append(search_by_text_only)
+    # Bind llm to get_plant_information using lambda
+    tool_list.append(lambda plant_name: get_plant_information(plant_name, llm))
     return tool_list

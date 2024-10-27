@@ -11,9 +11,8 @@ import traceback
 from database import Database
 from emotional_model import EmotionalResponse
 from flagger import environ_flagger, humidity_spike
-from agent import run_agent
 from server_code import MQTTService
-import helper as help
+import helper as helper
 from chroma_manager import chroma_manager
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 
@@ -35,7 +34,7 @@ class PlantMonitoringSystem:
         setup_routes(): Sets up the routes for the Flask API.
         """
         
-    def __init__(self, plant_id: int, plant_type: str):
+    def __init__(self, plant_id: int, plant_type: str, agent_runner,llm):
         self.running = False #see if system is running
         
         self.plant_id = plant_id
@@ -51,18 +50,19 @@ class PlantMonitoringSystem:
         self.has_been_watered = datetime.now() # used to remind the sensor that the water is not too high 
         self.every_ten = datetime.now() # check if drastic changes have been made in humidity
         self.last_watered = datetime.now() - timedelta(hours=1) # check if the plant has been watered, init for 1h ago so check is valid
-        self.call_count = 0 
+
+        self.agent = agent_runner
         
         # chat history and summarized history
         self.chat_history = []
         self.summarized_history = SystemMessage(content="You have just awoken from a slumber")
-
+    
         self.emotional_response = None
 
         self.app = Flask(__name__)
         self.setup_routes()
 
-        self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.8)
+        self.llm = ChatOpenAI(model="", temperature=0.7) if llm is None else llm
 
         self.recent_flags = []
 
@@ -144,7 +144,7 @@ class PlantMonitoringSystem:
             
             pad_values = self.emotional_response.get_highest_severity_pad()
             chroma_manager.add_interaction(
-                time=help.get_time().strftime("%Y-%m-%d %H:%M:%S"),
+                time=helper.get_time().strftime("%Y-%m-%d %H:%M:%S"),
                 emotionality=pad_values,
                 summary=f"Final state: {json.dumps(final_state)}",
             )
@@ -165,8 +165,9 @@ class PlantMonitoringSystem:
             time.sleep(1)
             
 
-    def process_messages(self, return_message=False):
+    def process_messages(self, return_message=False,agent_type="default"):
         while self.running:
+            
             if self.shared_dict:
                 one_dict = self.shared_dict.popleft()
                 logger.info(f"Processing message: {one_dict}")
@@ -177,7 +178,7 @@ class PlantMonitoringSystem:
                     
                     # Process flags and create message
                     if "flag" in one_dict:
-                        content, sender = help.process_flags(one_dict, llm=self.llm)
+                        content, sender = helper.process_flags(one_dict, llm=self.llm)
                         new_message = (
                             HumanMessage(content=content) if sender == "human" 
                             else SystemMessage(content=content)
@@ -188,13 +189,10 @@ class PlantMonitoringSystem:
                     
                     # Add new message and get agent response
                     self.chat_history.append(new_message)
-                    agent_output = run_agent(
-                        plant_type=self.plant_type,
-                        chat_history=self.chat_history,
-                        call_count=self.call_count,
-                        emotional_model=self.emotional_response,
-                    )
-                    self.call_count += 1
+                    
+                    
+                    agent_output = self.agent.run
+                    
     
                     # Add AI response to chat history
                     ai_message = AIMessage(content=agent_output["final_message"])
@@ -203,14 +201,14 @@ class PlantMonitoringSystem:
                     # Save messages to database
                     if sender == "environment":
                         sender = "system"
-                    help.add_message_to_db(
+                    helper.add_message_to_db(
                         db=self.db,
                         plant_id=self.plant_id,
                         content=new_message.content,
                         sender=sender,
                         pad_values=agent_output["pad_before"]
                     )
-                    help.add_message_to_db(
+                    helper.add_message_to_db(
                         db=self.db,
                         plant_id=self.plant_id,
                         content=ai_message.content,
@@ -223,19 +221,19 @@ class PlantMonitoringSystem:
                     logger.info(f"Current token count: {tokens_in_chat}")
                     
                     current_summary = self.summarized_history
-                    self.chat_history, self.summarized_history = help.manage_memory(
+                    self.chat_history, self.summarized_history = helper.manage_memory(
                         chat_history=self.chat_history,
                         summarized_history=self.summarized_history,
                         emodel=self.emotional_response,
                         llm=self.llm,
-                        max_recent=8,  # Explicitly set max_recent
-                        max_memory_tokens=2048  # Explicitly set max_tokens
+                        max_recent=10,  # Explicitly set max_recent
+                        max_memory_tokens=4048  # Explicitly set max_tokens
                     )
     
                     # Save new summary if it changed
                     if current_summary != self.summarized_history:
                         logger.info("Summary changed, saving to database")
-                        help.add_message_to_db(
+                        helper.add_message_to_db(
                             db=self.db,
                             plant_id=self.plant_id,
                             content=self.summarized_history.content,

@@ -1,8 +1,7 @@
-import json
 import logging
-import os
-from typing import Any, Dict, List
 
+from typing import Any, Dict, List
+import helper as helper
 from langchain_openai import ChatOpenAI
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import BaseMessage
@@ -18,22 +17,6 @@ from agent_tools import get_tools
 # Set up logging
 logger = logging.getLogger(__name__)
 
-# Load templates and set up environment variables
-with open("./json/prompts.json", "r") as f:
-    templates = json.load(f)
-
-# Loads langsmith API key for tracking and testing
-with open("./.secrets/key2", "r") as f:
-    langsmith = f.read().strip()
-
-# Set up environment variables for LangChain
-os.environ.update(
-    {
-        "LANGCHAIN_TRACING_V2": "true",
-        "LANGCHAIN_API_KEY": langsmith,
-        "LANGCHAIN_PROJECT": "plant",
-    }
-)
 
 class PlantState(TypedDict):
     plant_type: str # The type of plant
@@ -41,114 +24,100 @@ class PlantState(TypedDict):
     pad_before: PadValues # The PAD values before last appraisal
     emotional_model: EmotionalResponse # The emotional model
     first_appraisal: bool # Whether this is the first appraisal or not
-    memory_about: str
-    memory_emotions: list[PadValues]
+
+
+
+class PlantAgent:
+    def __init__(self, plant_type: str = "", llm = None):
+        self.plant_type = plant_type
+        self.emotional_model = EmotionalResponse()
+        self.call_count = 0
+        
+        # Initialize LLM first
+        self.llm = ChatOpenAI(model="", temperature=0.7) if llm is None else llm
+        
+        # Initialize tools with the LLM
+        self.tools = get_tools(llm=self.llm)
+        
+        # Bind tools to LLM
+        self.llm_with_tools = self.llm.bind_tools(self.tools)
+        
+        # Create workflow
+        self.app = self._create_agent_workflow()
+
+
+        self.agent_prompt_template = ChatPromptTemplate.from_messages([
+            ("system", "You are a sentient {plant_type}. Your responses should reflect your current state and environment without explicitly mentioning technical terms that you will receive or percentages from the sensors. Keep your responses brief and natural, focusing on your needs and observations as a plant. Use the available tools to address your needs or improve your condition."),
+            ("system", "Your emotional state (PAD values): {emotionality}"),
+            ("system", "Your emotional episodes: {current_episodes}"),
+            MessagesPlaceholder(variable_name="messages"),
+        ])
+
+
+    def appraise(self,state: PlantState) -> PlantState:
+        logger.info("Performing appraisal")
+        if state["first_appraisal"]:
+            logger.info("First appraisal")
+            input_text = state["messages"][-1].content
+            state["emotional_model"].appraise(input_text)
+            return {"pad_before": state["emotional_model"].get_pad(), "first_appraisal": False}
+        else:
+            logger.info("Second appraisal")
+            input_text = state["messages"][-1].content
+            state["emotional_model"].appraise(input_text)
+            return state
+
+    def reasoner(self, state: PlantState) -> PlantState:
+        logger.info("performing reasoning on input")
+        finalized_prompt =self.agent_prompt_template.invoke({
+            "plant_type": state["plant_type"],
+            "emotionality": state["emotional_model"].get_pad(),
+            "current_episodes": state["emotional_model"].get_episodes(),
+            "messages": state["messages"],
+        })
+        return {"messages": self.llm_with_tools.invoke(finalized_prompt)}
+
+
+        
+    def _create_agent_workflow(self):
+        workflow = StateGraph(PlantState)
+
+        workflow.add_node("appraise", self.appraise)
+        workflow.add_node("reasoner", self.reasoner)
+        workflow.add_node("tools", ToolNode(tools=self.tools))
+        workflow.add_node("second_appraise", self.appraise)
+        workflow.add_conditional_edges(
+            "reasoner",
+            helper.tools_condition,
+        )
+        workflow.set_entry_point("appraise")
+        workflow.add_edge("tools", "reasoner")
+        workflow.add_edge("appraise", "reasoner")
+        workflow.add_edge("second_appraise", END)
+        
+        return workflow.compile()
     
-    
-def tools_condition(state: PlantState):
-    if isinstance(state, list):
-        ai_message = state[-1]
-    elif isinstance(state, dict) and (messages := state.get("messages", [])):
-        ai_message = messages[-1]
-    elif messages := getattr(state, "messages", []):
-        ai_message = messages[-1]
-    else:
-        raise ValueError(f"No messages found in input state to tool_edge: {state}")
-    if hasattr(ai_message, "tool_calls") and len(ai_message.tool_calls) > 0:
-        return "tools"
-    return "second_appraise"
-    
-
-# Set up tools, LLM, and agent
-tools = get_tools()
-llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7)
-
-# Bind the tools to the LLM
-llm_with_tools = llm.bind_tools(tools)
-
-# Create the prompt template
-agent_prompt_template = ChatPromptTemplate.from_messages([
-    ("system", "You are a sentient {plant_type}. Your responses should reflect your current state and environment without explicitly mentioning technical terms that you will receive or percentages from the sensors. Keep your responses brief and natural, focusing on your needs and observations as a plant. Use the available tools to address your needs or improve your condition."),
-    ("system", "Your emotional state (PAD values): {emotionality}"),
-    ("system", "Your emotional episodes: {current_episodes}"),
-    MessagesPlaceholder(variable_name="messages"),
-])
-
-
-def appraise(state: PlantState) -> PlantState:
-    logger.info("Performing appraisal")
-    if state["first_appraisal"]:
-        logger.info("First appraisal")
-        input_text = state["messages"][-1].content
-        state["emotional_model"].appraise(input_text)
-        return {"pad_before": state["emotional_model"].get_pad(), "first_appraisal": False}
-    else:
-        logger.info("Second appraisal")
-        input_text = state["messages"][-1].content
-        state["emotional_model"].appraise(input_text)
-        return state
-
-def reasoner(state: PlantState) -> PlantState:
-    logger.info("performing reasoning on input")
-    finalized_prompt =agent_prompt_template.invoke({
-        "plant_type": state["plant_type"],
-        "emotionality": state["emotional_model"].get_pad(),
-        "current_episodes": state["emotional_model"].get_episodes(),
-        "messages": state["messages"],
-    })
-    return {"messages": llm_with_tools.invoke(finalized_prompt)}
-
-
-
-def create_agent_workflow():
-    workflow = StateGraph(PlantState)
-
-    workflow.add_node("appraise", appraise)
-    workflow.add_node("reasoner", reasoner)
-    workflow.add_node("tools", ToolNode(tools=tools))
-    workflow.add_node("second_appraise", appraise)
-    workflow.add_conditional_edges(
-        "reasoner",
-        tools_condition,
-    )
-    workflow.set_entry_point("appraise")
-    workflow.add_edge("tools", "reasoner")
-    workflow.add_edge("appraise", "reasoner")
-    workflow.add_edge("second_appraise", END)
-    
-    return workflow.compile()
-
-app = create_agent_workflow()
-
-def run_agent(
-    chat_history: List[BaseMessage] = [],
-    plant_type: str = "",
-    call_count: int = 0,
-    emotional_model: EmotionalResponse = None,
-) -> Dict[str, Any]:
-    logger.info(f"Starting agent run. Call count: {call_count}")
-
-    if emotional_model is None:
-        logger.warning("EmotionalResponse is None, initializing with default values")
-        emotional_model = EmotionalResponse()
-    
-    initial_state = PlantState(
-        messages=chat_history,
-        plant_type=plant_type,
-        pad_before=None,
-        emotional_model=emotional_model,
-        first_appraisal=True,
-    )
-    config = {"configurable": {"thread_id": call_count}}
-    # Run the agent
-    output = app.invoke(input=initial_state, config=config)
-
-    final_message = output.get("messages")[-1].content
-    logger.info(f"Final message: {final_message}")
-    pad_before = output.get("pad_before")
-    logger.info(f"Agent run completed. Final message: {final_message}")
-    
-    return {
-        "pad_before": pad_before,
-        "final_message": final_message,
-    }
+    def run(self, chat_history: List[BaseMessage] = []) -> Dict[str, Any]:
+        logger.info(f"Starting agent run. Call count: {self.call_count}")
+        
+        initial_state = PlantState(
+            messages=chat_history,
+            plant_type=self.plant_type,
+            pad_before=None,
+            emotional_model=self.emotional_model,
+            first_appraisal=True,
+        )
+        
+        config = {"configurable": {"thread_id": self.call_count}}
+        output = self.app.invoke(input=initial_state, config=config)
+        
+        final_message = output.get("messages")[-1].content
+        pad_before = output.get("pad_before")
+        
+        logger.info(f"Agent run completed. Final message: {final_message}")
+        self.call_count += 1
+        
+        return {
+            "pad_before": pad_before,
+            "final_message": final_message,
+        }
