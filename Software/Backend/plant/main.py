@@ -44,7 +44,7 @@ def main():
     llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.8)
     
     agent_runner = PlantAgent(plant_type=plant_type, llm=llm)
-    plant_system = PlantMonitoringSystem(plant_id=plant_id,plant_type=plant_type, agent_runner=agent_runner)
+    plant_system = PlantMonitoringSystem(plant_id=plant_id,plant_type=plant_type, agent_runner=agent_runner,llm=llm)
     plant_system.initialize()
     plant_system.run()
 
