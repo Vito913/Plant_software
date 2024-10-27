@@ -62,7 +62,7 @@ class PlantMonitoringSystem:
         self.app = Flask(__name__)
         self.setup_routes()
 
-        self.llm = ChatOpenAI(model="", temperature=0.7) if llm is None else llm
+        self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7) if llm is None else llm
 
         self.recent_flags = []
 

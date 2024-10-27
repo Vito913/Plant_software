@@ -76,7 +76,7 @@ class EmotionalResponse:
         decay_rate: float = 0.1,
         emotional_stability: float = 0.3,
         max_episode_duration: timedelta = timedelta(hours=12),
-        llm: ChatOpenAI = ChatOpenAI(model="gpt-4o-mini"),
+        llm: ChatOpenAI = ChatOpenAI(model="gpt-4o-mini", temperature=0.8),
     ):
         self.current_pad = initial_pad 
         self.decay_rate = decay_rate
@@ -86,7 +86,7 @@ class EmotionalResponse:
         self.emotional_episodes: List[EmotionalEpisode] = []
         self.active_episodes = [] 
         self.emotional_memory: Dict[str, List[EmotionalEvent]] = {}
-        self.llm = llm or ChatOpenAI(temperature=0.7)
+        self.llm = llm
         self.emotion_classifier = pipeline(
             "text-classification",
             model="j-hartmann/emotion-english-distilroberta-base",
