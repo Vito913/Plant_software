@@ -166,93 +166,91 @@ class PlantMonitoringSystem:
             
 
     def process_messages(self, return_message=False,agent_type="default"):
-        while self.running:
-            
-            if self.shared_dict:
-                one_dict = self.shared_dict.popleft()
-                logger.info(f"Processing message: {one_dict}")
-                try:
-                    # Ensure the summarized history is in chat history
-                    if self.summarized_history and self.summarized_history not in self.chat_history:
-                        self.chat_history.insert(0,self.summarized_history)
-                    
-                    # Process flags and create message
-                    if "flag" in one_dict:
-                        content, sender = helper.process_flags(one_dict, llm=self.llm)
-                        new_message = (
-                            HumanMessage(content=content) if sender == "human" 
-                            else SystemMessage(content=content)
-                        )
-                    else:
-                        logger.warning("No Flags to process")
-                        continue
-                    
-                    # Add new message and get agent response
-                    self.chat_history.append(new_message)
-                    
-                    
-                    agent_output = self.agent.run
-                    
-    
-                    # Add AI response to chat history
-                    ai_message = AIMessage(content=agent_output["final_message"])
-                    self.chat_history.append(ai_message)
-    
-                    # Save messages to database
-                    if sender == "environment":
-                        sender = "system"
-                    helper.add_message_to_db(
-                        db=self.db,
-                        plant_id=self.plant_id,
-                        content=new_message.content,
-                        sender=sender,
-                        pad_values=agent_output["pad_before"]
-                    )
-                    helper.add_message_to_db(
-                        db=self.db,
-                        plant_id=self.plant_id,
-                        content=ai_message.content,
-                        sender="ai",
-                        pad_values=self.emotional_response.get_pad()
-                    )
-    
-                    # Manage memory
-                    tokens_in_chat = sum(len(msg.content.split()) for msg in self.chat_history)
-                    logger.info(f"Current token count: {tokens_in_chat}")
-                    
-                    current_summary = self.summarized_history
-                    self.chat_history, self.summarized_history = helper.manage_memory(
-                        chat_history=self.chat_history,
-                        summarized_history=self.summarized_history,
-                        emodel=self.emotional_response,
-                        llm=self.llm,
-                        max_recent=10,  # Explicitly set max_recent
-                        max_memory_tokens=4048  # Explicitly set max_tokens
-                    )
-    
-                    # Save new summary if it changed
-                    if current_summary != self.summarized_history:
-                        logger.info("Summary changed, saving to database")
+            while self.running:
+
+                if self.shared_dict:
+                    one_dict = self.shared_dict.popleft()
+                    logger.info(f"Processing message: {one_dict}")
+                    try:
+                        # Ensure the summarized history is in chat history
+                        if self.summarized_history and self.summarized_history not in self.chat_history:
+                            self.chat_history.insert(0,self.summarized_history)
+
+                        # Process flags and create message
+                        if "flag" in one_dict:
+                            content, sender = helper.process_flags(one_dict, llm=self.llm)
+                            new_message = (
+                                HumanMessage(content=content) if sender == "human" 
+                                else SystemMessage(content=content)
+                            )
+                        else:
+                            logger.warning("No Flags to process")
+                            continue
+                        
+                        # Add new message and get agent response
+                        self.chat_history.append(new_message)
+
+                        # Fix: Actually call the run method with chat history
+                        agent_output = self.agent.run(chat_history=self.chat_history)
+
+                        # Add AI response to chat history
+                        ai_message = AIMessage(content=agent_output["final_message"])
+                        self.chat_history.append(ai_message)
+
+                        # Save messages to database
+                        if sender == "environment":
+                            sender = "system"
                         helper.add_message_to_db(
                             db=self.db,
                             plant_id=self.plant_id,
-                            content=self.summarized_history.content,
-                            sender="ai",
-                            pad_values=self.emotional_response.get_pad(),
-                            summary=True
+                            content=new_message.content,
+                            sender=sender,
+                            pad_values=agent_output["pad_before"]
                         )
-    
-                    if return_message:
-                        return agent_output["final_message"]
-    
-                except Exception as e:
-                    logger.error(f"Error processing message: {str(e)}")
-                    logger.error(traceback.format_exc())
-    
-            else:
-                time.sleep(1)
-        return None
+                        helper.add_message_to_db(
+                            db=self.db,
+                            plant_id=self.plant_id,
+                            content=ai_message.content,
+                            sender="ai",
+                            pad_values=self.emotional_response.get_pad()
+                        )
 
+                        # Manage memory
+                        tokens_in_chat = sum(len(msg.content.split()) for msg in self.chat_history)
+                        logger.info(f"Current token count: {tokens_in_chat}")
+
+                        current_summary = self.summarized_history
+                        self.chat_history, self.summarized_history = helper.manage_memory(
+                            chat_history=self.chat_history,
+                            summarized_history=self.summarized_history,
+                            emodel=self.emotional_response,
+                            llm=self.llm,
+                            max_recent=10,  # Explicitly set max_recent
+                            max_memory_tokens=4048  # Explicitly set max_tokens
+                        )
+
+                        # Save new summary if it changed
+                        if current_summary != self.summarized_history:
+                            logger.info("Summary changed, saving to database")
+                            helper.add_message_to_db(
+                                db=self.db,
+                                plant_id=self.plant_id,
+                                content=self.summarized_history.content,
+                                sender="ai",
+                                pad_values=self.emotional_response.get_pad(),
+                                summary=True
+                            )
+
+                        if return_message:
+                            return agent_output["final_message"]
+
+                    except Exception as e:
+                        logger.error(f"Error processing message: {str(e)}")
+                        logger.error(traceback.format_exc())
+
+                else:
+                    time.sleep(1)
+            return None
     def check_flags(self):
         while self.running:
             current_time = datetime.now()
