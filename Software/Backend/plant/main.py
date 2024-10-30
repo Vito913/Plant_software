@@ -8,6 +8,7 @@ from langchain_openai import ChatOpenAI
 from plant_monitoring_system import PlantMonitoringSystem
 import os  
 from database import Database
+import json
 
 
 logger = logging.getLogger(__name__)
@@ -50,7 +51,8 @@ def main():
         sys.exit(1)
     try:
         logger.info("Checking database...")
-        Database.check_db(db_credentials=config_file)
+        db_credentials = json.load(config_file)
+        Database.check_db(db_credentials=db_credentials)
         db = Database.get_instance(config_file)
         logger.info("Database initialized successfully")
     except Exception as e:

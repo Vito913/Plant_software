@@ -1,11 +1,11 @@
 import json
 import math
 import logging
-from typing import Dict, List, Any, Optional, TypedDict
+from typing import Dict, List, Any, Optional, TypedDict, Union
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import heapq
-from transformers import pipeline
+from transformers import Pipeline, pipeline
 from langchain_openai import ChatOpenAI
 import os
 
@@ -35,8 +35,8 @@ class EmotionalEvent:
 class EmotionalEpisode:
     event: EmotionalEvent
     start_time: datetime
-    end_time: datetime = None
-    duration: timedelta = None
+    end_time: Optional[datetime] = None
+    duration: Optional[timedelta] = None
     severity: float = 0.0
 
     def __lt__(self, other):
@@ -80,7 +80,7 @@ class EmotionalResponse:
         emotional_stability: float = 0.3,
         max_episode_duration: timedelta = timedelta(hours=12),
         llm: ChatOpenAI = ChatOpenAI(model="gpt-4o-mini", temperature=0.8),
-        classifier: pipeline = None,
+        classifier: Pipeline = pipeline("text-classification", model="j-hartmann/emotion-english-distilroberta-base", top_k=None),
     ):
         self.current_pad = initial_pad
         self.decay_rate = decay_rate
@@ -194,7 +194,11 @@ class EmotionalResponse:
         logger.info(f"Performing LLM emotional analysis on: {input_text}")
 
         # Use emotion classifier to get initial PAD values
-        emo_values = self.emotion_classifier(input_text)[0]
+        classifier_result = self.emotion_classifier(input_text)
+        if isinstance(classifier_result, list) and classifier_result:
+            emo_values = classifier_result[0]
+        else:
+            raise ValueError("Unexpected classifier result format")
         pad_values = self._ekman_to_pad(emo_values)
 
         # Define a prompt for the LLM to provide a more detailed analysis
@@ -212,7 +216,7 @@ class EmotionalResponse:
         1. Provide a brief emotional description using 1-3 words that best capture the emotional tone of the text.
         2. Use the PAD values to guide your assessment, but do not mention them explicitly to the user.
         3. Return the output as a string .
-        4. Return your response strictly in the following JSON format:
+        4. Return your response strictly in the following format:
 
         {{
             "intensity": <float between 0 and 1>,
@@ -226,7 +230,7 @@ class EmotionalResponse:
         # otherwise ask for formatting based on output.
 
         try:
-            analysis = json.loads(response.content)
+            analysis = json.loads(response.content if isinstance(response.content, str) else json.dumps(response.content))
             analysis["pad_values"] = pad_values
             logger.info(f"LLM emotional analysis result: {analysis}")
             return analysis
@@ -246,7 +250,7 @@ class EmotionalResponse:
         """
             response = self.llm.invoke(new_prompt)
             try:
-                analysis = json.loads(response.content)
+                analysis = json.loads(response.content if isinstance(response.content, str) else json.dumps(response.content))
                 analysis["pad_values"] = pad_values
                 logger.info(f"LLM emotional analysis result: {analysis}")
                 return analysis
@@ -260,7 +264,7 @@ class EmotionalResponse:
                 }
 
     @staticmethod
-    def _ekman_to_pad(emotions: Dict[str, float]) -> PadValues:
+    def _ekman_to_pad(emotions: List[Dict[str, float]]) -> PadValues:
         emoMapping = {
             "anger": [-0.51, 0.59, 0.25],
             "disgust": [-0.40, 0.20, 0.10],
@@ -268,10 +272,9 @@ class EmotionalResponse:
             "joy": [0.46, 0.20, 0.15],
             "sadness": [-0.4, -0.2, -0.5],
             "surprise": [0.30, 0.67, 0.25],
-            "neutral": [0.0, 0.0, 0.0],  # for neutral can be skipped as they do nothing
         }
 
-        pad = {"pleasure": 0.0, "arousal": 0.0, "dominance": 0.0}
+        pad = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
         for emotion in emotions:
             label = emotion["label"]
             score = emotion["score"]
@@ -284,7 +287,7 @@ class EmotionalResponse:
 
         return pad
 
-    def appraise(self, input_text: str) -> Dict[str, Any]:
+    def appraise(self, input_text: str) -> Union[Dict[str, Any], None]:
         logger.info("Starting emotional appraisal")
 
         # Ensure input_text is a non-empty string

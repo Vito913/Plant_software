@@ -8,10 +8,10 @@ from flask import Flask, request, jsonify
 from langchain_openai import ChatOpenAI
 import traceback
 from database import Database
-from transformers import pipeline
+from transformers import Pipeline
 from emotional_model import EmotionalResponse
 from flagger import environ_flagger, humidity_spike
-from agent import PlantAgent 
+from agent import PlantAgent
 from server_code import MQTTService
 import helper as helper
 from chroma_manager import chroma_manager
@@ -38,22 +38,24 @@ class PlantMonitoringSystem:
         plant_id: int,
         plant_type: str,
         agent_type: str,
-        llm,
+        llm: ChatOpenAI,
         db: Database,
-        emotional_classifier: pipeline,
+        emotional_classifier: Pipeline,
     ):
         # Removed internal logging configuration
         self.logger = logging.getLogger(f"PlantMonitoringSystem-{plant_id}")
 
         self.running = False  # see if system is running
-        
+
         self.plant_id = plant_id
         self.plant_type = plant_type
 
         self.db = db
         self.llm = llm
         self.agent_type = agent_type
-        self.logger.info("Starting PlantMonitoringSystem with agent type: {self.agent_type}")
+        self.logger.info(
+            "Starting PlantMonitoringSystem with agent type: {self.agent_type}"
+        )
         self.shared_dict = deque()
 
         self.last_run_mins_five = datetime.now() - timedelta(minutes=5)  # check flags
@@ -72,11 +74,11 @@ class PlantMonitoringSystem:
 
         self.classifier = emotional_classifier
         self.mqtt_service = None
-          
+
         match self.agent_type:
             case "complex":
                 self.emotional_model = EmotionalResponse(
-                    llm=self.llm, classifier=self.emotional_classifier
+                    llm=self.llm, classifier=self.classifier
                 )
                 self.mqtt_service = self.connect_to_mqtt()
 
@@ -87,7 +89,11 @@ class PlantMonitoringSystem:
                 )
                 self.app = Flask(__name__)
                 self.setup_routes()
-                self.agent = PlantAgent(plant_type=self.plant_type, llm=self.llm)
+                self.agent = PlantAgent(
+                    plant_type=self.plant_type,
+                    llm=self.llm,
+                    emotional_model=self.emotional_model,
+                )
         self.recent_flags = []
 
     def connect_to_mqtt(self):
@@ -103,7 +109,6 @@ class PlantMonitoringSystem:
         self.running = True
         match self.agent_type:
             case "complex":
-                
                 mqtt_thread = threading.Thread(target=self.mqtt_loop)
                 process_thread = threading.Thread(target=self.process_messages)
                 flag_thread = threading.Thread(target=self.check_flags)
@@ -126,7 +131,6 @@ class PlantMonitoringSystem:
         finally:
             match self.agent_type:
                 case "complex":
-                    
                     self.running = False
                     mqtt_thread.join()
                     process_thread.join()
@@ -142,7 +146,7 @@ class PlantMonitoringSystem:
                         "summarized_history": self.summarized_history,
                     }
 
-                    pad_values = self.emotional_response.get_highest_severity_pad()
+                    pad_values = self.emotional_model.get_highest_severity_pad()
                     chroma_manager.add_interaction(
                         time=helper.get_time().strftime("%Y-%m-%d %H:%M:%S"),
                         emotionality=pad_values,
@@ -156,10 +160,13 @@ class PlantMonitoringSystem:
     def mqtt_loop(self):
         self.logger.info("Starting MQTT loop")
         while self.running:
-            if not self.mqtt_service.is_connected():
+            if self.mqtt_service and not self.mqtt_service.is_connected():
                 self.logger.warning("MQTT service is disconnected. Reconnecting...")
                 try:
-                    self.mqtt_service.start()
+                    if self.mqtt_service:
+                        self.mqtt_service.start()
+                    else:
+                        self.logger.error("MQTT service is not initialized")
                     self.logger.info("Reconnected to MQTT service")
                 except Exception as e:
                     self.logger.error(f"Error starting MQTT service: {str(e)}")
@@ -194,7 +201,7 @@ class PlantMonitoringSystem:
             self.chat_history.insert(0, self.summarized_history)
         # Process flags and create message
         if "flag" in one_dict:
-            content, sender = helper.process_flags(one_dict, llm=self.llm)
+            content, sender = helper.process_flags(dict(one_dict), llm=self.llm)
             new_message = (
                 HumanMessage(content=content)
                 if sender == "human"
@@ -215,25 +222,24 @@ class PlantMonitoringSystem:
         helper.add_message_to_db(
             db=self.db,
             plant_id=self.plant_id,
-            content=new_message.content,
+            content=str(new_message.content),
             sender=sender,
             pad_values=agent_output["pad_before"],
         )
         helper.add_message_to_db(
             db=self.db,
             plant_id=self.plant_id,
-            content=ai_message.content,
+            content=str(ai_message.content),
             sender="ai",
-            pad_values=self.emotional_response.get_pad(),
+            pad_values=self.emotional_model.get_pad(),
         )
+
         # Manage memory
-        tokens_in_chat = sum(len(msg.content.split()) for msg in self.chat_history)
-        self.logger.info(f"Current token count: {tokens_in_chat}")
         current_summary = self.summarized_history
         self.chat_history, self.summarized_history = helper.manage_memory(
             chat_history=self.chat_history,
             summarized_history=self.summarized_history,
-            emodel=self.emotional_response,
+            emodel=self.emotional_model,
             llm=self.llm,
             max_recent=15,  # Explicitly set max_recent
             max_keep=5,  # Explicitly how many messages to keep in the summarized history
@@ -244,9 +250,9 @@ class PlantMonitoringSystem:
             helper.add_message_to_db(
                 db=self.db,
                 plant_id=self.plant_id,
-                content=self.summarized_history.content,
+                content=str(self.summarized_history.content),
                 sender="ai",
-                pad_values=self.emotional_response.get_pad(),
+                pad_values=self.emotional_model.get_pad(),
                 summary=True,
             )
         if return_message:
@@ -307,7 +313,10 @@ class PlantMonitoringSystem:
         @self.app.route("/chat", methods=["POST"])
         def chat():
             data = request.json
-            message = data.get("message")
+            if data:
+                message = data.get("message")
+            else:
+                return jsonify({"error": "No data in request provided"}), 400
             if not message:
                 return jsonify({"error": "No message provided"}), 400
             try:

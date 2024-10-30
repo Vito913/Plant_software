@@ -125,7 +125,7 @@ def process_flags(shared_dict: Dict[str, List[str]], llm) -> Tuple[str, str]:
     }
     
     if "hi" in flag_messages:
-        return shared_dict.get("message", ""), "human"
+        return "".join(shared_dict.get("message", "")), "human"
 
     # multiple occurrences of the same flag
     flag_message = shared_dict.get("message", "")
