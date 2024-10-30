@@ -19,48 +19,58 @@ logger = logging.getLogger(__name__)
 
 
 class PlantState(TypedDict):
-    plant_type: str # The type of plant
-    messages: Annotated[List[BaseMessage], add_messages] # Chat history
-    pad_before: PadValues # The PAD values before last appraisal
-    emotional_model: EmotionalResponse # The emotional model
-    first_appraisal: bool # Whether this is the first appraisal or not
-
+    plant_type: str  # The type of plant
+    messages: Annotated[List[BaseMessage], add_messages]  # Chat history
+    pad_before: PadValues  # The PAD values before last appraisal
+    emotional_model: EmotionalResponse  # The emotional model
+    first_appraisal: bool  # Whether this is the first appraisal or not
 
 
 class PlantAgent:
-    def __init__(self, plant_type: str = "", llm = None):
+    def __init__(
+        self, 
+        plant_type: str = "", 
+        llm=None, 
+        emotional_model: EmotionalResponse = None
+    ):
         self.plant_type = plant_type
-        self.emotional_model = EmotionalResponse()
+        self.emotional_model = emotional_model
         self.call_count = 0
-        
+
         # Initialize LLM first
-        self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7) if llm is None else llm
-        
+        self.llm = llm 
+
         # Initialize tools with the LLM
         self.tools = get_tools()
-        
+
         # Bind tools to LLM
         self.llm_with_tools = self.llm.bind_tools(self.tools)
-        
+
         # Create workflow
         self.app = self._create_agent_workflow()
 
+        self.agent_prompt_template = ChatPromptTemplate.from_messages(
+            [
+                (
+                    "system",
+                    "You are a sentient {plant_type}. Your responses should reflect your current state and environment without explicitly mentioning technical terms that you will receive or percentages from the sensors. Keep your responses brief and natural, focusing on your needs and observations as a plant. Use the available tools to address your needs or improve your condition.",
+                ),
+                ("system", "Your emotional state (PAD values): {emotionality}"),
+                ("system", "Your emotional episodes: {current_episodes}"),
+                MessagesPlaceholder(variable_name="messages"),
+            ]
+        )
 
-        self.agent_prompt_template = ChatPromptTemplate.from_messages([
-            ("system", "You are a sentient {plant_type}. Your responses should reflect your current state and environment without explicitly mentioning technical terms that you will receive or percentages from the sensors. Keep your responses brief and natural, focusing on your needs and observations as a plant. Use the available tools to address your needs or improve your condition."),
-            ("system", "Your emotional state (PAD values): {emotionality}"),
-            ("system", "Your emotional episodes: {current_episodes}"),
-            MessagesPlaceholder(variable_name="messages"),
-        ])
-
-
-    def appraise(self,state: PlantState) -> PlantState:
+    def appraise(self, state: PlantState) -> PlantState:
         logger.info("Performing appraisal")
         if state["first_appraisal"]:
             logger.info("First appraisal")
             input_text = state["messages"][-1].content
             state["emotional_model"].appraise(input_text)
-            return {"pad_before": state["emotional_model"].get_pad(), "first_appraisal": False}
+            return {
+                "pad_before": state["emotional_model"].get_pad(),
+                "first_appraisal": False,
+            }
         else:
             logger.info("Second appraisal")
             input_text = state["messages"][-1].content
@@ -69,16 +79,16 @@ class PlantAgent:
 
     def reasoner(self, state: PlantState) -> PlantState:
         logger.info("performing reasoning on input")
-        finalized_prompt =self.agent_prompt_template.invoke({
-            "plant_type": state["plant_type"],
-            "emotionality": state["emotional_model"].get_pad(),
-            "current_episodes": state["emotional_model"].get_episodes(),
-            "messages": state["messages"],
-        })
+        finalized_prompt = self.agent_prompt_template.invoke(
+            {
+                "plant_type": state["plant_type"],
+                "emotionality": state["emotional_model"].get_pad(),
+                "current_episodes": state["emotional_model"].get_episodes(),
+                "messages": state["messages"],
+            }
+        )
         return {"messages": self.llm_with_tools.invoke(finalized_prompt)}
 
-
-        
     def _create_agent_workflow(self):
         workflow = StateGraph(PlantState)
 
@@ -94,12 +104,12 @@ class PlantAgent:
         workflow.add_edge("tools", "reasoner")
         workflow.add_edge("appraise", "reasoner")
         workflow.add_edge("second_appraise", END)
-        
+
         return workflow.compile()
-    
+
     def run(self, chat_history: List[BaseMessage] = []) -> Dict[str, Any]:
         logger.info(f"Starting agent run. Call count: {self.call_count}")
-        
+
         initial_state = PlantState(
             messages=chat_history,
             plant_type=self.plant_type,
@@ -107,16 +117,16 @@ class PlantAgent:
             emotional_model=self.emotional_model,
             first_appraisal=True,
         )
-        
+
         config = {"configurable": {"thread_id": self.call_count}}
         output = self.app.invoke(input=initial_state, config=config)
-        
+
         final_message = output.get("messages")[-1].content
         pad_before = output.get("pad_before")
-        
+
         logger.info(f"Agent run completed. Final message: {final_message}")
         self.call_count += 1
-        
+
         return {
             "pad_before": pad_before,
             "final_message": final_message,

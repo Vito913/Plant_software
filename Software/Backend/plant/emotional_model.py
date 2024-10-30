@@ -20,7 +20,8 @@ class PadValues(TypedDict):
     pleasure: float
     arousal: float
     dominance: float
-    
+
+
 @dataclass
 class EmotionalEvent:
     stimulus: str
@@ -42,6 +43,7 @@ class EmotionalEpisode:
         if not isinstance(other, EmotionalEpisode):
             return NotImplemented
         return self.severity < other.severity
+
 
 class EmotionalResponse:
     """
@@ -70,6 +72,7 @@ class EmotionalResponse:
         get_focused_emotional_state() -> Dict[str, Any]:
             Returns a focused view of the current emotional state, including the current PAD values, the most severe episode, and the latest event.
     """
+
     def __init__(
         self,
         initial_pad: PadValues = {"pleasure": 0.0, "arousal": 0.0, "dominance": 0.0},
@@ -77,21 +80,18 @@ class EmotionalResponse:
         emotional_stability: float = 0.3,
         max_episode_duration: timedelta = timedelta(hours=12),
         llm: ChatOpenAI = ChatOpenAI(model="gpt-4o-mini", temperature=0.8),
+        classifier: pipeline = None,
     ):
-        self.current_pad = initial_pad 
+        self.current_pad = initial_pad
         self.decay_rate = decay_rate
         self.emotional_stability = emotional_stability
         self.max_episode_duration = max_episode_duration
         self.emotional_events: List[EmotionalEvent] = []
         self.emotional_episodes: List[EmotionalEpisode] = []
-        self.active_episodes = [] 
+        self.active_episodes = []
         self.emotional_memory: Dict[str, List[EmotionalEvent]] = {}
         self.llm = llm
-        self.emotion_classifier = pipeline(
-            "text-classification",
-            model="j-hartmann/emotion-english-distilroberta-base",
-            top_k=None,
-        )
+        self.emotion_classifier = classifier
         logger.info("EmotionalResponse initialized")
 
     def _create_event(
@@ -129,9 +129,7 @@ class EmotionalResponse:
             self.emotional_memory[stimulus] = []
         self.emotional_memory[stimulus].append(event)
 
-
         logger.info(f"Emotion updated. Current PAD: {self.current_pad}")
-
 
     def _update_emotional_episodes(self, event: EmotionalEvent):
         current_time = datetime.now()
@@ -167,7 +165,7 @@ class EmotionalResponse:
             self.emotional_episodes.append(new_episode)
             logger.info(f"Created new episode: {new_episode}")
         return
-            
+
     def _create_episode(self, event: EmotionalEvent, current_time: datetime):
         logger.info(f"Creating new episode for important event: {event}")
         return EmotionalEpisode(
@@ -186,7 +184,6 @@ class EmotionalResponse:
             for dimension in self.current_pad:
                 self.current_pad[dimension] *= decay
         logger.debug(f"Applied decay. Current PAD: {self.current_pad}")
-
 
     def _get_current_episode(self) -> Optional[EmotionalEpisode]:
         if not self.active_episodes:
@@ -227,8 +224,7 @@ class EmotionalResponse:
         response = self.llm.invoke(prompt)
         # could add checking to see if output matches the expected format
         # otherwise ask for formatting based on output.
-    
-        
+
         try:
             analysis = json.loads(response.content)
             analysis["pad_values"] = pad_values
@@ -237,7 +233,7 @@ class EmotionalResponse:
         except json.JSONDecodeError:
             logger.error("Failed to parse LLM response. Retrying with new prompt.")
             logger.debug(f"LLM response: {response.content}")
-    
+
             new_prompt = f"""
             The previous response could not be parsed as JSON.
             This is the returned response: {response.content}
@@ -262,7 +258,7 @@ class EmotionalResponse:
                     "importance": 0.5,
                     "emotional_description": "Neutral",
                 }
-            
+
     @staticmethod
     def _ekman_to_pad(emotions: Dict[str, float]) -> PadValues:
         emoMapping = {
@@ -272,13 +268,13 @@ class EmotionalResponse:
             "joy": [0.46, 0.20, 0.15],
             "sadness": [-0.4, -0.2, -0.5],
             "surprise": [0.30, 0.67, 0.25],
-            "neutral": [0.0, 0.0, 0.0], # for neutral can be skipped as they do nothing
+            "neutral": [0.0, 0.0, 0.0],  # for neutral can be skipped as they do nothing
         }
 
         pad = {"pleasure": 0.0, "arousal": 0.0, "dominance": 0.0}
         for emotion in emotions:
             label = emotion["label"]
-            score = emotion["score"] 
+            score = emotion["score"]
             if label in emoMapping:
                 if label == "neutral":
                     continue
@@ -287,13 +283,14 @@ class EmotionalResponse:
                 pad["dominance"] += emoMapping[label][2] * score
 
         return pad
-    
-    
+
     def appraise(self, input_text: str) -> Dict[str, Any]:
         logger.info("Starting emotional appraisal")
-        
+
         # Ensure input_text is a non-empty string
-        input_text = input_text.strip() if isinstance(input_text, str) else str(input_text)
+        input_text = (
+            input_text.strip() if isinstance(input_text, str) else str(input_text)
+        )
         if not input_text:
             logger.warning("Empty input for emotional appraisal")
             return {"current_pad": self.current_pad, "current_episode": None}
@@ -321,18 +318,18 @@ class EmotionalResponse:
         if current_episode:
             return current_episode.event.pad_values
         return self.current_pad
-    
+
     def get_episode_description(self, episode: EmotionalEpisode) -> str:
         if episode.event.stimulus:
             return episode.event.stimulus
         return "Neutral"
-    
+
     def get_emotional_memory(self) -> Dict[str, List[EmotionalEvent]]:
         return self.emotional_memory
-    
+
     def get_pad(self) -> PadValues:
         return self.current_pad
-    
+
     def get_focused_emotional_state(self) -> Dict[str, Any]:
         current_episode = self._get_current_episode()
         latest_event = self.emotional_events[-1] if self.emotional_events else None
