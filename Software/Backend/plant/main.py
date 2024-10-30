@@ -1,10 +1,14 @@
 import logging
 import argparse
-
+import threading  # Add this import
+import time
+import sys
+from transformers import pipeline
 from langchain_openai import ChatOpenAI
 from plant_monitoring_system import PlantMonitoringSystem
-import os 
-from agent import PlantAgent    
+import os  
+from database import Database
+
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +25,7 @@ def main():
     
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
-        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+        format='%(asctime)s [%(threadName)s] - %(name)s - %(levelname)s - %(message)s'
     )
     
     # Loads langsmith API key for tracking and testing
@@ -37,16 +41,75 @@ def main():
         "OPENAI_API_KEY": openai_key,
     })
 
-    logger.info("Starting Plant Monitoring System")
-    plant_id = 1
-    plant_type = "Great Basil"
+    # Initialize the database
+    logger.info("Initializing database...")
+    try:
+        config_file = open("./.secrets/credentials.json", "r")
+    except FileNotFoundError:
+        logger.error("Config file not found. Exiting.")
+        sys.exit(1)
+    try:
+        logger.info("Checking database...")
+        Database.check_db(db_credentials=config_file)
+        db = Database.get_instance(config_file)
+        logger.info("Database initialized successfully")
+    except Exception as e:
+        logger.error(f"Error initializing database: {str(e)}")
+        sys.exit(1)
+
+    # Define configurations for multiple plants with model parameters
+    plant_configs = [
+        {
+            'plant_id': 1,
+            'plant_type': 'Great Basil',
+            'agent_type': 'complex',
+            'temperature': 0.7
+        },
+    ]
+
+    logger.info("Initializing emotional model...")
+    emotion_pipeline =pipeline(
+            "text-classification",
+            model="j-hartmann/emotion-english-distilroberta-base",
+            top_k=None,)
     
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.8)
+    logger.info("Emotional model initialized successfully")
     
-    agent_runner = PlantAgent(plant_type=plant_type, llm=llm)
-    plant_system = PlantMonitoringSystem(plant_id=plant_id,plant_type=plant_type, agent_runner=agent_runner,llm=llm)
-    plant_system.initialize()
-    plant_system.run()
+    plant_systems = []
+
+    for config in plant_configs:
+        logger.info(f"Starting Plant Monitoring System for Plant ID: {config['plant_id']}")
+        # Initialize llm with plant-specific model parameters
+        llm = ChatOpenAI(temperature=config['temperature'])
+
+        plant_system = PlantMonitoringSystem(
+            plant_id=config['plant_id'],
+            plant_type=config['plant_type'],
+            agent_type=config['agent_type'],
+            llm=llm,
+            db=db,
+            emotional_classifier= emotion_pipeline
+        )
+        plant_system.run()
+        plant_systems.append(plant_system)
+
+    # Start each PlantMonitoringSystem in its own thread
+    threads = []
+    for system in plant_systems:
+        t = threading.Thread(target=system.run, name=f"PlantThread-{system.plant_id}")
+        t.start()
+        threads.append(t)
+
+    try:
+        # Keep the main thread running
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        logger.info("Keyboard interrupt received. Stopping all systems.")
+        for system in plant_systems:
+            system.running = False
+        for t in threads:
+            t.join()
 
 if __name__ == "__main__":
     main()

@@ -72,7 +72,7 @@ def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: dat
                                 JOIN sensor s ON r.sensor_id = s.sensor_id
                                 WHERE s.sensor_type IN ('light_red', 'light_green', 'light_blue')
                                 AND s.plant_id = %s
-                                AND r.timestamp >= NOW() - INTERVAL 1 MINUTE
+                                AND r.timestamp >= NOW() - INTERVAL 3 MINUTE
                             """
                             rgb_result = db.execute_query(rgb_query, (plant_id,))
                             if rgb_result and rgb_result[0]['red'] is not None:
@@ -115,6 +115,7 @@ def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: dat
                             if avg > optimal_stats['soil_moisture_max']:
                                 if any(flag == "hl" for flag, _ in recent_flags):
                                     flags.append("wat")
+                                    
                     
                     case 'shock':
                         shock_query = """

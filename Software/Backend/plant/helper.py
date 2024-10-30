@@ -64,6 +64,8 @@ def get_plant_details(access_token, pid):
 
 
 
+
+
 ########## ENVIRONMENTAL FLAGGING HELPERS ##########
 
 def get_time(timezone: str = 'Europe/Zagreb') -> datetime:
@@ -110,11 +112,13 @@ def process_flags(shared_dict: Dict[str, List[str]], llm) -> Tuple[str, str]:
         "tl": "i'm too cold, I might want to find some warmth.",
         "hl": "the weather is not humid enough, I might want to find some humidity.",
         "hh": "the weather is too humid, I need to find some dryness.",
-        "hs": "there was a spike in humidity, either someone watered me or I'm next to an open window while it's raining.",
+        "hs": "there was a spike in humidity, either someone watered me or I'm next to an open window and it started raining.",
         "hd": "there was a drop in humidity, how could that have happened?",
         "mv": "someone is moving me around.",
         "dr": "I feel a draft",
-        "huh": "i feel bored, nothing happened in the past 30 minutes, what am I thinking about currently?",
+        "bl": "I can see that the light that i am getting blue dominant which might not be the best",
+        "rl": "I can see that the light that i am getting is red which might not be the best",
+        "huh": "i feel bored, nothing happened in the past 30 minutes what should i do?",
         "wat": "i have been watered, I am now good to go.",
         "hi": "",
         "test": "Test works."
@@ -185,7 +189,7 @@ def summarize_chat_history(chat_history: List[BaseMessage], llm) -> str:
     prompt = f"""
     Reflect on the following chat history and summarize it in a few concise sentences. Use the first person to describe key events, emotions, and actions that occurred during the conversation, as if you're recounting your own participation. Focus on:
     1. Major events or turning points in the conversation.
-    2. Notable emotions that were expressed by either party.
+    2. Notable emotions that were expressed in the exchange.
     3. Actions taken or decisions made by me (the model) during the conversation.
     Make sure to describe it as if you, the model, are narrating your involvement in the conversation.
     4. Maximum 4 sentences
@@ -205,7 +209,7 @@ def manage_memory(
     emodel: EmotionalResponse,
     llm,
     max_recent: int = 8,
-    max_memory_tokens: int = 2048,
+    max_keep: int = 4,
 ) -> Tuple[List[BaseMessage], BaseMessage]:
     """Manage the agent's memory by combining recent interactions and summarized history."""
     
@@ -215,15 +219,15 @@ def manage_memory(
     if len(chat_history) >= max_recent:
         logger.info(f"Chat history length ({len(chat_history)}) exceeded max_recent ({max_recent}). Summarizing...")
         new_summary = summarize_chat_history(chat_history, llm)
-        summarized_history = SystemMessage(content=f"Previous interactions: {new_summary}")
+        summarized_history = SystemMessage(content=f"What happened recently: {new_summary}")
         
         chroma_manager.add_interaction(
             time=get_time().strftime("%Y-%m-%d, %H:%M:%S"),
             emotionality=emodel.get_highest_severity_pad(),
             summary=new_summary
         )
-        # Keep only the most recent message
-        chat_history = chat_history[-1:]
+        # Keep only the most recent messages
+        chat_history = chat_history[-max_keep:] # can be changed for more context
         logger.info("Memory summarized and chat history trimmed")
     
     return chat_history, summarized_history
