@@ -8,6 +8,7 @@ from langchain_core.messages import BaseMessage
 from langgraph.graph import END, StateGraph
 from typing import Annotated, TypedDict
 from langgraph.graph.message import add_messages
+from langchain_core.runnables.config import RunnableConfig
 from emotional_model import EmotionalResponse, PadValues
 # from IPython.display import Image, display
 
@@ -29,9 +30,9 @@ class PlantState(TypedDict):
 class PlantAgent:
     def __init__(
         self, 
-        plant_type: str = "", 
-        llm=None, 
-        emotional_model: EmotionalResponse = None
+        plant_type: str, 
+        llm: ChatOpenAI, 
+        emotional_model: EmotionalResponse
     ):
         self.plant_type = plant_type
         self.emotional_model = emotional_model
@@ -65,15 +66,18 @@ class PlantAgent:
         logger.info("Performing appraisal")
         if state["first_appraisal"]:
             logger.info("First appraisal")
-            input_text = state["messages"][-1].content
+            input_text = str(state["messages"][-1].content)
             state["emotional_model"].appraise(input_text)
             return {
+                "plant_type": state["plant_type"],
+                "messages": state["messages"],
                 "pad_before": state["emotional_model"].get_pad(),
+                "emotional_model": state["emotional_model"],
                 "first_appraisal": False,
             }
         else:
             logger.info("Second appraisal")
-            input_text = state["messages"][-1].content
+            input_text = str(state["messages"][-1].content)
             state["emotional_model"].appraise(input_text)
             return state
 
@@ -87,7 +91,15 @@ class PlantAgent:
                 "messages": state["messages"],
             }
         )
-        return {"messages": self.llm_with_tools.invoke(finalized_prompt)}
+        messages = self.llm_with_tools.invoke(finalized_prompt)
+        state["messages"].append(messages)
+        return {
+            "plant_type": state["plant_type"],
+            "messages": state["messages"],
+            "pad_before": state["pad_before"],
+            "emotional_model": state["emotional_model"],
+            "first_appraisal": state["first_appraisal"],
+        }
 
     def _create_agent_workflow(self):
         workflow = StateGraph(PlantState)
@@ -113,15 +125,19 @@ class PlantAgent:
         initial_state = PlantState(
             messages=chat_history,
             plant_type=self.plant_type,
-            pad_before=None,
+            pad_before=PadValues(pleasure=0.0,arousal= 0.0,dominance= 0.0),
             emotional_model=self.emotional_model,
             first_appraisal=True,
         )
 
-        config = {"configurable": {"thread_id": self.call_count}}
+        config = RunnableConfig(configurable={"thread_id": self.call_count})
         output = self.app.invoke(input=initial_state, config=config)
 
-        final_message = output.get("messages")[-1].content
+        messages = output.get("messages")
+        if messages:
+            final_message = messages[-1].content
+        else:
+            logger.warning("No messages returned from agent")
         pad_before = output.get("pad_before")
 
         logger.info(f"Agent run completed. Final message: {final_message}")
