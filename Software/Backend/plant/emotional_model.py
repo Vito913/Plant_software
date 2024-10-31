@@ -72,11 +72,11 @@ class EmotionalResponse:
 
     def __init__(
         self,
+        llm: ChatOpenAI,
         initial_pad: PadValues = {"pleasure": 0.0, "arousal": 0.0, "dominance": 0.0},
         decay_rate: float = 0.01,
         emotional_stability: float = 0.3,
         max_episode_duration: timedelta = timedelta(hours=12),
-        llm: ChatOpenAI = ChatOpenAI(model="gpt-4o-mini", temperature=0.8),
         classifier: Pipeline = pipeline(
             "text-classification",
             model="j-hartmann/emotion-english-distilroberta-base",

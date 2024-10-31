@@ -11,7 +11,6 @@ from langgraph.graph.graph import CompiledGraph
 
 # from IPython.display import Image, display
 from langgraph.prebuilt import ToolNode
-from numpy import pad
 import helper as helper
 from agent_tools import get_tools
 from emotional_model import EmotionalResponse, PadValues

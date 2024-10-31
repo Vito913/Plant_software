@@ -34,10 +34,25 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService]:
     """
 
     # Loads langsmith API key for tracking and testing
-    with open("./.secrets/key2", "r") as f:
-        langsmith = f.read().strip()
-    with open("./.secrets/key", "r") as f:
-        openai_key = f.read().strip()
+    try:
+        with open("./.secrets/key2", "r") as f:
+            langsmith = f.read().strip()
+    except FileNotFoundError:
+        logger.error("Langsmith API key file not found. Exiting.")
+        sys.exit(1)
+    except Exception as e:
+        logger.error(f"Error reading Langsmith API key file: {str(e)}")
+        sys.exit(1)
+
+    try:
+        with open("./.secrets/key", "r") as f:
+            openai_key = f.read().strip()
+    except FileNotFoundError:
+        logger.error("OpenAI API key file not found. Exiting.")
+        sys.exit(1)
+    except Exception as e:
+        logger.error(f"Error reading OpenAI API key file: {str(e)}")
+        sys.exit(1)
     # Set up environment variables for LangChain
     os.environ.update(
         {
