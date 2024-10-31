@@ -7,15 +7,13 @@ import threading
 from flask import Flask, request, jsonify
 from langchain_openai import ChatOpenAI
 import traceback
-
+from chroma_manager import ChromaManager
 from database import Database
-from transformers import Pipeline
 from emotional_model import EmotionalResponse, PadValues
 from flagger import environ_flagger, humidity_spike
 from agent import PlantAgent
 from server_code import MQTTService
 import helper as helper
-from chroma_manager import chroma_manager
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 
 
@@ -41,8 +39,9 @@ class PlantMonitoringSystem:
         agent_type: str,
         llm: ChatOpenAI,
         db: Database,
-        emotional_classifier: Pipeline,
+        emotional_model:EmotionalResponse,
         mqtt_service: MQTTService,
+        chroma_manager: ChromaManager,
     ):
         # Removed internal logging configuration
         self.logger = logging.getLogger(f"PlantMonitoringSystem-{plant_id}")
@@ -60,6 +59,8 @@ class PlantMonitoringSystem:
         )
         self.shared_dict = deque()
 
+        self.chroma_manager = chroma_manager
+        
         self.last_run_mins_five = datetime.now() - timedelta(minutes=5)  # check flags
         self.nothing_for_thirty = (
             datetime.now()
@@ -74,17 +75,13 @@ class PlantMonitoringSystem:
             hours=1
         )  # check if the plant has been watered, init for 1h ago so check is valid
 
-        self.classifier = emotional_classifier
         self.mqtt_service = None
 
         match self.agent_type:
             case "simple":
                 pass
             case "complex":
-                self.emotional_model = EmotionalResponse(
-                    llm=self.llm, classifier=self.classifier
-                )
-                self.mqtt_service = mqtt_service
+                self.emotional_model = emotional_model
 
                 # chat history and summarized history
                 self.chat_history = []
@@ -144,7 +141,7 @@ class PlantMonitoringSystem:
                     }
 
                     pad_values = self.emotional_model.get_highest_severity_pad()
-                    chroma_manager.add_interaction(
+                    self.chroma_manager.add_interaction(
                         time=helper.get_time().strftime("%Y-%m-%d %H:%M:%S"),
                         emotionality=pad_values,
                         summary=f"Final state: {json.dumps(final_state)}",
@@ -250,6 +247,7 @@ class PlantMonitoringSystem:
             llm=self.llm,
             max_recent=15,  # Explicitly set max_recent
             max_keep=5,  # Explicitly how many messages to keep in the summarized history
+            chroma_manager=self.chroma_manager,
         )
         # Save new summary if it changed
         if current_summary != self.summarized_history:

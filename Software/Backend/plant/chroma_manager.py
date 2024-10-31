@@ -23,7 +23,7 @@ class ChromaManager:
         # Create collection with combined dimension size
         self.collection = self.client.get_or_create_collection(
             name=collection_name,
-            metadata={"dimension": self.total_dim}
+            metadata={"dimension": self.total_dim }
         )
         logger.info(f"Initialized ChromaDB collection with dimension {self.total_dim}")
     
@@ -104,7 +104,7 @@ class ChromaManager:
         )
         return self._process_query_results(results)
 
-    def search_by_text(self, query_text: str, n: int = 3) -> list[dict]:
+    def search_by_text(self, query_text: str, n: int = 3) -> list[dict[str, Any]]:
         """Search for similar interactions by text content."""
         # Create query vector with zero emotion values and text embedding
         emotion_padding = [0.0] * self.emotion_dim
@@ -118,7 +118,7 @@ class ChromaManager:
         )
         return self._process_query_results(results)
 
-    def search_by_text_and_emotion(self, query_text: str, emotionality: PadValues, n: int = 3) -> list[dict]:
+    def search_by_text_and_emotion(self, query_text: str, emotionality: PadValues, n: int = 3) -> list[dict[str, Any]]:
         """Search for similar interactions by both text and emotional state."""
         emotion_embedding = self.emotionality_to_embedding(emotionality)
         text_embedding = self.embeddings.embed_query(query_text)
@@ -191,4 +191,5 @@ class ChromaManager:
 
         return interactions
 
-chroma_manager = ChromaManager()
+    def get_instance(self):
+        return self.collection
