@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from transformers import Pipeline, pipeline
 from langchain_openai import ChatOpenAI
-import re
 from threading import Lock
 
 from custom_errors import InitializationError
@@ -96,6 +95,16 @@ class EmotionalResponse:
         self.emotion_classifier = classifier
         self.lock = Lock()
         logger.info("EmotionalResponse initialized")
+
+    def reset_emotional_state(self) -> None:
+        """Resets the emotional state to the initial PAD values."""
+        with self.lock:
+            self.current_pad = PadValues(pleasure= 0.0, arousal= 0.0, dominance= 0.0)
+            self.emotional_events.clear()
+            self.emotional_episodes.clear()
+            self.active_episodes.clear()
+            self.emotional_memory.clear()
+        logger.info("Emotional state has been reset.")
 
     def _create_event(
         self,
@@ -204,9 +213,9 @@ class EmotionalResponse:
                     self.current_pad[dimension] *= decay
         logger.debug(f"Applied decay. Current PAD: {self.current_pad}")
 
-    def _get_current_episode(self) -> EmotionalEpisode | str:
+    def _get_current_episode(self) -> EmotionalEpisode | None:
         if not self.active_episodes:
-            return "no active episodes"
+            return None
         return max(self.active_episodes.values(), key=lambda episode: episode.severity)
 
     def _llm_emotional_analysis(self, input_text: str) -> dict[str, Any]:
@@ -234,8 +243,8 @@ class EmotionalResponse:
         Instructions:
         1. Provide a brief emotional description using 1-3 words that best capture the emotional tone of the text.
         2. Use the PAD values to guide your assessment, but do not mention them explicitly to the user.
-        3. Return the output as a string .
-        4. Return your response strictly in the following format:
+        3. Return your response **strictly in JSON format without any additional text**.
+        4. The JSON should have the following structure:
 
         {{
             "intensity": <float between 0 and 1>,
@@ -248,24 +257,27 @@ class EmotionalResponse:
             response = self.llm.invoke(prompt)
             if response is None:
                 raise InitializationError("LLM","LLM response is None")
+            response_content = str(response.content).strip()
+            logger.debug(f"LLM response: {response_content}")
 
-            response_data = re.search(r"\{.*\}", str(response.content))
-            if not response_data:
-                raise ValueError("Invalid response format")
 
-            analysis = json.loads(response_data.group())
+            try:
+                analysis = json.loads(response_content)
+            except json.JSONDecodeError:
+                logger.error(f"Invalid JSON response from LLM: {response_content}")
+                raise ValueError("JSON problem, invalid response format")
+
             return analysis
-        except Exception as e:
-            logger.error(f"LLM emotional analysis failed: {e}")
+        except (json.JSONDecodeError, AttributeError) as e:
+            logger.error(f"Failed to parse LLM response as JSON: {e}")
             return {
-                "pad_values": self._ekman_to_pad([]),
                 "intensity": 0.2,
                 "importance": 0.2,
                 "emotional_description": "Neutral",
             }
 
-    @staticmethod
-    def _ekman_to_pad(emotions: list[dict[str, float]]) -> PadValues:
+
+    def _ekman_to_pad(self,emotions: list[dict[str, float]]) -> PadValues:
         emo_mapping = {
             "anger": [-0.51, 0.59, 0.25],
             "disgust": [-0.40, 0.20, 0.10],
@@ -287,15 +299,9 @@ class EmotionalResponse:
 
     def appraise(self, input_text: str) -> None:
         logger.info("Starting emotional appraisal")
-
-        # Ensure input_text is a non-empty string
-        input_text = (
-            input_text.strip() if isinstance(input_text, str) else str(input_text)
-        )
-        if not input_text:
-            logger.warning("Empty input for emotional appraisal")
-            raise ValueError("Input text cannot be empty")
-
+        if not input_text.strip():
+            logger.warning("Input text is empty or whitespace.")
+            return
         # Perform emotional analysis
         llm_analysis = self._llm_emotional_analysis(input_text)
 
@@ -311,12 +317,33 @@ class EmotionalResponse:
             importance=importance,
         )
 
+    def serialize_emotional_state(self) -> str:
+        """Serializes the emotional state to a JSON string."""
+        with self.lock:
+            state = {
+                "current_pad": self.current_pad,
+                "emotional_events": [event.__dict__ for event in self.emotional_events],
+                "emotional_episodes": [episode.__dict__ for episode in self.emotional_episodes],
+                # ...additional state...
+            }
+        return json.dumps(state)
+
+    def deserialize_emotional_state(self, state_str: str) -> None:
+        """Restores the emotional state from a JSON string."""
+        with self.lock:
+            state = json.loads(state_str)
+            self.current_pad = state["current_pad"]
+            self.emotional_events = [EmotionalEvent(**event) for event in state["emotional_events"]]
+            self.emotional_episodes = [EmotionalEpisode(**episode) for episode in state["emotional_episodes"]]
+            # ...restore additional state...
+        logger.info("Emotional state has been restored from serialized data.")
+
     def get_episodes(self) -> list[EmotionalEpisode]:
         return self.emotional_episodes
 
     def get_highest_severity_pad(self) -> PadValues:
         current_episode = self._get_current_episode()
-        if isinstance(current_episode, str):
+        if current_episode is None:
             logger.info("No active episodes found, returning current pad")
             return self.current_pad
         else:
@@ -335,39 +362,27 @@ class EmotionalResponse:
 
     def get_focused_emotional_state(self) -> dict[str, Any]:
         current_episode = self._get_current_episode()
-        latest_event = self.emotional_events[-1]
-        if isinstance(current_episode, str):
-            return {
-                "current_pad": self.current_pad,
-                "current_episode": None,
-                "latest_event": {
-                    "stimulus": latest_event.stimulus,
-                    "pad_values": latest_event.pad_values,
-                    "intensity": latest_event.intensity,
-                    "importance": latest_event.importance,
-                    "timestamp": latest_event.timestamp.isoformat(),
-                },
+        latest_event = self.emotional_events[-1] if self.emotional_events else None
+
+        return {
+            "current_episode": {
+                "stimulus": current_episode.event.stimulus,
+                "severity": current_episode.severity,
+                "duration": (
+                    datetime.now() - current_episode.start_time
+                ).total_seconds()
+                / 60,  # in minutes
             }
-        else:
-            return {
-                "current_pad": self.current_pad,
-                "current_episode": {
-                    "stimulus": current_episode.event.stimulus,
-                    "severity": current_episode.severity,
-                    "duration": (
-                        datetime.now() - current_episode.start_time
-                    ).total_seconds()
-                    / 60,  # in minutes
-                }
-                if current_episode
-                else None,
-                "latest_event": {
-                    "stimulus": latest_event.stimulus,
-                    "pad_values": latest_event.pad_values,
-                    "intensity": latest_event.intensity,
-                    "importance": latest_event.importance,
-                    "timestamp": latest_event.timestamp.isoformat(),
-                }
-                if latest_event
-                else None,
+            if current_episode
+            else None,
+            "latest_event": {
+                "stimulus": latest_event.stimulus,
+                "pad_values": latest_event.pad_values,
+                "intensity": latest_event.intensity,
+                "importance": latest_event.importance,
+                "timestamp": latest_event.timestamp.isoformat(),
             }
+            if latest_event
+            else None,
+            "current_pad": self.current_pad,
+        }

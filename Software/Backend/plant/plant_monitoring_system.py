@@ -182,6 +182,10 @@ class PlantMonitoringSystem:
                 one_dict = self.shared_dict.popleft()
                 self.logger.debug(f"Popped message from shared_dict: {one_dict}")
                 if self.agent_type == "complex":
+                    # Check if the flag is 'no_flags' and skip processing if it is
+                    if one_dict.get("flag") == ["no_flags"]:
+                        self.logger.info("No flags to process. Skipping agent run.")
+                        continue
                     self.logger.info(f"Processing message: {one_dict}")
                     try:
                         out = self.process_complex_agent(one_dict, return_message)
@@ -243,14 +247,16 @@ class PlantMonitoringSystem:
                     self.db, self.plant_id, self.recent_flags, self.last_watered
                 )
                 if addition:
-                    if addition["flag"] == "no_flags":
+                    if addition["flag"] == ["no_flags"]:
                         continue
-                    self.shared_dict.append(addition)
-                    self.recent_flags.append((addition["flag"], current_time))
-                    if addition["flag"] == ["wat"]:
-                        self.has_been_watered = current_time
+                    else:
+                        self.shared_dict.append(addition)
+                        self.recent_flags.append((addition["flag"], current_time))
+                        self.nothing_for_thirty = current_time    
+                        if addition["flag"] == ["wat"]:
+                            self.has_been_watered = current_time
 
-                    self.nothing_for_thirty = current_time
+                  
             # check if there has been no activity for 30 minutes
             if (current_time - self.nothing_for_thirty).seconds >= 1800:
                 self.logger.info("Nothing to do for 30 minutes")
@@ -263,9 +269,10 @@ class PlantMonitoringSystem:
                 if flag:
                     if flag["flag"] == "no_flags" or "no_data":
                         continue
-                    self.shared_dict.append(flag)
-                    self.recent_flags.append((flag["flag"], current_time))
-                    self.nothing_for_thirty = current_time
+                    else:
+                        self.shared_dict.append(flag)
+                        self.recent_flags.append((flag["flag"], current_time))
+                        self.nothing_for_thirty = current_time
 
             # check if any of the flags expired
             if self.recent_flags:
