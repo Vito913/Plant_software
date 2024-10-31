@@ -8,7 +8,6 @@ from flask import Flask, request, jsonify
 from langchain_openai import ChatOpenAI
 import traceback
 
-from numpy import pad
 from database import Database
 from transformers import Pipeline
 from emotional_model import EmotionalResponse, PadValues

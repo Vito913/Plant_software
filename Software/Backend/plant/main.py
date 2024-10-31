@@ -31,6 +31,7 @@ def main():
             'plant_id': 1,
             'plant_type': 'Great Basil',
             'agent_type': 'complex',
+            'model_name': 'gpt-4o-mini',
             'temperature': 0.7
         },
     ]  
@@ -39,7 +40,9 @@ def main():
     for config in plant_configs:
         logger.info(f"Starting Plant Monitoring System for Plant ID: {config['plant_id']}")
         # Initialize llm with plant-specific model parameters
-        llm = ChatOpenAI(temperature=config['temperature'])
+        llm = ChatOpenAI(model=config['model_name'],
+            temperature=config['temperature'],
+        )
 
         plant_system = PlantMonitoringSystem(
             plant_id=config['plant_id'],
