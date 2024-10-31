@@ -4,18 +4,19 @@ import logging
 from database import Database as db
 from datetime import datetime
 import helper as helper
-from typing import Optional, Dict
+
 
 logger = logging.getLogger(__name__)
 
 with open('./json/plant.json', 'r') as f:
     optimal_stats = json.load(f)
 
-def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: datetime) -> Optional[Dict]:
+def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: datetime) -> dict | None:
     logger.info(f"Starting environ_flagger for plant_id: {plant_id}")
     is_night = helper.check_if_night()
     
     has_been_watered = False
+    
     if watered_time:
         time_diff = datetime.now() - watered_time
         if time_diff.total_seconds() < 3600:
@@ -53,15 +54,19 @@ def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: dat
     
                 match sensor_type:
                     case 'light':
+                        ## create logarithmic scale for light, sensor values go from 0 to 2500 with 0 - 3
                         if is_night:
-                            if avg > 1:
+                            if avg > 500:
                                 flags.append("nlh")  # Night Light High
                         else:
-                            if avg < 2:
+                            if avg < 5:
                                 flags.append("ll")   # Light Low
-                            elif avg > optimal_stats.get('light_max', 100):
-                                flags.append("lh")   # Light High
-                            
+                            elif avg < 50:
+                                flags.append("lml")   # Light Medium Low
+                            elif avg < 200:
+                                flags.append("lmh")   # Light Medium High
+                            elif avg > 500:
+                                flags.append("hl")
                             # Check RGB balance
                             rgb_query = """
                                 SELECT 
@@ -109,8 +114,8 @@ def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: dat
                             if avg > optimal_stats['soil_moisture_max']:
                                 if any(flag == "hl" for flag, _ in recent_flags):
                                     flags.append("wat")
+                                
                                     
-                    
                     case 'shock':
                         shock_query = """
                             SELECT COUNT(*) as shock_count
@@ -151,7 +156,7 @@ def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: dat
         logger.error(f"Error in environ_flagger: {str(e)}")
         return None
 
-def humidity_spike(db:db, plant_id: int, treshold: int) -> Optional[Dict]:
+def humidity_spike(db:db, plant_id: int, treshold: int) -> dict | None:
     """
     Detects sudden changes in humidity by comparing the latest reading to the 5-minute average.
     """

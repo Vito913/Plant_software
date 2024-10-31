@@ -1,8 +1,7 @@
-from typing import Any, Dict
+from typing import Any
 from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool
 import logging
-import json
 import time
 import threading
 
@@ -47,7 +46,7 @@ class Database:
             logger.error(f"Error getting connection from pool: {err}")
             raise
     
-    def execute_query(self, query: str, params: tuple):
+    def execute_query(self, query: str, params: tuple) -> dict | None:
         connection = None
         cursor = None
         try:
@@ -100,21 +99,12 @@ class Database:
         self.execute_query(query, ())
         
     @classmethod
-    def check_db(cls, max_retries:int =5,db_credentials:Dict[str,Any] ={})->bool:
-        try:
-            with open('./.secrets/credentials.json', 'r') as f:
-                credentials = json.load(f)
-        except FileNotFoundError:
-            logger.error("Credentials file not found. Ensure .secrets/credentials.json exists.")
-            return False
-        except json.JSONDecodeError:
-            logger.error("Invalid JSON in credentials file.")
-            return False
-        
+    def check_db(cls, max_retries:int =5,db_credentials:dict[str,Any] ={})->bool:
+
         for attempt in range(max_retries):
             logger.info(f"Checking database connection (Attempt {attempt + 1}/{max_retries})")
             try:
-                database = cls.get_instance(credentials)
+                database = cls.get_instance(db_credentials)
                 connection = database.get_connection()
                 if connection.is_connected():
                     logger.info("Connected to the database")
@@ -123,7 +113,7 @@ class Database:
                     connection.close()
                     return True
             except Error as e:
-                logger.error(f"Database connection error: {e}")
+                logger.warning(f"Database connection error: {e}")
                 if attempt < max_retries - 1:
                     time.sleep(5)
                 else:

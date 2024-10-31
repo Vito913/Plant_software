@@ -9,7 +9,7 @@ from langchain.prompts import PromptTemplate
 from langchain.schema.messages import AIMessage
 from chroma_manager import chroma_manager
 import helper as help
-# Set up logger 
+
 
 logger = logging.getLogger(__name__)
 llm = ChatOpenAI(model="gpt-4o-mini")
@@ -249,4 +249,18 @@ def get_tools():
     tool_list.append(search_by_emotionality)
     tool_list.append(search_by_text_only)
     tool_list.append(get_plant_information)
+    return tool_list
+
+def basic_tools():
+    """Get list of basic tools
+    args:
+        llm: ChatOpenAI instance to use for tools that require LLM capabilities
+    returns:
+        list: List of basic tools
+    """
+
+    tool_list = []
+    tool_list.append(get_time)
+    tool_list.append(get_plant_information)
+    tool_list.append(get_sensor_data)
     return tool_list

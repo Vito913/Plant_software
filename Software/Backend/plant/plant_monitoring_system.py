@@ -7,9 +7,11 @@ import threading
 from flask import Flask, request, jsonify
 from langchain_openai import ChatOpenAI
 import traceback
+
+from numpy import pad
 from database import Database
 from transformers import Pipeline
-from emotional_model import EmotionalResponse
+from emotional_model import EmotionalResponse, PadValues
 from flagger import environ_flagger, humidity_spike
 from agent import PlantAgent
 from server_code import MQTTService
@@ -77,6 +79,8 @@ class PlantMonitoringSystem:
         self.mqtt_service = None
 
         match self.agent_type:
+            case "simple":
+                pass
             case "complex":
                 self.emotional_model = EmotionalResponse(
                     llm=self.llm, classifier=self.classifier
@@ -208,17 +212,27 @@ class PlantMonitoringSystem:
         self.chat_history.append(new_message)
         agent_output = self.agent.run(chat_history=self.chat_history)
         # Add AI response to chat history
-        ai_message = AIMessage(content=agent_output["final_message"])
+        if agent_output["final_message"] is None:
+            self.logger.error("Agent output is None")
+        else:
+            ai_message = AIMessage(content=str(agent_output["final_message"]))
         self.chat_history.append(ai_message)
         # Save messages to database
         if sender == "environment":
             sender = "system"
+        if type(agent_output["pad_before"]) is PadValues:
+            pad_values = agent_output["pad_before"]
+        else:
+            self.logger.warning("PAD values not returned from agent, using default ones instead")
+            pad_values = PadValues(pleasure=0.0, arousal=0.0, dominance= 0.0)
+
+            
         helper.add_message_to_db(
             db=self.db,
             plant_id=self.plant_id,
             content=str(new_message.content),
             sender=sender,
-            pad_values=agent_output["pad_before"],
+            pad_values=pad_values,
         )
         helper.add_message_to_db(
             db=self.db,

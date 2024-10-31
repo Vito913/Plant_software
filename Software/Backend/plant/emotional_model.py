@@ -1,19 +1,16 @@
 import json
 import math
 import logging
-from typing import Dict, List, Any, Optional, TypedDict, Union
+from typing import Any, TypedDict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-import heapq
 from transformers import Pipeline, pipeline
 from langchain_openai import ChatOpenAI
-import os
-
+import re
+from threading import Lock
 
 logger = logging.getLogger(__name__)
 
-with open(".secrets/key") as f:
-    os.environ["OPENAI_API_KEY"] = f.read().strip()
 
 
 class PadValues(TypedDict):
@@ -35,8 +32,8 @@ class EmotionalEvent:
 class EmotionalEpisode:
     event: EmotionalEvent
     start_time: datetime
-    end_time: Optional[datetime] = None
-    duration: Optional[timedelta] = None
+    end_time: datetime 
+    duration: timedelta 
     severity: float = 0.0
 
     def __lt__(self, other):
@@ -54,7 +51,7 @@ class EmotionalResponse:
         appraise(input_text: str) -> Dict[str, Any]:
             Appraises the emotional content of the input text and updates the emotional state.
 
-        get_episodes() -> List[EmotionalEpisode]:
+        get_episodes() -> list[EmotionalEpisode]:
             Returns a list of all emotional episodes.
 
         get_highest_severity_pad() -> PadValues:
@@ -63,7 +60,7 @@ class EmotionalResponse:
         get_episode_description(episode: EmotionalEpisode) -> str:
             Returns a description of the given emotional episode.
 
-        get_emotional_memory() -> Dict[str, List[EmotionalEvent]]:
+        get_emotional_memory() -> Dict[str, list[EmotionalEvent]]:
             Returns the emotional memory.
 
         get_pad() -> PadValues:
@@ -90,12 +87,13 @@ class EmotionalResponse:
         self.decay_rate = decay_rate
         self.emotional_stability = emotional_stability
         self.max_episode_duration = max_episode_duration
-        self.emotional_events: List[EmotionalEvent] = []
-        self.emotional_episodes: List[EmotionalEpisode] = []
-        self.active_episodes = []
-        self.emotional_memory: Dict[str, List[EmotionalEvent]] = {}
+        self.emotional_events: list[EmotionalEvent] = []
+        self.emotional_episodes: list[EmotionalEpisode] = []
+        self.active_episodes:dict[str,Any] = {}
+        self.emotional_memory: dict[str, list[EmotionalEvent]] = {}
         self.llm = llm
         self.emotion_classifier = classifier
+        self.lock = Lock()
         logger.info("EmotionalResponse initialized")
 
     def _create_event(
@@ -105,6 +103,12 @@ class EmotionalResponse:
         intensity: float,
         importance: float,
     ):
+        if not stimulus:
+            raise ValueError("Stimulus cannot be empty")
+        if not 0 <= intensity <= 1:
+            raise ValueError("Intensity must be between 0 and 1")
+        if not 0 <= importance <= 1:
+            raise ValueError("Importance must be between 0 and 1")
         logger.debug(
             f"create_event: stimulus={stimulus}, new_pad={new_pad}, intensity={intensity}, importance={importance}"
         )
@@ -135,66 +139,70 @@ class EmotionalResponse:
 
         logger.info(f"Emotion updated. Current PAD: {self.current_pad}")
 
-    def _update_emotional_episodes(self, event: EmotionalEvent):
-        current_time = datetime.now()
-
-        # Close any episodes that have exceeded the maximum duration
-        while (
-            self.active_episodes
-            and (current_time - self.active_episodes[0][1].start_time)
-            > self.max_episode_duration
-        ):
-            _, episode = heapq.heappop(self.active_episodes)
-            episode.end_time = episode.start_time + self.max_episode_duration
-            episode.duration = self.max_episode_duration
-            logger.info(f"Closed episode: {episode}")
-
-        # Check if the new event belongs to an existing active episode
-        for i, (_, episode) in enumerate(self.active_episodes):
-            if episode.event.stimulus == event.stimulus:
-                # Update the existing episode
+    def _update_emotional_episodes(self, event: EmotionalEvent) -> None:
+        with self.lock:
+            current_time = datetime.now()
+            # Close any episodes that have exceeded the maximum duration
+            to_remove = []
+            for key, episode in self.active_episodes.items():
+                if (current_time - episode.start_time) > self.max_episode_duration:
+                    to_remove.append(key)
+                    logger.info(f"Closed episode: {episode} at {current_time}")
+            for key in to_remove:
+                del self.active_episodes[key]
+            # Check if the new event belongs to an existing active episode
+            stimulus = event.stimulus
+            if stimulus in self.active_episodes:
+                episode = self.active_episodes[stimulus]
                 episode.end_time = current_time
                 episode.duration = current_time - episode.start_time
-                episode.severity = max(
-                    episode.severity, event.intensity * event.importance
-                )
-                # Re-heapify to maintain heap property
-                heapq.heapify(self.active_episodes)
-                logger.info(f"Updated existing episode: {episode}")
+                episode.severity = max(episode.severity, event.intensity * event.importance)
+                logger.info(f"Updated existing episode: {episode} with event {event}")
                 return
-        # check if important event
-        if event.importance >= 0.65:
-            new_episode = self._create_episode(event, current_time)
-            heapq.heappush(self.active_episodes, (-new_episode.severity, new_episode))
-            self.emotional_episodes.append(new_episode)
-            logger.info(f"Created new episode: {new_episode}")
-        return
 
-    def _create_episode(self, event: EmotionalEvent, current_time: datetime):
+            # Check if important event
+            if event.importance >= 0.65:
+                new_episode = self._create_episode(event, current_time)
+                self.active_episodes[stimulus] = new_episode
+                self.emotional_episodes.append(new_episode)
+                logger.info(f"Created new episode: {new_episode} at {current_time}")
+
+    def _create_episode(
+        self, event: EmotionalEvent, current_time: datetime
+    ) -> EmotionalEpisode:
         logger.info(f"Creating new episode for important event: {event}")
+        
+        # Calculate duration based on emotional stability and decay rate
+        duration_seconds = self.max_episode_duration.total_seconds() * (1 - self.emotional_stability) * math.exp(-self.decay_rate)
+        duration = timedelta(seconds=duration_seconds)
+        end_time = current_time + duration
+
         return EmotionalEpisode(
             event=event,
             start_time=current_time,
+            end_time=end_time,
+            duration=duration,
             severity=event.intensity * event.importance,
         )
 
-    def _apply_decay(self):
+    def _apply_decay(self) -> None:
         current_time = datetime.now()
         if self.emotional_events:
             time_since_last_event = (
                 current_time - self.emotional_events[-1].timestamp
             ).total_seconds()
-            decay = math.exp(-self.decay_rate * time_since_last_event)
-            for dimension in self.current_pad:
-                self.current_pad[dimension] *= decay
+            if time_since_last_event > 0:
+                decay = math.exp(-self.decay_rate * time_since_last_event)
+                for dimension in self.current_pad:
+                    self.current_pad[dimension] *= decay
         logger.debug(f"Applied decay. Current PAD: {self.current_pad}")
 
-    def _get_current_episode(self) -> Optional[EmotionalEpisode]:
+    def _get_current_episode(self) -> EmotionalEpisode | None:
         if not self.active_episodes:
             return None
-        return max(self.active_episodes, key=lambda x: x[1].severity)[1]
+        return max(self.active_episodes.values(), key=lambda episode: episode.severity)
 
-    def _llm_emotional_analysis(self, input_text: str) -> Dict[str, Any]:
+    def _llm_emotional_analysis(self, input_text: str) -> dict[str, Any]:
         logger.info(f"Performing LLM emotional analysis on: {input_text}")
 
         # Use emotion classifier to get initial PAD values
@@ -225,59 +233,33 @@ class EmotionalResponse:
         {{
             "intensity": <float between 0 and 1>,
             "importance": <float between 0 and 1>,
-            "emotional_description": "<your description here>"
+            "emotional_description": "<your description here, max 3 words>"
         }}
         """
         # Invoke the LLM with the prompt
-        response = self.llm.invoke(prompt)
-        # could add checking to see if output matches the expected format
-        # otherwise ask for formatting based on output.
-
         try:
-            analysis = json.loads(
-                response.content
-                if isinstance(response.content, str)
-                else json.dumps(response.content)
-            )
-            analysis["pad_values"] = pad_values
-            logger.info(f"LLM emotional analysis result: {analysis}")
-            return analysis
-        except json.JSONDecodeError:
-            logger.error("Failed to parse LLM response. Retrying with new prompt.")
-            logger.debug(f"LLM response: {response.content}")
+            response = self.llm.invoke(prompt)
+            if response is None:
+                raise ValueError("LLM response is None")
 
-            new_prompt = f"""
-            The previous response could not be parsed as JSON.
-            This is the returned response: {response.content}
-            return this only using a string:
-            {{
-            "intensity": <float between 0 and 1>,
-            "importance": <float between 0 and 1>,
-            "emotional_description": "<affective state in 3 words or less >"
-        }}
-        """
-            response = self.llm.invoke(new_prompt)
-            try:
-                analysis = json.loads(
-                    response.content
-                    if isinstance(response.content, str)
-                    else json.dumps(response.content)
-                )
-                analysis["pad_values"] = pad_values
-                logger.info(f"LLM emotional analysis result: {analysis}")
-                return analysis
-            except json.JSONDecodeError:
-                logger.error("Failed to parse LLM response. Using default values.")
-                return {
-                    "pad_values": pad_values,
-                    "intensity": 0.5,
-                    "importance": 0.5,
-                    "emotional_description": "Neutral",
-                }
+            response_data = re.search(r'\{.*\}', str(response.content))
+            if not response_data:
+                raise ValueError("Invalid response format")
+
+            analysis = json.loads(response_data.group())
+            return analysis
+        except Exception as e:
+            logger.error(f"LLM emotional analysis failed: {e}")
+            return {
+                "pad_values": self._ekman_to_pad([]),
+                "intensity": 0.2,
+                "importance": 0.2,
+                "emotional_description": "Neutral",
+            }
 
     @staticmethod
-    def _ekman_to_pad(emotions: List[Dict[str, float]]) -> PadValues:
-        emoMapping = {
+    def _ekman_to_pad(emotions: list[dict[str, float]]) -> PadValues:
+        emo_mapping = {
             "anger": [-0.51, 0.59, 0.25],
             "disgust": [-0.40, 0.20, 0.10],
             "fear": [-0.64, 0.60, -0.42],
@@ -290,16 +272,13 @@ class EmotionalResponse:
         for emotion in emotions:
             label = emotion["label"]
             score = emotion["score"]
-            if label in emoMapping:
-                if label == "neutral":
-                    continue
-                pad["pleasure"] += emoMapping[label][0] * score
-                pad["arousal"] += emoMapping[label][1] * score
-                pad["dominance"] += emoMapping[label][2] * score
-
+            if label in emo_mapping:
+                pad["pleasure"] += emo_mapping[label][0] * score
+                pad["arousal"] += emo_mapping[label][1] * score
+                pad["dominance"] += emo_mapping[label][2] * score
         return pad
 
-    def appraise(self, input_text: str) -> Union[Dict[str, Any], None]:
+    def appraise(self, input_text: str) -> dict[str, Any] | None:
         logger.info("Starting emotional appraisal")
 
         # Ensure input_text is a non-empty string
@@ -325,13 +304,15 @@ class EmotionalResponse:
             importance=importance,
         )
 
-    def get_episodes(self) -> List[EmotionalEpisode]:
+    def get_episodes(self) -> list[EmotionalEpisode]:
         return self.emotional_episodes
 
     def get_highest_severity_pad(self) -> PadValues:
         current_episode = self._get_current_episode()
         if current_episode:
+            logger.info(f"Current episode: {current_episode}")
             return current_episode.event.pad_values
+        logger.info("No current episode found, returning current pad")
         return self.current_pad
 
     def get_episode_description(self, episode: EmotionalEpisode) -> str:
@@ -339,13 +320,13 @@ class EmotionalResponse:
             return episode.event.stimulus
         return "Neutral"
 
-    def get_emotional_memory(self) -> Dict[str, List[EmotionalEvent]]:
+    def get_emotional_memory(self) -> dict[str, list[EmotionalEvent]]:
         return self.emotional_memory
 
     def get_pad(self) -> PadValues:
         return self.current_pad
 
-    def get_focused_emotional_state(self) -> Dict[str, Any]:
+    def get_focused_emotional_state(self) -> dict[str, Any]:
         current_episode = self._get_current_episode()
         latest_event = self.emotional_events[-1] if self.emotional_events else None
 
