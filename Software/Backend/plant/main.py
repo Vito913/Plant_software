@@ -3,9 +3,10 @@ import argparse
 import threading  
 import time
 from langchain_openai import ChatOpenAI
+from emotional_model import EmotionalResponse
 from plant_monitoring_system import PlantMonitoringSystem
 import helper
-
+import agent_tools
 
 
 logger = logging.getLogger(__name__)
@@ -25,7 +26,7 @@ def main():
         level=logging.DEBUG if args.verbose else logging.INFO,
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
     )
-    db, emotion_pipeline, mqtt_service =helper.initialize_main()
+    db, emotion_pipeline, mqtt_service, chroma =helper.initialize_main()
     plant_configs = [
         {
             'plant_id': 1,
@@ -34,24 +35,29 @@ def main():
             'model_name': 'gpt-4o-mini',
             'temperature': 0.7
         },
-    ]  
+    ] 
+
     plant_systems = []
 
     for config in plant_configs:
+        
         logger.info(f"Starting Plant Monitoring System for Plant ID: {config['plant_id']}")
         # Initialize llm with plant-specific model parameters
         llm = ChatOpenAI(model=config['model_name'],
             temperature=config['temperature'],
         )
-
+        
+        emotional_response = EmotionalResponse(llm=llm, classifier=emotion_pipeline)
+        agent_tools.initialize_tools(chroma, emotional_response, llm_instance=llm)
         plant_system = PlantMonitoringSystem(
             plant_id=config['plant_id'],
             plant_type=config['plant_type'],
             agent_type=config['agent_type'],
             llm=llm,
             db=db,
-            emotional_classifier= emotion_pipeline,
-            mqtt_service=mqtt_service
+            emotional_model= emotional_response,
+            mqtt_service=mqtt_service,
+            chroma_manager=chroma
         )
         plant_system.run()
         plant_systems.append(plant_system)

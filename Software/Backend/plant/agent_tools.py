@@ -1,19 +1,27 @@
 import logging
+from chroma_manager import ChromaManager
 from database import Database
 import datetime
 import json
-
+from typing import Any
 from langchain_openai import ChatOpenAI
 from langchain.agents import tool
 from langchain.prompts import PromptTemplate
 from langchain.schema.messages import AIMessage
-from chroma_manager import chroma_manager
 import helper as help
-
+from emotional_model import EmotionalResponse
 
 logger = logging.getLogger(__name__)
-llm = ChatOpenAI(model="gpt-4o-mini")
 
+chroma_manager: ChromaManager | None = None
+emotional_model: EmotionalResponse | None = None
+llm: ChatOpenAI
+
+def initialize_tools(chroma: ChromaManager, emotion_model: EmotionalResponse, llm_instance: ChatOpenAI):
+    global chroma_manager, emotional_model, llm
+    chroma_manager = chroma
+    emotional_model = emotion_model
+    llm = llm_instance
 ########## API KEYS ##########
 with open ("./.secrets/plant_keys.json", "r") as f:
     template = json.load(f)
@@ -96,7 +104,7 @@ def get_time():
     return now.strftime("%H:%M:%S")
 
 @tool("get_plant_information")
-def get_plant_information(plant_name):
+def get_plant_information(plant_name:str) -> str | dict:
     """With the name of the plant, return the detailed description of the plant
     args:
         plant_name: str: name of the plant
@@ -107,7 +115,7 @@ def get_plant_information(plant_name):
     # Get the access token for the plant API
     token = help.get_access_token(API_KEY, API_SECRET)
     # Search for the plant
-    search_result = help.search_plants(token, plant_name)
+    search_result = help.search_plants(str(token), plant_name)
     # Get PID of found plants
     if not isinstance(search_result, dict) or 'results' not in search_result or not search_result['results']:
         return "No plants found for the given name."
@@ -121,7 +129,7 @@ def get_plant_information(plant_name):
     selected_plant_id = llm.invoke([AIMessage(content=plant_id_str)])
     plant_latin = str(selected_plant_id.content).lower()
     
-    if plant_latin in pid_list:
+    if plant_latin in pid_list and token:
         plant_details = help.get_plant_details(token, plant_latin)
         if plant_details:
             return plant_details
@@ -140,6 +148,8 @@ def get_recent_interactions(n: int = 5) -> str:
     output:
     """
     try:
+        if chroma_manager is None:
+            return "Chroma manager is not initialized. Please initialize it first."
         interactions = chroma_manager.get_recent_interactions(n)
         formatted_interactions = []
         for interaction in interactions:
@@ -169,6 +179,8 @@ def search_memory(query: str, n: int = 5) -> str:
         str: A formatted string containing the most relevant interactions.
     """
     try:
+        if chroma_manager is None:
+            return "Chroma manager is not initialized. Please initialize it first."
         interactions = chroma_manager.search_by_text(query, n)
         return format_interactions(interactions)
     except Exception as e:
@@ -177,22 +189,21 @@ def search_memory(query: str, n: int = 5) -> str:
 
 # needs more work and testing
 @tool("search_by_emotionality")
-def search_by_emotionality(emotionality: str, n: int = 5) -> str:
+def search_by_emotionality(n: int = 5) -> str | None:
     """
-    Search the agent's memory for relevant interactions based on emotionality.
-    
+    Returns the most relevant interactions based on the current emotionality.
     Args:
-        emotionality (str): A JSON string representing the emotionality to search for.
-                            Format: {"pleasure": 0.5, "arousal": -0.2, "dominance": 0.1}
         n (int): Number of similar interactions to retrieve. Default is 5.
     
     Returns:
         str: A formatted string containing the most relevant interactions.
     """
     try:
-        emotionality_dict = json.loads(emotionality)
-        interactions = chroma_manager.search_by_emotionality(emotionality_dict, n)
-        return format_interactions(interactions)
+        if emotional_model:
+            emotionality_dict = emotional_model.get_pad()
+        if chroma_manager:                
+            interactions = chroma_manager.search_by_emotionality(emotionality_dict, n)
+            return format_interactions(interactions)
     except json.JSONDecodeError:
         return "Error: Invalid emotionality JSON string. Please provide a valid JSON string."
     except Exception as e:
@@ -200,7 +211,7 @@ def search_by_emotionality(emotionality: str, n: int = 5) -> str:
         return "Unable to search by emotionality due to an error."
 
 @tool("search_by_text_only")
-def search_by_text_only(query: str, n: int = 5) -> str:
+def search_by_text_only(query: str, n: int = 5) -> str | None:
     """
     Search the agent's memory for relevant interactions based on text only, ignoring emotionality.
     
@@ -212,14 +223,15 @@ def search_by_text_only(query: str, n: int = 5) -> str:
         str: A formatted string containing the most relevant interactions.
     """
     try:
-        interactions = chroma_manager.search_by_text(query, n)
-        return format_interactions(interactions)
+        if chroma_manager:
+            interactions = chroma_manager.search_by_text(query, n)
+            return format_interactions(interactions)
     except Exception as e:
         logger.error(f"Error searching by text only: {str(e)}")
         return "Unable to search by text only due to an error."
 
 
-def format_interactions(interactions):
+def format_interactions(interactions: list[dict[str, Any]]) -> str:
     formatted_interactions = []
     for interaction in interactions:
         formatted_interaction = (

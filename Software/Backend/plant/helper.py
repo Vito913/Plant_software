@@ -17,18 +17,17 @@ from langchain.schema.messages import SystemMessage
 from langchain_core.messages import BaseMessage
 from transformers import Pipeline, pipeline
 
-from chroma_manager import chroma_manager
 from database import Database
 from database import Database as db
 from emotional_model import EmotionalResponse, PadValues
 from server_code import MQTTService
-
+from chroma_manager import ChromaManager
 logger = logging.getLogger(__name__)
 
 ########## MAIN HELPERS ##########
 
 
-def initialize_main() -> tuple[Database, Pipeline, MQTTService]:
+def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
     """
     Initialize the main components of the system: the database, the emotional model, and the MQTT service.
     """
@@ -97,11 +96,18 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService]:
 
     logger.info("Emotional model initialized successfully")
 
-    return (db, emotion_pipeline, mqtt_service)
+    try:
+        chroma_manager = ChromaManager()
+        logger.info("ChromaManager initialized successfully")
+    except Exception as e:
+        logger.error(f"Error initializing ChromaManager: {str(e)}")
+        sys.exit(1)
+    
+    return (db, emotion_pipeline, mqtt_service, chroma_manager)
 
 
 ########## PLANT SEARCH HELPERS ##########
-def get_access_token(client_id, client_secret) -> dict | None:
+def get_access_token(client_id:str, client_secret:str) -> str | None:
     url = "https://open.plantbook.io/api/v1/token/"
     data = {
         "grant_type": "client_credentials",
@@ -120,7 +126,7 @@ def get_access_token(client_id, client_secret) -> dict | None:
         return None
 
 
-def search_plants(access_token, alias, limit=10, offset=0) -> dict | str:
+def search_plants(access_token:str, alias:str, limit:int=10, offset:int=0) -> dict | str:
     url = f"https://open.plantbook.io/api/v1/plant/search?alias={alias}&limit={limit}&offset={offset}"
     headers = {"Authorization": f"Bearer {access_token}"}
     response = requests.get(url, headers=headers)
@@ -134,7 +140,7 @@ def search_plants(access_token, alias, limit=10, offset=0) -> dict | str:
         return "You were not able to find any plant with that name, maybe try again using the latin name"
 
 
-def get_plant_details(access_token, pid) -> dict | None:
+def get_plant_details(access_token:str, pid:str) -> dict | None:
     url = f"https://open.plantbook.io/api/v1/plant/detail/{pid}"
     header = {"Authorization": f"Bearer {access_token}"}
     response = requests.get(url, headers=header)
@@ -255,7 +261,7 @@ def process_flags(shared_dict: dict[str, list[str]], llm:ChatOpenAI) -> tuple[st
 ########## MEMORY MANAGEMENT HELPERS ##########
 
 
-def summarize_chat(chat_history, llm) -> BaseMessage:
+def summarize_chat(chat_history:list[BaseMessage], llm:ChatOpenAI) -> BaseMessage:
     """
     Summarize the chat history to shorter form for memory
     """
@@ -271,7 +277,7 @@ def summarize_chat(chat_history, llm) -> BaseMessage:
     return llm.invoke([tool_message])
 
 
-def summarize_chat_history(chat_history: list[BaseMessage], llm) -> str:
+def summarize_chat_history(chat_history: list[BaseMessage], llm:ChatOpenAI) -> str:
     """
     Summarize the chat history to a shorter form for memory.
     """
@@ -292,11 +298,12 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm) -> str:
     """
 
     summary = llm.invoke([prompt])
-    return summary.content
+    return str(summary.content)
 
 
 def manage_memory(
     chat_history: list[BaseMessage],
+    chroma_manager:ChromaManager,
     summarized_history: BaseMessage,
     emodel: EmotionalResponse,
     llm,
