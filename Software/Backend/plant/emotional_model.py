@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from transformers import Pipeline, pipeline
 from langchain_openai import ChatOpenAI
 from threading import Lock
-
+import re
 from custom_errors import InitializationError
 
 logger = logging.getLogger(__name__)
@@ -260,6 +260,12 @@ class EmotionalResponse:
             response_content = str(response.content).strip()
             logger.debug(f"LLM response: {response_content}")
 
+            # Preprocess the response to remove extraneous text
+            match = re.search(r'\{.*\}', response_content, re.DOTALL)
+            if match:
+                response_content = match.group(0)
+            else:
+                raise ValueError("No valid JSON object found in response")
 
             try:
                 analysis = json.loads(response_content)
@@ -268,14 +274,13 @@ class EmotionalResponse:
                 raise ValueError("JSON problem, invalid response format")
 
             return analysis
-        except (json.JSONDecodeError, AttributeError) as e:
+        except (json.JSONDecodeError, AttributeError, ValueError) as e:
             logger.error(f"Failed to parse LLM response as JSON: {e}")
             return {
                 "intensity": 0.2,
                 "importance": 0.2,
                 "emotional_description": "Neutral",
             }
-
 
     def _ekman_to_pad(self,emotions: list[dict[str, float]]) -> PadValues:
         emo_mapping = {
@@ -365,6 +370,7 @@ class EmotionalResponse:
         latest_event = self.emotional_events[-1] if self.emotional_events else None
 
         return {
+            "current_pad": self.current_pad,
             "current_episode": {
                 "stimulus": current_episode.event.stimulus,
                 "severity": current_episode.severity,
@@ -384,5 +390,5 @@ class EmotionalResponse:
             }
             if latest_event
             else None,
-            "current_pad": self.current_pad,
+            
         }
