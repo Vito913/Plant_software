@@ -1,0 +1,28 @@
+class InitializationError(Exception):
+    def __init__(self, component, message):
+        self.component = component
+        self.message = message
+        super().__init__(f"InitializationError in {self.component}: {self.message}")
+
+class DatabaseError(Exception):
+    def __init__(self, message, error_code=None, query=None):
+        self.message = message
+        self.error_code = error_code
+        self.query = query
+        error_details = f"Error code: {self.error_code}" if self.error_code else ""
+        query_details = f"Query: {self.query}" if self.query else ""
+        super().__init__(f"DatabaseError: {self.message}\n{error_details}\n{query_details}")
+
+class MQTTError(Exception):
+    def __init__(self, message, topic=None):
+        self.message = message
+        self.topic = topic
+        topic_info = f"Topic: {self.topic}" if self.topic else ""
+        super().__init__(f"MQTTError: {self.message}\n{topic_info}")
+
+class ChromaError(Exception):
+    def __init__(self, message, details=None):
+        self.message = message
+        self.details = details
+        details_info = f"Details: {self.details}" if self.details else ""
+        super().__init__(f"ChromaError: {self.message}\n{details_info}")

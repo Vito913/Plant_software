@@ -8,6 +8,8 @@ from typing import Any
 
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
+
+from custom_errors import InitializationError, MQTTError
 from database import Database
 
 # Start Logging for the MQTT Service
@@ -59,23 +61,29 @@ class MQTTService:
         lg.warning(f"Disconnected from MQTT broker with result code {rc}")
         self.connected = False
 
-    def on_message(self, client, userdata, msg) -> None:
+    def on_message(
+        self,
+        client: mqtt.Client,
+        userdata: Any,
+        msg: mqtt.MQTTMessage
+    ) -> None:
         lg.debug(f"Received message on topic {msg.topic}: {msg.payload}")
-        try:
-            if msg.topic == "start":
-                self.handle_start_message(client)
-            elif msg.topic == "sensors":
+        if msg.topic == "start":
+            self.handle_start_message(client)
+        elif msg.topic == "sensors":
+            try:
                 self.handle_sensor_message(msg.payload)
-            elif msg.topic == "shock":
+            except Exception as e:
+                lg.error(f"Error handling sensor message: {str(e)}")
+                raise MQTTError(f"Error handling sensor message: {str(e)}", topic=msg.topic)
+        elif msg.topic == "shock":
+            try:
                 self.handle_shock_message()
-            else:
-                lg.warning(f"Received message on unknown topic: {msg.topic}")
-        except json.JSONDecodeError as e:
-            lg.error(f"JSON decode error: {str(e)}")
-            lg.error(f"Payload: {msg.payload}")
-        except Exception as e:
-            lg.error(f"Error processing message: {str(e)}")
-            lg.error(f"Topic: {msg.topic}, Payload: {msg.payload}")
+            except Exception as e:
+                lg.error(f"Error handling shock message: {str(e)}")
+                raise MQTTError(f"Error handling shock message: {str(e)}", topic=msg.topic)
+        else:
+            lg.warning(f"Received message on unknown topic: {msg.topic}")
 
     def handle_start_message(self, client)-> None:
         lg.info("Received start message. Preparing to send init message.")
@@ -86,139 +94,84 @@ class MQTTService:
             lg.info("Successfully published init message")
         else:
             lg.error(f"Failed to publish init message. Result code: {result.rc}")
+            raise MQTTError(f"Failed to publish init message. Result code: {result.rc}", topic="init")
 
-    def handle_sensor_message(self, payload) -> dict[str, Any] | None:
-        try:
-            sensor_data = json.loads(payload)
-            lg.info(f"Processing sensor data: {sensor_data}")
+    def handle_sensor_message(self, payload: bytes) -> None:
+        sensor_data: dict[str, Any] = json.loads(payload)
+        lg.info(f"Processing sensor data: {sensor_data}")
 
-            message_id = f"{time.time()}_{hash(payload)}"
-            with self.lock:
-                if message_id in self.processed_messages:
-                    lg.info(
-                        f"Duplicate message detected. Skipping processing for message ID: {message_id}"
-                    )
-                    return
-                self.processed_messages.append(message_id)
+        message_id = f"{time.time()}_{hash(payload)}"
+        with self.lock:
+            if message_id in self.processed_messages:
+                lg.debug(f"Duplicate message detected. Skipping processing for message ID: {message_id}")
+                return
+            self.processed_messages.append(message_id)
 
-            # Handle light sensor data
-            try:
-                light_sensor_id = self.get_sensor_id(
-                    sensor_type="light",
-                    plant_id=plant_information["plant_id"],
-                )
-                if light_sensor_id is not None:
-                    self.database.insert_data(
-                        table="reading",
-                        data={
-                            "sensor_id": light_sensor_id,
-                            "value": sensor_data["light_lux"],
-                            "comment": sensor_data.get("light_status", ""),
-                        },
-                    )
+        light_sensor_id = self.get_sensor_id("light", plant_information["plant_id"])
+        self.database.insert_data(
+            table="reading",
+            data={
+                "sensor_id": light_sensor_id,
+                "value": sensor_data["light_lux"],
+                "comment": sensor_data["light_status"],
+            },
+        )
 
-                # Handle RGB values
-                rgb_data = sensor_data.get("light_rgb", {})
-                for color in ["red", "green", "blue", "clear"]:
-                    rgb_sensor_id = self.get_sensor_id(
-                        sensor_type=f"light_{color}",
-                        plant_id=plant_information["plant_id"],
-                    )
-                    if rgb_sensor_id is not None:
-                        self.database.insert_data(
-                            table="reading",
-                            data={
-                                "sensor_id": rgb_sensor_id,
-                                "value": rgb_data.get(color, 0),
-                            },
-                        )
+        rgb_data = sensor_data.get("light_rgb", {})
+        for color in ["red", "green", "blue", "clear"]:
+            rgb_sensor_id = self.get_sensor_id(f"light_{color}", plant_information["plant_id"])
+            self.database.insert_data(
+                table="reading",
+                data={
+                    "sensor_id": rgb_sensor_id,
+                    "value": rgb_data.get(color, 0),
+                },
+            )
 
-                # Handle color temperature
-                color_temp_sensor_id = self.get_sensor_id(
-                    sensor_type="color_temperature",
-                    plant_id=plant_information["plant_id"],
-                )
-                if color_temp_sensor_id is not None:
-                    self.database.insert_data(
-                        table="reading",
-                        data={
-                            "sensor_id": color_temp_sensor_id,
-                            "value": sensor_data.get("color_temperature", 0),
-                            "comment": sensor_data.get("dominant_color", ""),
-                        },
-                    )
-            except Exception as e:
-                lg.error(f"Error processing light sensor data: {str(e)}")
+        color_temp_sensor_id = self.get_sensor_id("color_temperature", plant_information["plant_id"])
+        self.database.insert_data(
+            table="reading",
+            data={
+                "sensor_id": color_temp_sensor_id,
+                "value": sensor_data.get("color_temperature", 0),
+                "comment": sensor_data.get("dominant_color", ""),
+            },
+        )
 
-            # Handle other sensors
-            for sensor_type in ["humidity", "temperature", "soil_moisture"]:
-                try:
-                    sensor_id = self.get_sensor_id(
-                        sensor_type=sensor_type,
-                        plant_id=plant_information["plant_id"],
-                    )
-                    if sensor_id is None:
-                        lg.error(
-                            f"Failed to get sensor_id for {sensor_type}. Skipping data insertion."
-                        )
-                        continue
+        for sensor_type in ["humidity", "temperature", "soil_moisture"]:
+            sensor_id = self.get_sensor_id(sensor_type, plant_information["plant_id"])
+            value = sensor_data[sensor_type]
+            self.database.insert_data(
+                table="reading",
+                data={
+                    "sensor_id": sensor_id,
+                    "value": value,
+                },
+            )
+            lg.debug(f"Inserted {sensor_type} data: sensor_id={sensor_id}, value={value}")
 
-                    value = sensor_data[sensor_type]
-                    insert_result = self.database.insert_data(
-                        table="reading",
-                        data={
-                            "sensor_id": sensor_id,
-                            "value": value,
-                        },
-                    )
-                    lg.debug(
-                        f"Inserted {sensor_type} data: sensor_id={sensor_id}, value={value}, result={insert_result}"
-                    )
-                except Exception as e:
-                    lg.error(f"Error inserting {sensor_type} data: {str(e)}")
-
-            lg.debug(f"Completed processing sensor data for message ID: {message_id}")
-        except Exception as e:
-            lg.error(f"Error handling sensor message: {str(e)}")
-            lg.error(f"Payload: {payload}")
+        lg.debug(f"Completed processing sensor data for message ID: {message_id}")
 
     def handle_shock_message(self) -> None:
         lg.info("Shock detected")
-        if self.database:
-            try:
-                self.database.insert_data(
-                    table="reading",
-                    data={
-                        "sensor_id": self.get_sensor_id(
-                            sensor_type="shock",
-                            plant_id=plant_information["plant_id"],
-                        ),
-                        "value": 1,
-                    },
-                )
-            except Exception as e:
-                lg.error(f"Error inserting shock data: {str(e)}")
-        else:
-            lg.warning("Database not available. Skipping shock data insertion.")
+        sensor_id = self.get_sensor_id("shock", plant_information["plant_id"])
+        self.database.insert_data(
+            table="reading",
+            data={
+                "sensor_id": sensor_id,
+                "value": 1,
+            },
+        )
 
-    def get_sensor_id(self, sensor_type, plant_id) -> int | None:
-        try:
-            result = self.database.execute_query(
-                query="SELECT sensor_id FROM sensor WHERE sensor_type = %s AND plant_id = %s",
-                params=(sensor_type, plant_id),
-            )
-            if result and len(result) > 0:
-                return result[0]["sensor_id"]
-            else:
-                lg.warning(
-                    f"No sensor found for type {sensor_type} and plant_id {plant_id}"
-                )
-                return None
-        except Exception as e:
-            lg.error(
-                f"Error getting sensor ID for {sensor_type} and plant_id {plant_id}: {str(e)}"
-            )
-            return None
+    def get_sensor_id(self, sensor_type: str, plant_id: int) -> int:
+        result = self.database.execute_query(
+            query="SELECT sensor_id FROM sensor WHERE sensor_type = %s AND plant_id = %s",
+            params=(sensor_type, plant_id),
+        )
+        if result and len(result) > 0:
+            return result[0]["sensor_id"]
+        else:
+            raise ValueError(f"No sensor found for type {sensor_type} and plant_id {plant_id}")
 
     def start(self) -> None:
         try:
@@ -242,9 +195,9 @@ class MQTTService:
                 )
 
             lg.info("MQTT client connected and loop started")
-        except Exception as e:
+        except InitializationError as e:
             lg.error(f"Failed to connect to MQTT broker: {str(e)}")
-            raise
+            raise MQTTError(f"Failed to connect to MQTT broker: {str(e)}")
 
     def stop(self) -> None:
         self.client.loop_stop()
