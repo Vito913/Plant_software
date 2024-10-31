@@ -32,12 +32,13 @@ class PlantAgent:
         self, 
         plant_type: str, 
         llm: ChatOpenAI, 
-        emotional_model: EmotionalResponse
+        emotional_model: EmotionalResponse,
+        plant_id: int,
     ):
         self.plant_type = plant_type
         self.emotional_model = emotional_model
         self.call_count = 0
-
+        self.plant_id = plant_id
         # Initialize LLM first
         self.llm = llm 
 
@@ -130,7 +131,7 @@ class PlantAgent:
             first_appraisal=True,
         )
 
-        config = RunnableConfig(configurable={"thread_id": self.call_count})
+        config = RunnableConfig(configurable={"thread_id": f"{self.plant_id}_{self.call_count}"})
         output = self.app.invoke(input=initial_state, config=config)
 
         messages = output.get("messages")

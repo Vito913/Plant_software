@@ -2,7 +2,6 @@ import logging
 from database import Database
 import datetime
 import json
-import os
 
 from langchain_openai import ChatOpenAI
 from langchain.agents import tool
@@ -20,10 +19,6 @@ with open ("./.secrets/plant_keys.json", "r") as f:
     template = json.load(f)
     API_KEY = template["API_KEY"]
     API_SECRET = template["API_SECRET"]
-
-with open ("./.secrets/key","r") as f:
-    os.environ["OPENAI_API_KEY"] = f.read()
-
 
 # Get the credentials for the database
 with open ("./.secrets/credentials.json", "r") as f:
@@ -114,7 +109,7 @@ def get_plant_information(plant_name):
     # Search for the plant
     search_result = help.search_plants(token, plant_name)
     # Get PID of found plants
-    if not search_result or not search_result['results']:
+    if not isinstance(search_result, dict) or 'results' not in search_result or not search_result['results']:
         return "No plants found for the given name."
     # Return only the pid from the plants
     pid_list = [result['pid'].lower() for result in search_result['results']]
@@ -124,7 +119,7 @@ def get_plant_information(plant_name):
     plant_id_str = tool_template.format(plant_name=plant_name, pid_list=", ".join(pid_list))
     
     selected_plant_id = llm.invoke([AIMessage(content=plant_id_str)])
-    plant_latin = selected_plant_id.content.lower()
+    plant_latin = str(selected_plant_id.content).lower()
     
     if plant_latin in pid_list:
         plant_details = help.get_plant_details(token, plant_latin)
@@ -164,7 +159,7 @@ def get_recent_interactions(n: int = 5) -> str:
 @tool("search_memory")
 def search_memory(query: str, n: int = 5) -> str:
     """
-    Search the agent's memory for relevant interactions based on a text query.
+    Search your memory for relevant interactions based on a text query.
     
     Args:
         query (str): The text query to search for in the memory.

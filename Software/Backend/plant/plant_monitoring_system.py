@@ -41,6 +41,7 @@ class PlantMonitoringSystem:
         llm: ChatOpenAI,
         db: Database,
         emotional_classifier: Pipeline,
+        mqtt_service: MQTTService,
     ):
         # Removed internal logging configuration
         self.logger = logging.getLogger(f"PlantMonitoringSystem-{plant_id}")
@@ -80,7 +81,7 @@ class PlantMonitoringSystem:
                 self.emotional_model = EmotionalResponse(
                     llm=self.llm, classifier=self.classifier
                 )
-                self.mqtt_service = self.connect_to_mqtt()
+                self.mqtt_service = mqtt_service
 
                 # chat history and summarized history
                 self.chat_history = []
@@ -93,17 +94,10 @@ class PlantMonitoringSystem:
                     plant_type=self.plant_type,
                     llm=self.llm,
                     emotional_model=self.emotional_model,
+                    plant_id=self.plant_id,
                 )
         self.recent_flags = []
 
-    def connect_to_mqtt(self):
-        self.logger.info("Initializing MQTT service...")
-        # connect to the MQTT service
-        mqtt_service = MQTTService(host="mqtt", database=self.db)
-        # start the service
-        mqtt_service.start()
-        self.logger.info("MQTT service started successfully")
-        return mqtt_service
 
     def run(self):
         self.running = True
