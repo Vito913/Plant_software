@@ -1,5 +1,5 @@
 import logging
-from typing import Annotated, TypedDict, Any
+from typing import Annotated, TypedDict
 
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import BaseMessage

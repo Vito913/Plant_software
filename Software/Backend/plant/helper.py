@@ -7,21 +7,23 @@ import logging
 import os
 import sys
 from datetime import datetime
+from typing import Any
 
-from langchain_openai import ChatOpenAI
 import pytz
 import requests
-
 from langchain.prompts import PromptTemplate
 from langchain.schema.messages import SystemMessage
 from langchain_core.messages import BaseMessage
+from langchain_openai import ChatOpenAI
 from transformers import Pipeline, pipeline
 
+from chroma_manager import ChromaManager
+from custom_errors import (ChromaError, DatabaseError, InitializationError,
+                           MQTTError)
 from database import Database
-from database import Database as db
 from emotional_model import EmotionalResponse, PadValues
 from server_code import MQTTService
-from chroma_manager import ChromaManager
+
 logger = logging.getLogger(__name__)
 
 ########## MAIN HELPERS ##########
@@ -38,20 +40,21 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
             langsmith = f.read().strip()
     except FileNotFoundError:
         logger.error("Langsmith API key file not found. Exiting.")
-        sys.exit(1)
+        raise InitializationError("langsmith", "Langsmith API key file not found.")
     except Exception as e:
         logger.error(f"Error reading Langsmith API key file: {str(e)}")
-        sys.exit(1)
+        raise InitializationError("langsmith",f"Error reading Langsmith API key file: {str(e)}")
+
 
     try:
         with open("./.secrets/key", "r") as f:
             openai_key = f.read().strip()
     except FileNotFoundError:
-        logger.error("OpenAI API key file not found. Exiting.")
-        sys.exit(1)
+        logger.error("OpenAI API key file not found.")
+        raise InitializationError("openai", "OpenAI API key file not found.")
     except Exception as e:
         logger.error(f"Error reading OpenAI API key file: {str(e)}")
-        sys.exit(1)
+        raise InitializationError("openai", f"Error reading OpenAI API key file: {str(e)}")
     # Set up environment variables for LangChain
     os.environ.update(
         {
@@ -67,24 +70,27 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
     try:
         config_file = open("./.secrets/credentials.json", "r")
     except FileNotFoundError:
-        logger.error("Config file not found. Exiting.")
-        sys.exit(1)
+        logger.error("Config file not found.")
+        raise InitializationError("database", "Config file not found.")
     try:
         logger.info("Checking database...")
         db_credentials = json.load(config_file)
         Database.check_db(db_credentials=db_credentials)
         db = Database.get_instance(config_file)
         logger.info("Database initialized successfully")
-    except Exception as e:
+    except DatabaseError as e:
         logger.error(f"Error initializing database: {str(e)}")
-        sys.exit(1)
+        raise InitializationError("database", f"Error initializing database: {str(e)}")
 
     # Initialize the MQTT service
     logger.info("Initializing MQTT service...")
     # connect to the MQTT service
-    mqtt_service = MQTTService(host="mqtt", database=db)
-    # start the service
-    mqtt_service.start()
+    try:
+        mqtt_service = MQTTService(host="mqtt", database=db)
+        # start the service
+        mqtt_service.start()
+    except Exception as e:
+        raise InitializationError("MQTT",f"Error initializing MQTT service: {str(e)}")
     logger.info("MQTT service started successfully")
 
     logger.info("Initializing emotional model...")
@@ -99,15 +105,14 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
     try:
         chroma_manager = ChromaManager()
         logger.info("ChromaManager initialized successfully")
-    except Exception as e:
-        logger.error(f"Error initializing ChromaManager: {str(e)}")
-        sys.exit(1)
-    
+    except ChromaError as e:
+        raise InitializationError("chroma",f"Error initializing ChromaManager: {str(e)}")
+
     return (db, emotion_pipeline, mqtt_service, chroma_manager)
 
 
 ########## PLANT SEARCH HELPERS ##########
-def get_access_token(client_id:str, client_secret:str) -> str | None:
+def get_access_token(client_id: str, client_secret: str) -> str:
     url = "https://open.plantbook.io/api/v1/token/"
     data = {
         "grant_type": "client_credentials",
@@ -120,13 +125,13 @@ def get_access_token(client_id:str, client_secret:str) -> str | None:
         logger.info("Successfully got access token for plant API")
         return response.json()["access_token"]
     else:
-        logger.error(
-            "Failed to get access token. error code: {response.status_code}"
-        )
-        return None
+        logger.error("Failed to get access token. error code: {response.status_code}")
+        raise ValueError("Failed to get access token for plant API")
 
 
-def search_plants(access_token:str, alias:str, limit:int=10, offset:int=0) -> dict | str:
+def search_plants(
+    access_token: str, alias: str, limit: int = 10, offset: int = 0
+) -> dict[str, Any] | str:
     url = f"https://open.plantbook.io/api/v1/plant/search?alias={alias}&limit={limit}&offset={offset}"
     headers = {"Authorization": f"Bearer {access_token}"}
     response = requests.get(url, headers=headers)
@@ -134,22 +139,18 @@ def search_plants(access_token:str, alias:str, limit:int=10, offset:int=0) -> di
         logger.info(f"Successfully searched for plants with name: {alias}")
         return response.json()
     else:
-        logger.error(
-            f"Failed to search plants. error code: {response.status_code}"
-        )
+        logger.error(f"Failed to search plants. error code: {response.status_code}")
         return "You were not able to find any plant with that name, maybe try again using the latin name"
 
 
-def get_plant_details(access_token:str, pid:str) -> dict | None:
+def get_plant_details(access_token: str, pid: str) -> dict | None:
     url = f"https://open.plantbook.io/api/v1/plant/detail/{pid}"
     header = {"Authorization": f"Bearer {access_token}"}
     response = requests.get(url, headers=header)
     if response.status_code == 200:
         return response.json()
     else:
-        logger.error(
-            f"Failed to get plant details. error code: {response.status_code}"
-        )
+        logger.error(f"Failed to get plant details. error code: {response.status_code}")
         return None
 
 
@@ -186,7 +187,9 @@ def check_if_night() -> bool:
     return current_hour < 6 or current_hour >= 20
 
 
-def process_flags(shared_dict: dict[str, list[str]], llm:ChatOpenAI) -> tuple[str, str]:
+def process_flags(
+    shared_dict: dict[str, list[str]], llm: ChatOpenAI
+) -> tuple[str, str]:
     flag_messages = shared_dict.get("flag", [])
 
     flag_mappings = {
@@ -253,15 +256,16 @@ def process_flags(shared_dict: dict[str, list[str]], llm:ChatOpenAI) -> tuple[st
     message = llm.invoke([tool_message])
     logger.info(f"Generated message: {message.content}")
     if isinstance(message.content, str):
-        return message.content, "environment" 
+        return message.content, "environment"
     else:
-        logger.error(f"Error error when creating the message, this is what the output was: {message}")
-        return "I'm not sure what to do right now", "environment"
+        logger.error(f"Expected string but got {type(message.content)}")
+        raise ValueError(f"Expected string but got {type(message.content)}")
+
 
 ########## MEMORY MANAGEMENT HELPERS ##########
 
 
-def summarize_chat(chat_history:list[BaseMessage], llm:ChatOpenAI) -> BaseMessage:
+def summarize_chat(chat_history: list[BaseMessage], llm: ChatOpenAI) -> BaseMessage:
     """
     Summarize the chat history to shorter form for memory
     """
@@ -277,7 +281,7 @@ def summarize_chat(chat_history:list[BaseMessage], llm:ChatOpenAI) -> BaseMessag
     return llm.invoke([tool_message])
 
 
-def summarize_chat_history(chat_history: list[BaseMessage], llm:ChatOpenAI) -> str:
+def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
     """
     Summarize the chat history to a shorter form for memory.
     """
@@ -298,15 +302,19 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm:ChatOpenAI) -> s
     """
 
     summary = llm.invoke([prompt])
-    return str(summary.content)
+    if isinstance(summary.content, str):
+        return summary.content
+    else:
+        logger.error(f"Expected string but got {type(summary.content)}")
+        raise ValueError(f"Expected string but got {type(summary.content)}")
 
 
 def manage_memory(
     chat_history: list[BaseMessage],
-    chroma_manager:ChromaManager,
+    chroma_manager: ChromaManager,
     summarized_history: BaseMessage,
     emodel: EmotionalResponse,
-    llm,
+    llm: ChatOpenAI,
     max_recent: int = 8,
     max_keep: int = 4,
 ) -> tuple[list[BaseMessage], BaseMessage]:
@@ -340,7 +348,7 @@ def manage_memory(
 
 
 def add_message_to_db(
-    db: db,
+    db: Database,
     plant_id: int,
     content: str,
     sender: str,
@@ -372,10 +380,13 @@ def add_message_to_db(
         )
     except Exception as e:
         logger.error(f"Error adding message to database: {str(e)}")
+        raise DatabaseError(
+            message=f"Error adding message to database: {str(e)}", query=query
+        )
 
 
 ############### TOOL HELPERS ###############
-def tools_condition(state: dict)-> str:
+def tools_condition(state: dict) -> str:
     if isinstance(state, list):
         ai_message = state[-1]
     elif isinstance(state, dict) and (messages := state.get("messages", [])):

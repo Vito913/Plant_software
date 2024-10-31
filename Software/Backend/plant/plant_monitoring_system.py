@@ -4,17 +4,19 @@ import time
 from datetime import datetime, timedelta
 from collections import deque
 import threading
-from flask import Flask, request, jsonify
+from typing import Any
+from flask import Flask, Response, request, jsonify
 from langchain_openai import ChatOpenAI
 import traceback
 from chroma_manager import ChromaManager
 from database import Database
-from emotional_model import EmotionalResponse, PadValues
+from emotional_model import EmotionalResponse
 from flagger import environ_flagger, humidity_spike
 from agent import PlantAgent
 from server_code import MQTTService
 import helper as helper
-from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
+from langchain_core.messages import SystemMessage, HumanMessage, AIMessage, BaseMessage
+from smaller_ai import SimpleAgent
 
 
 class PlantMonitoringSystem:
@@ -39,29 +41,36 @@ class PlantMonitoringSystem:
         agent_type: str,
         llm: ChatOpenAI,
         db: Database,
-        emotional_model:EmotionalResponse,
+        emotional_model: EmotionalResponse,
         mqtt_service: MQTTService,
         chroma_manager: ChromaManager,
     ):
-        # Removed internal logging configuration
+
         self.logger = logging.getLogger(f"PlantMonitoringSystem-{plant_id}")
 
         self.running = False  # see if system is running
 
+        # plant information
         self.plant_id = plant_id
         self.plant_type = plant_type
 
+        # services
         self.db = db
         self.llm = llm
+        
+        # type of agent, used to configure the system runtime
         self.agent_type = agent_type
         self.logger.info(
             "Starting PlantMonitoringSystem with agent type: {self.agent_type}"
         )
-        self.shared_dict = deque()
-
+        self.shared_dict: deque[dict[str, list[str]]] = deque()
+        self.chat_history: list[BaseMessage] = []
+        self.mqtt_service = mqtt_service
         self.chroma_manager = chroma_manager
-        
-        self.last_run_mins_five = datetime.now() - timedelta(minutes=5)  # check flags
+
+        self.last_run_mins_five = datetime.now() - timedelta(
+            minutes=5
+        )  # check if there are any flags every 5 minutes
         self.nothing_for_thirty = (
             datetime.now()
         )  # prompt the agent every 30 minutes to do something
@@ -75,16 +84,15 @@ class PlantMonitoringSystem:
             hours=1
         )  # check if the plant has been watered, init for 1h ago so check is valid
 
-        self.mqtt_service = None
-
         match self.agent_type:
             case "simple":
-                pass
+                self.agent = SimpleAgent(
+                    plant_id=self.plant_id, plant_type=self.plant_type, llm=self.llm
+                )
             case "complex":
                 self.emotional_model = emotional_model
 
                 # chat history and summarized history
-                self.chat_history = []
                 self.summarized_history = SystemMessage(
                     content="You have just awoken from a slumber"
                 )
@@ -96,8 +104,7 @@ class PlantMonitoringSystem:
                     emotional_model=self.emotional_model,
                     plant_id=self.plant_id,
                 )
-        self.recent_flags = []
-
+                self.recent_flags = []
 
     def run(self):
         self.running = True
@@ -168,34 +175,35 @@ class PlantMonitoringSystem:
             time.sleep(1)
         self.logger.info("Exiting MQTT loop")
 
-    def process_messages(self, return_message: bool = False):
+    def process_messages(self, return_message: bool = False) -> str | None:
         self.logger.info("Starting message processing")
         while self.running:
             if self.shared_dict:
                 one_dict = self.shared_dict.popleft()
                 self.logger.debug(f"Popped message from shared_dict: {one_dict}")
-                match self.agent_type:
-                    case "complex":
-                        self.logger.info(f"Processing message: {one_dict}")
-                        try:
-                            out = self.process_complex_agent(one_dict, return_message)
-                            if return_message:
-                                return out
-
-                        except Exception as e:
-                            self.logger.error(f"Error processing message: {str(e)}")
-                            self.logger.error(traceback.format_exc())
-
+                if self.agent_type == "complex":
+                    self.logger.info(f"Processing message: {one_dict}")
+                    try:
+                        out = self.process_complex_agent(one_dict, return_message)
+                        if return_message:
+                            return out
+                    except Exception as e:
+                        self.logger.error(f"Error processing message: {str(e)}")
             else:
                 time.sleep(1)
         self.logger.info("Exiting message processing")
 
-    def process_complex_agent(self, one_dict: deque, return_message: bool = False):
+    def process_complex_agent(
+        self, one_dict: dict[str, Any], return_message: bool = False
+    ) -> str:
+        if self.agent.__class__.__name__ != "PlantAgent":
+            raise ValueError("Agent type is not compatible")
+        
         if self.summarized_history and self.summarized_history not in self.chat_history:
             self.chat_history.insert(0, self.summarized_history)
-        # Process flags and create message
+
         if "flag" in one_dict:
-            content, sender = helper.process_flags(dict(one_dict), llm=self.llm)
+            content, sender = helper.process_flags(one_dict, llm=self.llm)
             new_message = (
                 HumanMessage(content=content)
                 if sender == "human"
@@ -203,67 +211,27 @@ class PlantMonitoringSystem:
             )
         else:
             self.logger.warning("No Flags to process")
+            raise ValueError("No flags found in the message")
 
-        # Add new message and get agent response
         self.chat_history.append(new_message)
-        agent_output = self.agent.run(chat_history=self.chat_history)
-        # Add AI response to chat history
-        if agent_output["final_message"] is None:
-            self.logger.error("Agent output is None")
+        try:
+            agent_output = self.agent.run(chat_history=self.chat_history)
+        except Exception as e:
+            self.logger.error(f"Error running agent: {str(e)}")
+            raise ValueError("Error running agent")
+        if agent_output["final_message"]: # type: ignore
+            ai_message = AIMessage(content=agent_output["final_message"]) # type: ignore
         else:
-            ai_message = AIMessage(content=str(agent_output["final_message"]))
+            raise RuntimeError("Agent did not return a final message")
+
         self.chat_history.append(ai_message)
-        # Save messages to database
-        if sender == "environment":
-            sender = "system"
-        if type(agent_output["pad_before"]) is PadValues:
-            pad_values = agent_output["pad_before"]
-        else:
-            self.logger.warning("PAD values not returned from agent, using default ones instead")
-            pad_values = PadValues(pleasure=0.0, arousal=0.0, dominance= 0.0)
 
-            
-        helper.add_message_to_db(
-            db=self.db,
-            plant_id=self.plant_id,
-            content=str(new_message.content),
-            sender=sender,
-            pad_values=pad_values,
-        )
-        helper.add_message_to_db(
-            db=self.db,
-            plant_id=self.plant_id,
-            content=str(ai_message.content),
-            sender="ai",
-            pad_values=self.emotional_model.get_pad(),
-        )
-
-        # Manage memory
-        current_summary = self.summarized_history
-        self.chat_history, self.summarized_history = helper.manage_memory(
-            chat_history=self.chat_history,
-            summarized_history=self.summarized_history,
-            emodel=self.emotional_model,
-            llm=self.llm,
-            max_recent=15,  # Explicitly set max_recent
-            max_keep=5,  # Explicitly how many messages to keep in the summarized history
-            chroma_manager=self.chroma_manager,
-        )
-        # Save new summary if it changed
-        if current_summary != self.summarized_history:
-            self.logger.info("Summary changed, saving to database")
-            helper.add_message_to_db(
-                db=self.db,
-                plant_id=self.plant_id,
-                content=str(self.summarized_history.content),
-                sender="ai",
-                pad_values=self.emotional_model.get_pad(),
-                summary=True,
-            )
         if return_message:
-            return agent_output["final_message"]
-
-    def check_flags(self):
+            return agent_output["final_message"] # type: ignore
+        else:
+            raise ValueError("No message to return")
+        
+    def check_flags(self) -> None:
         self.logger.info("Starting flag checking")
         while self.running:
             current_time = datetime.now()
@@ -275,6 +243,8 @@ class PlantMonitoringSystem:
                     self.db, self.plant_id, self.recent_flags, self.last_watered
                 )
                 if addition:
+                    if addition["flag"] == "no_flags":
+                        continue
                     self.shared_dict.append(addition)
                     self.recent_flags.append((addition["flag"], current_time))
                     if addition["flag"] == ["wat"]:
@@ -287,10 +257,12 @@ class PlantMonitoringSystem:
                 self.shared_dict.append({"flag": ["huh"]})
                 self.nothing_for_thirty = current_time
 
-            if (current_time - self.every_ten).seconds > 30:
+            if (current_time - self.every_ten).seconds > 60:
                 self.every_ten = current_time
-                flag = humidity_spike(self.db, self.plant_id, treshold=10)
+                flag = humidity_spike(self.db, self.plant_id, threshold=10)
                 if flag:
+                    if flag["flag"] == "no_flags" or "no_data":
+                        continue
                     self.shared_dict.append(flag)
                     self.recent_flags.append((flag["flag"], current_time))
                     self.nothing_for_thirty = current_time
@@ -307,7 +279,7 @@ class PlantMonitoringSystem:
             time.sleep(1)
         self.logger.info("Exiting flag checking")
 
-    def setup_routes(self):
+    def setup_routes(self) -> None:
         """Sets up the routes for the API.
 
         Returns:
@@ -316,7 +288,7 @@ class PlantMonitoringSystem:
 
         # Route for sending
         @self.app.route("/chat", methods=["POST"])
-        def chat():
+        def chat() -> tuple[Response, Any]:
             data = request.json
             if data:
                 message = data.get("message")
@@ -348,12 +320,12 @@ class PlantMonitoringSystem:
 
         # Route for health check
         @self.app.route("/health", methods=["GET"])
-        def health_check():
+        def health_check()-> tuple[Response, Any]:
             return jsonify({"status": "healthy"}), 200
 
         # Route for getting chat history
         @self.app.route("/get_chat", methods=["GET"])
-        def get_chat():
+        def get_chat()-> tuple[Response, Any]:
             query = """
             SELECT JSON_ARRAYAGG(
                 JSON_OBJECT(
@@ -391,7 +363,7 @@ class PlantMonitoringSystem:
                 ), 500
 
         @self.app.route("/get_sensor_data", methods=["GET"])
-        def get_sensor_data():
+        def get_sensor_data()-> tuple[Response, Any]:
             query = """
             SELECT
                 s.sensor_type,

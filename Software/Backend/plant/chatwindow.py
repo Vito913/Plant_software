@@ -83,14 +83,14 @@ def download_chat_history():
         
         if data == []:
             logger.warning("No chat history data received")
-            return None
+
         
         df = pd.DataFrame(data)
         logger.info(f"DataFrame columns: {df.columns}")
         
         if 'timestamp' not in df.columns:
             logger.error("'timestamp' column not found in the data")
-            return None
+
         
         # Convert timestamp to datetime object
         df["timestamp"] = pd.to_datetime(df["timestamp"], errors='coerce')
@@ -110,11 +110,11 @@ def download_chat_history():
     except requests.RequestException as e:
         logger.error(f"Request failed: {str(e)}")
         st.sidebar.error("Failed to download chat history. Please try again later.")
-        return None
+
     except Exception as e:
         logger.error(f"Unexpected error in download_chat_history: {str(e)}")
         st.sidebar.error(f"An unexpected error occurred: {str(e)}")
-        return None
+
 
 
 def download_sensor_data():

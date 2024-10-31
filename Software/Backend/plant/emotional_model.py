@@ -9,8 +9,9 @@ from langchain_openai import ChatOpenAI
 import re
 from threading import Lock
 
-logger = logging.getLogger(__name__)
+from custom_errors import InitializationError
 
+logger = logging.getLogger(__name__)
 
 
 class PadValues(TypedDict):
@@ -32,8 +33,8 @@ class EmotionalEvent:
 class EmotionalEpisode:
     event: EmotionalEvent
     start_time: datetime
-    end_time: datetime 
-    duration: timedelta 
+    end_time: datetime
+    duration: timedelta
     severity: float = 0.0
 
     def __lt__(self, other):
@@ -89,7 +90,7 @@ class EmotionalResponse:
         self.max_episode_duration = max_episode_duration
         self.emotional_events: list[EmotionalEvent] = []
         self.emotional_episodes: list[EmotionalEpisode] = []
-        self.active_episodes:dict[str,Any] = {}
+        self.active_episodes: dict[str, Any] = {}
         self.emotional_memory: dict[str, list[EmotionalEvent]] = {}
         self.llm = llm
         self.emotion_classifier = classifier
@@ -156,7 +157,9 @@ class EmotionalResponse:
                 episode = self.active_episodes[stimulus]
                 episode.end_time = current_time
                 episode.duration = current_time - episode.start_time
-                episode.severity = max(episode.severity, event.intensity * event.importance)
+                episode.severity = max(
+                    episode.severity, event.intensity * event.importance
+                )
                 logger.info(f"Updated existing episode: {episode} with event {event}")
                 return
 
@@ -171,9 +174,13 @@ class EmotionalResponse:
         self, event: EmotionalEvent, current_time: datetime
     ) -> EmotionalEpisode:
         logger.info(f"Creating new episode for important event: {event}")
-        
+
         # Calculate duration based on emotional stability and decay rate
-        duration_seconds = self.max_episode_duration.total_seconds() * (1 - self.emotional_stability) * math.exp(-self.decay_rate)
+        duration_seconds = (
+            self.max_episode_duration.total_seconds()
+            * (1 - self.emotional_stability)
+            * math.exp(-self.decay_rate)
+        )
         duration = timedelta(seconds=duration_seconds)
         end_time = current_time + duration
 
@@ -197,9 +204,9 @@ class EmotionalResponse:
                     self.current_pad[dimension] *= decay
         logger.debug(f"Applied decay. Current PAD: {self.current_pad}")
 
-    def _get_current_episode(self) -> EmotionalEpisode | None:
+    def _get_current_episode(self) -> EmotionalEpisode | str:
         if not self.active_episodes:
-            return None
+            return "no active episodes"
         return max(self.active_episodes.values(), key=lambda episode: episode.severity)
 
     def _llm_emotional_analysis(self, input_text: str) -> dict[str, Any]:
@@ -240,9 +247,9 @@ class EmotionalResponse:
         try:
             response = self.llm.invoke(prompt)
             if response is None:
-                raise ValueError("LLM response is None")
+                raise InitializationError("LLM","LLM response is None")
 
-            response_data = re.search(r'\{.*\}', str(response.content))
+            response_data = re.search(r"\{.*\}", str(response.content))
             if not response_data:
                 raise ValueError("Invalid response format")
 
@@ -278,7 +285,7 @@ class EmotionalResponse:
                 pad["dominance"] += emo_mapping[label][2] * score
         return pad
 
-    def appraise(self, input_text: str) -> dict[str, Any] | None:
+    def appraise(self, input_text: str) -> None:
         logger.info("Starting emotional appraisal")
 
         # Ensure input_text is a non-empty string
@@ -287,7 +294,7 @@ class EmotionalResponse:
         )
         if not input_text:
             logger.warning("Empty input for emotional appraisal")
-            return {"current_pad": self.current_pad, "current_episode": None}
+            raise ValueError("Input text cannot be empty")
 
         # Perform emotional analysis
         llm_analysis = self._llm_emotional_analysis(input_text)
@@ -309,11 +316,11 @@ class EmotionalResponse:
 
     def get_highest_severity_pad(self) -> PadValues:
         current_episode = self._get_current_episode()
-        if current_episode:
-            logger.info(f"Current episode: {current_episode}")
+        if isinstance(current_episode, str):
+            logger.info("No active episodes found, returning current pad")
+            return self.current_pad
+        else:
             return current_episode.event.pad_values
-        logger.info("No current episode found, returning current pad")
-        return self.current_pad
 
     def get_episode_description(self, episode: EmotionalEpisode) -> str:
         if episode.event.stimulus:
@@ -328,27 +335,39 @@ class EmotionalResponse:
 
     def get_focused_emotional_state(self) -> dict[str, Any]:
         current_episode = self._get_current_episode()
-        latest_event = self.emotional_events[-1] if self.emotional_events else None
-
-        return {
-            "current_pad": self.current_pad,
-            "current_episode": {
-                "stimulus": current_episode.event.stimulus,
-                "severity": current_episode.severity,
-                "duration": (
-                    datetime.now() - current_episode.start_time
-                ).total_seconds()
-                / 60,  # in minutes
+        latest_event = self.emotional_events[-1]
+        if isinstance(current_episode, str):
+            return {
+                "current_pad": self.current_pad,
+                "current_episode": None,
+                "latest_event": {
+                    "stimulus": latest_event.stimulus,
+                    "pad_values": latest_event.pad_values,
+                    "intensity": latest_event.intensity,
+                    "importance": latest_event.importance,
+                    "timestamp": latest_event.timestamp.isoformat(),
+                },
             }
-            if current_episode
-            else None,
-            "latest_event": {
-                "stimulus": latest_event.stimulus,
-                "pad_values": latest_event.pad_values,
-                "intensity": latest_event.intensity,
-                "importance": latest_event.importance,
-                "timestamp": latest_event.timestamp.isoformat(),
+        else:
+            return {
+                "current_pad": self.current_pad,
+                "current_episode": {
+                    "stimulus": current_episode.event.stimulus,
+                    "severity": current_episode.severity,
+                    "duration": (
+                        datetime.now() - current_episode.start_time
+                    ).total_seconds()
+                    / 60,  # in minutes
+                }
+                if current_episode
+                else None,
+                "latest_event": {
+                    "stimulus": latest_event.stimulus,
+                    "pad_values": latest_event.pad_values,
+                    "intensity": latest_event.intensity,
+                    "importance": latest_event.importance,
+                    "timestamp": latest_event.timestamp.isoformat(),
+                }
+                if latest_event
+                else None,
             }
-            if latest_event
-            else None,
-        }

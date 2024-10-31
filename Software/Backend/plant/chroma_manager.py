@@ -5,7 +5,7 @@ import json
 from typing import Any
 from langchain_openai import OpenAIEmbeddings
 from emotional_model import PadValues
-from chromadb.api.types import GetResult, QueryResult  # Ensure QueryResult is imported
+from chromadb.api.types import GetResult, QueryResult
 
 logger = logging.getLogger(__name__)
 
