@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 with open('./json/plant.json', 'r') as f:
     optimal_stats = json.load(f)
 
-def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: datetime) -> dict:
+def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: datetime) -> Optional[Dict]:
     logger.info(f"Starting environ_flagger for plant_id: {plant_id}")
     is_night = helper.check_if_night()
     
@@ -25,7 +25,7 @@ def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: dat
     # Add new light-related sensor types
     sensor_types = [
         'light', 'humidity', 'temperature', 'soil_moisture', 'shock',
-        'light_red', 'light_green', 'light_blue', 'light_clear', 'color_temperature'
+        'light_red', 'light_green', 'light_blue', 'light_clear'
     ]
     
     try:
@@ -85,13 +85,7 @@ def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: dat
                                     flags.append("rl")  # Red Light dominant
                                 elif blue > (red * 2) and blue > (green * 2):
                                     flags.append("bl")  # Blue Light dominant
-                    
-                    case 'color_temperature':
-                        # Check if color temperature is in optimal range
-                        if avg < optimal_stats.get('color_temp_min', 2700):
-                            flags.append("ctl")  # Color Temperature Low
-                        elif avg > optimal_stats.get('color_temp_max', 6500):
-                            flags.append("cth")  # Color Temperature High
+
                     
                     # Keep existing sensor type checks
                     case 'humidity':
@@ -144,11 +138,11 @@ def environ_flagger(db: db, plant_id: int, recent_flags: list, watered_time: dat
             flag_count = sum(1 for recent_flag, _ in recent_flags if set(recent_flag) == set(flags))
             if flag_count > 0:
                 if flag_count == 1:
-                    returned_map["message"] = "This has happened recently"
+                    returned_map["message"] = ["This has happened recently"]
                 elif flag_count == 2:
-                    returned_map["message"] = "This is the second time this has happened this hour"
+                    returned_map["message"] = ["This is the second time this has happened this hour"]
                 elif flag_count >= 3:
-                    returned_map["message"] = "This is the third time this has happened this hour"
+                    returned_map["message"] = ["This is the third time this has happened this hour"]
             return returned_map
         else:
             logger.info("No flags found")

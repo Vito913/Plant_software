@@ -1,14 +1,11 @@
 import logging
 import argparse
-import threading  # Add this import
+import threading  
 import time
-import sys
-from transformers import pipeline
 from langchain_openai import ChatOpenAI
 from plant_monitoring_system import PlantMonitoringSystem
-import os  
-from database import Database
-import json
+import helper
+
 
 
 logger = logging.getLogger(__name__)
@@ -26,40 +23,9 @@ def main():
     
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
-        format='%(asctime)s [%(threadName)s] - %(name)s - %(levelname)s - %(message)s'
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
     )
-    
-    # Loads langsmith API key for tracking and testing
-    with open("./.secrets/key2", "r") as f:
-        langsmith = f.read().strip()
-    with open("./.secrets/key", "r") as f:
-        openai_key = f.read().strip()
-    # Set up environment variables for LangChain
-    os.environ.update({
-        "LANGCHAIN_TRACING_V2": "true",
-        "LANGCHAIN_API_KEY": langsmith,
-        "LANGCHAIN_PROJECT": "plant",
-        "OPENAI_API_KEY": openai_key,
-    })
-
-    # Initialize the database
-    logger.info("Initializing database...")
-    try:
-        config_file = open("./.secrets/credentials.json", "r")
-    except FileNotFoundError:
-        logger.error("Config file not found. Exiting.")
-        sys.exit(1)
-    try:
-        logger.info("Checking database...")
-        db_credentials = json.load(config_file)
-        Database.check_db(db_credentials=db_credentials)
-        db = Database.get_instance(config_file)
-        logger.info("Database initialized successfully")
-    except Exception as e:
-        logger.error(f"Error initializing database: {str(e)}")
-        sys.exit(1)
-
-    # Define configurations for multiple plants with model parameters
+    db, emotion_pipeline, mqtt_service =helper.initialize_main()
     plant_configs = [
         {
             'plant_id': 1,
@@ -67,16 +33,7 @@ def main():
             'agent_type': 'complex',
             'temperature': 0.7
         },
-    ]
-
-    logger.info("Initializing emotional model...")
-    emotion_pipeline =pipeline(
-            "text-classification",
-            model="j-hartmann/emotion-english-distilroberta-base",
-            top_k=None,)
-    
-    logger.info("Emotional model initialized successfully")
-    
+    ]  
     plant_systems = []
 
     for config in plant_configs:
@@ -90,7 +47,8 @@ def main():
             agent_type=config['agent_type'],
             llm=llm,
             db=db,
-            emotional_classifier= emotion_pipeline
+            emotional_classifier= emotion_pipeline,
+            mqtt_service=mqtt_service
         )
         plant_system.run()
         plant_systems.append(plant_system)

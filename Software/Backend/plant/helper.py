@@ -6,17 +6,79 @@ from datetime import datetime
 from database import Database as db
 import json
 import logging
+import sys
 from typing import Dict, List, Tuple
 import pytz
 import requests
 from langchain.prompts import PromptTemplate
 from langchain.schema.messages import SystemMessage
-
+from server_code import MQTTService
 from langchain_core.messages import BaseMessage
 from chroma_manager import chroma_manager
 from emotional_model import EmotionalResponse, PadValues
+from transformers import Pipeline, pipeline
+import os
+from database import Database
 
 logger = logging.getLogger(__name__)
+
+########## MAIN HELPERS ##########
+
+def initialize_main() -> Tuple[Database, Pipeline, MQTTService]:
+    """
+    Initialize the main components of the system: the database, the emotional model, and the MQTT service.
+    """
+    
+    # Loads langsmith API key for tracking and testing
+    with open("./.secrets/key2", "r") as f:
+        langsmith = f.read().strip()
+    with open("./.secrets/key", "r") as f:
+        openai_key = f.read().strip()
+    # Set up environment variables for LangChain
+    os.environ.update({
+        "LANGCHAIN_TRACING_V2": "true",
+        "LANGCHAIN_API_KEY": langsmith,
+        "LANGCHAIN_PROJECT": "plant",
+        "OPENAI_API_KEY": openai_key,
+    })
+
+    # Initialize the database
+    logger.info("Initializing database...")
+    try:
+        config_file = open("./.secrets/credentials.json", "r")
+    except FileNotFoundError:
+        logger.error("Config file not found. Exiting.")
+        sys.exit(1)
+    try:
+        logger.info("Checking database...")
+        db_credentials = json.load(config_file)
+        Database.check_db(db_credentials=db_credentials)
+        db = Database.get_instance(config_file)
+        logger.info("Database initialized successfully")
+    except Exception as e:
+        logger.error(f"Error initializing database: {str(e)}")
+        sys.exit(1)
+
+    # Initialize the MQTT service
+    logger.info("Initializing MQTT service...")
+    # connect to the MQTT service
+    mqtt_service = MQTTService(host="mqtt", database=db)
+    # start the service
+    mqtt_service.start()
+    logger.info("MQTT service started successfully")
+
+
+    logger.info("Initializing emotional model...")
+    emotion_pipeline =pipeline(
+            "text-classification",
+            model="j-hartmann/emotion-english-distilroberta-base",
+            top_k=None,)
+    
+    logger.info("Emotional model initialized successfully")
+
+    
+    return (db, emotion_pipeline, mqtt_service)
+
 
 ########## PLANT SEARCH HELPERS ##########
 def get_access_token(client_id, client_secret):

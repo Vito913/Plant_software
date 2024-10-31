@@ -76,11 +76,15 @@ class EmotionalResponse:
     def __init__(
         self,
         initial_pad: PadValues = {"pleasure": 0.0, "arousal": 0.0, "dominance": 0.0},
-        decay_rate: float = 0.1,
+        decay_rate: float = 0.01,
         emotional_stability: float = 0.3,
         max_episode_duration: timedelta = timedelta(hours=12),
         llm: ChatOpenAI = ChatOpenAI(model="gpt-4o-mini", temperature=0.8),
-        classifier: Pipeline = pipeline("text-classification", model="j-hartmann/emotion-english-distilroberta-base", top_k=None),
+        classifier: Pipeline = pipeline(
+            "text-classification",
+            model="j-hartmann/emotion-english-distilroberta-base",
+            top_k=None,
+        ),
     ):
         self.current_pad = initial_pad
         self.decay_rate = decay_rate
@@ -230,7 +234,11 @@ class EmotionalResponse:
         # otherwise ask for formatting based on output.
 
         try:
-            analysis = json.loads(response.content if isinstance(response.content, str) else json.dumps(response.content))
+            analysis = json.loads(
+                response.content
+                if isinstance(response.content, str)
+                else json.dumps(response.content)
+            )
             analysis["pad_values"] = pad_values
             logger.info(f"LLM emotional analysis result: {analysis}")
             return analysis
@@ -250,7 +258,11 @@ class EmotionalResponse:
         """
             response = self.llm.invoke(new_prompt)
             try:
-                analysis = json.loads(response.content if isinstance(response.content, str) else json.dumps(response.content))
+                analysis = json.loads(
+                    response.content
+                    if isinstance(response.content, str)
+                    else json.dumps(response.content)
+                )
                 analysis["pad_values"] = pad_values
                 logger.info(f"LLM emotional analysis result: {analysis}")
                 return analysis
