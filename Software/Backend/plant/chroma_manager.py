@@ -48,7 +48,7 @@ class ChromaManager:
         # Combine embeddings: emotion first, then text
         return emotion_embedding + text_embedding
 
-    def add_interaction(self, time: str, emotionality: PadValues, summary: str):
+    def add_interaction(self, time: str, emotionality: PadValues, summary: str) -> None:
         """Add an interaction with combined emotion and text embeddings."""
 
         # Generate embeddings
@@ -190,4 +190,5 @@ class ChromaManager:
             interactions.append(interaction)
 
         return interactions
+
 chroma_manager = ChromaManager()

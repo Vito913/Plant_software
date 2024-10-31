@@ -2,45 +2,51 @@
 All of the functions here server to help other functions in other parts of the code.
 """
 
-from datetime import datetime
-from database import Database as db
 import json
 import logging
+import os
 import sys
-from typing import Dict, List, Tuple
+from datetime import datetime
+
+from langchain_openai import ChatOpenAI
 import pytz
 import requests
+
 from langchain.prompts import PromptTemplate
 from langchain.schema.messages import SystemMessage
-from server_code import MQTTService
 from langchain_core.messages import BaseMessage
-from chroma_manager import chroma_manager
-from emotional_model import EmotionalResponse, PadValues
 from transformers import Pipeline, pipeline
-import os
+
+from chroma_manager import chroma_manager
 from database import Database
+from database import Database as db
+from emotional_model import EmotionalResponse, PadValues
+from server_code import MQTTService
 
 logger = logging.getLogger(__name__)
 
 ########## MAIN HELPERS ##########
 
-def initialize_main() -> Tuple[Database, Pipeline, MQTTService]:
+
+def initialize_main() -> tuple[Database, Pipeline, MQTTService]:
     """
     Initialize the main components of the system: the database, the emotional model, and the MQTT service.
     """
-    
+
     # Loads langsmith API key for tracking and testing
     with open("./.secrets/key2", "r") as f:
         langsmith = f.read().strip()
     with open("./.secrets/key", "r") as f:
         openai_key = f.read().strip()
     # Set up environment variables for LangChain
-    os.environ.update({
-        "LANGCHAIN_TRACING_V2": "true",
-        "LANGCHAIN_API_KEY": langsmith,
-        "LANGCHAIN_PROJECT": "plant",
-        "OPENAI_API_KEY": openai_key,
-    })
+    os.environ.update(
+        {
+            "LANGCHAIN_TRACING_V2": "true",
+            "LANGCHAIN_API_KEY": langsmith,
+            "LANGCHAIN_PROJECT": "plant",
+            "OPENAI_API_KEY": openai_key,
+        }
+    )
 
     # Initialize the database
     logger.info("Initializing database...")
@@ -67,21 +73,20 @@ def initialize_main() -> Tuple[Database, Pipeline, MQTTService]:
     mqtt_service.start()
     logger.info("MQTT service started successfully")
 
-
     logger.info("Initializing emotional model...")
-    emotion_pipeline =pipeline(
-            "text-classification",
-            model="j-hartmann/emotion-english-distilroberta-base",
-            top_k=None,)
-    
+    emotion_pipeline = pipeline(
+        "text-classification",
+        model="j-hartmann/emotion-english-distilroberta-base",
+        top_k=None,
+    )
+
     logger.info("Emotional model initialized successfully")
 
-    
     return (db, emotion_pipeline, mqtt_service)
 
 
 ########## PLANT SEARCH HELPERS ##########
-def get_access_token(client_id, client_secret):
+def get_access_token(client_id, client_secret) -> dict | None:
     url = "https://open.plantbook.io/api/v1/token/"
     data = {
         "grant_type": "client_credentials",
@@ -95,24 +100,26 @@ def get_access_token(client_id, client_secret):
         return response.json()["access_token"]
     else:
         logger.error(
-            "Failed to get access token. error code: {}".format(response.status_code)
+            "Failed to get access token. error code: {response.status_code}"
         )
         return None
 
-def search_plants(access_token, alias, limit=10, offset=0):
+
+def search_plants(access_token, alias, limit=10, offset=0) -> dict | str:
     url = f"https://open.plantbook.io/api/v1/plant/search?alias={alias}&limit={limit}&offset={offset}"
     headers = {"Authorization": f"Bearer {access_token}"}
     response = requests.get(url, headers=headers)
     if response.status_code == 200:
-        logger.info("Successfully searched for plants with name: {}".format(alias))
+        logger.info(f"Successfully searched for plants with name: {alias}")
         return response.json()
     else:
         logger.error(
-            "Failed to search plants. error code: {}".format(response.status_code)
+            f"Failed to search plants. error code: {response.status_code}"
         )
-        return "You were not able to find any plant with that name"
+        return "You were not able to find any plant with that name, maybe try again using the latin name"
 
-def get_plant_details(access_token, pid):
+
+def get_plant_details(access_token, pid) -> dict | None:
     url = f"https://open.plantbook.io/api/v1/plant/detail/{pid}"
     header = {"Authorization": f"Bearer {access_token}"}
     response = requests.get(url, headers=header)
@@ -120,19 +127,18 @@ def get_plant_details(access_token, pid):
         return response.json()
     else:
         logger.error(
-            "Failed to get plant details. error code: {}".format(response.status_code)
+            f"Failed to get plant details. error code: {response.status_code}"
         )
         return None
 
 
-
-
-
 ########## ENVIRONMENTAL FLAGGING HELPERS ##########
 
-def get_time(timezone: str = 'Europe/Zagreb') -> datetime:
+
+def get_time(timezone: str = "Europe/Zagreb") -> datetime:
     tz = pytz.timezone(timezone)
     return datetime.now(tz)
+
 
 def get_time_of_day() -> str:
     """Return the time of day period."""
@@ -159,10 +165,9 @@ def check_if_night() -> bool:
     return current_hour < 6 or current_hour >= 20
 
 
-def process_flags(shared_dict: Dict[str, List[str]], llm) -> Tuple[str, str]:
+def process_flags(shared_dict: dict[str, list[str]], llm:ChatOpenAI) -> tuple[str, str]:
     flag_messages = shared_dict.get("flag", [])
 
-    
     flag_mappings = {
         "wl": "i'm feel thirsty, it would be a good idea to get some water in my soil.",
         "wh": "i feel like I'm drowning, I don't need any more water.",
@@ -183,17 +188,21 @@ def process_flags(shared_dict: Dict[str, List[str]], llm) -> Tuple[str, str]:
         "huh": "i feel bored, nothing happened in the past 30 minutes what should i do?",
         "wat": "i have been watered, I am now good to go.",
         "hi": "",
-        "test": "Test works."
+        "test": "Test works.",
+        "lml": "the light i am getting is at a nice medium.",
+        "lmh": "the light i see is nice, but it might become too much if it keeps going like this.",
     }
-    
+
     if "hi" in flag_messages:
         return "".join(shared_dict.get("message", "")), "human"
 
     # multiple occurrences of the same flag
     flag_message = shared_dict.get("message", "")
-    
+
     if len(flag_messages) == 1:
-        final_message = flag_mappings.get(flag_messages[0], f"Unknown flag: {flag_messages[0]}")
+        final_message = flag_mappings.get(
+            flag_messages[0], f"Unknown flag: {flag_messages[0]}"
+        )
         if flag_message != "":
             final_message += f" {flag_message}"
         return final_message, "environment"
@@ -215,17 +224,23 @@ def process_flags(shared_dict: Dict[str, List[str]], llm) -> Tuple[str, str]:
         "Given the following flag messages: '{flag_messages}', combine them into a single message that's as long as one of the messages."
     )
     tool_string = tool_prompt.format(flag_messages=combined_message)
-    tool_message = SystemMessage(content=f"Its currently {get_time_of_day()} and " + tool_string)
+    tool_message = SystemMessage(
+        content=f"Its currently {get_time_of_day()} and " + tool_string
+    )
 
     logger.info(f"Flag messages: {combined_message}")
     message = llm.invoke([tool_message])
     logger.info(f"Generated message: {message.content}")
-
-    return message.content, "environment"
+    if isinstance(message.content, str):
+        return message.content, "environment" 
+    else:
+        logger.error(f"Error error when creating the message, this is what the output was: {message}")
+        return "I'm not sure what to do right now", "environment"
 
 ########## MEMORY MANAGEMENT HELPERS ##########
 
-def summarize_chat(chat_history, llm):
+
+def summarize_chat(chat_history, llm) -> BaseMessage:
     """
     Summarize the chat history to shorter form for memory
     """
@@ -241,7 +256,7 @@ def summarize_chat(chat_history, llm):
     return llm.invoke([tool_message])
 
 
-def summarize_chat_history(chat_history: List[BaseMessage], llm) -> str:
+def summarize_chat_history(chat_history: list[BaseMessage], llm) -> str:
     """
     Summarize the chat history to a shorter form for memory.
     """
@@ -266,38 +281,50 @@ def summarize_chat_history(chat_history: List[BaseMessage], llm) -> str:
 
 
 def manage_memory(
-    chat_history: List[BaseMessage],
+    chat_history: list[BaseMessage],
     summarized_history: BaseMessage,
     emodel: EmotionalResponse,
     llm,
     max_recent: int = 8,
     max_keep: int = 4,
-) -> Tuple[List[BaseMessage], BaseMessage]:
+) -> tuple[list[BaseMessage], BaseMessage]:
     """Manage the agent's memory by combining recent interactions and summarized history."""
-    
+
     logger.info(f"Managing memory - Current chat history length: {len(chat_history)}")
-    
+
     # Force summarization if chat history exceeds max_recent
     if len(chat_history) >= max_recent:
-        logger.info(f"Chat history length ({len(chat_history)}) exceeded max_recent ({max_recent}). Summarizing...")
+        logger.info(
+            f"Chat history length ({len(chat_history)}) exceeded max_recent ({max_recent}). Summarizing..."
+        )
         new_summary = summarize_chat_history(chat_history, llm)
-        summarized_history = SystemMessage(content=f"What happened recently: {new_summary}")
-        
+        summarized_history = SystemMessage(
+            content=f"What happened recently: {new_summary}"
+        )
+
         chroma_manager.add_interaction(
             time=get_time().strftime("%Y-%m-%d, %H:%M:%S"),
             emotionality=emodel.get_highest_severity_pad(),
-            summary=new_summary
+            summary=new_summary,
         )
         # Keep only the most recent messages
-        chat_history = chat_history[-max_keep:] # can be changed for more context
+        chat_history = chat_history[-max_keep:]  # can be changed for more context
         logger.info("Memory summarized and chat history trimmed")
-    
+
     return chat_history, summarized_history
+
 
 ########## SAVE TO DATABASE  ##########
 
-        
-def add_message_to_db(db:db, plant_id:int, content: str, sender: str, pad_values:PadValues,summary:bool= False) -> None:
+
+def add_message_to_db(
+    db: db,
+    plant_id: int,
+    content: str,
+    sender: str,
+    pad_values: PadValues,
+    summary: bool = False,
+) -> None:
     """
     Add a message to the database.
 
@@ -318,13 +345,15 @@ def add_message_to_db(db:db, plant_id:int, content: str, sender: str, pad_values
         emotionality_json = json.dumps(pad_values)
         params = (plant_id, sender, content, emotionality_json, summary)
         db.execute_query(query, params)
-        logger.info(f"Added message to database: sender={sender}, content={content[:50]}...")
+        logger.info(
+            f"Added message to database: sender={sender}, content={content[:50]}..."
+        )
     except Exception as e:
         logger.error(f"Error adding message to database: {str(e)}")
-        
-   
+
+
 ############### TOOL HELPERS ###############
-def tools_condition(state: Dict):
+def tools_condition(state: dict)-> str:
     if isinstance(state, list):
         ai_message = state[-1]
     elif isinstance(state, dict) and (messages := state.get("messages", [])):
@@ -336,4 +365,3 @@ def tools_condition(state: Dict):
     if hasattr(ai_message, "tool_calls") and len(ai_message.tool_calls) > 0:
         return "tools"
     return "second_appraise"
-    

@@ -1,19 +1,20 @@
 import logging
+from typing import Annotated, TypedDict
 
-from typing import Any, Dict, List
-import helper as helper
-from langchain_openai import ChatOpenAI
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import BaseMessage
-from langgraph.graph import END, StateGraph
-from typing import Annotated, TypedDict
-from langgraph.graph.message import add_messages
 from langchain_core.runnables.config import RunnableConfig
-from emotional_model import EmotionalResponse, PadValues
-# from IPython.display import Image, display
+from langchain_openai import ChatOpenAI
+from langgraph.graph import END, StateGraph
+from langgraph.graph.message import add_messages
+from langgraph.graph.graph import CompiledGraph
 
+# from IPython.display import Image, display
 from langgraph.prebuilt import ToolNode
+from numpy import pad
+import helper as helper
 from agent_tools import get_tools
+from emotional_model import EmotionalResponse, PadValues
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -21,32 +22,28 @@ logger = logging.getLogger(__name__)
 
 class PlantState(TypedDict):
     plant_type: str  # The type of plant
-    messages: Annotated[List[BaseMessage], add_messages]  # Chat history
-    pad_before: PadValues  # The PAD values before last appraisal
+    messages: Annotated[list[BaseMessage], add_messages]  # Chat history
+    pad_before: PadValues # The PAD values before last appraisal
     emotional_model: EmotionalResponse  # The emotional model
     first_appraisal: bool  # Whether this is the first appraisal or not
 
 
 class PlantAgent:
     def __init__(
-        self, 
-        plant_type: str, 
-        llm: ChatOpenAI, 
+        self,
+        plant_type: str,
+        llm: ChatOpenAI,
         emotional_model: EmotionalResponse,
         plant_id: int,
-    ):
+    ) -> None:
         self.plant_type = plant_type
         self.emotional_model = emotional_model
         self.call_count = 0
         self.plant_id = plant_id
-        # Initialize LLM first
-        self.llm = llm 
 
-        # Initialize tools with the LLM
-        self.tools = get_tools()
-
+        self.llm = llm
         # Bind tools to LLM
-        self.llm_with_tools = self.llm.bind_tools(self.tools)
+        self.llm_with_tools = self.llm.bind_tools(get_tools())
 
         # Create workflow
         self.app = self._create_agent_workflow()
@@ -94,20 +91,14 @@ class PlantAgent:
         )
         messages = self.llm_with_tools.invoke(finalized_prompt)
         state["messages"].append(messages)
-        return {
-            "plant_type": state["plant_type"],
-            "messages": state["messages"],
-            "pad_before": state["pad_before"],
-            "emotional_model": state["emotional_model"],
-            "first_appraisal": state["first_appraisal"],
-        }
+        return state
 
-    def _create_agent_workflow(self):
+    def _create_agent_workflow(self) -> CompiledGraph:
         workflow = StateGraph(PlantState)
 
         workflow.add_node("appraise", self.appraise)
         workflow.add_node("reasoner", self.reasoner)
-        workflow.add_node("tools", ToolNode(tools=self.tools))
+        workflow.add_node("tools", ToolNode(tools=get_tools()))
         workflow.add_node("second_appraise", self.appraise)
         workflow.add_conditional_edges(
             "reasoner",
@@ -120,18 +111,20 @@ class PlantAgent:
 
         return workflow.compile()
 
-    def run(self, chat_history: List[BaseMessage] = []) -> Dict[str, Any]:
+    def run(self, chat_history: list[BaseMessage] = []) -> dict[str, str | PadValues]:
         logger.info(f"Starting agent run. Call count: {self.call_count}")
 
         initial_state = PlantState(
             messages=chat_history,
             plant_type=self.plant_type,
-            pad_before=PadValues(pleasure=0.0,arousal= 0.0,dominance= 0.0),
+            pad_before=PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
             emotional_model=self.emotional_model,
             first_appraisal=True,
         )
 
-        config = RunnableConfig(configurable={"thread_id": f"{self.plant_id}_{self.call_count}"})
+        config = RunnableConfig(
+            configurable={"thread_id": f"{self.plant_id}_{self.call_count}"}
+        )
         output = self.app.invoke(input=initial_state, config=config)
 
         messages = output.get("messages")
@@ -139,8 +132,13 @@ class PlantAgent:
             final_message = messages[-1].content
         else:
             logger.warning("No messages returned from agent")
+        
         pad_before = output.get("pad_before")
-
+        if pad_before is None:
+            logger.warning("PAD values not returned from agent")
+            pad_before = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
+        else: 
+            PadValues(pleasure=pad_before["pleasure"],arousal= pad_before["arousal"], dominance=pad_before["dominance"])
         logger.info(f"Agent run completed. Final message: {final_message}")
         self.call_count += 1
 
