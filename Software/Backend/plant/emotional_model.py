@@ -233,52 +233,51 @@ class EmotionalResponse:
         You are tasked with analyzing the emotional content of the following text:
         "{input_text}"
 
-        This analysis is based on the PAD emotional model (Pleasure, Arousal, Dominance), but these values should not be shown to the user directly. However, they should influence the final emotional description.
-
+        This analysis uses the PAD emotional model. The current PAD values are:
         - Pleasure: {pad_values['pleasure']}
         - Arousal: {pad_values['arousal']}
         - Dominance: {pad_values['dominance']}
 
-        Instructions:
-        1. Provide a brief emotional description using 1-3 words that best capture the emotional tone of the text.
-        2. Use the PAD values to guide your assessment, but do not mention them explicitly to the user.
-        3. Return your response **strictly in JSON format without any additional text**.
-        4. The JSON should have the following structure:
+        Analyze the text and return a JSON response that includes:
+        1. A brief emotional description (1-3 words)
+        2. An intensity value between 0 and 1
+        3. An importance value between 0 and 1
 
+        Return strictly in this JSON format:
         {{
-            "intensity": <float between 0 and 1>,
-            "importance": <float between 0 and 1>,
-            "emotional_description": "<your description here, max 3 words>"
+            "intensity": <float>,
+            "importance": <float>,
+            "emotional_description": "<description>",
+
         }}
         """
-        # Invoke the LLM with the prompt
+
         try:
             response = self.llm.invoke(prompt)
+            
             if response is None:
                 raise InitializationError("LLM","LLM response is None")
+            
             response_content = str(response.content).strip()
-            logger.debug(f"LLM response: {response_content}")
-
-            # Preprocess the response to remove extraneous text
             match = re.search(r'\{.*\}', response_content, re.DOTALL)
-            if match:
-                response_content = match.group(0)
-            else:
+            if not match:
                 raise ValueError("No valid JSON object found in response")
-
-            try:
-                analysis = json.loads(response_content)
-            except json.JSONDecodeError:
-                logger.error(f"Invalid JSON response from LLM: {response_content}")
-                raise ValueError("JSON problem, invalid response format")
-
+                
+            analysis = json.loads(match.group(0))
+            
+            # Ensure pad_values are present
+            if "pad_values" not in analysis:
+                analysis["pad_values"] = pad_values
+            
             return analysis
+
         except (json.JSONDecodeError, AttributeError, ValueError) as e:
-            logger.error(f"Failed to parse LLM response as JSON: {e}")
+            logger.error(f"Failed to parse LLM response: {e}")
             return {
                 "intensity": 0.2,
                 "importance": 0.2,
                 "emotional_description": "Neutral",
+                "pad_values": pad_values
             }
 
     def _ekman_to_pad(self,emotions: list[dict[str, float]]) -> PadValues:
