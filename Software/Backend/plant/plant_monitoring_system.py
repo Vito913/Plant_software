@@ -4,10 +4,9 @@ import time
 from datetime import datetime, timedelta
 from collections import deque
 import threading
-from typing import Any
 from flask import Flask, Response, request, jsonify
 from langchain_openai import ChatOpenAI
-import traceback
+
 from chroma_manager import ChromaManager
 from database import Database
 from emotional_model import EmotionalResponse
@@ -84,7 +83,7 @@ class PlantMonitoringSystem:
         self.last_watered = datetime.now() - timedelta(
             hours=1
         )  # check if the plant has been watered, init for 1h ago so check is valid
-
+        self.recent_flags: list[tuple[list[str], datetime]] = []
         match self.agent_type:
             case "simple":
                 self.agent = SimpleAgent(
@@ -105,7 +104,9 @@ class PlantMonitoringSystem:
                     emotional_model=self.emotional_model,
                     plant_id=self.plant_id,
                 )
-                self.recent_flags = []
+                        
+        
+        
 
     def run(self):
         self.running = True
@@ -349,18 +350,19 @@ class PlantMonitoringSystem:
 
     def _cleanup_flags(self, current_time: datetime) -> None:
         """Remove flags older than 1 hour."""
-        if self.recent_flags:
+        if self.recent_flags != []:
             self.recent_flags = [
-                (flag, time)
-                for flag, time in self.recent_flags
-                if (current_time - time).seconds <= 3600
+                (flag, flag_time)
+                for flag, flag_time in self.recent_flags
+                if (current_time - flag_time).seconds <= 3600
             ]
 
     def _add_flag(self, flag: FlagResult, current_time: datetime) -> None:
         """Add a single flag to shared dict and recent flags."""
         if "flag" in flag:
-            self.shared_dict.append(flag)
-            self.recent_flags.append((flag["flag"], current_time))
+            self.shared_dict.append({"flag":flag["flag"]})
+            if flag["flag"] and isinstance(flag["flag"], list):
+                self.recent_flags.append((flag["flag"], current_time))
             self.nothing_for_thirty = current_time
         else:
             self.logger.warning("FlagResult does not contain 'flag' key")
