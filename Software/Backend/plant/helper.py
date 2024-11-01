@@ -360,7 +360,7 @@ def check_humidity(humidity: float | None, OPTIMAL_STATS: dict[str,Any]) -> Flag
     
 def check_soil_moisture(
     readings: dict[str, float],
-    recent_flags: list[tuple[list[str], datetime]], 
+    recent_flags: list[tuple[list[str] , datetime]], 
     watered_time: datetime,
     OPTIMAL_STATS: dict[str, float]
 ) -> list[FlagResult]:
