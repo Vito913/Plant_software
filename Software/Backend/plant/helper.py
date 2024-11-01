@@ -5,9 +5,10 @@ All of the functions here server to help other functions in other parts of the c
 import json
 import logging
 import os
-import sys
 from datetime import datetime
+
 from typing import Any
+
 
 import pytz
 import requests
@@ -18,11 +19,15 @@ from langchain_openai import ChatOpenAI
 from transformers import Pipeline, pipeline
 
 from chroma_manager import ChromaManager
-from custom_errors import (ChromaError, DatabaseError, InitializationError,
-                           MQTTError)
+from custom_errors import (
+    ChromaError,
+    DatabaseError,
+    InitializationError,
+)
 from database import Database
 from emotional_model import EmotionalResponse, PadValues
 from server_code import MQTTService
+from flagger import FlagResult
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +48,9 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
         raise InitializationError("langsmith", "Langsmith API key file not found.")
     except Exception as e:
         logger.error(f"Error reading Langsmith API key file: {str(e)}")
-        raise InitializationError("langsmith",f"Error reading Langsmith API key file: {str(e)}")
-
+        raise InitializationError(
+            "langsmith", f"Error reading Langsmith API key file: {str(e)}"
+        )
 
     try:
         with open("./.secrets/key", "r") as f:
@@ -54,7 +60,9 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
         raise InitializationError("openai", "OpenAI API key file not found.")
     except Exception as e:
         logger.error(f"Error reading OpenAI API key file: {str(e)}")
-        raise InitializationError("openai", f"Error reading OpenAI API key file: {str(e)}")
+        raise InitializationError(
+            "openai", f"Error reading OpenAI API key file: {str(e)}"
+        )
     # Set up environment variables for LangChain
     os.environ.update(
         {
@@ -90,7 +98,7 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
         # start the service
         mqtt_service.start()
     except Exception as e:
-        raise InitializationError("MQTT",f"Error initializing MQTT service: {str(e)}")
+        raise InitializationError("MQTT", f"Error initializing MQTT service: {str(e)}")
     logger.info("MQTT service started successfully")
 
     logger.info("Initializing emotional model...")
@@ -106,7 +114,9 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
         chroma_manager = ChromaManager()
         logger.info("ChromaManager initialized successfully")
     except ChromaError as e:
-        raise InitializationError("chroma",f"Error initializing ChromaManager: {str(e)}")
+        raise InitializationError(
+            "chroma", f"Error initializing ChromaManager: {str(e)}"
+        )
 
     return (db, emotion_pipeline, mqtt_service, chroma_manager)
 
@@ -157,11 +167,6 @@ def get_plant_details(access_token: str, pid: str) -> dict | None:
 ########## ENVIRONMENTAL FLAGGING HELPERS ##########
 
 
-def get_time(timezone: str = "Europe/Zagreb") -> datetime:
-    tz = pytz.timezone(timezone)
-    return datetime.now(tz)
-
-
 def get_time_of_day() -> str:
     """Return the time of day period."""
     current_hour = datetime.now().hour
@@ -179,6 +184,11 @@ def get_time_of_day() -> str:
         return "night"
 
 
+def get_time(timezone: str = "Europe/Zagreb") -> datetime:
+    tz = pytz.timezone(timezone)
+    return datetime.now(tz)
+
+
 def check_if_night() -> bool:
     """return True if it is night time, False otherwise"""
     current_time = get_time()
@@ -188,78 +198,223 @@ def check_if_night() -> bool:
 
 
 def process_flags(
-    shared_dict: dict[str, list[str]], llm: ChatOpenAI
+    flags: list[FlagResult] | FlagResult, llm: ChatOpenAI
 ) -> tuple[str, str]:
-    flag_messages = shared_dict.get("flag", [])
+    """Process environmental flags into natural language responses.
 
-    flag_mappings = {
-        "wl": "i'm feel thirsty, it would be a good idea to get some water in my soil.",
-        "wh": "i feel like I'm drowning, I don't need any more water.",
-        "nll": "it's currently night outside, I should focus on resting, no need to worry about light.",
-        "nlh": "it's currently night outside, and yet a strong light is shining on me, interesting.",
-        "ll": "i'm in the dark, I might want to find some light.",
-        "lh": "The light is too bright, I might want to find some shade.",
-        "th": "i'm too hot, I should cool down a little bit.",
-        "tl": "i'm too cold, I might want to find some warmth.",
-        "hl": "the weather is not humid enough, I might want to find some humidity.",
-        "hh": "the weather is too humid, I need to find some dryness.",
-        "hs": "there was a spike in humidity, either someone watered me or I'm next to an open window and it started raining.",
-        "hd": "there was a drop in humidity, how could that have happened?",
-        "mv": "someone is moving me around.",
-        "dr": "I feel a draft",
-        "bl": "I can see that the light that i am getting blue dominant which might not be the best",
-        "rl": "I can see that the light that i am getting is red which might not be the best",
-        "huh": "i feel bored, nothing happened in the past 30 minutes what should i do?",
-        "wat": "i have been watered, I am now good to go.",
-        "hi": "",
-        "test": "Test works.",
-        "lml": "the light i am getting is at a nice medium.",
-        "lmh": "the light i see is nice, but it might become too much if it keeps going like this.",
+    Args:
+        flags: Single FlagResult or list of FlagResults to process
+        llm: Language model for combining multiple messages
+
+    Returns:
+        tuple[str, str]: (processed message, "environment")
+
+    Raises:
+        ValueError: If flags are invalid or processing fails
+    """
+    if flags is None:
+        raise ValueError("No flags provided to process_flags")
+
+    flag_mappings: dict[str, dict[str, str]] = {
+        "wl": {
+            "message": "I'm feeling thirsty; it would be a good idea to get some water in my soil.",
+            "priority": "normal",
+        },
+        "wh": {
+            "message": "I feel like I'm drowning; I don't need any more water.",
+            "priority": "normal",
+        },
+        "nll": {
+            "message": "It's currently night outside; I should focus on resting, no need to worry about light.",
+            "priority": "normal",
+        },
+        "nlh": {
+            "message": "It's currently night outside, and yet a strong light is shining on me—interesting.",
+            "priority": "normal",
+        },
+        "ll": {
+            "message": "I'm in the dark; I might want to find some light.",
+            "priority": "normal",
+        },
+        "lh": {
+            "message": "The light is too bright; I might want to find some shade.",
+            "priority": "normal",
+        },
+        "th": {
+            "message": "I'm too hot; I should cool down a little bit.",
+            "priority": "normal",
+        },
+        "tl": {
+            "message": "I'm too cold; I might want to find some warmth.",
+            "priority": "normal",
+        },
+        "hl": {
+            "message": "The weather is not humid enough; I might want to find some humidity.",
+            "priority": "normal",
+        },
+        "hh": {
+            "message": "The weather is too humid; I need to find some dryness.",
+            "priority": "normal",
+        },
+        "hs": {
+            "message": "There was a spike in humidity; either someone watered me or I'm next to an open window and it started raining.",
+            "priority": "immediate",
+        },
+        "hd": {
+            "message": "There was a drop in humidity; how could that have happened?",
+            "priority": "immediate",
+        },
+        "mv": {"message": "Someone is moving me around.", "priority": "immediate"},
+        "dr": {"message": "I feel a draft.", "priority": "normal"},
+        "bl": {
+            "message": "The light that I'm getting is blue dominant, which might not be the best.",
+            "priority": "normal",
+        },
+        "rl": {
+            "message": "The light that I'm getting is red, which might not be the best.",
+            "priority": "normal",
+        },
+        "huh": {
+            "message": "I feel bored; nothing happened in the past 30 minutes. What should I do?",
+            "priority": "monitoring",
+        },
+        "wat": {
+            "message": "I have been watered; I am now good to go.",
+            "priority": "normal",
+        },
+        "test": {"message": "Test works.", "priority": "normal"},
+        "lml": {
+            "message": "The light I am getting is at a nice medium.",
+            "priority": "normal",
+        },
+        "lmh": {
+            "message": "The light I see is nice, but it might become too much if it keeps going like this.",
+            "priority": "normal",
+        },
+        # New light quality flags
+        "ct_low": {
+            "message": "The light feels quite warm and yellow.",
+            "priority": "normal",
+        },
+        "ct_high": {
+            "message": "The light feels very cool and blue.",
+            "priority": "normal",
+        },
+        "red_heavy": {
+            "message": "There's too much red light reaching me.",
+            "priority": "normal",
+        },
+        "blue_heavy": {
+            "message": "There's too much blue light reaching me.",
+            "priority": "normal",
+        },
+        "green_heavy": {
+            "message": "There's an unusual amount of green light.",
+            "priority": "normal",
+        },
+        "poor_light_qual": {
+            "message": "The quality of light doesn't feel right.",
+            "priority": "normal",
+        },
+        # New compound condition flags
+        "fungal_risk": {
+            "message": "These warm and humid conditions make me worried about fungal growth.",
+            "priority": "normal",
+        },
+        "low_vpd": {
+            "message": "The air feels heavy, making it hard for me to breathe properly.",
+            "priority": "normal",
+        },
+        "high_vpd": {
+            "message": "The air is making me lose water too quickly.",
+            "priority": "normal",
+        },
+        "overwatering_risk": {
+            "message": "It's too wet both in my soil and in the air!",
+            "priority": "immediate",
+        },
     }
 
-    if "hi" in flag_messages:
-        return "".join(shared_dict.get("message", "")), "human"
+    if "flag" in flags and not isinstance(flags, list):
+        flag_type = flags.get("flag")
+        if flag_type in flag_mappings:
+            return flag_mappings[flag_type]["message"], "environment"
+        else:
+            raise ValueError(f"Invalid flag: {flag_type}")
+            
 
-    # multiple occurrences of the same flag
-    flag_message = shared_dict.get("message", "")
+    elif isinstance(flags, list):
+        messages_with_priority: list[tuple[str, str]] = []
 
-    if len(flag_messages) == 1:
-        final_message = flag_mappings.get(
-            flag_messages[0], f"Unknown flag: {flag_messages[0]}"
+        for flag_dict in flags:
+            if not flag_dict:  # Handle None dictionary
+                continue
+
+            flag_list = flag_dict.get("flag", [])
+            custom_messages = flag_dict.get("message", [])
+
+            # Handle None values in flag_list
+            if flag_list is None:
+                flag_list = []
+
+            if isinstance(flag_list, str):
+                flag_list = [flag_list]
+
+            for flag in flag_list:
+                if flag and flag in flag_mappings:  # Check flag is not None
+                    messages_with_priority.append(
+                        (
+                            flag_mappings[flag]["message"],
+                            flag_mappings[flag]["priority"],
+                        )
+                    )
+
+            # Handle None in custom messages
+            if custom_messages is not None:
+                if isinstance(custom_messages, list):
+                    messages_with_priority.extend(
+                        [(msg, "normal") for msg in custom_messages if msg]
+                    )
+                else:
+                    messages_with_priority.append((custom_messages, "normal"))
+
+        if not messages_with_priority:
+            return "", "environment"
+
+        if len(messages_with_priority) == 1:
+            return messages_with_priority[0][0], "environment"
+
+        priority_order = {"immediate": 0, "normal": 1, "monitoring": 2}
+        messages_with_priority.sort(key=lambda x: priority_order.get(x[1], 3))
+
+        messages = [
+            msg for msg, _ in messages_with_priority if msg
+        ]  # Filter None messages
+
+        if not messages:  # Handle case where all messages were None
+            return "", "environment"
+
+        tool_prompt = PromptTemplate.from_template(
+            "Given these observations: '{flag_messages}', combine them into a natural, "
+            "concise message. Focus on immediate concerns first."
         )
-        if flag_message != "":
-            final_message += f" {flag_message}"
-        return final_message, "environment"
+        tool_string = tool_prompt.format(flag_messages=" ".join(messages))
+        tool_message = SystemMessage(
+            content=f"It's currently {get_time_of_day()} and " + tool_string
+        )
 
-    # Multiple flags
-    combined_messages = [
-        flag_mappings.get(flag, f"Unknown flag: {flag}") for flag in flag_messages
-    ]
-    combined_message = " ".join(combined_messages)
+        logger.info(f"Flag messages: {' '.join(messages)}")
+        try:
+            response = llm.invoke([tool_message])
+            if response is None or not isinstance(response.content, str):
+                logger.error(f"Invalid LLM response: {response}")
+                raise ValueError(f"Invalid LLM response: {response}")
+            return response.content, "environment"
+        except Exception as e:
+            logger.error(f"LLM error: {e}")
+            raise ValueError(f"LLM error: {e}")
 
-    if flag_message != "":
-        combined_message += f" {flag_message}"
-
-    if len(combined_message) <= max(len(msg) for msg in combined_messages):
-        return combined_message, "environment"
-
-    # If the combined message is too long, use LLM to summarize
-    tool_prompt = PromptTemplate.from_template(
-        "Given the following flag messages: '{flag_messages}', combine them into a single message that's as long as one of the messages."
-    )
-    tool_string = tool_prompt.format(flag_messages=combined_message)
-    tool_message = SystemMessage(
-        content=f"Its currently {get_time_of_day()} and " + tool_string
-    )
-
-    logger.info(f"Flag messages: {combined_message}")
-    message = llm.invoke([tool_message])
-    logger.info(f"Generated message: {message.content}")
-    if isinstance(message.content, str):
-        return message.content, "environment"
-    else:
-        logger.error(f"Expected string but got {type(message.content)}")
-        raise ValueError(f"Expected string but got {type(message.content)}")
+    raise ValueError(f"Invalid flags: {flags}")
 
 
 ########## MEMORY MANAGEMENT HELPERS ##########

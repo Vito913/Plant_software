@@ -183,7 +183,7 @@ class MQTTService:
             self.client.connect(self.host, self.mqtt_port, self.keepalive)
             self.client.loop_start()
 
-            # Wait for connection to be established
+
             timeout = 10
             start_time = time.time()
             while not self.connected and time.time() - start_time < timeout:

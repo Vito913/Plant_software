@@ -11,12 +11,12 @@ import traceback
 from chroma_manager import ChromaManager
 from database import Database
 from emotional_model import EmotionalResponse
-from flagger import environ_flagger, humidity_spike
 from agent import PlantAgent
 from server_code import MQTTService
 import helper as helper
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage, BaseMessage
 from smaller_ai import SimpleAgent
+from flagger import check_immediate_conditions, check_environmental_status, check_trends, FlagResult
 
 
 class PlantMonitoringSystem:
@@ -63,7 +63,7 @@ class PlantMonitoringSystem:
         self.logger.info(
             "Starting PlantMonitoringSystem with agent type: {self.agent_type}"
         )
-        self.shared_dict: deque[dict[str, list[str]]] = deque()
+        self.shared_dict:deque[list[FlagResult] | FlagResult] = deque()
         self.chat_history: list[BaseMessage] = []
         self.mqtt_service = mqtt_service
         self.chroma_manager = chroma_manager
@@ -182,10 +182,6 @@ class PlantMonitoringSystem:
                 one_dict = self.shared_dict.popleft()
                 self.logger.debug(f"Popped message from shared_dict: {one_dict}")
                 if self.agent_type == "complex":
-                    # Check if the flag is 'no_flags' and skip processing if it is
-                    if one_dict.get("flag") == ["no_flags"]:
-                        self.logger.info("No flags to process. Skipping agent run.")
-                        continue
                     self.logger.info(f"Processing message: {one_dict}")
                     try:
                         out = self.process_complex_agent(one_dict, return_message)
@@ -198,7 +194,7 @@ class PlantMonitoringSystem:
         self.logger.info("Exiting message processing")
 
     def process_complex_agent(
-        self, one_dict: dict[str, Any], return_message: bool = False
+        self, one_dict: list[FlagResult] | FlagResult, return_message: bool = False
     ) -> str:
         if self.agent.__class__.__name__ != "PlantAgent":
             raise ValueError("Agent type is not compatible")
@@ -236,56 +232,132 @@ class PlantMonitoringSystem:
             raise ValueError("No message to return")
         
     def check_flags(self) -> None:
+        """Monitor plant conditions by checking various sensor flags."""
         self.logger.info("Starting flag checking")
+    
         while self.running:
             current_time = datetime.now()
-            # every 5 minutes check if there is anything out of bounds in the optimal environment
+
+            # Process immediate conditions (checked every 10 seconds)
+            if (current_time - self.every_ten).seconds > 10:
+                self._process_immediate_flags(current_time)
+
+            # Check environmental status (every 5 minutes)
             if (current_time - self.last_run_mins_five).seconds >= 300:
-                # reset the time as new flag has been checked
-                self.last_run_mins_five = current_time
-                addition = environ_flagger(
-                    self.db, self.plant_id, self.recent_flags, self.last_watered
-                )
-                if addition:
-                    if addition["flag"] == ["no_flags"]:
-                        continue
-                    else:
-                        self.shared_dict.append(addition)
-                        self.recent_flags.append((addition["flag"], current_time))
-                        self.nothing_for_thirty = current_time    
-                        if addition["flag"] == ["wat"]:
-                            self.has_been_watered = current_time
+                self._process_environmental_flags(current_time)
 
-                  
-            # check if there has been no activity for 30 minutes
-            if (current_time - self.nothing_for_thirty).seconds >= 1800:
-                self.logger.info("Nothing to do for 30 minutes")
-                self.shared_dict.append({"flag": ["huh"]})
-                self.nothing_for_thirty = current_time
+            # Check trends (every hour)
+            if (current_time - self.every_ten).seconds > 3600:
+                self._process_trend_flags(current_time)
 
-            if (current_time - self.every_ten).seconds > 60:
-                self.every_ten = current_time
-                flag = humidity_spike(self.db, self.plant_id, threshold=10)
-                if flag:
-                    if flag["flag"] == "no_flags" or "no_data":
-                        continue
-                    else:
-                        self.shared_dict.append(flag)
-                        self.recent_flags.append((flag["flag"], current_time))
-                        self.nothing_for_thirty = current_time
+            # Check for inactivity (every 30 minutes)
+            self._check_inactivity(current_time)
 
-            # check if any of the flags expired
-            if self.recent_flags:
-                self.recent_flags = [
-                    # remove the flag if it has been more than an hour
-                    (flag, time)
-                    for flag, time in self.recent_flags
-                    if (current_time - time).seconds <= 3600
-                ]
+            # Clean up old flags (older than 1 hour)
+            self._cleanup_flags(current_time)
 
             time.sleep(1)
+
         self.logger.info("Exiting flag checking")
 
+    def _process_immediate_flags(self, current_time: datetime) -> None:
+        """Process immediate condition flags."""
+        immediate_flags = check_immediate_conditions(self.db, self.plant_id)
+        if immediate_flags:
+            if len(immediate_flags) == 1:
+                self._add_flag(immediate_flags[0], current_time)
+            else:
+                self._add_flags(immediate_flags, current_time)
+            self.every_ten = current_time
+            
+    def _process_environmental_flags(self, current_time: datetime) -> None:
+        """Process environmental status flags."""
+        env_flags = check_environmental_status(
+            self.db, 
+            self.plant_id, 
+            self.recent_flags,
+            self.last_watered
+        )
+        
+        if isinstance(env_flags, list):
+            if len(env_flags) == 1:
+                self._add_flag(env_flags[0], current_time)
+            else:
+                self._add_flags(env_flags, current_time)
+            for flag in env_flags:
+                if "flag" in flag and flag["flag"] and "wat" in flag["flag"]:
+                    self.has_been_watered = current_time
+            self.last_run_mins_five = current_time
+    
+    def _process_trend_flags(self, current_time: datetime) -> None:
+        """Process trend analysis flags."""
+        trend_flags = check_trends(self.db, self.plant_id)
+        if trend_flags:
+            self._add_flags(trend_flags, current_time)
+            self.every_ten = current_time
+    
+    def _check_inactivity(self, current_time: datetime) -> None:
+        """Check for inactivity and add boredom flag if needed."""
+        if (current_time - self.nothing_for_thirty).seconds >= 1800:
+            self.logger.info("Nothing to do for 30 minutes")
+            self._add_flag({
+                "flag": ["huh"],
+            }, current_time)
+    
+    def _cleanup_flags(self, current_time: datetime) -> None:
+        """Remove flags older than 1 hour."""
+        if self.recent_flags:
+            self.recent_flags = [
+                (flag, time)
+                for flag, time in self.recent_flags
+                if (current_time - time).seconds <= 3600
+            ]
+    
+    def _add_flag(self, flag: FlagResult, current_time: datetime) -> None:
+        """Add a single flag to shared dict and recent flags."""
+        if "flag" in flag:
+            self.shared_dict.append(flag)
+            self.recent_flags.append((flag["flag"], current_time))
+            self.nothing_for_thirty = current_time
+        else:
+            self.logger.warning("FlagResult does not contain 'flag' key")
+
+    def _add_flags(self, flags: list[FlagResult], current_time: datetime) -> None:
+        """Add multiple flags as a single message to shared dict.
+    
+        Args:
+            flags: List of FlagResult objects to process
+            current_time: Current timestamp for flag recording
+        """
+        if not flags:
+            self.logger.warning("No flags to add")
+            return
+    
+        combined_flags:list[str] = []
+        for flag in flags:
+            if not isinstance(flag, dict) or "flag" not in flag:
+                self.logger.warning(f"Invalid flag format: {flag}")
+                continue
+            
+            # Handle both string and list flag formats
+            flag_value = flag["flag"]
+            if isinstance(flag_value, str):
+                combined_flags.append(flag_value)
+            elif isinstance(flag_value, list):
+                combined_flags.extend(flag_value)
+            else:
+                self.logger.warning(f"Invalid flag value type: {type(flag_value)}")
+    
+        # Only add if we collected any flags
+        if combined_flags != []:
+            # Add the combined flags to the shared queue for processing
+            self.shared_dict.append({"flag": combined_flags})
+            
+            # Add to recent flags history
+            self.recent_flags.append((combined_flags, current_time))
+            
+            # Reset inactivity timer since we processed flags
+            self.nothing_for_thirty = current_time
     def setup_routes(self) -> None:
         """Sets up the routes for the API.
 
