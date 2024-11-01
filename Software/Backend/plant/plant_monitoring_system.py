@@ -200,32 +200,21 @@ class PlantMonitoringSystem:
         return None
 
     def process_complex_agent(self, one_dict: dict[str, list[str]]) -> str:
-        """Processes a message using the complex agent.
-
-        Args:
-            one_dict: Flag result dictionary to process.
-
-        Returns:
-            Final message from agent.
-
-        Raises:
-            ValueError: If agent processing fails.
-        """
+        """Processes a message using the complex agent."""
         if not one_dict:
             raise ValueError("No message to process")
         if "flag" not in one_dict:
             self.logger.warning("No flags to process")
             raise ValueError("No flags found in the message")
 
-        if (
-            self.summarized_history
-            and self.summarized_history not in self.chat_history
-        ):
+        if self.summarized_history and self.summarized_history not in self.chat_history:
             self.chat_history.insert(0, self.summarized_history)
+
 
         result = helper.process_flags(one_dict, llm=self.llm)
         if result is None:
             return "No flags to process"
+
         content, sender = result
         new_message = (
             HumanMessage(content=content)
@@ -233,17 +222,73 @@ class PlantMonitoringSystem:
             else AIMessage(content=content)
         )
 
+        # Add human/system message to chat history and DB
         self.chat_history.append(new_message)
+        if sender == "environment":
+            sender = "system"
+        try:
+            helper.add_message_to_db(
+                db=self.db,
+                plant_id=self.plant_id, 
+                content=content,
+                sender=sender,
+                pad_values=self.emotional_model.get_highest_severity_pad()
+            )
+        except Exception as e:
+            self.logger.error(f"Database error while adding message: {str(e)}")
 
+        # Get agent response
         try:
             agent_output = self.agent.run(chat_history=self.chat_history)
         except Exception as e:
             self.logger.error(f"Agent processing error: {str(e)}")
             raise ValueError("Agent processing failed") from e
 
-        ai_message = AIMessage(content=agent_output["final_message"])  # type: ignore
+        if not agent_output or "final_message" not in agent_output:
+            self.logger.warning("Agent output is empty")
+            raise ValueError("Agent output is empty")
+
+        string_message = str(agent_output["final_message"])
+        # Add AI response to chat history and DB 
+        ai_message = AIMessage(content=string_message)
         self.chat_history.append(ai_message)
-        return agent_output["final_message"]  # type: ignore
+
+        # Update emotional state and add to DB
+        try:
+            helper.add_message_to_db(
+                db=self.db,
+                plant_id=self.plant_id,
+                content=string_message,
+                sender="ai",
+                pad_values=self.emotional_model.get_highest_severity_pad()
+            )
+        except Exception as e:
+            self.logger.error(f"Database error while adding AI response: {str(e)}")
+                # Manage memory
+        current_summary = self.summarized_history
+        self.chat_history, self.summarized_history = helper.manage_memory(
+            chat_history=self.chat_history,
+            chroma_manager=self.chroma_manager,
+            summarized_history=self.summarized_history,
+            emodel=self.emotional_model,
+            llm=self.llm
+        )
+
+        # Save new summary if changed
+        if current_summary != self.summarized_history:
+            self.logger.info("Summary changed, saving to database") 
+            if isinstance(self.summarized_history.content, str):
+                helper.add_message_to_db(
+                    db=self.db,
+                    plant_id=self.plant_id,
+                    content=self.summarized_history.content,
+                    sender="ai",
+                    pad_values=self.emotional_model.get_highest_severity_pad(),
+                    summary=True
+                )
+            else:
+                self.logger.warning("Summary content is not a string")
+        return string_message
 
     def check_flags(self) -> None:
         """Monitors plant conditions by checking various sensor flags."""

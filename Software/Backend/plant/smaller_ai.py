@@ -67,7 +67,7 @@ class SimpleAgent:
         graph.add_edge("reasoner", END)
         return graph.compile()
 
-    def run(self, chat_history: list[BaseMessage] = []) -> str:
+    def run(self, chat_history: list[BaseMessage] = []) -> dict:
         logger.info(f"Starting agent run. Call count: {self.call_count}")
         state = {
             "plant_type": self.plant_type,
@@ -82,6 +82,6 @@ class SimpleAgent:
         else:    
             logger.warning("No messages returned from agent")
             message = ""
-        return message
+        return {"final_message": message}
 
             
