@@ -8,7 +8,7 @@ import os
 from datetime import datetime
 
 from typing import Any
-
+import math
 
 import pytz
 import requests
@@ -17,6 +17,7 @@ from langchain.schema.messages import SystemMessage
 from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 from transformers import Pipeline, pipeline
+
 
 from chroma_manager import ChromaManager
 from custom_errors import (
@@ -27,7 +28,7 @@ from custom_errors import (
 from database import Database
 from emotional_model import EmotionalResponse, PadValues
 from server_code import MQTTService
-from flagger import FlagResult
+from flagger import FlagResult, Priority
 
 logger = logging.getLogger(__name__)
 
@@ -196,6 +197,307 @@ def check_if_night() -> bool:
     # Define night as between 8 PM (20:00) and 6 AM (06:00)
     return current_hour < 6 or current_hour >= 20
 
+def get_latest_sensor_reading(db: Database, plant_id: int, sensor_type: str, minutes: int = 5) -> float | None:
+    query = """
+        SELECT r.value
+        FROM reading r
+        JOIN sensor s ON r.sensor_id = s.sensor_id
+        WHERE s.sensor_type = %s AND s.plant_id = %s
+        AND r.timestamp >= NOW() - INTERVAL %s MINUTE
+        ORDER BY r.timestamp DESC
+        LIMIT 1
+    """
+    result = db.execute_query(query, (sensor_type, plant_id, minutes))
+    return result[0]["value"] if result else None
+
+def get_average_sensor_reading(db: Database, plant_id: int, sensor_type: str, minutes: int = 5) -> float | None:
+    query = """
+        SELECT AVG(r.value) as avg_value
+        FROM reading r
+        JOIN sensor s ON r.sensor_id = s.sensor_id
+        WHERE s.sensor_type = %s AND s.plant_id = %s
+        AND r.timestamp >= NOW() - INTERVAL %s MINUTE
+    """
+    result = db.execute_query(query, (sensor_type, plant_id, minutes))
+    return result[0]["avg_value"] if result else None
+
+
+def check_temperature(temp: float | None, OPTIMAL_STATS: dict[str,Any]) -> FlagResult | None:
+
+    if temp is None:
+        logger.error("Temperature reading is missing")
+    if temp < OPTIMAL_STATS["min_temp"]:
+        return {"flag": ["tl"]}
+    elif temp > OPTIMAL_STATS["max_temp"]:
+        return {"flag": ["th"]}
+
+
+def check_light_quality(db: Database, plant_id: int) -> list[FlagResult]:
+    flags = []
+    readings = get_light_quality_readings(db, plant_id)
+    if readings:
+        color_temp_flags = check_color_temperature(readings)
+        if color_temp_flags:
+            flags.extend(color_temp_flags)
+        rgb_balance_flags = check_rgb_balance(readings)
+        if rgb_balance_flags:
+            flags.extend(rgb_balance_flags)
+    return flags
+
+def check_compound_conditions(db: Database, plant_id: int) -> list[FlagResult]:
+    flags = []
+    readings = get_current_readings(db, plant_id)
+    if not readings:
+        return flags
+
+    temp = readings.get("temperature")
+    humidity = readings.get("humidity")
+    if temp and humidity:
+        if temp > 20 and humidity > 80:
+            flags.append({"flag": ["fungal_risk"]})
+        vpd = calculate_vpd(temp, humidity)
+        if vpd < 0.8:
+            flags.append({"flag": ["low_vpd"]})
+        elif vpd > 1.5:
+            flags.append({"flag": ["high_vpd"]})
+
+    soil_moisture = readings.get("soil_moisture")
+    if soil_moisture and humidity:
+        if soil_moisture > 80 and humidity > 85:
+            flags.append({"flag": ["overwatering_risk"]})
+    return flags
+def get_current_readings(db: Database, plant_id: int) -> dict[str, float] | None:
+    query = """
+        SELECT s.sensor_type, AVG(r.value) as avg_value
+        FROM reading r
+        JOIN sensor s ON r.sensor_id = s.sensor_id
+        WHERE s.plant_id = %s
+        AND r.timestamp >= NOW() - INTERVAL 5 MINUTE
+        GROUP BY s.sensor_type
+    """
+    result = db.execute_query(query, (plant_id,))
+    return {row["sensor_type"]: row["avg_value"] for row in result} if result else None
+
+def check_light_conditions(light_value: float, is_night: bool) -> FlagResult | None:
+    if is_night:
+        if light_value > 500:
+            return {"flag": ["nlh"], "priority": Priority.NORMAL}
+    else:
+        if light_value < 5:
+            return {"flag": ["ll"], "priority": Priority.NORMAL}
+        elif light_value < 50:
+            return {"flag": ["lml"], "priority": Priority.NORMAL}
+        elif light_value < 200:
+            return {"flag": ["lmh"], "priority": Priority.NORMAL}
+        elif light_value > 500:
+            return {"flag": ["hl"], "priority": Priority.NORMAL}
+
+def check_shock_events(db: Database, plant_id: int) -> bool:
+    """Check for sudden movements or vibrations"""
+    # Get shock count in last 5 minutes
+    shock_query = """
+        SELECT COUNT(*) as shock_count
+        FROM reading r
+        JOIN sensor s ON r.sensor_id = s.sensor_id
+        WHERE s.sensor_type = 'shock' 
+        AND r.value = 1 
+        AND s.plant_id = %s
+        AND r.timestamp >= NOW() - INTERVAL 1 MINUTE
+    """
+    shock_result = db.execute_query(shock_query, (plant_id,))
+    shock_count = shock_result[0]["shock_count"] if shock_result else 0
+    
+    if shock_count > 0:
+        # Reset shock values to 0
+        update_query = """
+            UPDATE reading
+            JOIN sensor ON reading.sensor_id = sensor.sensor_id  
+            SET reading.value = 0
+            WHERE sensor.sensor_type = 'shock' 
+            AND sensor.plant_id = %s
+            AND reading.timestamp >= NOW() - INTERVAL 2 MINUTE
+        """
+        db.execute_query(update_query, (plant_id,))
+        return True
+    return False
+
+def check_humidity_shock(db: Database, plant_id: int) -> FlagResult | None:
+    """Check for sudden humidity changes"""
+    current = get_latest_sensor_reading(db, plant_id, "humidity") 
+    previous = get_average_sensor_reading(db, plant_id, "humidity", minutes=5)
+    
+    if current and previous:
+        delta = abs(current - previous)
+        if delta > 15:  # Significant change threshold
+            flag_type = "hs" if current > previous else "hd"
+            return{"flag": [flag_type], "priority": Priority.IMMEDIATE}
+
+
+def check_draft(db: Database, plant_id: int) -> FlagResult | None:
+    """Check for sudden temperature changes"""
+    current = get_latest_sensor_reading(db, plant_id, "temperature") 
+    previous = get_average_sensor_reading(db, plant_id, "temperature", minutes=5)
+    
+    if current and previous:
+        delta = abs(current - previous)
+        if delta > 2:  # Significant change threshold
+            return{"flag": ["dr"], "priority": Priority.NORMAL}
+
+def check_humidity(humidity: float | None, OPTIMAL_STATS: dict[str,Any]) -> FlagResult | None:
+    """Check humidity levels"""
+
+    if humidity:       
+        if humidity < OPTIMAL_STATS["humidity_min"]:
+            return{"flag": ["hl"], "priority": Priority.NORMAL}
+        elif humidity > OPTIMAL_STATS["humidity_max"]:
+            return{"flag": ["hh"], "priority": Priority.NORMAL}
+    
+def check_soil_moisture(
+    readings: dict[str, float],
+    recent_flags: list[tuple[list[str], datetime]], 
+    watered_time: datetime,
+    OPTIMAL_STATS: dict[str, float]
+) -> list[FlagResult]:
+    """Check soil moisture conditions"""
+    flags = []
+    moisture = readings.get("soil_moisture")
+    if not moisture:
+        return flags
+        
+    has_been_watered = (datetime.now() - watered_time).seconds < 3600
+    
+    if moisture < OPTIMAL_STATS["soil_moisture_min"]:
+        flags.append({"flag": ["wl"], "priority": Priority.NORMAL})
+    elif moisture > OPTIMAL_STATS["soil_moisture_max"]:
+        if has_been_watered:
+            flags.append({"flag": ["wh"], "priority": Priority.NORMAL})
+        else:
+            if any(flag == "hl" for flag, _ in recent_flags):
+                flags.append({"flag": ["wat"], "priority": Priority.NORMAL})
+    return flags
+
+
+def check_light_levels(light: float | None, is_night: bool) ->FlagResult | None:
+    """Check light level conditions"""
+
+    if light is None:
+        raise ValueError("Light reading is missing")
+            
+    if is_night:
+        if light > 500:
+            return {
+                "flag": ["nlh"],
+                "priority": Priority.NORMAL,
+            }
+    else:
+        if light < 5:
+            return{"flag": ["ll"], "priority": Priority.NORMAL}
+        elif light < 50:
+            return{"flag": ["lml"], "priority": Priority.NORMAL}
+        elif light < 200:
+           return{"flag": ["lmh"], "priority": Priority.NORMAL}
+        elif light > 500:
+            return{"flag": ["hl"], "priority": Priority.NORMAL}
+            
+
+def get_light_quality_readings(db: Database, plant_id: int) -> dict[str,Any] | None:
+    """Get light quality sensor readings"""
+    query = """
+        SELECT r.value, r.metadata
+        FROM reading r
+        JOIN sensor s ON r.sensor_id = s.sensor_id
+        WHERE s.plant_id = %s 
+        AND s.sensor_type IN ('light_lux', 'color_temperature', 'light_rgb')
+        AND r.timestamp >= NOW() - INTERVAL 5 MINUTE
+        ORDER BY r.timestamp DESC
+        LIMIT 1
+    """
+    result = db.execute_query(query, (plant_id,))
+    if not result:
+        return None
+    return result[0]
+
+def check_color_temperature(readings: dict) -> FlagResult | None:
+    """Analyze color temperature of light"""
+
+    try:
+        metadata = json.loads(readings.get("metadata", "{}"))
+        color_temp = metadata.get("color_temperature")
+        if color_temp:
+            if color_temp < 2700:
+                return{
+                    "flag": ["ct_low"],
+                }
+            elif color_temp > 6500:
+                return{
+                    "flag": ["ct_high"],
+                }
+    except (json.JSONDecodeError, AttributeError) as e:
+        logger.error(f"Error processing color temperature: {e}")
+
+
+def check_rgb_balance(readings: dict) -> list[FlagResult] | None:
+    """Analyze RGB light balance"""
+    flags = []
+    try:
+        metadata = json.loads(readings.get("metadata", "{}"))
+        rgb_data = metadata.get("light_rgb", {})
+        if rgb_data:
+            red = rgb_data.get("red", 0)
+            green = rgb_data.get("green", 0)
+            blue = rgb_data.get("blue", 0)
+            clear = rgb_data.get("clear", 0)
+            
+            total = red + green + blue
+            if total > 0:
+                red_ratio = red / total
+                blue_ratio = blue / total
+                green_ratio = green / total
+                
+                if red_ratio > 0.6:
+                    flags.append({
+                        "flag": ["red_heavy"],
+                        "priority": Priority.NORMAL,
+                        "message": ["Light source is too red-heavy"]
+                    })
+                elif blue_ratio > 0.5:
+                    flags.append({
+                        "flag": ["blue_heavy"],
+                        "priority": Priority.NORMAL,
+                        "message": ["Light source is too blue-heavy"]
+                    })
+                elif green_ratio > 0.6:
+                    flags.append({
+                        "flag": ["green_heavy"],
+                        "priority": Priority.NORMAL,
+                        "message": ["Unusual green light dominance"]
+                    })
+                    
+            if clear > 0:
+                rgb_clear_ratio = (red + green + blue) / clear
+                if rgb_clear_ratio < 0.3:
+                    flags.append({
+                        "flag": ["poor_light_qual"],
+                        "priority": Priority.NORMAL,
+                        "message": ["Poor light quality detected"]
+                    })
+                    
+    except (json.JSONDecodeError, AttributeError) as e:
+        logger.error(f"Error processing RGB balance: {e}")
+        return None
+        
+    return flags if flags else None
+
+
+
+def calculate_vpd(temperature: float, relative_humidity: float) -> float:
+    """Calculate Vapor Pressure Deficit (VPD) in kPa"""
+    # SVP = 0.61078 * exp(17.27 * T / (T + 237.3))
+    # VPD = SVP * (1 - RH/100)
+    svp = 0.61078 * math.exp(17.27 * temperature / (temperature + 237.3))
+    vpd = svp * (1 - relative_humidity / 100)
+    return vpd
+
 
 def process_flags(
     flags: list[FlagResult] | FlagResult, llm: ChatOpenAI
@@ -258,11 +560,11 @@ def process_flags(
         },
         "hs": {
             "message": "There was a spike in humidity; either someone watered me or I'm next to an open window and it started raining.",
-            "priority": "immediate",
+            "priority": "normal",
         },
         "hd": {
             "message": "There was a drop in humidity; how could that have happened?",
-            "priority": "immediate",
+            "priority": "normal",
         },
         "mv": {"message": "Someone is moving me around.", "priority": "immediate"},
         "dr": {"message": "I feel a draft.", "priority": "normal"},
@@ -291,7 +593,7 @@ def process_flags(
             "message": "The light I see is nice, but it might become too much if it keeps going like this.",
             "priority": "normal",
         },
-        # New light quality flags
+        
         "ct_low": {
             "message": "The light feels quite warm and yellow.",
             "priority": "normal",
@@ -316,23 +618,43 @@ def process_flags(
             "message": "The quality of light doesn't feel right.",
             "priority": "normal",
         },
-        # New compound condition flags
+
         "fungal_risk": {
             "message": "These warm and humid conditions make me worried about fungal growth.",
-            "priority": "normal",
+            "priority": "monitoring",
         },
         "low_vpd": {
             "message": "The air feels heavy, making it hard for me to breathe properly.",
-            "priority": "normal",
+            "priority": "monitoring",
         },
         "high_vpd": {
             "message": "The air is making me lose water too quickly.",
-            "priority": "normal",
+            "priority": "monitoring",
         },
         "overwatering_risk": {
             "message": "It's too wet both in my soil and in the air!",
             "priority": "immediate",
         },
+        "temp_unstable": {
+            "message": "My temperature has been fluctuating quite a bit lately.",
+            "priority": "monitoring",
+        },
+        "light_unstable": {
+            "message": "The light conditions have been quite inconsistent.",
+            "priority": "monitoring",
+        },
+        "moisture_stagnant": {
+            "message": "My soil moisture hasn't changed much; I might need some attention.",
+            "priority": "monitoring",
+        },
+        "vpd_low": {
+            "message": "The vapor pressure deficit has been consistently low, which might affect my transpiration.",
+            "priority": "monitoring",
+        },
+        "vpd_high": {
+            "message": "The vapor pressure deficit has been too high for a while, making me lose water faster.",
+            "priority": "monitoring",
+        }
     }
 
     if "flag" in flags and not isinstance(flags, list):

@@ -16,7 +16,12 @@ from server_code import MQTTService
 import helper as helper
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage, BaseMessage
 from smaller_ai import SimpleAgent
-from flagger import check_immediate_conditions, check_environmental_status, check_trends, FlagResult
+from flagger import (
+    check_immediate_conditions,
+    check_environmental_status,
+    check_trends,
+    FlagResult,
+)
 
 
 class PlantMonitoringSystem:
@@ -45,7 +50,6 @@ class PlantMonitoringSystem:
         mqtt_service: MQTTService,
         chroma_manager: ChromaManager,
     ):
-
         self.logger = logging.getLogger(f"PlantMonitoringSystem-{plant_id}")
 
         self.running = False  # see if system is running
@@ -57,13 +61,13 @@ class PlantMonitoringSystem:
         # services
         self.db = db
         self.llm = llm
-        
+
         # type of agent, used to configure the system runtime
         self.agent_type = agent_type
         self.logger.info(
             "Starting PlantMonitoringSystem with agent type: {self.agent_type}"
         )
-        self.shared_dict:deque[list[FlagResult] | FlagResult] = deque()
+        self.shared_dict: deque[FlagResult] = deque()
         self.chat_history: list[BaseMessage] = []
         self.mqtt_service = mqtt_service
         self.chroma_manager = chroma_manager
@@ -74,9 +78,6 @@ class PlantMonitoringSystem:
         self.nothing_for_thirty = (
             datetime.now()
         )  # prompt the agent every 30 minutes to do something
-        self.has_been_watered = (
-            datetime.now()
-        )  # used to remind the sensor that the water is not too high
         self.every_ten = (
             datetime.now()
         )  # check if drastic changes have been made in humidity
@@ -194,11 +195,11 @@ class PlantMonitoringSystem:
         self.logger.info("Exiting message processing")
 
     def process_complex_agent(
-        self, one_dict: list[FlagResult] | FlagResult, return_message: bool = False
-    ) -> str:
+        self, one_dict: FlagResult, return_message: bool = False
+    ) -> str | None:
         if self.agent.__class__.__name__ != "PlantAgent":
             raise ValueError("Agent type is not compatible")
-        
+
         if self.summarized_history and self.summarized_history not in self.chat_history:
             self.chat_history.insert(0, self.summarized_history)
 
@@ -219,22 +220,22 @@ class PlantMonitoringSystem:
         except Exception as e:
             self.logger.error(f"Error running agent: {str(e)}")
             raise ValueError("Error running agent")
-        if agent_output["final_message"]: # type: ignore
-            ai_message = AIMessage(content=agent_output["final_message"]) # type: ignore
+        if agent_output["final_message"]:  # type: ignore
+            ai_message = AIMessage(content=agent_output["final_message"])  # type: ignore
         else:
             raise RuntimeError("Agent did not return a final message")
 
         self.chat_history.append(ai_message)
 
         if return_message:
-            return agent_output["final_message"] # type: ignore
+            return agent_output["final_message"]  # type: ignore
         else:
             raise ValueError("No message to return")
-        
+
     def check_flags(self) -> None:
         """Monitor plant conditions by checking various sensor flags."""
         self.logger.info("Starting flag checking")
-    
+
         while self.running:
             current_time = datetime.now()
 
@@ -263,47 +264,49 @@ class PlantMonitoringSystem:
     def _process_immediate_flags(self, current_time: datetime) -> None:
         """Process immediate condition flags."""
         immediate_flags = check_immediate_conditions(self.db, self.plant_id)
-        if immediate_flags:
+        if immediate_flags != []:
             if len(immediate_flags) == 1:
                 self._add_flag(immediate_flags[0], current_time)
             else:
                 self._add_flags(immediate_flags, current_time)
             self.every_ten = current_time
+        else:
+            self.logger.debug("No immediate flags to process")
             
     def _process_environmental_flags(self, current_time: datetime) -> None:
         """Process environmental status flags."""
         env_flags = check_environmental_status(
-            self.db, 
-            self.plant_id, 
-            self.recent_flags,
-            self.last_watered
+            self.db, self.plant_id, self.recent_flags, self.last_watered
         )
-        
-        if isinstance(env_flags, list):
-            if len(env_flags) == 1:
-                self._add_flag(env_flags[0], current_time)
-            else:
-                self._add_flags(env_flags, current_time)
-            for flag in env_flags:
-                if "flag" in flag and flag["flag"] and "wat" in flag["flag"]:
-                    self.has_been_watered = current_time
-            self.last_run_mins_five = current_time
-    
+        if env_flags != []:
+            if isinstance(env_flags, list):
+                if len(env_flags) == 1:
+                    self._add_flag(env_flags[0], current_time)
+                else:
+                    self._add_flags(env_flags, current_time)
+                for flag in env_flags:
+                    if "flag" in flag and flag["flag"] and "wat" in flag["flag"]:
+                        self.last_watered = current_time
+                self.last_run_mins_five = current_time
+
     def _process_trend_flags(self, current_time: datetime) -> None:
         """Process trend analysis flags."""
         trend_flags = check_trends(self.db, self.plant_id)
         if trend_flags:
-            self._add_flags(trend_flags, current_time)
+            self._add_flag(trend_flags, current_time)
             self.every_ten = current_time
-    
+
     def _check_inactivity(self, current_time: datetime) -> None:
         """Check for inactivity and add boredom flag if needed."""
         if (current_time - self.nothing_for_thirty).seconds >= 1800:
             self.logger.info("Nothing to do for 30 minutes")
-            self._add_flag({
-                "flag": ["huh"],
-            }, current_time)
-    
+            self._add_flag(
+                {
+                    "flag": ["huh"],
+                },
+                current_time,
+            )
+
     def _cleanup_flags(self, current_time: datetime) -> None:
         """Remove flags older than 1 hour."""
         if self.recent_flags:
@@ -312,7 +315,7 @@ class PlantMonitoringSystem:
                 for flag, time in self.recent_flags
                 if (current_time - time).seconds <= 3600
             ]
-    
+
     def _add_flag(self, flag: FlagResult, current_time: datetime) -> None:
         """Add a single flag to shared dict and recent flags."""
         if "flag" in flag:
@@ -324,7 +327,7 @@ class PlantMonitoringSystem:
 
     def _add_flags(self, flags: list[FlagResult], current_time: datetime) -> None:
         """Add multiple flags as a single message to shared dict.
-    
+
         Args:
             flags: List of FlagResult objects to process
             current_time: Current timestamp for flag recording
@@ -332,13 +335,13 @@ class PlantMonitoringSystem:
         if not flags:
             self.logger.warning("No flags to add")
             return
-    
-        combined_flags:list[str] = []
+
+        combined_flags: list[str] = []
         for flag in flags:
             if not isinstance(flag, dict) or "flag" not in flag:
                 self.logger.warning(f"Invalid flag format: {flag}")
                 continue
-            
+
             # Handle both string and list flag formats
             flag_value = flag["flag"]
             if isinstance(flag_value, str):
@@ -347,17 +350,18 @@ class PlantMonitoringSystem:
                 combined_flags.extend(flag_value)
             else:
                 self.logger.warning(f"Invalid flag value type: {type(flag_value)}")
-    
+
         # Only add if we collected any flags
         if combined_flags != []:
             # Add the combined flags to the shared queue for processing
             self.shared_dict.append({"flag": combined_flags})
-            
+
             # Add to recent flags history
             self.recent_flags.append((combined_flags, current_time))
-            
+
             # Reset inactivity timer since we processed flags
             self.nothing_for_thirty = current_time
+
     def setup_routes(self) -> None:
         """Sets up the routes for the API.
 
@@ -399,12 +403,12 @@ class PlantMonitoringSystem:
 
         # Route for health check
         @self.app.route("/health", methods=["GET"])
-        def health_check()-> tuple[Response, Any]:
+        def health_check() -> tuple[Response, Any]:
             return jsonify({"status": "healthy"}), 200
 
         # Route for getting chat history
         @self.app.route("/get_chat", methods=["GET"])
-        def get_chat()-> tuple[Response, Any]:
+        def get_chat() -> tuple[Response, Any]:
             query = """
             SELECT JSON_ARRAYAGG(
                 JSON_OBJECT(
@@ -442,7 +446,7 @@ class PlantMonitoringSystem:
                 ), 500
 
         @self.app.route("/get_sensor_data", methods=["GET"])
-        def get_sensor_data()-> tuple[Response, Any]:
+        def get_sensor_data() -> tuple[Response, Any]:
             query = """
             SELECT
                 s.sensor_type,
