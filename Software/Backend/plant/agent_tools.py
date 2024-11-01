@@ -8,7 +8,7 @@ from langchain.prompts import PromptTemplate
 from langchain.schema.messages import AIMessage
 from langchain_openai import ChatOpenAI
 
-from custom_errors import ChromaError
+from custom_errors import InitializationError
 import helper as help
 from chroma_manager import ChromaManager
 from database import Database
@@ -125,7 +125,7 @@ def get_plant_information(plant_name: str) -> str | dict:
     """
     # Get the access token for the plant API
     if llm is None:
-        raise ValueError("LLM instance is not initialized. Please initialize it first.")
+        raise InitializationError("ChatOpenAI","LLM instance is not initialized. Please initialize it first.")
     try:
         token = help.get_access_token(API_KEY, API_SECRET)
     except Exception as e:
@@ -162,7 +162,7 @@ def get_plant_information(plant_name: str) -> str | dict:
         return "No plant found with that name"
 
 
-@tool("what_happened")
+@tool("check_what_happened_recently")
 def get_recent_interactions(n: int = 5) -> str:
     """
     Get information about what happened recently
@@ -171,27 +171,24 @@ def get_recent_interactions(n: int = 5) -> str:
         n: int: number of recent interactions to retrieve. Default is 5.
     output:
     """
-    try:
-        if chroma_manager is None:
-            return "Chroma manager is not initialized. Please initialize it first."
-        interactions = chroma_manager.get_recent_interactions(n)
-        formatted_interactions = []
-        for interaction in interactions:
-            formatted_interaction = (
-                f"Time: {interaction['time']}\n"
-                f"Emotionality: Pleasure={interaction['emotionality']['pleasure']:.2f}, "
-                f"Arousal={interaction['emotionality']['arousal']:.2f}, "
-                f"Dominance={interaction['emotionality']['dominance']:.2f}\n"
-                f"Summary: {interaction['summary']}\n"
-            )
-            formatted_interactions.append(formatted_interaction)
-        return "\n".join(formatted_interactions)
-    except Exception as e:
-        logger.error(f"Error retrieving recent interactions: {str(e)}")
-        return "Unable to retrieve recent interactions due to an error."
+
+    if chroma_manager is None:
+        raise InitializationError("Chroma","Chroma manager is not initialized. Please initialize it first.")
+    interactions = chroma_manager.get_recent_interactions(n)
+    formatted_interactions = []
+    for interaction in interactions:
+        formatted_interaction = (
+            f"Time: {interaction['time']}\n"
+            f"Emotionality: Pleasure={interaction['emotionality']['pleasure']:.2f}, "
+            f"Arousal={interaction['emotionality']['arousal']:.2f}, "
+            f"Dominance={interaction['emotionality']['dominance']:.2f}\n"
+            f"Summary: {interaction['summary']}\n"
+        )
+        formatted_interactions.append(formatted_interaction)
+    return "\n".join(formatted_interactions)
 
 
-@tool("search_memory")
+@tool("remember_based_on_text")
 def search_memory(query: str, n: int = 5) -> str:
     """
     Search your memory for relevant interactions based on a text query.
@@ -203,18 +200,14 @@ def search_memory(query: str, n: int = 5) -> str:
     Returns:
         str: A formatted string containing the most relevant interactions.
     """
-    try:
-        if chroma_manager is None:
-            return "Chroma manager is not initialized. Please initialize it first."
-        interactions = chroma_manager.search_by_text(query, n)
-        return format_interactions(interactions)
-    except Exception as e:
-        logger.error(f"Error searching memory: {str(e)}")
-        return "Unable to search memory due to an error."
+    if chroma_manager is None:
+        raise InitializationError("Chroma","Chroma manager is not initialized. Please initialize it first.")
+    interactions = chroma_manager.search_by_text(query, n)
+    return format_interactions(interactions)
 
 
-# needs more work and testing
-@tool("search_by_emotionality")
+
+@tool("remember_by_emotionality")
 def search_by_emotionality(n: int = 5) -> str:
     """
     Returns the most relevant interactions based on the current emotionality.
@@ -231,16 +224,14 @@ def search_by_emotionality(n: int = 5) -> str:
             interactions = chroma_manager.search_by_emotionality(emotionality_dict, n)
             return format_interactions(interactions)
         else:
-            raise ChromaError(
-                "Chroma manager is not initialized. Please initialize it first."
-            )
+            raise InitializationError("Chroma","Chroma manager is not initialized. Please initialize it first.")
     else:
-        raise ValueError(
-            "Emotional model is not initialized. Please initialize it first."
+        raise InitializationError(
+          "EmotionalResponse",  "Emotional model is not initialized. Please initialize it first."
         )
 
 
-@tool("search_by_text_only")
+@tool("remember_by_text")
 def search_by_text_only(query: str, n: int = 5) -> str:
     """
     Search the agent's memory for relevant interactions based on text only, ignoring emotionality.
@@ -255,9 +246,7 @@ def search_by_text_only(query: str, n: int = 5) -> str:
         interactions = chroma_manager.search_by_text(query, n)
         return format_interactions(interactions)
     else:
-        raise ChromaError(
-            "Chroma manager is not initialized. Please initialize it first."
-        )
+        raise InitializationError("Chroma","Chroma manager is not initialized. Please initialize it first.")
 
 
 def format_interactions(interactions: list[dict[str, Any]]) -> str:
@@ -276,8 +265,7 @@ def format_interactions(interactions: list[dict[str, Any]]) -> str:
 
 def get_tools():
     """Get list of available tools
-    args:
-        llm: ChatOpenAI instance to use for tools that require LLM capabilities
+  
     returns:
         list: List of available tools
     """
@@ -295,8 +283,7 @@ def get_tools():
 
 def basic_tools():
     """Get list of basic tools
-    args:
-        llm: ChatOpenAI instance to use for tools that require LLM capabilities
+
     returns:
         list: List of basic tools
     """

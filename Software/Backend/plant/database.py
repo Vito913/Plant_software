@@ -4,7 +4,7 @@ from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
 import logging
 import time
 import threading
-from custom_errors import DatabaseError
+from custom_errors import DatabaseError, InitializationError
 logger = logging.getLogger(__name__)
 
 class Database:
@@ -39,7 +39,7 @@ class Database:
     
     def get_connection(self) -> PooledMySQLConnection:
         if self._pool is None:
-            raise DatabaseError("Connection pool is not initialized")
+            raise InitializationError("Database","Connection pool is not initialized")
         try:
             return self._pool.get_connection()
         except Error as e:
@@ -53,16 +53,14 @@ class Database:
             if params:
                 cursor.execute(query, params)
             else:
-                logger.info(f"Executing query: {query}")
                 cursor.execute(query)
+            logger.info(f"Executing query: {query}")
             if cursor.with_rows:
                 results = cursor.fetchall()
             else:
                 results = []
                 connection.commit()
-            if not results and cursor.with_rows:
-                raise ValueError("Query returned no results")
-            return results
+            return results if results else []
         except Error as e:
             logger.error(f"Error executing query: {e}")
             raise DatabaseError(f"Error executing query: {e}") from e
@@ -94,7 +92,7 @@ class Database:
         self.execute_query(query, ())
         
     @classmethod
-    def check_db(cls, max_retries: int = 5, db_credentials: dict[str, str] = {}) -> bool:
+    def check_db(cls, max_retries: int = 5, db_credentials: dict[str, str] = {}, delay:int=10) -> bool:
         for attempt in range(max_retries):
             logger.info(f"Checking database connection (Attempt {attempt + 1}/{max_retries})")
             try:
@@ -106,10 +104,10 @@ class Database:
                     logger.info(f"Tables: {tables}")
                     connection.close()
                     return True
-            except DatabaseError as e:
-                logger.warning(f"Database connection error: {e}")
+            except Exception as e:
+                logger.warning(f"Database still not finished initializing: {e}")
                 if attempt < max_retries - 1:
-                    time.sleep(10)
+                    time.sleep(delay)
                 else:
                     raise DatabaseError("Failed to connect to the database after maximum retries")
         return False
