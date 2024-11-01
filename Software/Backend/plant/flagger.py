@@ -22,7 +22,7 @@ class Priority(str, Enum):
 class FlagResult(TypedDict, total=False):
     flag: list[str] | str | None
     priority: Priority | None
-    message: list[str] | None
+    message: list[str] | str | None
 
 def check_immediate_conditions(db: db, plant_id: int) -> list[FlagResult]:
     """Check shock events and sudden changes requiring immediate attention"""

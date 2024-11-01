@@ -293,7 +293,12 @@ class PlantMonitoringSystem:
         """Process trend analysis flags."""
         trend_flags = check_trends(self.db, self.plant_id)
         if trend_flags:
-            self._add_flag(trend_flags, current_time)
+            if len(trend_flags) == 1:
+                self._add_flag(trend_flags[0], current_time)
+            elif len(trend_flags) > 1:
+                self._add_flags(trend_flags, current_time)
+            else:
+                self.logger.debug("No trend flags to process")
             self.every_ten = current_time
 
     def _check_inactivity(self, current_time: datetime) -> None:
@@ -371,35 +376,51 @@ class PlantMonitoringSystem:
 
         # Route for sending
         @self.app.route("/chat", methods=["POST"])
-        def chat() -> tuple[Response, Any]:
+        def chat() -> tuple[Response, int]:
+            """Handle incoming chat messages and return responses."""
+            # Validate request data
             data = request.json
-            if data:
-                message = data.get("message")
-            else:
+            if not data:
                 return jsonify({"error": "No data in request provided"}), 400
+        
+            message = data.get("message")
             if not message:
                 return jsonify({"error": "No message provided"}), 400
-            try:
-                self.logger.info(f"Received message: {message}")
-                self.shared_dict.append({"flag": ["hi"], "message": message})
-                # Process the message and get the response
-                response = self.process_messages(return_message=True)
-                if response:
-                    self.logger.info(f"Sending response to frontend: {response}")
-                    return jsonify({"status": "complete", "response": response}), 200
-                else:
-                    self.logger.warning("No response generated")
-                    return jsonify(
-                        {
-                            "status": "processing",
-                            "message": "No response generated. Please try again.",
-                        }
-                    ), 202
-            except Exception as e:
-                self.logger.error(f"Error processing message: {str(e)}")
-                return jsonify(
-                    {"error": "An error occurred processing your message"}
-                ), 500
+        
+            # Validate and standardize message format
+            if not isinstance(message, dict):
+                self.logger.error("Invalid message format - expected dictionary")
+                return jsonify({"error": "Invalid message format"}), 400
+        
+            # Ensure message has required structure
+            if "message" not in message:
+                self.logger.error("Missing 'message' field in request")
+                return jsonify({"error": "Missing message content"}), 400
+        
+            # Standardize flag format
+            if "flag" not in message or not isinstance(message["flag"], list):
+                message["flag"] = ["hi"]  # Default flag if none provided
+        
+            self.logger.info(f"Processing message: {message}")
+            
+            # Create flag result and process message
+            flag_result = FlagResult(flag=message["flag"], message=message["message"])
+            self.shared_dict.append(flag_result)
+            
+            response = self.process_messages(return_message=True)
+            
+            if response:
+                self.logger.info(f"Sending response: {response}")
+                return jsonify({
+                    "status": "complete",
+                    "response": response
+                }), 200
+            else:
+                self.logger.warning("No response generated")
+                return jsonify({
+                    "status": "processing",
+                    "message": "No response generated. Please try again."
+                }), 202
 
         # Route for health check
         @self.app.route("/health", methods=["GET"])
