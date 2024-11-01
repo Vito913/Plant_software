@@ -54,7 +54,7 @@ class Database:
                 cursor.execute(query, params)
             else:
                 cursor.execute(query)
-            logger.info(f"Executing query: {query}")
+            logger.debug(f"Executing query: {query}")
             if cursor.with_rows:
                 results = cursor.fetchall()
             else:

@@ -157,7 +157,7 @@ class EmotionalResponse:
             for key, episode in self.active_episodes.items():
                 if (current_time - episode.start_time) > self.max_episode_duration:
                     to_remove.append(key)
-                    logger.info(f"Closed episode: {episode} at {current_time}")
+                    logger.debug(f"Closed episode: {episode} at {current_time}")
             for key in to_remove:
                 del self.active_episodes[key]
             # Check if the new event belongs to an existing active episode
@@ -177,7 +177,6 @@ class EmotionalResponse:
                 new_episode = self._create_episode(event, current_time)
                 self.active_episodes[stimulus] = new_episode
                 self.emotional_episodes.append(new_episode)
-                logger.info(f"Created new episode: {new_episode} at {current_time}")
 
     def _create_episode(
         self, event: EmotionalEvent, current_time: datetime
@@ -329,7 +328,6 @@ class EmotionalResponse:
                 "current_pad": self.current_pad,
                 "emotional_events": [event.__dict__ for event in self.emotional_events],
                 "emotional_episodes": [episode.__dict__ for episode in self.emotional_episodes],
-                # ...additional state...
             }
         return json.dumps(state)
 
