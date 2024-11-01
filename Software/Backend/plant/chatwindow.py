@@ -33,12 +33,12 @@ def send_message(prompt):
     st.session_state.messages.append({"role": "user", "content": prompt})
 
     try:
-        logger.info(f"Sending request to API: {prompt}")
+        logger.debug(f"Sending request to API: {prompt}")
         response = requests.post(
             API_ENDPOINT + "chat", json={"message": prompt}, timeout=30
         )
-        logger.info(f"Received response from API. Status code: {response.status_code}")
-        logger.info(f"Response content: {response.text}")
+        logger.debug(f"Received response from API. Status code: {response.status_code}")
+        logger.debug(f"Response content: {response.text}")
         response.raise_for_status()
         response_data = response.json()
         logger.info(f"Parsed response data: {response_data}")
@@ -79,14 +79,14 @@ def download_chat_history():
         response.raise_for_status()
         data = response.json().get("data", [])
         
-        logger.info(f"Received data: {data[:2] if data else 'No data'}")  # Log first two entries or 'No data' if empty
+        logger.debug(f"Received data: {data[:2] if data else 'No data'}")  # Log first two entries or 'No data' if empty
         
         if data == []:
             logger.warning("No chat history data received")
 
         
         df = pd.DataFrame(data)
-        logger.info(f"DataFrame columns: {df.columns}")
+        logger.debug(f"DataFrame columns: {df.columns}")
         
         if 'timestamp' not in df.columns:
             logger.error("'timestamp' column not found in the data")

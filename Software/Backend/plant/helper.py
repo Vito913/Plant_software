@@ -236,10 +236,16 @@ def check_light_quality(db: Database, plant_id: int) -> list[FlagResult]:
     flags = []
     readings = get_light_quality_readings(db, plant_id)
     if readings:
-        color_temp_flags = check_color_temperature(readings)
+        color_temp_flags = []
+        for reading in readings:
+            flag = check_color_temperature(reading)
+            if flag:
+                color_temp_flags.append(flag)
         if color_temp_flags:
             flags.extend(color_temp_flags)
-        rgb_balance_flags = check_rgb_balance(readings)
+        rgb_balance_flags = []
+        for reading in readings:
+            rgb_balance_flags.extend(check_rgb_balance(reading) or [])
         if rgb_balance_flags:
             flags.extend(rgb_balance_flags)
     return flags
@@ -399,29 +405,37 @@ def check_light_levels(light: float | None, is_night: bool) ->FlagResult | None:
         elif light > 500:
             return{"flag": ["hl"], "priority": Priority.NORMAL}
             
+def get_light_quality_readings(db: Database, plant_id: int) -> list[dict[str, Any]]:
+    """
+    Retrieves the last 10 light quality readings for a given plant.
 
-def get_light_quality_readings(db: Database, plant_id: int) -> dict[str,Any] | None:
-    """Get light quality sensor readings"""
+    Args:
+        db: DatabaseConnection object.
+        plant_id: The ID of the plant.
+
+    Returns:
+        A list of dictionaries containing the light quality reading.
+    """
     query = """
-        SELECT r.value, r.metadata
+        SELECT 
+            r.id,
+            r.plant_id,
+            r.value,
+            r.sensor_type,
+            r.timestamp
         FROM reading r
-        JOIN sensor s ON r.sensor_id = s.sensor_id
-        WHERE s.plant_id = %s 
-        AND s.sensor_type IN ('light_lux', 'color_temperature', 'light_rgb')
-        AND r.timestamp >= NOW() - INTERVAL 5 MINUTE
+        WHERE r.plant_id = %s AND r.sensor_type = 'light_quality'
         ORDER BY r.timestamp DESC
-        LIMIT 1
+        LIMIT 10
     """
     result = db.execute_query(query, (plant_id,))
-    if not result:
-        return None
-    return result[0]
+    return result
 
-def check_color_temperature(readings: dict) -> FlagResult | None:
+def check_color_temperature(reading: dict) -> FlagResult | None:
     """Analyze color temperature of light"""
 
     try:
-        metadata = json.loads(readings.get("metadata", "{}"))
+        metadata = json.loads(reading.get("metadata", "{}"))
         color_temp = metadata.get("color_temperature")
         if color_temp:
             if color_temp < 2700:
@@ -436,11 +450,11 @@ def check_color_temperature(readings: dict) -> FlagResult | None:
         logger.error(f"Error processing color temperature: {e}")
 
 
-def check_rgb_balance(readings: dict) -> list[FlagResult] | None:
+def check_rgb_balance(reading: dict) -> list[FlagResult] | None:
     """Analyze RGB light balance"""
     flags = []
     try:
-        metadata = json.loads(readings.get("metadata", "{}"))
+        metadata = json.loads(reading.get("metadata", "{}"))
         rgb_data = metadata.get("light_rgb", {})
         if rgb_data:
             red = rgb_data.get("red", 0)
