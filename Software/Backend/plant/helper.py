@@ -417,37 +417,32 @@ def get_light_quality_readings(db: Database, plant_id: int) -> list[dict[str, An
         A list of dictionaries containing the light quality reading.
     """
     query = """
-        SELECT 
-            r.id,
-            r.plant_id,
-            r.value,
-            r.sensor_type,
-            r.timestamp
-        FROM reading r
-        WHERE r.plant_id = %s AND r.sensor_type = 'light_quality'
-        ORDER BY r.timestamp DESC
-        LIMIT 10
+    SELECT s.sensor_type, r.value, r.timestamp
+    FROM reading r
+    JOIN sensor s ON r.sensor_id = s.sensor_id
+    WHERE s.plant_id = %s 
+    AND s.sensor_type IN ('light_red', 'light_green', 'light_blue', 'light_clear', 'color_temperature')
+    ORDER BY r.timestamp DESC
+    LIMIT 1
     """
-    result = db.execute_query(query, (plant_id,))
-    return result
+    return db.execute_query(query, (plant_id,))
 
 def check_color_temperature(reading: dict) -> FlagResult | None:
     """Analyze color temperature of light"""
-
     try:
-        metadata = json.loads(reading.get("metadata", "{}"))
-        color_temp = metadata.get("color_temperature")
-        if color_temp:
+        color_temp = reading.get("value")
+        if color_temp is not None:
             if color_temp < 2700:
-                return{
+                return {
                     "flag": ["ct_low"],
                 }
             elif color_temp > 6500:
-                return{
+                return {
                     "flag": ["ct_high"],
                 }
-    except (json.JSONDecodeError, AttributeError) as e:
+    except Exception as e:
         logger.error(f"Error processing color temperature: {e}")
+        return None
 
 
 def check_rgb_balance(reading: dict) -> list[FlagResult] | None:
