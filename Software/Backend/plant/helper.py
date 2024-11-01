@@ -28,7 +28,7 @@ from custom_errors import (
 from database import Database
 from emotional_model import EmotionalResponse, PadValues
 from server_code import MQTTService
-from flagger import FlagResult, Priority
+from flagger import FlagResult
 
 logger = logging.getLogger(__name__)
 
@@ -222,7 +222,7 @@ def get_average_sensor_reading(db: Database, plant_id: int, sensor_type: str, mi
     return result[0]["avg_value"] if result else None
 
 
-def check_temperature(temp: float | None, OPTIMAL_STATS: dict[str,Any]) -> FlagResult | None:
+def check_temperature(temp: float | None, OPTIMAL_STATS: dict[str,Any]) -> dict[str,list[str]] | None:
 
     if temp is None:
         logger.error("Temperature reading is missing")
@@ -232,7 +232,7 @@ def check_temperature(temp: float | None, OPTIMAL_STATS: dict[str,Any]) -> FlagR
         return {"flag": ["th"]}
 
 
-def check_light_quality(db: Database, plant_id: int) -> list[FlagResult]:
+def check_light_quality(db: Database, plant_id: int) -> list[dict[str,list[str]]]:
     flags = []
     readings = get_light_quality_readings(db, plant_id)
     if readings:
@@ -272,6 +272,7 @@ def check_compound_conditions(db: Database, plant_id: int) -> list[FlagResult]:
         if soil_moisture > 80 and humidity > 85:
             flags.append({"flag": ["overwatering_risk"]})
     return flags
+
 def get_current_readings(db: Database, plant_id: int) -> dict[str, float] | None:
     query = """
         SELECT s.sensor_type, AVG(r.value) as avg_value
@@ -284,19 +285,6 @@ def get_current_readings(db: Database, plant_id: int) -> dict[str, float] | None
     result = db.execute_query(query, (plant_id,))
     return {row["sensor_type"]: row["avg_value"] for row in result} if result else None
 
-def check_light_conditions(light_value: float, is_night: bool) -> FlagResult | None:
-    if is_night:
-        if light_value > 500:
-            return {"flag": ["nlh"], "priority": Priority.NORMAL}
-    else:
-        if light_value < 5:
-            return {"flag": ["ll"], "priority": Priority.NORMAL}
-        elif light_value < 50:
-            return {"flag": ["lml"], "priority": Priority.NORMAL}
-        elif light_value < 200:
-            return {"flag": ["lmh"], "priority": Priority.NORMAL}
-        elif light_value > 500:
-            return {"flag": ["hl"], "priority": Priority.NORMAL}
 
 def check_shock_events(db: Database, plant_id: int) -> bool:
     """Check for sudden movements or vibrations"""
@@ -336,7 +324,7 @@ def check_humidity_shock(db: Database, plant_id: int) -> FlagResult | None:
         delta = abs(current - previous)
         if delta > 15:  # Significant change threshold
             flag_type = "hs" if current > previous else "hd"
-            return{"flag": [flag_type], "priority": Priority.IMMEDIATE}
+            return{"flag": [flag_type]}
 
 
 def check_draft(db: Database, plant_id: int) -> FlagResult | None:
@@ -347,16 +335,16 @@ def check_draft(db: Database, plant_id: int) -> FlagResult | None:
     if current and previous:
         delta = abs(current - previous)
         if delta > 2:  # Significant change threshold
-            return{"flag": ["dr"], "priority": Priority.NORMAL}
+            return{"flag": ["dr"]}
 
 def check_humidity(humidity: float | None, OPTIMAL_STATS: dict[str,Any]) -> FlagResult | None:
     """Check humidity levels"""
 
     if humidity:       
         if humidity < OPTIMAL_STATS["humidity_min"]:
-            return{"flag": ["hl"], "priority": Priority.NORMAL}
+            return{"flag": ["hl"]}
         elif humidity > OPTIMAL_STATS["humidity_max"]:
-            return{"flag": ["hh"], "priority": Priority.NORMAL}
+            return{"flag": ["hh"]}
     
 def check_soil_moisture(
     readings: dict[str, float],
@@ -373,37 +361,36 @@ def check_soil_moisture(
     has_been_watered = (datetime.now() - watered_time).seconds < 3600
     
     if moisture < OPTIMAL_STATS["soil_moisture_min"]:
-        flags.append({"flag": ["wl"], "priority": Priority.NORMAL})
+        flags.append({"flag": ["wl"]})
     elif moisture > OPTIMAL_STATS["soil_moisture_max"]:
         if has_been_watered:
-            flags.append({"flag": ["wh"], "priority": Priority.NORMAL})
+            flags.append({"flag": ["wh"]})
         else:
             if any(flag == "hl" for flag, _ in recent_flags):
-                flags.append({"flag": ["wat"], "priority": Priority.NORMAL})
+                flags.append({"flag": ["wat"]})
     return flags
 
 
-def check_light_levels(light: float | None, is_night: bool) ->FlagResult | None:
+def check_light_levels(light: float | None) ->FlagResult | None:
     """Check light level conditions"""
 
     if light is None:
         raise ValueError("Light reading is missing")
             
-    if is_night:
+    if check_if_night():
         if light > 500:
             return {
                 "flag": ["nlh"],
-                "priority": Priority.NORMAL,
             }
     else:
         if light < 5:
-            return{"flag": ["ll"], "priority": Priority.NORMAL}
+            return{"flag": ["ll"],}
         elif light < 50:
-            return{"flag": ["lml"], "priority": Priority.NORMAL}
+            return{"flag": ["lml"]}
         elif light < 200:
-           return{"flag": ["lmh"], "priority": Priority.NORMAL}
+           return{"flag": ["lmh"]}
         elif light > 500:
-            return{"flag": ["hl"], "priority": Priority.NORMAL}
+            return{"flag": ["hl"]}
             
 def get_light_quality_readings(db: Database, plant_id: int) -> list[dict[str, Any]]:
     """
@@ -466,20 +453,17 @@ def check_rgb_balance(reading: dict) -> list[FlagResult] | None:
                 if red_ratio > 0.6:
                     flags.append({
                         "flag": ["red_heavy"],
-                        "priority": Priority.NORMAL,
-                        "message": ["Light source is too red-heavy"]
+                      
                     })
                 elif blue_ratio > 0.5:
                     flags.append({
                         "flag": ["blue_heavy"],
-                        "priority": Priority.NORMAL,
-                        "message": ["Light source is too blue-heavy"]
+                       
                     })
                 elif green_ratio > 0.6:
                     flags.append({
                         "flag": ["green_heavy"],
-                        "priority": Priority.NORMAL,
-                        "message": ["Unusual green light dominance"]
+                       
                     })
                     
             if clear > 0:
@@ -487,8 +471,7 @@ def check_rgb_balance(reading: dict) -> list[FlagResult] | None:
                 if rgb_clear_ratio < 0.3:
                     flags.append({
                         "flag": ["poor_light_qual"],
-                        "priority": Priority.NORMAL,
-                        "message": ["Poor light quality detected"]
+                      
                     })
                     
     except (json.JSONDecodeError, AttributeError) as e:
@@ -509,8 +492,8 @@ def calculate_vpd(temperature: float, relative_humidity: float) -> float:
 
 
 def process_flags(
-    flags: list[FlagResult] | FlagResult, llm: ChatOpenAI
-) -> tuple[str, str]:
+    flags: dict[str,list[str]], llm: ChatOpenAI
+) -> tuple[str, str] | None:
     """Process environmental flags into natural language responses.
 
     Args:
@@ -533,10 +516,6 @@ def process_flags(
         },
         "wh": {
             "message": "I feel like I'm drowning; I don't need any more water.",
-            "priority": "normal",
-        },
-        "nll": {
-            "message": "It's currently night outside; I should focus on resting, no need to worry about light.",
             "priority": "normal",
         },
         "nlh": {
@@ -665,88 +644,52 @@ def process_flags(
             "priority": "monitoring",
         }
     }
-
-    if "flag" in flags and not isinstance(flags, list):
-        flag_type = flags.get("flag")
-        if flag_type in flag_mappings:
-            return flag_mappings[flag_type]["message"], "environment"
-        else:
-            raise ValueError(f"Invalid flag: {flag_type}")
-            
-
-    elif isinstance(flags, list):
-        messages_with_priority: list[tuple[str, str]] = []
-
-        for flag_dict in flags:
-            if not flag_dict:  # Handle None dictionary
-                continue
-
-            flag_list = flag_dict.get("flag", [])
-            custom_messages = flag_dict.get("message", [])
-
-            # Handle None values in flag_list
-            if flag_list is None:
-                flag_list = []
-
-            if isinstance(flag_list, str):
-                flag_list = [flag_list]
-
-            for flag in flag_list:
-                if flag and flag in flag_mappings:  # Check flag is not None
-                    messages_with_priority.append(
-                        (
-                            flag_mappings[flag]["message"],
-                            flag_mappings[flag]["priority"],
-                        )
-                    )
-
-            # Handle None in custom messages
-            if custom_messages is not None:
-                if isinstance(custom_messages, list):
-                    messages_with_priority.extend(
-                        [(msg, "normal") for msg in custom_messages if msg]
-                    )
-                else:
-                    messages_with_priority.append((custom_messages, "normal"))
-
-        if not messages_with_priority:
-            return "", "environment"
-
-        if len(messages_with_priority) == 1:
-            return messages_with_priority[0][0], "environment"
-
+    
+    def get_messages_from_flags(flag_list: list[str]) -> list[tuple[str, str]]:
+        """Convert flag list to messages with priorities."""
+        messages = []
+        for flag in flag_list:
+            if flag in flag_mappings:
+                messages.append((
+                    flag_mappings[flag]["message"],
+                    flag_mappings[flag]["priority"]
+                ))
+        if not messages:
+            logger.warning(f"Flag not found: {flag_list}")
+        return messages
+  
+    messages = get_messages_from_flags(flags["flag"])  
+    if len(flags["flag"]) == 1:
+        if messages:
+            return messages[0][0], "environment"
+    elif len(flags["flag"]) > 1:
+        # Sort by priority
         priority_order = {"immediate": 0, "normal": 1, "monitoring": 2}
-        messages_with_priority.sort(key=lambda x: priority_order.get(x[1], 3))
-
-        messages = [
-            msg for msg, _ in messages_with_priority if msg
-        ]  # Filter None messages
-
-        if not messages:  # Handle case where all messages were None
-            return "", "environment"
-
+        messages.sort(key=lambda x: priority_order.get(x[1], 3))
+        
+        # Prepare messages for LLM
+        message_texts = [msg for msg, _ in messages if msg]
+        
+        # Build prompt template
         tool_prompt = PromptTemplate.from_template(
             "Given these observations: '{flag_messages}', combine them into a natural, "
             "concise message. Focus on immediate concerns first."
         )
-        tool_string = tool_prompt.format(flag_messages=" ".join(messages))
+        
+        tool_string = tool_prompt.format(flag_messages=" ".join(message_texts))
         tool_message = SystemMessage(
             content=f"It's currently {get_time_of_day()} and " + tool_string
         )
-
-        logger.info(f"Flag messages: {' '.join(messages)}")
-        try:
-            response = llm.invoke([tool_message])
-            if response is None or not isinstance(response.content, str):
-                logger.error(f"Invalid LLM response: {response}")
-                raise ValueError(f"Invalid LLM response: {response}")
-            return response.content, "environment"
-        except Exception as e:
-            logger.error(f"LLM error: {e}")
-            raise ValueError(f"LLM error: {e}")
-
-    raise ValueError(f"Invalid flags: {flags}")
-
+        logger.info(f"Flag messages: {' '.join(message_texts)}")
+        response = llm.invoke([tool_message])
+        
+        if not isinstance(response.content, str):
+            raise ValueError(f"Invalid LLM response: {response}")
+            
+        return response.content, "environment"
+    else:
+        logger.warning("No valid flags found to process")
+        raise ValueError("No valid flags found to process")
 
 ########## MEMORY MANAGEMENT HELPERS ##########
 

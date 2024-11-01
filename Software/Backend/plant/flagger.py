@@ -24,7 +24,7 @@ class FlagResult(TypedDict, total=False):
     priority: Priority | None
     message: list[str] | str | None
 
-def check_immediate_conditions(db: db, plant_id: int) -> list[FlagResult]:
+def check_immediate_conditions(db: db, plant_id: int) -> list[dict[str,list[str]]]:
     """Check shock events and sudden changes requiring immediate attention"""
     
     flags = []
@@ -34,7 +34,7 @@ def check_immediate_conditions(db: db, plant_id: int) -> list[FlagResult]:
         if previous_moisture and (moisture - previous_moisture) > 15:
             flags.append({"flag":["wat"]})
     if helper.check_shock_events(db, plant_id):
-        flags.append({"flag": ["mv"], "priority": Priority.IMMEDIATE})
+        flags.append({"flag": ["mv"]})
     if humidity_flags := helper.check_humidity_shock(db, plant_id):
         flags.extend(humidity_flags)
     if draft := helper.check_draft(db, plant_id):
@@ -47,7 +47,7 @@ def check_environmental_status(
     plant_id: int, 
     recent_flags: list[tuple[list[str], datetime]],
     watered_time: datetime
-) -> list[FlagResult]:
+) -> list[dict[str,list[str]]]:
     """Monitor current environmental conditions"""
     flags = []
     readings = helper.get_current_readings(db, plant_id)
@@ -62,7 +62,7 @@ def check_environmental_status(
         if soil_moisture_flags := helper.check_soil_moisture(readings, recent_flags, watered_time, OPTIMAL_STATS):
             flags.extend(soil_moisture_flags)
             
-        if light_flags := helper.check_light_levels(readings.get("light"), helper.check_if_night()):
+        if light_flags := helper.check_light_levels(readings.get("light")):
             flags.append(light_flags)
             
         if light_quality_flags := helper.check_light_quality(db, plant_id):
@@ -74,7 +74,7 @@ def check_environmental_status(
     return flags
     
 
-def check_trends(db: db, plant_id: int, hours: int = 1) -> list[FlagResult]:
+def check_trends(db: db, plant_id: int, hours: int = 1) -> list[dict[str,list[str]]]:
     """Analyze sensor patterns over time"""
     flags = []
     
@@ -106,8 +106,6 @@ def check_trends(db: db, plant_id: int, hours: int = 1) -> list[FlagResult]:
             if sensor_type == "humidity" and std_dev > 2.0:
                 flags.append({
                     "flag": ["dr"],
-                    "priority": Priority.MONITORING,
-                    "message": ["Detected consistent draft patterns"]
                 })
             
             # Check temperature stability
