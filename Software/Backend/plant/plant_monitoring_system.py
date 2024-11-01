@@ -177,60 +177,95 @@ class PlantMonitoringSystem:
         self.logger.info("Exiting MQTT loop")
 
     def process_messages(self, return_message: bool = False) -> str | None:
+        """Process messages from the shared dictionary.
+        
+        Args:
+            return_message: Whether to return the processed message
+            
+        Returns:
+            Processed message string if return_message is True, None otherwise
+        """
         self.logger.info("Starting message processing")
-        while self.running:
-            if self.shared_dict:
-                one_dict = self.shared_dict.popleft()
-                self.logger.debug(f"Popped message from shared_dict: {one_dict}")
-                if self.agent_type == "complex":
-                    self.logger.info(f"Processing message: {one_dict}")
-                    try:
-                        out = self.process_complex_agent(one_dict, return_message)
-                        if return_message:
-                            return out
-                    except Exception as e:
-                        self.logger.error(f"Error processing message: {str(e)}")
-            else:
-                time.sleep(1)
-        self.logger.info("Exiting message processing")
+        try:
+            if return_message:
+                # For API calls, process one message and return immediately
+                if self.shared_dict:
+                    one_dict = self.shared_dict.popleft()
+                    if self.agent_type == "complex":
+                        self.logger.info(f"Processing message: {one_dict}")
+                        try:
+                            return self.process_complex_agent(one_dict)
+                        except Exception as e:
+                            self.logger.error(f"Error processing message: {str(e)}")
+                            raise ValueError("Failed to process message")
+                return None
+                
+            # Normal message processing loop
+            while self.running:
+                if self.shared_dict:
+                    one_dict = self.shared_dict.popleft()
+                    self.logger.debug(f"Popped message from shared_dict: {one_dict}")
+                    if self.agent_type == "complex":
+                        self.logger.info(f"Processing message: {one_dict}")
+                        try:
+                            self.process_complex_agent(one_dict)
+                        except Exception as e:
+                            self.logger.error(f"Error processing message: {str(e)}")
+                else:
+                    time.sleep(1)
+                    
+            self.logger.info("Exiting message processing")
+            return None
+            
+        except Exception as e:
+            self.logger.error(f"Error in message processing: {str(e)}")
+            if return_message:
+                raise ValueError("Message processing failed")
+            return None
 
-    def process_complex_agent(
-        self, one_dict: FlagResult, return_message: bool = False
-    ) -> str | None:
+    def process_complex_agent(self, one_dict: FlagResult) -> str:
+        """Process a message using the complex agent.
+        
+        Args:
+            one_dict: Flag result dictionary to process
+            
+        Returns:
+            Final message from agent
+            
+        Raises:
+            ValueError: If agent processing fails
+        """
         if self.agent.__class__.__name__ != "PlantAgent":
             raise ValueError("Agent type is not compatible")
 
         if self.summarized_history and self.summarized_history not in self.chat_history:
             self.chat_history.insert(0, self.summarized_history)
 
-        if "flag" in one_dict:
-            content, sender = helper.process_flags(one_dict, llm=self.llm)
-            new_message = (
-                HumanMessage(content=content)
-                if sender == "human"
-                else AIMessage(content=content)
-            )
-        else:
-            self.logger.warning("No Flags to process")
+        if "flag" not in one_dict:
+            self.logger.warning("No flags to process") 
             raise ValueError("No flags found in the message")
 
+        content, sender = helper.process_flags(one_dict, llm=self.llm)
+        new_message = (
+            HumanMessage(content=content)
+            if sender == "human"
+            else AIMessage(content=content)
+        )
+
         self.chat_history.append(new_message)
+        
         try:
             agent_output = self.agent.run(chat_history=self.chat_history)
+            if not agent_output or not agent_output.get("final_message"): # type: ignore
+                raise ValueError("Agent did not return a final message")
+                
+            ai_message = AIMessage(content=agent_output["final_message"])   # type: ignore
+            self.chat_history.append(ai_message)
+            return agent_output["final_message"] # type: ignore
+            
         except Exception as e:
             self.logger.error(f"Error running agent: {str(e)}")
-            raise ValueError("Error running agent")
-        if agent_output["final_message"]:  # type: ignore
-            ai_message = AIMessage(content=agent_output["final_message"])  # type: ignore
-        else:
-            raise RuntimeError("Agent did not return a final message")
-
-        self.chat_history.append(ai_message)
-
-        if return_message:
-            return agent_output["final_message"]  # type: ignore
-        else:
-            raise ValueError("No message to return")
+            raise ValueError(f"Error running agent: {str(e)}")
 
     def check_flags(self) -> None:
         """Monitor plant conditions by checking various sensor flags."""
@@ -377,162 +412,112 @@ class PlantMonitoringSystem:
         # Route for sending
         @self.app.route("/chat", methods=["POST"])
         def chat() -> tuple[Response, int]:
-            """Handle incoming chat messages and return responses."""
-            # Validate request data
-            data = request.json
-            if not data:
-                return jsonify({"error": "No data in request provided"}), 400
-        
-            message = data.get("message")
-            if not message:
-                return jsonify({"error": "No message provided"}), 400
-        
-            # Validate and standardize message format
-            if not isinstance(message, dict):
-                self.logger.error("Invalid message format - expected dictionary")
-                return jsonify({"error": "Invalid message format"}), 400
-        
-            # Ensure message has required structure
-            if "message" not in message:
-                self.logger.error("Missing 'message' field in request")
-                return jsonify({"error": "Missing message content"}), 400
-        
-            # Standardize flag format
-            if "flag" not in message or not isinstance(message["flag"], list):
-                message["flag"] = ["hi"]  # Default flag if none provided
-        
-            self.logger.info(f"Processing message: {message}")
-            
-            # Create flag result and process message
-            flag_result = FlagResult(flag=message["flag"], message=message["message"])
-            self.shared_dict.append(flag_result)
-            
-            response = self.process_messages(return_message=True)
-            
-            if response:
-                self.logger.info(f"Sending response: {response}")
-                return jsonify({
-                    "status": "complete",
-                    "response": response
-                }), 200
-            else:
-                self.logger.warning("No response generated")
-                return jsonify({
-                    "status": "processing",
-                    "message": "No response generated. Please try again."
-                }), 202
+            """Handle incoming chat messages."""
+            try:
+                data = request.get_json()
+                if not data or not isinstance(data, dict):
+                    return jsonify({"error": "Invalid request format"}), 400
+                    
+                message = data.get("message")
+                if not message:
+                    return jsonify({"error": "Message is required"}), 400
+
+                # Add default flag if not present
+                if "flag" not in message:
+                    message["flag"] = ["hi"]
+
+                self.logger.info(f"Processing chat message: {message}")
+                
+                # Add to shared queue
+                self.shared_dict.append({"flag": message["flag"], "message": message["message"]})
+                
+                # Process and get response
+                response = self.process_messages(return_message=True)
+                
+                if response:
+                    return jsonify({"response": response}), 200
+                return jsonify({"error": "No response generated"}), 500
+                
+            except Exception as e:
+                self.logger.error(f"Chat error: {str(e)}")
+                return jsonify({"error": "Internal server error"}), 500
 
         # Route for health check
-        @self.app.route("/health", methods=["GET"])
-        def health_check() -> tuple[Response, Any]:
-            return jsonify({"status": "healthy"}), 200
+        @self.app.route("/health", methods=["GET"]) 
+        def health_check() -> tuple[Response, int]:
+            """Health check endpoint."""
+            try:
+                return jsonify({"status": "healthy"}), 200
+            except Exception as e:
+                self.logger.error(f"Health check error: {str(e)}")
+                return jsonify({"error": "Service unhealthy"}), 500
 
         # Route for getting chat history
-        @self.app.route("/get_chat", methods=["GET"])
-        def get_chat() -> tuple[Response, Any]:
-            query = """
-            SELECT JSON_ARRAYAGG(
-                JSON_OBJECT(
-                    'chat_id', chat_id,
-                    'message_type', message_type,
-                    'content', content,
-                    'timestamp', timestamp,
-                    'emotionality', emotionality
-                )
-            ) AS chat_history
-            FROM chat_history
-            WHERE plant_id = %s
-            ORDER BY timestamp ASC
-            """
+        @self.app.route("/chat/history", methods=["GET"])
+        def get_chat() -> tuple[Response, int]:
+            """Get chat history."""
             try:
+                query = """
+                SELECT JSON_ARRAYAGG(
+                    JSON_OBJECT(
+                        'chat_id', chat_id,
+                        'message_type', message_type, 
+                        'content', content,
+                        'timestamp', timestamp,
+                        'emotionality', emotionality
+                    )
+                ) AS chat_history
+                FROM chat_history 
+                WHERE plant_id = %s
+                ORDER BY timestamp ASC
+                """
+                
                 response = self.db.execute_query(query, (self.plant_id,))
-
+                
                 if response and response[0]["chat_history"]:
                     chat_history = json.loads(response[0]["chat_history"])
-                    self.logger.info(
-                        f"Retrieved {len(chat_history)} chat history entries"
-                    )
                     return jsonify({"data": chat_history}), 200
-                else:
-                    self.logger.info("No chat history found")
-                    return jsonify({"data": []}), 200
+                    
+                return jsonify({"data": []}), 200
+                
             except Exception as e:
-                self.logger.error(f"Error retrieving chat history: {str(e)}")
-                self.logger.error(traceback.format_exc())
-                return jsonify(
-                    {
-                        "error": "An error occurred retrieving chat history",
-                        "details": str(e),
-                    }
-                ), 500
+                self.logger.error(f"Get chat error: {str(e)}")
+                return jsonify({"error": "Failed to get chat history"}), 500
 
-        @self.app.route("/get_sensor_data", methods=["GET"])
-        def get_sensor_data() -> tuple[Response, Any]:
-            query = """
-            SELECT
-                s.sensor_type,
-                r.value,
-                r.timestamp,
-                r.comment
-            FROM sensor s
-            JOIN reading r ON s.sensor_id = r.sensor_id
-            WHERE s.plant_id = %s
-            ORDER BY s.sensor_type, r.timestamp ASC
-            """
+        @self.app.route("/sensor/data", methods=["GET"])
+        def get_sensor_data() -> tuple[Response, int]:
+            """Get sensor data."""
             try:
+                query = """
+                SELECT 
+                    s.sensor_type,
+                    r.value,
+                    r.timestamp,
+                    r.comment
+                FROM sensor s
+                JOIN reading r ON s.sensor_id = r.sensor_id 
+                WHERE s.plant_id = %s
+                ORDER BY s.sensor_type, r.timestamp ASC
+                """
+                
                 response = self.db.execute_query(query, (self.plant_id,))
+                
                 if not response:
-                    return jsonify(
-                        {"status": "error", "message": "No sensor data found"}
-                    ), 404
-
+                    return jsonify({"error": "No sensor data found"}), 404
+                    
                 sensor_data = {}
-                total_readings = 0
-                earliest_timestamp = None
-                latest_timestamp = None
                 for row in response:
                     sensor_type = row["sensor_type"]
                     if sensor_type not in sensor_data:
                         sensor_data[sensor_type] = []
-                    sensor_data[sensor_type].append(
-                        {
-                            "value": row["value"],
-                            "timestamp": row["timestamp"].isoformat(),
-                            "comment": row["comment"],
-                        }
-                    )
-                    total_readings += 1
-                    if (
-                        earliest_timestamp is None
-                        or row["timestamp"] < earliest_timestamp
-                    ):
-                        earliest_timestamp = row["timestamp"]
-                    if latest_timestamp is None or row["timestamp"] > latest_timestamp:
-                        latest_timestamp = row["timestamp"]
-
-                formatted_data = {
-                    "sensor_data": sensor_data,
-                    "metadata": {
-                        "total_readings": total_readings,
-                        "earliest_timestamp": earliest_timestamp.isoformat()
-                        if earliest_timestamp
-                        else None,
-                        "latest_timestamp": latest_timestamp.isoformat()
-                        if latest_timestamp
-                        else None,
-                        "sensor_types": list(sensor_data.keys()),
-                    },
-                }
-
-                return jsonify(formatted_data), 200
-
+                    sensor_data[sensor_type].append({
+                        "value": row["value"],
+                        "timestamp": row["timestamp"].isoformat(),
+                        "comment": row["comment"]
+                    })
+                    
+                return jsonify({"data": sensor_data}), 200
+                
             except Exception as e:
-                self.logger.error(f"Error retrieving sensor data: {str(e)}")
-                self.logger.error(traceback.format_exc())
-                return jsonify(
-                    {
-                        "status": "error",
-                        "message": "An error occurred retrieving sensor data",
-                        "details": str(e),
-                    }
-                ), 500
+                self.logger.error(f"Get sensor data error: {str(e)}") 
+                return jsonify({"error": "Failed to get sensor data"}), 500
