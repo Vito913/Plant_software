@@ -337,7 +337,7 @@ class EmotionalResponse:
             self.current_pad = state["current_pad"]
             self.emotional_events = [EmotionalEvent(**event) for event in state["emotional_events"]]
             self.emotional_episodes = [EmotionalEpisode(**episode) for episode in state["emotional_episodes"]]
-            # ...restore additional state...
+
         logger.info("Emotional state has been restored from serialized data.")
 
     def get_episodes(self) -> list[EmotionalEpisode]:
