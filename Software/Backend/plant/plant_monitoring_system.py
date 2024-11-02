@@ -3,21 +3,27 @@ import json
 import time
 from datetime import datetime, timedelta
 import threading
-from flask import Flask, Response, request, jsonify
+
+
+from emotional_model import PadValues
+
 from langchain_openai import ChatOpenAI
 
 from chroma_manager import ChromaManager
 from database import Database
 from emotional_model import EmotionalResponse
-from agent import PlantAgent
-from server_code import MQTTService
-import helper as helper
-from langchain_core.messages import SystemMessage, HumanMessage, AIMessage, BaseMessage
-from smaller_ai import SimpleAgent
+from agent_types import AgentType, get_agent_capabilities, AgentConfig, create_agent
+
+from helpers import manage_memory, add_message_to_db, process_flags, get_time
+
+
+from langchain_core.messages import HumanMessage, AIMessage, BaseMessage
+
 from flagger import (
     check_immediate_conditions,
     check_environmental_status,
     check_trends,
+    Flags,
 )
 from queue import Queue, Empty
 
@@ -34,13 +40,11 @@ class PlantMonitoringSystem:
         agent_type: str,
         llm: ChatOpenAI,
         db: Database,
-        emotional_model: EmotionalResponse,
-        mqtt_service: MQTTService,
-        chroma_manager: ChromaManager,
+        emotional_model: EmotionalResponse | None = None,
+        chroma_manager: ChromaManager | None = None,
     ):
         self.logger = logging.getLogger(f"PlantMonitoringSystem-{plant_id}")
-
-        self.running = False  # Indicates if the system is running
+        self.running = False
 
         # Plant information
         self.plant_id = plant_id
@@ -50,61 +54,65 @@ class PlantMonitoringSystem:
         self.db = db
         self.llm = llm
 
-        # Agent type
-        self.agent_type = agent_type
-        self.logger.info(f"Starting PlantMonitoringSystem with agent type: {self.agent_type}")
+        # Get agent capabilities
+        self.agent_type = AgentType(agent_type)
+        self.capabilities = get_agent_capabilities(self.agent_type)
 
-        # Shared data structures
-        self.shared_queue: Queue = Queue()
+        # Initialize chat history management
+        self.max_history = 15 if not self.capabilities.memory_enabled else 8
         self.chat_history: list[BaseMessage] = []
-        self.recent_flags: list[tuple[list[str], datetime]] = []
-        self.mqtt_service = mqtt_service
+        self.summarized_history: BaseMessage | None = (
+            None
+            if not self.capabilities.memory_enabled
+            else AIMessage(content="You just awoke from a slumber")
+        )
+
+        # Validate and initialize optional components based on capabilities
+        if self.capabilities.pad_values and not emotional_model:
+            raise ValueError(
+                "Emotional model required for agents with PAD capabilities"
+            )
+        if self.capabilities.memory_enabled and not chroma_manager:
+            raise ValueError(
+                "Chroma manager required for agents with memory capability"
+            )
+
+        # Initialize optional components
+        self.emotional_model = emotional_model
         self.chroma_manager = chroma_manager
 
-        # Timing variables
+        # Initialize agent using configuration pattern
+        agent_config = AgentConfig(
+            plant_id=self.plant_id,
+            plant_type=self.plant_type,
+            llm=self.llm,
+            capabilities=self.capabilities,
+            emotional_model=self.emotional_model,
+        )
+
+        self.agent = create_agent(agent_config)
+
+        # Shared data structures
+        self.shared_queue: Queue[Flags] = Queue()
+        self.recent_flags: list[tuple[list[str], datetime]] = []
+
+        # Initialize timing variables
         self.last_run_mins_five = datetime.now() - timedelta(minutes=5)
         self.nothing_for_thirty = datetime.now()
         self.every_ten = datetime.now()
         self.last_watered = datetime.now() - timedelta(hours=1)
 
-        if self.agent_type == "simple":
-            self.agent = SimpleAgent(
-                plant_id=self.plant_id, plant_type=self.plant_type, llm=self.llm
-            )
-        elif self.agent_type == "complex":
-            self.emotional_model = emotional_model
-
-            # Chat history and summarized history
-            self.summarized_history = SystemMessage(
-                content="You have just awoken from a slumber"
-            )
-            self.app = Flask(__name__)
-            self.setup_routes()
-            self.agent = PlantAgent(
-                plant_type=self.plant_type,
-                llm=self.llm,
-                emotional_model=self.emotional_model,
-                plant_id=self.plant_id,
-            )
-        else:
-            self.logger.error(f"Unknown agent type: {self.agent_type}")
-            raise ValueError(f"Unsupported agent type: {self.agent_type}")
-
     def run(self):
-        """Starts the main loop and threads for MQTT, message processing, flag checking, and API."""
+        """Starts the main loop and threads for message processing and flag checking."""
         self.running = True
 
         if self.agent_type == "complex":
-            mqtt_thread = threading.Thread(target=self.mqtt_loop, daemon=True)
             process_thread = threading.Thread(target=self.process_messages, daemon=True)
             flag_thread = threading.Thread(target=self.check_flags, daemon=True)
-            api_thread = threading.Thread(target=self.run_api, daemon=True)
 
             # Start the threads
-            mqtt_thread.start()
             process_thread.start()
             flag_thread.start()
-            api_thread.start()
 
         try:
             while self.running:
@@ -116,178 +124,236 @@ class PlantMonitoringSystem:
         finally:
             self.running = False
             if self.agent_type == "complex":
-                if mqtt_thread.is_alive():
-                    mqtt_thread.join()
                 if process_thread.is_alive():
                     process_thread.join()
                 if flag_thread.is_alive():
                     flag_thread.join()
-                if api_thread.is_alive():
-                    api_thread.join()
+                if self.chroma_manager and self.emotional_model:
+                    # Save final state to Chroma
+                    final_state = {
+                        "chat_history": self.chat_history,
+                        "summarized_history": self.summarized_history,
+                    }
 
-                if self.mqtt_service:
-                    self.mqtt_service.stop()
-                # Save final state to Chroma
-                final_state = {
-                    "chat_history": self.chat_history,
-                    "summarized_history": self.summarized_history,
-                }
-
-                pad_values = self.emotional_model.get_highest_severity_pad()
-                self.chroma_manager.add_interaction(
-                    time=helper.get_time().strftime("%Y-%m-%d %H:%M:%S"),
-                    emotionality=pad_values,
-                    summary=f"Final state: {json.dumps(final_state)}",
-                )
-                self.logger.info("Final state saved to Chroma")
-
-    def run_api(self):
-        """Runs the Flask API."""
-        self.app.run(host="0.0.0.0", port=5000)
-
-    def mqtt_loop(self):
-        """Handles the MQTT service loop."""
-        self.logger.info("Starting MQTT loop")
-        while self.running:
-            if self.mqtt_service and not self.mqtt_service.is_connected():
-                self.logger.warning("MQTT service is disconnected. Reconnecting...")
-                try:
-                    self.mqtt_service.start()
-                    self.logger.info("Reconnected to MQTT service")
-                except Exception as e:
-                    self.logger.error(f"Error starting MQTT service: {str(e)}")
-                    time.sleep(5)
-            time.sleep(1)
-        self.logger.info("Exiting MQTT loop")
+                    pad_values = self.emotional_model.get_highest_severity_pad()
+                    self.chroma_manager.add_interaction(
+                        time=get_time().strftime("%Y-%m-%d %H:%M:%S"),
+                        emotionality=pad_values,
+                        summary=f"Final state: {json.dumps(final_state)}",
+                    )
+                    self.logger.info("Final state saved to Chroma")
 
     def process_messages(self, return_message: bool = False) -> str | None:
-        """Processes messages from the shared queue.
+        """Processes messages from the shared queue based on agent type.
 
         Args:
             return_message: Whether to return the processed message.
 
         Returns:
-            Processed message string if return_message is True, None otherwise.
+            Optional[str]: Processed message if return_message is True, None otherwise.
+
+        Raises:
+            ValueError: If agent configuration is invalid
         """
         self.logger.info("Starting message processing")
 
-        if return_message:
-            # For API calls, process one message and return immediately
-            try:
-                one_dict = self.shared_queue.get_nowait()
-                if self.agent_type == "complex":
-                    self.logger.info(f"Processing message: {one_dict}")
-                    return self.process_complex_agent(one_dict)
-            except Empty:
-                return None
-            except Exception as e:
-                self.logger.error(f"Error processing message: {str(e)}")
-                raise ValueError("Failed to process message") from e
-
-        # Normal message processing loop
         while self.running:
             try:
                 one_dict = self.shared_queue.get(timeout=1)
                 self.logger.debug(f"Popped message from shared_queue: {one_dict}")
-                if self.agent_type == "complex":
-                    self.logger.info(f"Processing message: {one_dict}")
-                    self.process_complex_agent(one_dict)
+
+                match self.agent_type:
+                    case AgentType.COMPLEX | AgentType.PAD_COMPLEX:
+                        message = self.process_complex_agent(one_dict)
+                    case AgentType.SENSOR_RAW:
+                        message = self.process_raw_agent(one_dict)
+                    case _:
+                        message = self.process_basic_agent(one_dict)
+
+                if return_message:
+                    return message
+
             except Empty:
                 continue
             except Exception as e:
                 self.logger.error(f"Error processing message: {str(e)}")
+                if return_message:
+                    return f"Error: {str(e)}"
+
         self.logger.info("Exiting message processing")
         return None
 
-    def process_complex_agent(self, one_dict: dict[str, list[str]]) -> str:
-        """Processes a message using the complex agent."""
-        if not one_dict:
-            raise ValueError("No message to process")
-        if "flag" not in one_dict:
-            self.logger.warning("No flags to process")
-            raise ValueError("No flags found in the message")
+    def process_raw_agent(self, raw_data: Flags) -> str:
+        """Process messages for raw sensor agents."""
+        if not raw_data:
+            raise ValueError("No data to process")
 
-        if self.summarized_history and self.summarized_history not in self.chat_history:
-            self.chat_history.insert(0, self.summarized_history)
+        # Pass raw sensor data directly
+        content = str(raw_data)
+        new_message = AIMessage(content=content)
+        self._manage_chat_history(new_message)
 
+        # Get agent response
+        agent_output = self.agent.run(chat_history=self.chat_history)
+        if not agent_output or "final_message" not in agent_output:
+            raise ValueError("Invalid agent output")
 
-        result = helper.process_flags(one_dict, llm=self.llm)
-        if result is None:
-            return "No flags to process"
+        return str(agent_output["final_message"])
 
-        content, sender = result
+    def process_basic_agent(self, flags: Flags) -> str:
+        """Process messages for basic agents."""
+        if not flags or "flag" not in flags:
+            raise ValueError("Invalid flag format")
+
+        # Process into simple English
+        content = process_flags(flags, self.llm)
+        if not content or not isinstance(content, tuple):
+            raise ValueError("Invalid flag processing result")
+
+        message_content, _ = content
+        new_message = AIMessage(content=message_content)
+        self._manage_chat_history(new_message)
+
+        # Get agent response
+        agent_output = self.agent.run(chat_history=self.chat_history)
+        if not agent_output or "final_message" not in agent_output:
+            raise ValueError("Invalid agent output")
+
+        return str(agent_output["final_message"])
+
+    def _manage_chat_history(self, new_message: BaseMessage) -> None:
+        """Manages chat history based on agent capabilities with type safety."""
+        if new_message is None:
+            raise ValueError("Cannot add None message to history")
+
+        self.chat_history.append(new_message)
+
+        if self.capabilities.memory_enabled:
+            if not self.chroma_manager:
+                raise ValueError("Chroma manager required for memory management")
+            if not self.emotional_model:
+                raise ValueError("Emotional model required for memory management")
+
+            try:
+                if self.summarized_history is None:
+                    raise ValueError("No summarized history history")
+                self.chat_history, new_summary = manage_memory(
+                    chat_history=self.chat_history,
+                    chroma_manager=self.chroma_manager,
+                    summarized_history=self.summarized_history,
+                    emodel=self.emotional_model,
+                    llm=self.llm,
+                )
+
+                # Type-safe assignment of summary
+                if new_summary is not None:
+                    self.summarized_history = new_summary
+
+            except Exception as e:
+                self.logger.error(f"Memory management error: {str(e)}")
+                # Fallback to simple history management
+                if len(self.chat_history) > self.max_history:
+                    self.chat_history = self.chat_history[-self.max_history :]
+        else:
+            # Simple history truncation for basic agents
+            if len(self.chat_history) > self.max_history:
+                self.chat_history = self.chat_history[-self.max_history :]
+
+    def _get_pad_values(self) -> PadValues:
+        """Safely get PAD values with type checking."""
+        if not self.capabilities.pad_values:
+            self.logger.warning("Model does not support PAD values")
+            raise ValueError("PAD values not supported")
+        if not self.emotional_model:
+            self.logger.warning(
+                "PAD values requested but emotional model not available"
+            )
+            raise ValueError(
+                "Emotional model not available even though PAD values are supported"
+            )
+        try:
+            return self.emotional_model.get_highest_severity_pad()
+        except Exception as e:
+            self.logger.error(f"Error getting PAD values: {str(e)}")
+            raise ValueError("PAD values retrieval failed {}") from e
+
+    def process_complex_agent(self, one_dict: Flags) -> str:
+        """Processes a message using the agent."""
+        if not one_dict or "flag" not in one_dict:
+            raise ValueError("Invalid flag format")
+
+        # Process flags based on input type
+        if self.capabilities.input_type == "processed":
+            result = process_flags(one_dict, llm=self.llm)
+            if result is None:
+                return "No flags to process"
+            content, sender = result
+        else:
+            # For raw input agents, pass sensor data directly
+            content = str(one_dict)
+            sender = "system"
+
         new_message = (
             HumanMessage(content=content)
             if sender == "human"
             else AIMessage(content=content)
         )
+        self._manage_chat_history(new_message)
 
-        # Add human/system message to chat history and DB
-        self.chat_history.append(new_message)
-        if sender == "environment":
-            sender = "system"
-        try:
-            helper.add_message_to_db(
-                db=self.db,
-                plant_id=self.plant_id, 
-                content=content,
-                sender=sender,
-                pad_values=self.emotional_model.get_highest_severity_pad()
-            )
-        except Exception as e:
-            self.logger.error(f"Database error while adding message: {str(e)}")
+        # Add message to database with PAD values if enabled
+        pad_values = (
+            self.emotional_model.get_highest_severity_pad()
+            if self.capabilities.pad_values and self.emotional_model
+            else None
+        )
+        if pad_values is None:
+            self.logger.warning("PAD values not available")
+            pad_values = PadValues(pleasure=0, arousal=0, dominance=0)
+        add_message_to_db(
+            db=self.db,
+            plant_id=self.plant_id,
+            content=content,
+            sender=sender if sender != "environment" else "system",
+            pad_values=pad_values,
+        )
 
         # Get agent response
         try:
             agent_output = self.agent.run(chat_history=self.chat_history)
+            string_message = str(agent_output["final_message"])
         except Exception as e:
             self.logger.error(f"Agent processing error: {str(e)}")
             raise ValueError("Agent processing failed") from e
 
-        if not agent_output or "final_message" not in agent_output:
-            self.logger.warning("Agent output is empty")
-            raise ValueError("Agent output is empty")
-
-        string_message = str(agent_output["final_message"])
-        # Add AI response to chat history and DB 
+        # Process agent response
         ai_message = AIMessage(content=string_message)
-        self.chat_history.append(ai_message)
+        self._manage_chat_history(ai_message)
 
-        # Update emotional state and add to DB
-        try:
-            helper.add_message_to_db(
-                db=self.db,
-                plant_id=self.plant_id,
-                content=string_message,
-                sender="ai",
-                pad_values=self.emotional_model.get_highest_severity_pad()
-            )
-        except Exception as e:
-            self.logger.error(f"Database error while adding AI response: {str(e)}")
-                # Manage memory
-        current_summary = self.summarized_history
-        self.chat_history, self.summarized_history = helper.manage_memory(
-            chat_history=self.chat_history,
-            chroma_manager=self.chroma_manager,
-            summarized_history=self.summarized_history,
-            emodel=self.emotional_model,
-            llm=self.llm
+        # Save AI response to database
+        add_message_to_db(
+            db=self.db,
+            plant_id=self.plant_id,
+            content=string_message,
+            sender="ai",
+            pad_values=pad_values,
+            summary=False,
         )
 
-        # Save new summary if changed
-        if current_summary != self.summarized_history:
-            self.logger.info("Summary changed, saving to database") 
-            if isinstance(self.summarized_history.content, str):
-                helper.add_message_to_db(
-                    db=self.db,
-                    plant_id=self.plant_id,
-                    content=self.summarized_history.content,
-                    sender="ai",
-                    pad_values=self.emotional_model.get_highest_severity_pad(),
-                    summary=True
-                )
-            else:
-                self.logger.warning("Summary content is not a string")
+        # Save summary if changed and memory enabled
+        if (
+            self.capabilities.memory_enabled
+            and self.summarized_history
+            and isinstance(self.summarized_history.content, str)
+        ):
+            add_message_to_db(
+                db=self.db,
+                plant_id=self.plant_id,
+                content=self.summarized_history.content,
+                sender="ai",
+                pad_values=pad_values,
+                summary=True,
+            )
+
         return string_message
 
     def check_flags(self) -> None:
@@ -339,7 +405,7 @@ class PlantMonitoringSystem:
             current_time: The current datetime.
         """
         env_flags = check_environmental_status(
-            self.db, self.plant_id, self.recent_flags, self.last_watered
+            self.db, self.plant_id, self.last_watered, self.recent_flags
         )
         if env_flags:
             self._add_flags(env_flags, current_time)
@@ -371,7 +437,7 @@ class PlantMonitoringSystem:
         """
         if (current_time - self.nothing_for_thirty).seconds >= 1800:
             self.logger.info("Nothing to do for 30 minutes")
-            self._add_flag({"flag": ["huh"]}, current_time)
+            self._add_flags({"flag": ["huh"]}, current_time)
 
     def _cleanup_flags(self, current_time: datetime) -> None:
         """Removes flags older than 1 hour.
@@ -385,34 +451,23 @@ class PlantMonitoringSystem:
             if (current_time - flag_time).seconds <= 3600
         ]
 
-    def _add_flag(self, flag: dict[str, list[str]], current_time: datetime) -> None:
-        """Adds a single flag to the shared queue and recent flags.
-
-        Args:
-            flag: The flag to add.
-            current_time: The current datetime.
-        """
-        if "flag" in flag:
-            self.shared_queue.put({"flag": flag["flag"]})
-            if flag["flag"]:
-                self.recent_flags.append((flag["flag"], current_time))
-            self.nothing_for_thirty = current_time
-        else:
-            self.logger.warning("Flag does not contain 'flag' key")
-
-    def _add_flags(
-        self, flags: list[dict[str, list[str]]], current_time: datetime
-    ) -> None:
+    def _add_flags(self, flags: list[Flags] | Flags, current_time: datetime) -> None:
         """Adds multiple flags as a single message to the shared queue.
 
         Args:
             flags: list of flags to process.
             current_time: The current datetime.
         """
-        if not flags:
-            self.logger.warning("No flags to add")
-            return
+        # Check if flags is a single flag
+        if not isinstance(flags, list):
+            if "flag" in flags:
+                self.recent_flags.append((flags["flag"], current_time))
+                self.nothing_for_thirty = current_time
+                return
+            else:
+                self.logger.warning("Flag does not contain 'flag' key")
 
+        # Check if flags is a list of flags
         combined_flags: list[str] = []
         for flag in flags:
             if not isinstance(flag, dict) or "flag" not in flag:
@@ -424,124 +479,9 @@ class PlantMonitoringSystem:
             else:
                 self.logger.warning(f"Invalid flag value type: {type(flag_value)}")
 
-        if combined_flags:
+        if combined_flags and len(combined_flags) > 0:
             self.shared_queue.put({"flag": combined_flags})
             self.recent_flags.append((combined_flags, current_time))
             self.nothing_for_thirty = current_time
-
-    def setup_routes(self) -> None:
-        """Sets up the routes for the API."""
-
-        @self.app.route("/chat", methods=["POST"])
-        def chat() -> tuple[Response, int]:
-            """Handles incoming chat messages."""
-            try:
-                data = request.get_json()
-                if not data or not isinstance(data, dict):
-                    return jsonify({"error": "Invalid request format"}), 400
-
-                message = data.get("message")
-                if not message:
-                    return jsonify({"error": "Message is required"}), 400
-
-                # Add default flag if not present
-                if "flag" not in message:
-                    message["flag"] = ["hi"]
-
-                self.logger.info(f"Processing chat message: {message}")
-
-                # Add to shared queue
-                self.shared_queue.put(
-                    {"flag": message["flag"], "message": message.get("message", "")}
-                )
-
-                # Process and get response
-                response = self.process_messages(return_message=True)
-
-                if response:
-                    return jsonify({"response": response}), 200
-                return jsonify({"error": "No response generated"}), 500
-
-            except Exception as e:
-                self.logger.error(f"Chat error: {str(e)}")
-                return jsonify({"error": "Internal server error"}), 500
-
-        @self.app.route("/health", methods=["GET"])
-        def health_check() -> tuple[Response, int]:
-            """Health check endpoint."""
-            try:
-                return jsonify({"status": "healthy"}), 200
-            except Exception as e:
-                self.logger.error(f"Health check error: {str(e)}")
-                return jsonify({"error": "Service unhealthy"}), 500
-
-        @self.app.route("/chat/history", methods=["GET"])
-        def get_chat() -> tuple[Response, int]:
-            """Gets chat history."""
-            try:
-                query = """
-                SELECT JSON_ARRAYAGG(
-                    JSON_OBJECT(
-                        'chat_id', chat_id,
-                        'message_type', message_type, 
-                        'content', content,
-                        'timestamp', timestamp,
-                        'emotionality', emotionality
-                    )
-                ) AS chat_history
-                FROM chat_history 
-                WHERE plant_id = %s
-                ORDER BY timestamp ASC
-                """
-
-                response = self.db.execute_query(query, (self.plant_id,))
-
-                if response and response[0]["chat_history"]:
-                    chat_history = json.loads(response[0]["chat_history"])
-                    return jsonify({"data": chat_history}), 200
-
-                return jsonify({"data": []}), 200
-
-            except Exception as e:
-                self.logger.error(f"Get chat error: {str(e)}")
-                return jsonify({"error": "Failed to get chat history"}), 500
-
-        @self.app.route("/sensor/data", methods=["GET"])
-        def get_sensor_data() -> tuple[Response, int]:
-            """Gets sensor data."""
-            try:
-                query = """
-                SELECT 
-                    s.sensor_type,
-                    r.value,
-                    r.timestamp,
-                    r.comment
-                FROM sensor s
-                JOIN reading r ON s.sensor_id = r.sensor_id 
-                WHERE s.plant_id = %s
-                ORDER BY s.sensor_type, r.timestamp ASC
-                """
-
-                response = self.db.execute_query(query, (self.plant_id,))
-
-                if not response:
-                    return jsonify({"error": "No sensor data found"}), 404
-
-                sensor_data: dict[str, list[dict[str, str]]] = {}
-                for row in response:
-                    sensor_type = row["sensor_type"]
-                    if sensor_type not in sensor_data:
-                        sensor_data[sensor_type] = []
-                    sensor_data[sensor_type].append(
-                        {
-                            "value": row["value"],
-                            "timestamp": row["timestamp"].isoformat(),
-                            "comment": row["comment"],
-                        }
-                    )
-
-                return jsonify({"data": sensor_data}), 200
-
-            except Exception as e:
-                self.logger.error(f"Get sensor data error: {str(e)}")
-                return jsonify({"error": "Failed to get sensor data"}), 500
+        else:
+            self.logger.warning("No flags to add to queue")
