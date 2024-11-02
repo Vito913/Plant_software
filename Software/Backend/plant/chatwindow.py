@@ -1,8 +1,6 @@
 import io
 import streamlit as st
 import requests
-
-
 import logging
 import pandas as pd
 from typing import TypedDict
@@ -10,7 +8,6 @@ from typing import TypedDict
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Update the API endpoint to use the python_agent service name
 API_ENDPOINT = "http://python_agent:5000/"
 
 class PlantInfo(TypedDict):
@@ -29,56 +26,50 @@ def get_available_plants() -> list[PlantInfo]:
         logger.error(f"Failed to get plant info: {e}")
         return []
 
-# Initialize session state
-if "plant_messages" not in st.session_state:
-    st.session_state.plant_messages = {}
+def initialize_session_state():
+    """Initialize session state for plant messages"""
+    if "plant_messages" not in st.session_state:
+        st.session_state.plant_messages = {}
 
 def send_message(prompt: str, plant_id: int) -> None:
     """Send message to specific plant"""
     if plant_id not in st.session_state.plant_messages:
         st.session_state.plant_messages[plant_id] = []
-        
-    # Add user message
+
     st.session_state.plant_messages[plant_id].append({"role": "user", "content": prompt})
 
-    response = requests.post(
-        f"{API_ENDPOINT}chat",
-        json={
-            "plant_id": plant_id,
-            "message": {"flag": ["chat"], "message": prompt}
-        },
-        timeout=30
-    )
-    response.raise_for_status()
-    response_data = response.json()
-    if response_data.get("status") == "complete":
-        plant_response = response_data.get("response", "")
-        st.session_state.plant_messages[plant_id].append({
-            "role": "assistant",
-            "content": plant_response
-        })
-        return plant_response
+    try:
+        response = requests.post(
+            f"{API_ENDPOINT}chat",
+            json={"plant_id": plant_id, "message": {"flag": ["chat"], "message": prompt}},
+            timeout=30
+        )
+        response.raise_for_status()
+        response_data = response.json()
+        if response_data.get("status") == "complete":
+            plant_response = response_data.get("response", "")
+            st.session_state.plant_messages[plant_id].append({"role": "assistant", "content": plant_response})
+            return plant_response
+    except Exception as e:
+        logger.error(f"Failed to send message: {e}")
+        st.error(f"Failed to send message: {e}")
 
 def create_chat_interface(plant_info: PlantInfo):
     """Create chat interface for a specific plant"""
     plant_id = plant_info["plant_id"]
-    
+
     st.subheader(f"Chat with {plant_info['plant_type']} (ID: {plant_id})")
-    
-    # Show capabilities
+
     with st.expander("Plant Details"):
         st.json(plant_info["capabilities"])
-    
-    # Chat history for this plant
+
     if plant_id not in st.session_state.plant_messages:
         st.session_state.plant_messages[plant_id] = []
-        
-    # Display chat history
+
     for msg in st.session_state.plant_messages[plant_id]:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
-    
-    # Chat input
+
     if prompt := st.chat_input(f"Message to {plant_info['plant_type']}", key=f"chat_input_{plant_id}"):
         response = send_message(prompt, plant_id)
         if response != "Processing...":
@@ -87,45 +78,29 @@ def create_chat_interface(plant_info: PlantInfo):
 
 def main():
     st.title("Plant Chat System")
-    
-    # Fetch available plants
+
+    initialize_session_state()
     plants = get_available_plants()
     if not plants:
         st.error("No plants available or couldn't connect to server")
         return
-        
-    # Create tabs for different plants
-    tabs = st.tabs([f"{p['plant_type']} ({p['agent_type']})" for p in plants])
-    
-    # Create chat interface for each plant
-    for tab, plant_info in zip(tabs, plants):
-        with tab:
-            create_chat_interface(plant_info)
-            
-            # Add download buttons
-            col1, col2 = st.columns(2)
-            with col1:
-                if st.button("Download Chat History", key=f"download_chat_{plant_info['plant_id']}"):
-                    csv_data = download_chat_history(plant_info['plant_id'])
-                    if csv_data:
-                        st.download_button(
-                            "Download Chat CSV",
-                            csv_data,
-                            file_name=f"chat_history_{plant_info['plant_id']}.csv",
-                            mime="text/csv",
-                        )
-            with col2:
-                if st.button("Download Sensor Data", key=f"download_sensor_{plant_info['plant_id']}"):
-                    csv_data = download_sensor_data(plant_info['plant_id'])
-                    if csv_data:
-                        st.download_button(
-                            "Download Sensor CSV",
-                            csv_data,
-                            file_name=f"sensor_data_{plant_info['plant_id']}.csv",
-                            mime="text/csv",
-                        )
 
-# Update download functions
+    plant_names = [f"{p['plant_type']} ({p['agent_type']})" for p in plants]
+    selected_plant = st.sidebar.selectbox("Select Plant", plant_names)
+    selected_plant_info = next(p for p in plants if f"{p['plant_type']} ({p['agent_type']})" == selected_plant)
+
+    create_chat_interface(selected_plant_info)
+
+    if st.button("Download Chat History"):
+        csv_data = download_chat_history(selected_plant_info['plant_id'])
+        if csv_data:
+            st.download_button("Download Chat CSV", csv_data, file_name=f"chat_history_{selected_plant_info['plant_id']}.csv", mime="text/csv")
+
+    if st.button("Download Sensor Data"):
+        csv_data = download_sensor_data(selected_plant_info['plant_id'])
+        if csv_data:
+            st.download_button("Download Sensor CSV", csv_data, file_name=f"sensor_data_{selected_plant_info['plant_id']}.csv", mime="text/csv")
+
 def download_chat_history(plant_id: int):
     try:
         response = requests.get(f"{API_ENDPOINT}chat/history?plant_id={plant_id}", timeout=60)

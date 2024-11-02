@@ -50,6 +50,7 @@ from .flagger_helper import (
     process_flags,
     get_messages_from_flags,
 )
+from .tool_initializer import initialize_tools
 
 __all__ = [
     # Memory management
@@ -99,4 +100,7 @@ __all__ = [
     # Flag processing
     'process_flags',
     'get_messages_from_flags',
+    
+    # Tool initialization
+    'initialize_tools',
 ]

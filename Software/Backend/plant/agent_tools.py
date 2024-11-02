@@ -9,10 +9,10 @@ from langchain.schema.messages import AIMessage
 from langchain_openai import ChatOpenAI
 
 from custom_errors import InitializationError
-import helpers as help
 from chroma_manager import ChromaManager
 from database import Database
 from emotional_model import EmotionalResponse
+from helpers import get_access_token, search_plants, get_plant_details
 
 logger = logging.getLogger(__name__)
 
@@ -110,8 +110,8 @@ class ToolManager:
             raise InitializationError("ChatOpenAI", "LLM not initialized")
 
         try:
-            token = help.get_access_token(self.API_KEY, self.API_SECRET)
-            search_result = help.search_plants(str(token), plant_name)
+            token = get_access_token(self.API_KEY, self.API_SECRET)
+            search_result = search_plants(str(token), plant_name)
 
             if (
                 not isinstance(search_result, dict)
@@ -133,7 +133,7 @@ class ToolManager:
             plant_latin = str(selected_plant_id.content).lower()
 
             if plant_latin in pid_list and token:
-                plant_details = help.get_plant_details(token, plant_latin)
+                plant_details = get_plant_details(token, plant_latin)
                 return (
                     plant_details
                     if plant_details
@@ -224,11 +224,3 @@ def get_tools() -> list[Callable]:
 def basic_tools() -> list[Callable]:
     return tool_manager.get_basic_tools()
 
-
-def initialize_tools(
-    chroma: ChromaManager | None,
-    emotion_model: EmotionalResponse | None,
-    llm_instance: ChatOpenAI | None,
-    database: Database | None,
-):
-    tool_manager.initialize(chroma, emotion_model, llm_instance, database)

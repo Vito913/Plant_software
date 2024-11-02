@@ -9,7 +9,7 @@ from database import Database, DatabaseError
 from server_code import MQTTService
 from chroma_manager import ChromaManager
 import os
-from agent_tools import initialize_tools
+from .tool_initializer import initialize_tools
 
 logger = logging.getLogger(__name__)
 
