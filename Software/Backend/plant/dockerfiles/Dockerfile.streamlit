@@ -7,10 +7,10 @@ RUN apt-get update && apt-get install -y \
     gcc \
     pkg-config
 
-# Install Streamlit
-RUN pip install streamlit requests asyncio httpx
+# Install Python dependencies
+RUN pip install streamlit requests pandas asyncio httpx
 
-# Copy the Streamlit app
+# Copy only the Streamlit app file
 COPY frontend/chatwindow.py .
 
 # Expose port for Streamlit
