@@ -5,8 +5,6 @@ plant_keys.json
 bee-movie.txt
 credentials.json
 credentials.env
-server.sql
-create_user.sql
 __pycache__
 .secrets
 chroma_data

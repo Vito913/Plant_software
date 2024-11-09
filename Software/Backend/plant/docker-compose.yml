@@ -4,7 +4,7 @@ services:
     volumes:
       - ./database/server.sql:/docker-entrypoint-initdb.d/server.sql
     env_file:
-      - credentials.env
+      - ./.secrets/credentials.env
     environment:
       - TZ=UTC
     networks:
