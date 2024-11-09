@@ -1,31 +1,25 @@
-import logging
+"""Used to create a PlantMonitoringSystem class that monitors plant conditions"""
 import json
+import logging
+import threading
 import time
 from datetime import datetime, timedelta
-import threading
+from queue import Empty, Queue
 
-
-from emotional_model import PadValues
-
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 
-from chroma_manager import ChromaManager
-from database import Database
-from emotional_model import EmotionalResponse
-from agent_types import AgentType, get_agent_capabilities, AgentConfig, create_agent
-
-from helpers import manage_memory, add_message_to_db, process_flags, get_time
-
-
-from langchain_core.messages import HumanMessage, AIMessage, BaseMessage
-
-from flagger import (
-    check_immediate_conditions,
-    check_environmental_status,
-    check_trends,
+from agent.agent_types import AgentConfig, AgentType, create_agent, get_agent_capabilities
+from database.chroma_manager import ChromaManager
+from database.database import Database
+from agent.emotional_model import EmotionalResponse, PadValues
+from plant_monitoring.flagger import (
     Flags,
+    check_environmental_status,
+    check_immediate_conditions,
+    check_trends,
 )
-from queue import Queue, Empty
+from helpers import add_message_to_db, get_time, manage_memory, process_flags
 
 
 class PlantMonitoringSystem:
@@ -119,8 +113,10 @@ class PlantMonitoringSystem:
                 time.sleep(1)
         except KeyboardInterrupt:
             self.logger.info("Keyboard interrupt received. Exiting.")
-        except Exception as e:
-            self.logger.error(f"Error in main loop: {str(e)}")
+        except RuntimeError as e:
+            self.logger.error("Runtime error in main loop: %s", str(e))
+        except ValueError as e:
+            self.logger.error("Value error in main loop: %s", str(e))
         finally:
             self.running = False
             if self.agent_type == "complex":
@@ -139,7 +135,7 @@ class PlantMonitoringSystem:
                     self.chroma_manager.add_interaction(
                         time=get_time().strftime("%Y-%m-%d %H:%M:%S"),
                         emotionality=pad_values,
-                        summary=f"Final state: {json.dumps(final_state)}",
+                        summary=f"Final state:{json.dumps(final_state)}"
                     )
                     self.logger.info("Final state saved to Chroma")
 
@@ -160,7 +156,7 @@ class PlantMonitoringSystem:
         while self.running:
             try:
                 one_dict = self.shared_queue.get(timeout=1)
-                self.logger.debug(f"Popped message from shared_queue: {one_dict}")
+                self.logger.debug("Popped message from shared_queue: %s", one_dict)
 
                 match self.agent_type:
                     case AgentType.COMPLEX | AgentType.PAD_COMPLEX:
@@ -175,8 +171,8 @@ class PlantMonitoringSystem:
 
             except Empty:
                 continue
-            except Exception as e:
-                self.logger.error(f"Error processing message: {str(e)}")
+            except (ValueError, RuntimeError) as e:
+                self.logger.error("Error processing message: %s", e)
                 if return_message:
                     return f"Error: {str(e)}"
 
@@ -249,8 +245,8 @@ class PlantMonitoringSystem:
                 if new_summary is not None:
                     self.summarized_history = new_summary
 
-            except Exception as e:
-                self.logger.error(f"Memory management error: {str(e)}")
+            except (ValueError, RuntimeError) as e:
+                self.logger.error("Memory management error: %s", str(e))
                 # Fallback to simple history management
                 if len(self.chat_history) > self.max_history:
                     self.chat_history = self.chat_history[-self.max_history :]
@@ -274,8 +270,8 @@ class PlantMonitoringSystem:
         try:
             return self.emotional_model.get_highest_severity_pad()
         except Exception as e:
-            self.logger.error(f"Error getting PAD values: {str(e)}")
-            raise ValueError("PAD values retrieval failed {}") from e
+            self.logger.error("Error getting PAD values: %s", str(e))
+            raise ValueError(f"PAD values retrieval failed {e}") from e
 
     def process_complex_agent(self, one_dict: Flags) -> str:
         """Processes a message using the agent."""
@@ -322,7 +318,7 @@ class PlantMonitoringSystem:
             agent_output = self.agent.run(chat_history=self.chat_history)
             string_message = str(agent_output["final_message"])
         except Exception as e:
-            self.logger.error(f"Agent processing error: {str(e)}")
+            self.logger.error("Agent processing error: %s", str(e))
             raise ValueError("Agent processing failed") from e
 
         # Process agent response
@@ -471,13 +467,13 @@ class PlantMonitoringSystem:
         combined_flags: list[str] = []
         for flag in flags:
             if not isinstance(flag, dict) or "flag" not in flag:
-                self.logger.warning(f"Invalid flag format: {flag}")
+                self.logger.warning("Invalid flag format: %s", flag)
                 continue
             flag_value = flag["flag"]
             if isinstance(flag_value, list):
                 combined_flags.extend(flag_value)
             else:
-                self.logger.warning(f"Invalid flag value type: {type(flag_value)}")
+                self.logger.warning("Invalid flag value type: %s", type(flag_value))
 
         if combined_flags and len(combined_flags) > 0:
             self.shared_queue.put({"flag": combined_flags})

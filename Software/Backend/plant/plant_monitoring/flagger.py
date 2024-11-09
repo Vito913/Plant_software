@@ -1,3 +1,19 @@
+"""This module provides functionality for monitoring 
+and flagging conditions of plants based on sensor data.
+Classes:
+    Priority: Enum class used to determine the priority of the flag message.
+    SensorData: TypedDict for sensor data.
+    Flags: TypedDict class representing a collection of flags.
+Functions:
+    get_sensor_data() -> SensorData:
+        Get sensor data with caching.
+    get_all_flags() -> list[Flags]:
+        Get all flags with caching.
+    check_immediate_conditions(db: Database, plant_id: int) -> list[Flags]:
+    check_environmental_status() -> list[Flags]:
+        Monitor current environmental conditions using cached sensor data.
+    check_trends(db: Database, plant_id: int, hours: int = 1) -> list[Flags]:
+        Analyze sensor patterns over time."""
 from enum import Enum
 import json
 import logging
@@ -16,22 +32,32 @@ from helpers import (
     check_if_night,
     calculate_vpd,
 )
-from database import Database
+from database.database import Database
 
 logger = logging.getLogger(__name__)
 
 # Load config
-with open("./json/plant.json", "r") as f:
+with open("./json/plant.json", "r",encoding="utf-8") as f:
     OPTIMAL_STATS = json.load(f)
 
 
 class Priority(str, Enum):
+    """Used to determine the priority of the flag message."""
     IMMEDIATE = "immediate"
     NORMAL = "normal"
     MONITORING = "monitoring"
 
 
 class SensorData(TypedDict):
+    """
+    TypedDict for sensor data.
+    Attributes:
+        temperature (Optional[float]): The temperature reading from the sensor.
+        humidity (Optional[float]): The humidity reading from the sensor.
+        soil_moisture (Optional[float]): The soil moisture reading from the sensor.
+        light (Optional[float]): The light level reading from the sensor.
+        shock (Optional[float]): The shock event reading from the sensor.
+    """
     temperature: Optional[float]
     humidity: Optional[float]
     soil_moisture: Optional[float]
@@ -40,6 +66,12 @@ class SensorData(TypedDict):
 
 
 class Flags(TypedDict):
+    """
+    A TypedDict class representing a collection of flags.
+
+    Attributes:
+        flag (list[str]): A list of string flags.
+    """
     flag: list[str]
 
 
@@ -122,6 +154,18 @@ def check_immediate_conditions(
     db: Database,
     plant_id: int,
 ) -> list[Flags]:
+    """
+    Check immediate conditions for a plant and generate flags based on sensor readings.
+    Args:
+        db (Database): The database connection object.
+        plant_id (int): The ID of the plant to check conditions for.
+    Returns:
+        list[Flags]: A list of flags indicating various conditions that require attention.
+    Flags:
+        - "wat": Significant increase in soil moisture over the last 5 minutes.
+        - "mv": Shock events detected.
+        - Additional flags from humidity shock and draft checks.
+    """
     flags = []
     current_readings = get_current_readings(db, plant_id)
     if current_readings and (moisture := current_readings.get("soil_moisture")):

@@ -1,4 +1,23 @@
+"""
+This module defines the PlantAgent class and associated state 
+types for simulating a sentient plant agent with reasoning and emotional capabilities.
+Classes:
+    BasePlantState (TypedDict): A base state for the plant agent containing plant type and messages.
+    EmotionalPlantState (BasePlantState): An extended state 
+    that includes emotional model and appraisal information.
+    PlantAgent: A class representing a plant agent with reasoning and emotional capabilities.
+Functions:
+    __init__: Initializes the PlantAgent with specified parameters.
+    _get_state_class: Returns the appropriate state class based on agent capabilities.
+    _create_prompt_template: Creates a dynamic prompt template based on agent capabilities.
+    reasoner: Core reasoning functionality for the agent.
+    appraise: Performs emotional appraisal if enabled.
+    _create_agent_workflow: Creates a workflow graph based on agent capabilities.
+    run: Runs the agent with the appropriate state and 
+    returns the final message and PAD values if applicable.
+    logger: Logger instance for logging information."""
 import logging
+
 from typing import Annotated, TypedDict, Callable
 
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
@@ -10,21 +29,29 @@ from langgraph.graph.message import add_messages
 from langgraph.graph.graph import CompiledGraph
 
 from langgraph.prebuilt import ToolNode, tools_condition
-from chroma_manager import ChromaManager
-from agent_tools import get_tools, basic_tools, tool_manager
-from emotional_model import EmotionalResponse, PadValues
-from agent_types import AgentCapabilities, AgentType
+from database.chroma_manager import ChromaManager
+from agent.agent_tools import get_tools, basic_tools, tool_manager
+from agent.emotional_model import EmotionalResponse, PadValues
+from agent.agent_types import AgentCapabilities, AgentType
 logger = logging.getLogger(__name__)
 
 
 # Base state with required fields
 class BasePlantState(TypedDict):
+    """
+    BasePlantState is a TypedDict used as a base for agent states.
+
+    Attributes:
+        plant_type (str): The type of the plant.
+        messages (list[BaseMessage]): A list of messages, annotated with add_messages.
+    """
     plant_type: str
     messages: Annotated[list[BaseMessage], add_messages]
 
 
 # Extended state for emotional capabilities
 class EmotionalPlantState(BasePlantState):
+    """more advanced state based on emotional capabilities"""
     pad_before: PadValues
     emotional_model: EmotionalResponse
     first_appraisal: bool
@@ -35,6 +62,7 @@ PlantState = BasePlantState | EmotionalPlantState
 
 
 class PlantAgent:
+    """Defines a plant agent with reasoning and emotional capabilities"""
     def __init__(
         self,
         plant_type: str,
@@ -186,9 +214,9 @@ class PlantAgent:
 
         return workflow.compile()
 
-    def run(self, chat_history: list[BaseMessage] = []) -> dict:
+    def run(self, chat_history: list[BaseMessage]) -> dict:
         """Runs agent with appropriate state"""
-        logger.info(f"Starting agent run. Call count: {self.call_count}")
+        logger.info("Starting agent run. Call count: %s",self.call_count)
 
         state: PlantState = {"messages": chat_history, "plant_type": self.plant_type}
 

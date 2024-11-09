@@ -1,17 +1,15 @@
-from __future__ import annotations
+"""Used to create different agents"""
 from dataclasses import dataclass
 from enum import Enum
-from typing import Literal, Callable, TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from agent import PlantAgent
-
+from typing import Callable, Literal
 from langchain_openai import ChatOpenAI
-from agent_tools import get_tools, basic_tools
-from emotional_model import EmotionalResponse
+from agent.agent_tools import basic_tools, get_tools
+from agent.agent import PlantAgent
+from agent.emotional_model import EmotionalResponse
 
 
 class AgentType(str, Enum):
+    """Used to determine the type of agent to create"""
     SENSOR_RAW = "sensor_raw"  # Just raw sensor data no appraisal
     SENSOR_PROCESSED = "sensor_processed"  # Processed flags no appraisal
     PAD_BASIC = "pad_basic"  # Basic PAD values + post appraisal
@@ -26,6 +24,7 @@ class AgentType(str, Enum):
 
 @dataclass
 class AgentCapabilities:
+    """Agent capabilities based on type"""
     input_type: Literal["raw"] | Literal["processed"]
     pad_values: bool
     pad_text: bool
@@ -131,6 +130,7 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
 
 @dataclass(frozen=True)
 class AgentConfig:
+    """Configuration for creating agents"""
     plant_id: int
     plant_type: str
     llm: ChatOpenAI

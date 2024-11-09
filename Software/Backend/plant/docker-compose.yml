@@ -2,7 +2,7 @@ services:
   db:
     image: mysql:latest
     volumes:
-      - ./server.sql:/docker-entrypoint-initdb.d/server.sql
+      - ./database/server.sql:/docker-entrypoint-initdb.d/server.sql
     env_file:
       - credentials.env
     environment:
@@ -16,14 +16,14 @@ services:
       - "1883:1883"
       - "9001:9001"
     volumes:
-      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - ./database/mosquitto.conf:/mosquitto/config/mosquitto.conf
     networks:
       - app-network
     
   python_agent:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: dockerfiles/Dockerfile
     volumes:
       - .:/app
       - ~/.cache/huggingface:/root/.cache/huggingface
@@ -50,7 +50,7 @@ services:
   streamlit_app:
     build:
       context: .
-      dockerfile: Dockerfile.streamlit
+      dockerfile: dockerfiles/Dockerfile.streamlit
     ports:
       - "8501:8501"
     depends_on:

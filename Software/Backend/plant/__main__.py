@@ -1,28 +1,38 @@
+"""
+Main module for the Plant Monitoring System.
+"""
 import logging
 import argparse
-import threading  
+import threading
 import time
 from flask import Flask
 from langchain_openai import ChatOpenAI
-from emotional_model import EmotionalResponse
-from plant_monitoring_system import PlantMonitoringSystem
-from plant_system_manager import PlantSystemManager  # Added import
-from api import setup_routes
+from agent.emotional_model import EmotionalResponse
+from plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
+from plant_monitoring.plant_system_manager import PlantSystemManager
+from frontend.api import setup_routes
 from helpers import initialize_main
 
 logger = logging.getLogger(__name__)
 
 def main():
-    parser = argparse.ArgumentParser(prog="Plant Monitoring System",
-                                     description="Runs the agent and handles interactions with the server")
-    parser.add_argument("--verbose", "-v", help="enable debug logging", action="store_true")
+    """
+    Main function to run the Plant Monitoring System.
+    """
+    parser = argparse.ArgumentParser(
+        prog="Plant Monitoring System",
+        description="Runs the agent and handles interactions with the server"
+    )
+    parser.add_argument(
+        "--verbose", "-v", help="enable debug logging", action="store_true"
+    )
     args = parser.parse_args()
-    
+
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
     )
-    db, emotion_pipeline, mqtt_service, chroma =initialize_main()
+    db, emotion_pipeline, mqtt_service, chroma = initialize_main()
     app = Flask(__name__)  # Initialize Flask app
 
     # Start MQTT service thread
@@ -37,13 +47,15 @@ def main():
             'model_name': 'gpt-4o-mini',
             'temperature': 0.7
         },
-    ] 
+    ]
 
     # Initialize PlantSystemManager
     plant_manager = PlantSystemManager()
 
     for config in plant_configs:
-        logger.info(f"Starting Plant Monitoring System for Plant ID: {config['plant_id']}")
+        logger.info(
+            "Starting Plant Monitoring System for Plant ID: %s", config['plant_id']
+        )
         # Initialize llm with plant-specific model parameters
         llm = ChatOpenAI(
             model=config['model_name'],
@@ -66,7 +78,9 @@ def main():
     setup_routes(plant_manager, app)
 
     # Start API thread
-    api_thread = threading.Thread(target=app.run, kwargs={'host': '0.0.0.0', 'port': 5000}, daemon=True)
+    api_thread = threading.Thread(
+        target=app.run, kwargs={'host': '0.0.0.0', 'port': 5000}, daemon=True
+    )
     api_thread.start()
 
     # Start each PlantMonitoringSystem in its own thread

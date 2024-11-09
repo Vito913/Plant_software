@@ -1,19 +1,29 @@
+"""Utility functions for managing emotional state and episodes."""
 import json
-import math
 import logging
-from typing import Any, TypedDict
+import math
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from transformers import Pipeline, pipeline
-from langchain_openai import ChatOpenAI
 from threading import Lock
-import re
-from custom_errors import InitializationError
+from typing import Any, TypedDict
+
+from langchain_openai import ChatOpenAI
+from transformers import Pipeline, pipeline
+
+from errors.custom_errors import InitializationError
 
 logger = logging.getLogger(__name__)
 
 
 class PadValues(TypedDict):
+    """
+    PadValues is a TypedDict that represents the PAD (Pleasure-Arousal-Dominance) values.
+    Attributes:
+        pleasure (float): The pleasure value, typically ranging from -1.0 to 1.0.
+        arousal (float): The arousal value, typically ranging from -1.0 to 1.0.
+        dominance (float): The dominance value, typically ranging from -1.0 to 1.0.
+    """
     pleasure: float
     arousal: float
     dominance: float
@@ -21,6 +31,15 @@ class PadValues(TypedDict):
 
 @dataclass
 class EmotionalEvent:
+    """
+    Represents an emotional event with associated stimulus, PAD values, timestamp, intensity, and importance.
+    Attributes:
+        stimulus (str): The stimulus that triggered the emotional event.
+        pad_values (PadValues): The PAD (Pleasure-Arousal-Dominance) values associated with the emotional event.
+        timestamp (datetime): The time at which the emotional event occurred.
+        intensity (float): The intensity of the emotional event.
+        importance (float): The importance of the emotional event.
+    """
     stimulus: str
     pad_values: PadValues
     timestamp: datetime
@@ -30,6 +49,17 @@ class EmotionalEvent:
 
 @dataclass
 class EmotionalEpisode:
+    """
+    Represents an emotional episode with a specific event, start and end times, duration, and severity.
+    Attributes:
+        event (EmotionalEvent): The emotional event associated with this episode.
+        start_time (datetime): The start time of the emotional episode.
+        end_time (datetime): The end time of the emotional episode.
+        duration (timedelta): The duration of the emotional episode.
+        severity (float): The severity of the emotional episode, default is 0.0.
+    Methods:
+        __lt__(other): Compares the severity of this episode with another EmotionalEpisode.
+    """
     event: EmotionalEvent
     start_time: datetime
     end_time: datetime
@@ -73,7 +103,7 @@ class EmotionalResponse:
     def __init__(
         self,
         llm: ChatOpenAI,
-        initial_pad: PadValues = {"pleasure": 0.0, "arousal": 0.0, "dominance": 0.0},
+        initial_pad: PadValues = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
         decay_rate: float = 0.01,
         emotional_stability: float = 0.3,
         max_episode_duration: timedelta = timedelta(hours=12),
@@ -120,7 +150,8 @@ class EmotionalResponse:
         if not 0 <= importance <= 1:
             raise ValueError("Importance must be between 0 and 1")
         logger.debug(
-            f"create_event: stimulus={stimulus}, new_pad={new_pad}, intensity={intensity}, importance={importance}"
+            "create_event: stimulus=%s, new_pad=%s, intensity=%s, importance=%s",
+            stimulus, new_pad, intensity, importance
         )
         self._apply_decay()
 
@@ -147,7 +178,7 @@ class EmotionalResponse:
             self.emotional_memory[stimulus] = []
         self.emotional_memory[stimulus].append(event)
 
-        logger.info(f"Emotion updated. Current PAD: {self.current_pad}")
+        logger.info("Emotion updated. Current PAD: %s", self.current_pad)
 
     def _update_emotional_episodes(self, event: EmotionalEvent) -> None:
         with self.lock:
@@ -157,7 +188,7 @@ class EmotionalResponse:
             for key, episode in self.active_episodes.items():
                 if (current_time - episode.start_time) > self.max_episode_duration:
                     to_remove.append(key)
-                    logger.debug(f"Closed episode: {episode} at {current_time}")
+                    logger.debug("Closed episode: %s at %s", episode, current_time)
             for key in to_remove:
                 del self.active_episodes[key]
             # Check if the new event belongs to an existing active episode
@@ -169,7 +200,7 @@ class EmotionalResponse:
                 episode.severity = max(
                     episode.severity, event.intensity * event.importance
                 )
-                logger.info(f"Updated existing episode: {episode} with event {event}")
+                logger.info("Updated existing episode: %s with event %s", episode, event)
                 return
 
             # Check if important event
@@ -181,7 +212,7 @@ class EmotionalResponse:
     def _create_episode(
         self, event: EmotionalEvent, current_time: datetime
     ) -> EmotionalEpisode:
-        logger.info(f"Creating new episode for important event: {event}")
+        logger.info("Creating new episode for important event: %s", event)
 
         # Calculate duration based on emotional stability and decay rate
         duration_seconds = (
@@ -210,7 +241,7 @@ class EmotionalResponse:
                 decay = math.exp(-self.decay_rate * time_since_last_event)
                 for dimension in self.current_pad:
                     self.current_pad[dimension] *= decay
-        logger.debug(f"Applied decay. Current PAD: {self.current_pad}")
+        logger.debug("Applied decay. Current PAD: %s", self.current_pad)
 
     def _get_current_episode(self) -> EmotionalEpisode | None:
         if not self.active_episodes:
@@ -218,7 +249,7 @@ class EmotionalResponse:
         return max(self.active_episodes.values(), key=lambda episode: episode.severity)
 
     def _llm_emotional_analysis(self, input_text: str) -> dict[str, Any]:
-        logger.info(f"Performing LLM emotional analysis on: {input_text}")
+        logger.info("Performing LLM emotional analysis on: %s", input_text)
 
         # Use emotion classifier to get initial PAD values
         classifier_result = self.emotion_classifier(input_text)
@@ -254,25 +285,24 @@ class EmotionalResponse:
 
         try:
             response = self.llm.invoke(prompt)
-            
+
             if response is None:
                 raise InitializationError("LLM","LLM response is None")
-            
             response_content = str(response.content).strip()
             match = re.search(r'\{.*\}', response_content, re.DOTALL)
             if not match:
                 raise ValueError("No valid JSON object found in response")
-                
+
             analysis = json.loads(match.group(0))
-            
+
             # Ensure pad_values are present
             if "pad_values" not in analysis:
                 analysis["pad_values"] = pad_values
-            
+
             return analysis
 
         except (json.JSONDecodeError, AttributeError, ValueError) as e:
-            logger.error(f"Failed to parse LLM response: {e}")
+            logger.error("Failed to parse LLM response: %s", e)
             return {
                 "intensity": 0.2,
                 "importance": 0.2,
@@ -301,6 +331,7 @@ class EmotionalResponse:
         return pad
 
     def appraise(self, input_text: str) -> None:
+        """Appraises the emotional content of the input text and updates the emotional state."""
         logger.info("Starting emotional appraisal")
         if not input_text.strip():
             logger.warning("Input text is empty or whitespace.")
@@ -341,9 +372,11 @@ class EmotionalResponse:
         logger.info("Emotional state has been restored from serialized data.")
 
     def get_episodes(self) -> list[EmotionalEpisode]:
+        """returns a list of all emotional episodes."""
         return self.emotional_episodes
 
     def get_highest_severity_pad(self) -> PadValues:
+        """Returns the PAD values of the current most severe emotional episode."""
         current_episode = self._get_current_episode()
         if current_episode is None:
             logger.info("No active episodes found, returning current pad")
@@ -352,17 +385,21 @@ class EmotionalResponse:
             return current_episode.event.pad_values
 
     def get_episode_description(self, episode: EmotionalEpisode) -> str:
+        """Returns a description of the given emotional episode."""
         if episode.event.stimulus:
             return episode.event.stimulus
         return "Neutral"
 
     def get_emotional_memory(self) -> dict[str, list[EmotionalEvent]]:
+        """get the emotional memory."""
         return self.emotional_memory
 
     def get_pad(self) -> PadValues:
+        """Get the current PAD values"""
         return self.current_pad
 
     def get_focused_emotional_state(self) -> dict[str, Any]:
+        """Gets a focused view of the current emotional state."""
         current_episode = self._get_current_episode()
         latest_event = self.emotional_events[-1] if self.emotional_events else None
 
@@ -387,5 +424,4 @@ class EmotionalResponse:
             }
             if latest_event
             else None,
-            
         }
