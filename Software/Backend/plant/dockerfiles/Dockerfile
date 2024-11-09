@@ -14,6 +14,6 @@ RUN apt-get update && apt-get install -y \
 # Install Python dependencies
 RUN pip install -r requirements.txt
 # Copy the rest of the application
-COPY . .
+COPY ../src/ .
 
 CMD ["python", "main.py"]

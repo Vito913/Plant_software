@@ -1,3 +1,4 @@
+"""File that returns the tools that the agent can use"""
 import datetime
 import json
 import logging
@@ -8,16 +9,17 @@ from langchain.prompts import PromptTemplate
 from langchain.schema.messages import AIMessage
 from langchain_openai import ChatOpenAI
 
-from custom_errors import InitializationError
-from chroma_manager import ChromaManager
-from database import Database
-from emotional_model import EmotionalResponse
+from errors.custom_errors import InitializationError
+from database.chroma_manager import ChromaManager
+from database.database import Database
+from agent.emotional_model import EmotionalResponse
 from helpers import get_access_token, search_plants, get_plant_details
 
 logger = logging.getLogger(__name__)
 
 
 class ToolManager:
+    """ Tool manager class to manage tool dependencies """
     def __init__(self):
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: EmotionalResponse | None = None
@@ -28,10 +30,10 @@ class ToolManager:
 
     def _initialize_api_keys(self):
         """Initialize API keys from config files"""
-        with open("./.secrets/plant_keys.json", "r") as f:
+        with open("./.secrets/plant_keys.json", "r", encoding="utf-8") as f:
             template = json.load(f)
-            self.API_KEY = template["API_KEY"]
-            self.API_SECRET = template["API_SECRET"]
+            self.api_key = template["API_KEY"]
+            self.api_secret = template["API_SECRET"]
 
     def initialize(
         self,
@@ -110,7 +112,7 @@ class ToolManager:
             raise InitializationError("ChatOpenAI", "LLM not initialized")
 
         try:
-            token = get_access_token(self.API_KEY, self.API_SECRET)
+            token = get_access_token(self.api_key, self.api_secret)
             search_result = search_plants(str(token), plant_name)
 
             if (
@@ -142,8 +144,8 @@ class ToolManager:
 
             return "No plant found with that name"
 
-        except Exception as e:
-            logger.error(f"Error in get_plant_information: {str(e)}")
+        except (KeyError, ValueError, TypeError) as e:
+            logger.error("Error in get_plant_information: %s", str(e))
             return f"Error getting plant information: {str(e)}"
 
     # Memory-related tools
@@ -218,9 +220,10 @@ tool_manager = ToolManager()
 
 # Convenience functions that use the global instance
 def get_tools() -> list[Callable]:
+    """return all tools"""
     return tool_manager.get_all_tools()
 
 
 def basic_tools() -> list[Callable]:
+    """return basic tools"""
     return tool_manager.get_basic_tools()
-

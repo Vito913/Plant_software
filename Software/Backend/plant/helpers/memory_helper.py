@@ -1,3 +1,14 @@
+"""This module provides helper functions for managing chat memory and interacting with a database.
+Functions:
+    summarize_chat(chat_history: list[BaseMessage], llm: ChatOpenAI) -> BaseMessage:
+    summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
+        Summarize the chat history to a shorter form for memory, 
+        focusing on key events, emotions, and actions.
+    manage_memory(
+        max_keep: int = 4
+        Manage the agent's memory by combining recent interactions and summarized history.
+    add_message_to_db(
+        summary: bool = False"""
 
 import json
 import logging
@@ -6,14 +17,13 @@ from langchain.prompts import PromptTemplate
 from langchain.schema.messages import SystemMessage
 from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
+
+from database.chroma_manager import ChromaManager
+from errors.custom_errors import DatabaseError
+from database.database import Database
+from agent.emotional_model import EmotionalResponse, PadValues
+
 from .flagger_helper import get_time
-
-from chroma_manager import ChromaManager
-from custom_errors import DatabaseError
-
-from database import Database
-from emotional_model import EmotionalResponse, PadValues
-
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +71,7 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> 
     if isinstance(summary.content, str):
         return summary.content
     else:
-        logger.error(f"Expected string but got {type(summary.content)}")
+        logger.error("Expected string but got %s", type(summary.content))
         raise ValueError(f"Expected string but got {type(summary.content)}")
 
 
@@ -76,12 +86,13 @@ def manage_memory(
 ) -> tuple[list[BaseMessage], BaseMessage]:
     """Manage the agent's memory by combining recent interactions and summarized history."""
 
-    logger.info(f"Managing memory - Current chat history length: {len(chat_history)}")
+    logger.info("Managing memory - Current chat history length: %s", len(chat_history))
 
     # Force summarization if chat history exceeds max_recent
     if len(chat_history) >= max_recent:
         logger.info(
-            f"Chat history length ({len(chat_history)}) exceeded max_recent ({max_recent}). Summarizing..."
+            "Chat history length (%s) exceeded max_recent (%s). Summarizing...",
+            len(chat_history), max_recent
         )
         new_summary = summarize_chat_history(chat_history, llm)
         summarized_history = SystemMessage(
@@ -132,12 +143,10 @@ def add_message_to_db(
         params = (plant_id, sender, content, emotionality_json, summary)
         db.execute_query(query, params)
         logger.info(
-            f"Added message to database: sender={sender}, content={content[:50]}..."
+            "Added message to database: sender=%s, content=%s...", sender, content[:50]
         )
     except Exception as e:
-        logger.error(f"Error adding message to database: {str(e)}")
+        logger.error("Error adding message to database: %s", str(e))
         raise DatabaseError(
             message=f"Error adding message to database: {str(e)}", query=query
-        )
-
-
+        ) from e

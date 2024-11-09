@@ -1,9 +1,11 @@
+"""Used to create a chat window for interacting with plants"""
 import io
-import streamlit as st
-import requests
 import logging
-import pandas as pd
 from typing import TypedDict
+
+import pandas as pd
+import requests
+import streamlit as st
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -11,6 +13,7 @@ logger = logging.getLogger(__name__)
 API_ENDPOINT = "http://python_agent:5000/"
 
 class PlantInfo(TypedDict):
+    """Information about a plant"""
     plant_id: int
     plant_type: str
     agent_type: str
@@ -22,8 +25,8 @@ def get_available_plants() -> list[PlantInfo]:
         response = requests.get(f"{API_ENDPOINT}plant/info", timeout=30)
         response.raise_for_status()
         return response.json().get("plants", [])
-    except Exception as e:
-        logger.error(f"Failed to get plant info: {e}")
+    except requests.RequestException as e:
+        logger.error("Failed to get plant info: %s", e)
         return []
 
 def initialize_session_state():
@@ -50,8 +53,8 @@ def send_message(prompt: str, plant_id: int) -> None:
             plant_response = response_data.get("response", "")
             st.session_state.plant_messages[plant_id].append({"role": "assistant", "content": plant_response})
             return plant_response
-    except Exception as e:
-        logger.error(f"Failed to send message: {e}")
+    except requests.RequestException as e:
+        logger.error("Failed to send message: %s", e)
         st.error(f"Failed to send message: {e}")
 
 def create_chat_interface(plant_info: PlantInfo):
@@ -77,6 +80,7 @@ def create_chat_interface(plant_info: PlantInfo):
                 st.markdown(response)
 
 def main():
+    """Used as the main function for displaying the streamlit app"""
     st.title("Plant Chat System")
 
     initialize_session_state()
@@ -102,62 +106,63 @@ def main():
             st.download_button("Download Sensor CSV", csv_data, file_name=f"sensor_data_{selected_plant_info['plant_id']}.csv", mime="text/csv")
 
 def download_chat_history(plant_id: int):
+    """Download chat history for a specific plant"""
     try:
         response = requests.get(f"{API_ENDPOINT}chat/history?plant_id={plant_id}", timeout=60)
         response.raise_for_status()
         data = response.json().get("data", [])
-        
-        logger.debug(f"Received data: {data[:2] if data else 'No data'}")  # Log first two entries or 'No data' if empty
-        
+
+        logger.debug("Received data: %s", data[:2] if data else 'No data')  # Log first two entries or 'No data' if empty
+
         if data == []:
             logger.warning("No chat history data received")
 
-        
+
         df = pd.DataFrame(data)
-        logger.debug(f"DataFrame columns: {df.columns}")
-        
+        logger.debug("DataFrame columns: %s", df.columns)
+
         if 'timestamp' not in df.columns:
             logger.error("'timestamp' column not found in the data")
 
-        
+
         # Convert timestamp to datetime object
         df["timestamp"] = pd.to_datetime(df["timestamp"], errors='coerce')
-        
+
         # Sort values
         df = df.sort_values("timestamp")
-        
+
         # Check for any NaT values after conversion
         if df['timestamp'].isna().any():
             logger.warning("Some timestamp values could not be parsed")
-        
+
         csv_buffer = io.StringIO()
         df.to_csv(csv_buffer, index=False)
         csv_data = csv_buffer.getvalue()
         return csv_data
-        
+
     except requests.RequestException as e:
-        logger.error(f"Request failed: {str(e)}")
+        logger.error("Request failed: %s", e)
         st.sidebar.error("Failed to download chat history. Please try again later.")
 
-    except Exception as e:
-        logger.error(f"Unexpected error in download_chat_history: {str(e)}")
-        st.sidebar.error(f"An unexpected error occurred: {str(e)}")
+    except (pd.errors.EmptyDataError, ValueError, KeyError) as e:
+        logger.error("Data processing error in download_chat_history: %s", e)
+        st.sidebar.error(f"Error processing chat history: {str(e)}")
 
 def download_sensor_data(plant_id: int):
+    """Used to download sensor data for a specific plant"""
     try:
         response = requests.get(f"{API_ENDPOINT}sensor/data?plant_id={plant_id}", timeout=60)
         response.raise_for_status()
         data = response.json()
-        
-        logger.info(f"Received sensor data with {len(data.get('sensor_data', {}))} sensor types")
-        
+
+        logger.info("Received sensor data with %d sensor types", len(data.get('sensor_data', {})))
+
         if not data.get('sensor_data'):
             logger.warning("No sensor data received")
             return None
-            
         # Create a list to store all readings
         all_readings = []
-        
+
         # Flatten the nested structure
         for sensor_type, readings in data['sensor_data'].items():
             for reading in readings:
@@ -167,13 +172,13 @@ def download_sensor_data(plant_id: int):
                     'timestamp': reading['timestamp'],
                     'comment': reading.get('comment', '')  # Use get() with default empty string
                 })
-        
+
         # Create initial dataframe
         df = pd.DataFrame(all_readings)
-        
+
         # Convert timestamp to datetime
         df['timestamp'] = pd.to_datetime(df['timestamp'])
-        
+
         # Pivot the dataframe to have sensor types as columns
         # First pivot the values
         df_values = df.pivot(
@@ -181,35 +186,32 @@ def download_sensor_data(plant_id: int):
             columns='sensor_type',
             values='value'
         )
-        
+
         # Then pivot the comments and add '_comment' suffix to column names
         df_comments = df.pivot(
             index='timestamp',
             columns='sensor_type',
             values='comment'
         ).add_suffix('_comment')
-        
+
         # Combine the values and comments
         final_df = pd.concat([df_values, df_comments], axis=1)
-        
+
         # Reset index to make timestamp a column
         final_df.reset_index(inplace=True)
-        
+
         # Sort by timestamp
         final_df = final_df.sort_values('timestamp')
-        
+
         csv_buffer = io.StringIO()
         final_df.to_csv(csv_buffer, index=False)
         return csv_buffer.getvalue()
-        
+
     except requests.RequestException as e:
-        logger.error(f"Request failed: {str(e)}")
+        logger.error("Request failed: %s", str(e))
         st.sidebar.error("Failed to download sensor data. Please try again later.")
         return None
-    except Exception as e:
-        logger.error(f"Unexpected error in download_sensor_data: {str(e)}")
-        st.sidebar.error(f"An unexpected error occurred: {str(e)}")
-        return None
+
 
 if __name__ == "__main__":
     main()

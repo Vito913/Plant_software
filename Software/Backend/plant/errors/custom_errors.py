@@ -1,10 +1,12 @@
 class InitializationError(Exception):
+    """ Custom exception for initialization errors """
     def __init__(self, component, message):
         self.component = component
         self.message = message
         super().__init__(f"InitializationError in {self.component}: {self.message}")
 
 class DatabaseError(Exception):
+    """ Custom exception for database errors """
     def __init__(self, message, error_code=None, query=None):
         self.message = message
         self.error_code = error_code
@@ -14,6 +16,7 @@ class DatabaseError(Exception):
         super().__init__(f"DatabaseError: {self.message}\n{error_details}\n{query_details}")
 
 class MQTTError(Exception):
+    """Custom exception for MQTT errors"""
     def __init__(self, message, topic=None):
         self.message = message
         self.topic = topic
@@ -21,6 +24,7 @@ class MQTTError(Exception):
         super().__init__(f"MQTTError: {self.message}\n{topic_info}")
 
 class ChromaError(Exception):
+    """Custom exception for Chroma errors"""
     def __init__(self, message, details=None):
         self.message = message
         self.details = details
