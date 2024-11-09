@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y \
 RUN pip install streamlit requests asyncio httpx
 
 # Copy the Streamlit app
-COPY ../src/chatwindow.py .
+COPY frontend/chatwindow.py .
 
 # Expose port for Streamlit
 EXPOSE 8501
