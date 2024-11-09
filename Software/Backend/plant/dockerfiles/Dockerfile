@@ -11,8 +11,11 @@ RUN apt-get update && apt-get install -y \
     default-libmysqlclient-dev \
     pkg-config
 
-# Install Python dependencies
-RUN pip install -r requirements.txt
+# Install Python dependencies with increased timeout and retry
+RUN pip install --no-cache-dir --timeout 100 --retries 3 \
+    --default-timeout=100 \
+    -r requirements.txt
+
 # Copy the rest of the application
 COPY . .
 
