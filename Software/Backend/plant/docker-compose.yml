@@ -58,7 +58,7 @@ services:
     networks:
       - app-network
     volumes:
-      - .:/app
+      - ./frontend:/app  # Update volume mapping to frontend directory
 
 networks:
   app-network:
