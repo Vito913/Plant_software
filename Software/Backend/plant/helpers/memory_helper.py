@@ -134,11 +134,11 @@ def add_message_to_db(
     summary (bool): Whether the message is a summary of the chat history.
 
     """
-    try:
-        query = """
+    query = """
         INSERT INTO chat_history (plant_id, message_type, content, emotionality, processed, summary)
         VALUES (%s, %s, %s, %s, TRUE, %s)
-        """
+        """   
+    try:
         emotionality_json = json.dumps(pad_values)
         params = (plant_id, sender, content, emotionality_json, summary)
         db.execute_query(query, params)
