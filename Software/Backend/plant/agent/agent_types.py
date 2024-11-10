@@ -1,12 +1,25 @@
-"""Used to create different agents"""
 from dataclasses import dataclass
+from typing import TypedDict, Literal, Callable, Optional
 from enum import Enum
-from typing import Callable, Literal
+from datetime import datetime, timedelta
 from langchain_openai import ChatOpenAI
-from agent.agent import PlantAgent
-from agent.tool_management import get_tools, basic_tools
 from agent.emotional_model import EmotionalResponse
 from database.chroma_manager import ChromaManager
+
+
+
+class PadValues(TypedDict):
+    """
+    PadValues is a TypedDict that represents the PAD (Pleasure-Arousal-Dominance) values.
+    Attributes:
+        pleasure (float): The pleasure value, typically ranging from -1.0 to 1.0.
+        arousal (float): The arousal value, typically ranging from -1.0 to 1.0.
+        dominance (float): The dominance value, typically ranging from -1.0 to 1.0.
+    """
+    pleasure: float
+    arousal: float
+    dominance: float
+
 
 
 class AgentType(str, Enum):
@@ -34,227 +47,67 @@ class AgentCapabilities:
     available_tools: list[Callable]
     agent_type: AgentType
 
-
-def get_agent_tools(agent_type: AgentType) -> list[Callable]:
-    """Progressive tool access based on agent type"""
-    tool_map = {
-        AgentType.SENSOR_RAW: basic_tools(),
-        AgentType.SENSOR_PROCESSED: basic_tools(),
-        AgentType.PAD_BASIC: basic_tools(),
-        AgentType.PAD_TEXT: basic_tools(),
-        AgentType.APPRAISE_BEFORE: basic_tools(),
-        AgentType.APPRAISE_BEFORE_TEXT_PAD: basic_tools(),
-        AgentType.COMPLEX: get_tools(),
-        AgentType.PAD_COMPLEX: get_tools(),
-    }
-    return tool_map[agent_type]
-
-
-def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
-    """Progressive capabilities based on agent type"""
-    capabilities_map = {
-        AgentType.SENSOR_RAW: AgentCapabilities(
-            input_type="raw",
-            pad_values=False,
-            pad_text=False,
-            appraisal_type="none",
-            memory_enabled=False,
-            available_tools=get_agent_tools(AgentType.SENSOR_RAW),
-            agent_type=AgentType.SENSOR_RAW,
-        ),
-        AgentType.SENSOR_PROCESSED: AgentCapabilities(
-            input_type="processed",
-            pad_values=False,
-            pad_text=False,
-            appraisal_type="none",
-            memory_enabled=False,
-            available_tools=get_agent_tools(AgentType.SENSOR_PROCESSED),
-            agent_type=AgentType.SENSOR_PROCESSED,
-        ),
-        AgentType.PAD_BASIC: AgentCapabilities(
-            input_type="processed",
-            pad_values=True,
-            pad_text=False,
-            appraisal_type="post",
-            memory_enabled=False,
-            available_tools=get_agent_tools(AgentType.PAD_BASIC),
-            agent_type=AgentType.PAD_BASIC,
-        ),
-        AgentType.PAD_TEXT: AgentCapabilities(
-            input_type="processed",
-            pad_values=True,
-            pad_text=True,
-            appraisal_type="post",
-            memory_enabled=False,
-            available_tools=get_agent_tools(AgentType.PAD_TEXT),
-            agent_type=AgentType.PAD_TEXT,
-        ),
-        AgentType.COMPLEX: AgentCapabilities(
-            input_type="processed",
-            pad_values=True,
-            pad_text=True,
-            appraisal_type="both",
-            memory_enabled=True,
-            available_tools=get_agent_tools(AgentType.COMPLEX),
-            agent_type=AgentType.COMPLEX,
-        ),
-        AgentType.APPRAISE_BEFORE: AgentCapabilities(
-            input_type="processed",
-            pad_values=True,
-            pad_text=False,
-            appraisal_type="both",
-            memory_enabled=False,
-            available_tools=get_agent_tools(AgentType.APPRAISE_BEFORE),
-            agent_type=AgentType.APPRAISE_BEFORE,
-        ),
-        AgentType.APPRAISE_BEFORE_TEXT_PAD: AgentCapabilities(
-            input_type="processed",
-            pad_text=True,
-            pad_values=False,
-            appraisal_type="both",
-            memory_enabled=False,
-            available_tools=get_agent_tools(AgentType.APPRAISE_BEFORE_TEXT_PAD),
-            agent_type=AgentType.APPRAISE_BEFORE_TEXT_PAD,
-        ),
-        AgentType.PAD_COMPLEX: AgentCapabilities(
-            input_type="processed",
-            pad_values=True,
-            pad_text=True,
-            appraisal_type="both",
-            memory_enabled=True,
-            available_tools=get_agent_tools(AgentType.PAD_COMPLEX),
-            agent_type=AgentType.PAD_COMPLEX,
-        ),
-    }
-    return capabilities_map[agent_type]
-
-
-@dataclass(frozen=True)
+@dataclass
 class AgentConfig:
-    """Configuration for creating agents"""
+    """
+    Configuration for initializing an Agent.
+
+    Attributes:
+        plant_id (int): The ID of the plant.
+        plant_type (str): The type of the plant.
+        llm (ChatOpenAI): The language model to use.
+        capabilities (AgentCapabilities): The capabilities of the agent.
+        emotional_model (Optional[EmotionalResponse]): The emotional model, if any.
+        chroma_manager (Optional[ChromaManager]): The memory manager, if any.
+    """
     plant_id: int
     plant_type: str
     llm: ChatOpenAI
-    capabilities: AgentCapabilities
-    emotional_model: EmotionalResponse | None = None
-    chroma_manager: ChromaManager | None = None
-    selected_tools: list[Callable] | None = None
+    capabilities: "AgentCapabilities"
+    emotional_model: Optional[EmotionalResponse] = None
+    chroma_manager: Optional[ChromaManager] = None
 
 
-def create_agent(config: AgentConfig) -> "PlantAgent":
-    """Creates progressively capable agents based on configuration"""
-    # Get default tools based on agent type if none specified
-    tools = config.selected_tools or config.capabilities.available_tools
 
-    base_params = {
-        "plant_id": config.plant_id,
-        "plant_type": config.plant_type,
-        "llm": config.llm,
-        "capabilities": config.capabilities,
-        "emotional_model": None,
-        "chroma_manager": None,
-        "tools": tools,
-    }
 
-    match config.capabilities.agent_type:
-        case AgentType.SENSOR_RAW:
-            return PlantAgent(**base_params)
+@dataclass
+class EmotionalEvent:
+    """
+    Represents an emotional event with associated stimulus, PAD values, timestamp, intensity, and importance.
+    Attributes:
+        stimulus (str): The stimulus that triggered the emotional event.
+        pad_values (PadValues): The PAD (Pleasure-Arousal-Dominance) values associated with the emotional event.
+        timestamp (datetime): The time at which the emotional event occurred.
+        intensity (float): The intensity of the emotional event.
+        importance (float): The importance of the emotional event.
+    """
+    stimulus: str
+    pad_values: PadValues
+    timestamp: datetime
+    intensity: float
+    importance: float
 
-        case AgentType.SENSOR_PROCESSED:
-            if config.capabilities.input_type != "processed":
-                raise ValueError("Processed input capability required")
-            return PlantAgent(**base_params)
 
-        case AgentType.PAD_BASIC:
-            if not all(
-                [
-                    config.capabilities.input_type == "processed",
-                    config.capabilities.pad_values,
-                    config.emotional_model,
-                ]
-            ):
-                raise ValueError("PAD values and emotional model required")
-            base_params["emotional_model"] = config.emotional_model
-            return PlantAgent(**base_params)
+@dataclass
+class EmotionalEpisode:
+    """
+    Represents an emotional episode with a specific event, start and end times, duration, and severity.
+    Attributes:
+        event (EmotionalEvent): The emotional event associated with this episode.
+        start_time (datetime): The start time of the emotional episode.
+        end_time (datetime): The end time of the emotional episode.
+        duration (timedelta): The duration of the emotional episode.
+        severity (float): The severity of the emotional episode, default is 0.0.
+    Methods:
+        __lt__(other): Compares the severity of this episode with another EmotionalEpisode.
+    """
+    event: EmotionalEvent
+    start_time: datetime
+    end_time: datetime
+    duration: timedelta
+    severity: float = 0.0
 
-        case AgentType.PAD_TEXT:
-            if not all(
-                [
-                    config.capabilities.input_type == "processed",
-                    config.capabilities.pad_values,
-                    config.capabilities.pad_text,
-                    config.emotional_model,
-                ]
-            ):
-                raise ValueError("PAD text capabilities required")
-            base_params["emotional_model"] = config.emotional_model
-            return PlantAgent(**base_params)
-
-        case AgentType.COMPLEX:
-            if not all(
-                [
-                    config.capabilities.input_type == "processed",
-                    config.capabilities.pad_values,
-                    config.capabilities.pad_text,
-                    config.capabilities.memory_enabled,
-                    config.capabilities.appraisal_type == "both",
-                    config.emotional_model,
-                ]
-            ):
-                raise ValueError("Complex agent requires all capabilities")
-            base_params.update(
-                {
-                    "emotional_model": config.emotional_model,
-                    "tools": config.selected_tools
-                    if config.selected_tools
-                    else get_tools(),
-                }
-            )
-            return PlantAgent(**base_params)
-
-        case AgentType.APPRAISE_BEFORE:
-            if not all(
-                [
-                    config.capabilities.input_type == "processed",
-                    config.capabilities.pad_values,
-                    config.capabilities.appraisal_type == "both",
-                    config.emotional_model,
-                ]
-            ):
-                raise ValueError("Pre-appraisal capabilities required")
-            base_params["emotional_model"] = config.emotional_model
-            return PlantAgent(**base_params)
-
-        case AgentType.APPRAISE_BEFORE_TEXT_PAD:
-            if not all(
-                [
-                    config.capabilities.input_type == "processed",
-                    config.capabilities.pad_text,
-                    config.capabilities.appraisal_type == "both",
-                    config.emotional_model,
-                ]
-            ):
-                raise ValueError("Pre-appraisal text PAD capabilities required")
-            base_params["emotional_model"] = config.emotional_model
-            return PlantAgent(**base_params)
-
-        case AgentType.PAD_COMPLEX:
-            if not all(
-                [
-                    config.capabilities.input_type == "processed",
-                    config.capabilities.pad_values,
-                    config.capabilities.memory_enabled,
-                    config.capabilities.appraisal_type == "both",
-                    config.emotional_model,
-                ]
-            ):
-                raise ValueError("PAD Complex agent requires all capabilities")
-            base_params.update(
-                {
-                    "emotional_model": config.emotional_model,
-                    "tools": config.selected_tools
-                    if config.selected_tools
-                    else get_tools(),
-                }
-            )
-            return PlantAgent(**base_params)
+    def __lt__(self, other):
+        if not isinstance(other, EmotionalEpisode):
+            return NotImplemented
+        return self.severity < other.severity

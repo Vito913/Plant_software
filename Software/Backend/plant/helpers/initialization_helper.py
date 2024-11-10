@@ -26,9 +26,15 @@ Raises:
 import json
 import logging
 import os
+from typing import Callable
 
+from langchain_openai import ChatOpenAI
 from transformers import Pipeline, pipeline
 
+from agent.agent_customisation import get_agent_capabilities
+from agent.agent_tools import ToolManager
+from agent.agent_types import AgentConfig, AgentType
+from agent.emotional_model import EmotionalResponse
 from database.chroma_manager import ChromaManager
 from database.database import Database, DatabaseError
 from errors.custom_errors import ChromaError, InitializationError
@@ -121,3 +127,53 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
         ) from e
 
     return (db, emotion_pipeline, mqtt_service, chroma_manager)
+
+def create_agent_dependencies(
+    config: dict,
+    emotion_pipeline,
+    db,  
+    chroma
+) -> tuple[AgentConfig, list[Callable]]:
+    """Creates agent dependencies based on agent type"""
+    # Initialize base LLM
+    llm = ChatOpenAI(
+        model=config['model_name'],
+        temperature=config['temperature'],
+    )
+
+    # Get agent capabilities
+    agent_type = AgentType(config['agent_type'])
+    capabilities = get_agent_capabilities(agent_type)
+    
+    # Initialize tool manager with minimum requirements
+    tool_manager = ToolManager()
+    tool_manager.initialize(
+        database=db,
+        llm_instance=llm,
+        chroma=None,  # Will be set later if needed
+        emotion_model=None,  # Will be set later if needed
+    )
+
+    # Initialize optional components based on capabilities
+    emotional_model = None
+
+    if capabilities.pad_values or capabilities.pad_text:
+        emotional_model = EmotionalResponse(llm=llm, classifier=emotion_pipeline)
+        tool_manager.initialize(emotion_model=emotional_model)
+
+    if capabilities.memory_enabled:
+        tool_manager.initialize(chroma=chroma)
+        selected_tools = tool_manager.get_all_tools()
+    else:
+        selected_tools = tool_manager.get_basic_tools()
+    # Create agent configuration
+    agent_config = AgentConfig(
+        plant_id=config['plant_id'],
+        plant_type=config['plant_type'],
+        llm=llm,
+        capabilities=capabilities,
+        emotional_model=emotional_model,
+        chroma_manager=chroma if capabilities.memory_enabled else None,
+    )
+
+    return agent_config, selected_tools

@@ -1,19 +1,20 @@
 """
 Main module for the Plant Monitoring System.
 """
-import logging
 import argparse
+import logging
 import threading
 import time
+
 from flask import Flask
-from langchain_openai import ChatOpenAI
-from agent.emotional_model import EmotionalResponse
+
+from frontend.api import setup_routes
+from helpers import initialize_main, create_agent_dependencies
 from plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
 from plant_monitoring.plant_system_manager import PlantSystemManager
-from frontend.api import setup_routes
-from helpers import initialize_main
 
 logger = logging.getLogger(__name__)
+
 
 def main():
     """
@@ -47,6 +48,7 @@ def main():
             'model_name': 'gpt-4o-mini',
             'temperature': 0.7
         },
+        # Add more plant configurations as needed
     ]
 
     # Initialize PlantSystemManager
@@ -56,22 +58,23 @@ def main():
         logger.info(
             "Starting Plant Monitoring System for Plant ID: %s", config['plant_id']
         )
-        # Initialize llm with plant-specific model parameters
-        llm = ChatOpenAI(
-            model=config['model_name'],
-            temperature=config['temperature'],
+        
+        # Create agent dependencies
+        agent_config, tools = create_agent_dependencies(
+            config,
+            emotion_pipeline,
+            db,
+            chroma
         )
-        emotional_response = EmotionalResponse(llm=llm, classifier=emotion_pipeline)
+
+        # Initialize plant monitoring system
         plant_system = PlantMonitoringSystem(
             plant_id=config['plant_id'],
             plant_type=config['plant_type'],
-            agent_type=config['agent_type'],
-            llm=llm,
             db=db,
-            emotional_model=emotional_response,
-            chroma_manager=chroma
+            agent_config=agent_config,
+            tools=tools,
         )
-        # Add plant system to manager
         plant_manager.add_plant_system(plant_system)
 
     # Setup API routes with plant_manager and app
