@@ -31,7 +31,7 @@ from langgraph.graph.graph import CompiledGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from agent.emotional_model import EmotionalResponse, PadValues
-from agent.agent_customisation import AgentCapabilities
+from agent.agent_types import AgentCapabilities
 logger = logging.getLogger(__name__)
 
 
