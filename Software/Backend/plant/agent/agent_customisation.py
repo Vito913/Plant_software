@@ -1,7 +1,7 @@
 """Used to create different agents"""
 
 from agent.agent import PlantAgent
-from agent_types import AgentType, AgentCapabilities, AgentConfig
+from agent.agent_types import AgentType, AgentCapabilities, AgentConfig
 
 def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
     """Define agent capabilities based on agent type."""
