@@ -213,17 +213,3 @@ class ToolManager:
         """Get basic tool set"""
         return [self.get_time, self.get_plant_information, self.get_sensor_data]
 
-
-# Create global instance
-tool_manager = ToolManager()
-
-
-# Convenience functions that use the global instance
-def get_tools() -> list[Callable]:
-    """return all tools"""
-    return tool_manager.get_all_tools()
-
-
-def basic_tools() -> list[Callable]:
-    """return basic tools"""
-    return tool_manager.get_basic_tools()
