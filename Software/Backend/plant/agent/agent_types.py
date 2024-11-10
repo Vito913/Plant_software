@@ -4,8 +4,9 @@ from enum import Enum
 from typing import Callable, Literal
 from langchain_openai import ChatOpenAI
 from agent.agent import PlantAgent
-from helpers.tool_initializer import get_tools, basic_tools
+from agent.tool_management import get_tools, basic_tools
 from agent.emotional_model import EmotionalResponse
+from database.chroma_manager import ChromaManager
 
 
 class AgentType(str, Enum):
@@ -136,6 +137,7 @@ class AgentConfig:
     llm: ChatOpenAI
     capabilities: AgentCapabilities
     emotional_model: EmotionalResponse | None = None
+    chroma_manager: ChromaManager | None = None
     selected_tools: list[Callable] | None = None
 
 

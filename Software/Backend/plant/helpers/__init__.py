@@ -3,7 +3,6 @@ Helper functions package initialization.
 Exposes all helper functions organized by their modules.
 """
 
-from .tool_initializer import (initialize_tools, get_tools, basic_tools, tool_manager)
 from .initialization_helper import initialize_main
 from .memory_helper import (
     summarize_chat,
@@ -85,9 +84,4 @@ __all__ = [
     # Flag processing
     "process_flags",
     "get_messages_from_flags",
-    # Tool initialization
-    "initialize_tools",
-    "get_tools",
-    "basic_tools",
-    "tool_manager",
 ]

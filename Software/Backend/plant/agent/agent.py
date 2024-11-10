@@ -31,9 +31,9 @@ from langgraph.graph.graph import CompiledGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 from database.chroma_manager import ChromaManager
 
-from helpers import get_tools, basic_tools, tool_manager
+
 from agent.emotional_model import EmotionalResponse, PadValues
-from agent.agent_types import AgentCapabilities, AgentType
+from agent.agent_types import AgentCapabilities
 logger = logging.getLogger(__name__)
 
 
@@ -69,49 +69,31 @@ class PlantAgent:
         plant_type: str,
         llm: ChatOpenAI,
         plant_id: int,
-        capabilities: AgentCapabilities | None,
-        emotional_model: EmotionalResponse | None,
-        chroma_manager: ChromaManager | None,
+        capabilities: AgentCapabilities,
+        emotional_model: EmotionalResponse | None = None,
+        chroma_manager: ChromaManager | None = None,
         tools: list[Callable] | None = None,
     ):
         self.plant_type = plant_type
         self.plant_id = plant_id
         self.llm = llm
-        self.capabilities = capabilities or AgentCapabilities(
-            input_type="raw",
-            pad_values=False,
-            pad_text=False,
-            appraisal_type="none",
-            memory_enabled=False,
-            available_tools=basic_tools(),
-            agent_type=AgentType.SENSOR_RAW,
-        )
+        self.capabilities = capabilities
         self.emotional_model = emotional_model
         self.chroma_manager = chroma_manager
         self.call_count = 0
 
-        # Update emotional model in tool manager if needed
-        if self.capabilities.agent_type in [AgentType.COMPLEX, AgentType.PAD_COMPLEX]:
-
-            tool_manager.emotional_model = emotional_model
-            tool_manager.llm = llm  # Update LLM instance if needed
-
-        # Initialize tools based on hierarchy
-        self.tools = (
-            tools
-            if tools is not None
-            else (
-                get_tools()
-                if self.capabilities.agent_type
-                in [AgentType.COMPLEX, AgentType.PAD_COMPLEX]
-                else basic_tools()
-            )
-        )
-
-        # Bind tools to LLM
+        # Initialize tools
+        self.tools = tools or []
         self.llm_with_tools = self.llm.bind_tools(self.tools)
 
-        # Initialize workflow and prompt template
+        # Validate capabilities and dependencies
+        if self.capabilities.memory_enabled and not self.chroma_manager:
+            raise ValueError("Chroma manager is required for memory-enabled agents")
+
+        if self.capabilities.pad_values and not self.emotional_model:
+            raise ValueError("Emotional model is required for agents with PAD capabilities")
+        
+        # Continue with the existing initialization
         self.app = self._create_agent_workflow()
         self.agent_prompt_template = self._create_prompt_template()
 
@@ -191,7 +173,7 @@ class PlantAgent:
 
         # Add tools if available
         if self.capabilities.available_tools:
-            workflow.add_node("tools", ToolNode(tools=get_tools()))
+            workflow.add_node("tools", ToolNode(tools=self.tools))
             workflow.add_conditional_edges("reasoner", tools_condition)
             workflow.add_edge("tools", "reasoner")
 
