@@ -5,6 +5,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 from queue import Empty, Queue
+from typing import Callable
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_openai import ChatOpenAI
@@ -36,6 +37,7 @@ class PlantMonitoringSystem:
         db: Database,
         emotional_model: EmotionalResponse | None = None,
         chroma_manager: ChromaManager | None = None,
+        tools: list[Callable] | None = None,
     ):
         self.logger = logging.getLogger(f"PlantMonitoringSystem-{plant_id}")
         self.running = False
@@ -82,6 +84,8 @@ class PlantMonitoringSystem:
             llm=self.llm,
             capabilities=self.capabilities,
             emotional_model=self.emotional_model,
+            selected_tools=tools,
+            chroma_manager=self.chroma_manager,
         )
 
         self.agent = create_agent(agent_config)

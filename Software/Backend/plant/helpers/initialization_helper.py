@@ -27,15 +27,12 @@ import json
 import logging
 import os
 
-from langchain_openai import ChatOpenAI
 from transformers import Pipeline, pipeline
 
 from database.chroma_manager import ChromaManager
 from database.database import Database, DatabaseError
 from errors.custom_errors import ChromaError, InitializationError
 from database.mqtt_manager import MQTTService
-
-from .tool_initializer import initialize_tools
 
 logger = logging.getLogger(__name__)
 
@@ -122,15 +119,5 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
         raise InitializationError(
             "chroma", f"Error initializing ChromaManager: {str(e)}"
         ) from e
-
-    # Initialize tool manager with base dependencies - only needs to happen once
-    base_llm = ChatOpenAI(model="gpt-4o-mini")
-    initialize_tools(
-        chroma=chroma_manager,
-        database=db,
-        llm_instance=base_llm,
-        emotion_model=None
-    )
-    logger.info("Tool manager initialized with base dependencies")
 
     return (db, emotion_pipeline, mqtt_service, chroma_manager)

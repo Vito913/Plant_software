@@ -13,7 +13,7 @@ from errors.custom_errors import InitializationError
 from database.chroma_manager import ChromaManager
 from database.database import Database
 from agent.emotional_model import EmotionalResponse
-from helpers import get_access_token, search_plants, get_plant_details
+from helpers.tool_helper import get_access_token, search_plants, get_plant_details
 
 logger = logging.getLogger(__name__)
 
