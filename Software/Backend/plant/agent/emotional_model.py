@@ -11,7 +11,7 @@ from langchain_openai import ChatOpenAI
 from transformers import Pipeline, pipeline
 
 from errors.custom_errors import InitializationError
-from agent_types import EmotionalEpisode, EmotionalEvent, PadValues
+from agent.agent_types import EmotionalEpisode, EmotionalEvent, PadValues
 logger = logging.getLogger(__name__)
 
 
