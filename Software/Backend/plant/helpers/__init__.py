@@ -3,7 +3,7 @@ Helper functions package initialization.
 Exposes all helper functions organized by their modules.
 """
 
-from .initialization_helper import initialize_main
+from .initialization_helper import initialize_main, create_agent_dependencies
 from .memory_helper import (
     summarize_chat,
     summarize_chat_history,
@@ -53,6 +53,7 @@ __all__ = [
     "add_message_to_db",
     # Initialization
     "initialize_main",
+    "create_agent_dependencies",
     # Tool related
     "get_access_token",
     "search_plants",

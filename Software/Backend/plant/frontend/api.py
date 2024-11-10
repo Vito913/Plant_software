@@ -49,7 +49,7 @@ import json
 import logging
 from dataclasses import asdict
 from flask import jsonify, request, Response
-from agent.agent_types import AgentType  # Add this import
+from agent.agent_customisation import AgentType  # Add this import
 
 
 def setup_routes(plant_manager, app) -> None:

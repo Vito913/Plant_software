@@ -33,7 +33,7 @@ from database.chroma_manager import ChromaManager
 
 
 from agent.emotional_model import EmotionalResponse, PadValues
-from agent.agent_types import AgentCapabilities
+from agent.agent_customisation import AgentCapabilities
 logger = logging.getLogger(__name__)
 
 
@@ -71,7 +71,6 @@ class PlantAgent:
         plant_id: int,
         capabilities: AgentCapabilities,
         emotional_model: EmotionalResponse | None = None,
-        chroma_manager: ChromaManager | None = None,
         tools: list[Callable] | None = None,
     ):
         self.plant_type = plant_type
@@ -79,16 +78,11 @@ class PlantAgent:
         self.llm = llm
         self.capabilities = capabilities
         self.emotional_model = emotional_model
-        self.chroma_manager = chroma_manager
         self.call_count = 0
 
         # Initialize tools
         self.tools = tools or []
         self.llm_with_tools = self.llm.bind_tools(self.tools)
-
-        # Validate capabilities and dependencies
-        if self.capabilities.memory_enabled and not self.chroma_manager:
-            raise ValueError("Chroma manager is required for memory-enabled agents")
 
         if self.capabilities.pad_values and not self.emotional_model:
             raise ValueError("Emotional model is required for agents with PAD capabilities")
