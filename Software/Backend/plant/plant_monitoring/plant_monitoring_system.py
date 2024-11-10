@@ -45,7 +45,7 @@ class PlantMonitoringSystem:
         # Plant information
         self.plant_id = plant_id
         self.plant_type = plant_type
-
+        self.max_history = 15
         # Services
         self.db = db
 
@@ -68,50 +68,8 @@ class PlantMonitoringSystem:
         self.every_ten = datetime.now()
         self.last_watered = datetime.now() - timedelta(hours=1)
 
-    # Adjust any references to agent_type and capabilities
-    def run(self):
-        """Starts the main loop and threads for message processing and flag checking."""
-        self.running = True
 
-        if self.agent_config.capabilities.agent_type == AgentType.COMPLEX:
-            process_thread = threading.Thread(target=self.process_messages, daemon=True)
-            flag_thread = threading.Thread(target=self.check_flags, daemon=True)
-
-            # Start the threads
-            process_thread.start()
-            flag_thread.start()
-
-        try:
-            while self.running:
-                time.sleep(1)
-        except KeyboardInterrupt:
-            self.logger.info("Keyboard interrupt received. Exiting.")
-        except RuntimeError as e:
-            self.logger.error("Runtime error in main loop: %s", str(e))
-        except ValueError as e:
-            self.logger.error("Value error in main loop: %s", str(e))
-        finally:
-            self.running = False
-            if self.agent_config.capabilities.agent_type == AgentType.COMPLEX:
-                if process_thread.is_alive():
-                    process_thread.join()
-                if flag_thread.is_alive():
-                    flag_thread.join()
-                if self.agent_config.chroma_manager and self.agent_config.emotional_model:
-                    # Save final state to Chroma
-                    final_state = {
-                        "chat_history": self.chat_history,
-                        "summarized_history": self.summarized_history,
-                    }
-
-                    pad_values = self.agent_config.emotional_model.get_highest_severity_pad()
-                    self.agent_config.chroma_manager.add_interaction(
-                        time=get_time().strftime("%Y-%m-%d %H:%M:%S"),
-                        emotionality=pad_values,
-                        summary=f"Final state:{json.dumps(final_state)}"
-                    )
-                    self.logger.info("Final state saved to Chroma")
-
+            
     # Use self.agent_config.capabilities where needed
     def process_messages(self, return_message: bool = False) -> str | None:
         """Processes messages from the shared queue based on agent type.
@@ -457,3 +415,50 @@ class PlantMonitoringSystem:
             self.nothing_for_thirty = current_time
         else:
             self.logger.warning("No flags to add to queue")
+    # Adjust any references to agent_type and capabilities
+    def run(self):
+        """Starts the main loop and threads for message processing and flag checking."""
+        self.running = True
+
+        process_thread = None
+        flag_thread = None
+        if self.agent_config.capabilities.agent_type == AgentType.COMPLEX:
+            process_thread = threading.Thread(target=self.process_messages, daemon=True)
+            flag_thread = threading.Thread(target=self.check_flags, daemon=True)
+
+            # Start the threads
+            process_thread.start()
+            flag_thread.start()
+        
+        try:
+            while self.running:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            self.logger.info("Keyboard interrupt received. Exiting.")
+        except RuntimeError as e:
+            self.logger.error("Runtime error in main loop: %s", str(e))
+        except ValueError as e:
+            self.logger.error("Value error in main loop: %s", str(e))
+            try:
+                if process_thread is not None and process_thread.is_alive():
+                    process_thread.join()
+            except Exception as e:
+                self.logger.error("Error joining process thread: %s", str(e))
+            if self.agent_config.capabilities.agent_type in {
+                AgentType.COMPLEX, AgentType.PAD_COMPLEX
+            }:
+                if self.agent_config.capabilities.memory_enabled:
+                    if self.agent_config.chroma_manager and self.agent_config.emotional_model:
+                        # Save final state to Chroma
+                        final_state = {
+                            "chat_history": self.chat_history,
+                            "summarized_history": self.summarized_history,
+                        }
+
+                        pad_values = self.agent_config.emotional_model.get_highest_severity_pad()
+                        self.agent_config.chroma_manager.add_interaction(
+                            time=get_time().strftime("%Y-%m-%d %H:%M:%S"),
+                            emotionality=pad_values,
+                            summary=f"Final state:{json.dumps(final_state)}"
+                        )
+                        self.logger.info("Final state saved to Chroma")

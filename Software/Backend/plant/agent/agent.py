@@ -29,8 +29,6 @@ from langgraph.graph.message import add_messages
 from langgraph.graph.graph import CompiledGraph
 
 from langgraph.prebuilt import ToolNode, tools_condition
-from database.chroma_manager import ChromaManager
-
 
 from agent.emotional_model import EmotionalResponse, PadValues
 from agent.agent_customisation import AgentCapabilities
@@ -70,8 +68,8 @@ class PlantAgent:
         llm: ChatOpenAI,
         plant_id: int,
         capabilities: AgentCapabilities,
+        tools: list[Callable],
         emotional_model: EmotionalResponse | None = None,
-        tools: list[Callable] | None = None,
     ):
         self.plant_type = plant_type
         self.plant_id = plant_id
