@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Callable, Literal
 from langchain_openai import ChatOpenAI
-from agent.agent_tools import basic_tools, get_tools
 from agent.agent import PlantAgent
+from helpers.tool_initializer import get_tools, basic_tools
 from agent.emotional_model import EmotionalResponse
 
 
