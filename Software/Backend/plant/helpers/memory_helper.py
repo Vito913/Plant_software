@@ -10,8 +10,8 @@ Functions:
     add_message_to_db(
         summary: bool = False"""
 
-import json
 import logging
+from typing import TYPE_CHECKING
 
 from langchain.prompts import PromptTemplate
 from langchain.schema.messages import SystemMessage
@@ -19,17 +19,14 @@ from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 
 from database.chroma_manager import ChromaManager
-from errors.custom_errors import DatabaseError
-from database.database import Database
-from agent.emotional_model import EmotionalResponse, PadValues
 
-from .flagger_helper import get_time
+from .time_helpers import get_time
+from agent.types import AgentConfig
 
 logger = logging.getLogger(__name__)
 
-
-
-
+if TYPE_CHECKING:
+    from agent.emotional_model import EmotionalResponse
 
 def summarize_chat(chat_history: list[BaseMessage], llm: ChatOpenAI) -> BaseMessage:
     """
@@ -78,12 +75,12 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> 
 def manage_memory(
     chat_history: list[BaseMessage],
     chroma_manager: ChromaManager,
-    summarized_history: BaseMessage,
-    emodel: EmotionalResponse,
+    summarized_history: BaseMessage | None,
+    emodel: "EmotionalResponse",
     llm: ChatOpenAI,
     max_recent: int = 8,
     max_keep: int = 4,
-) -> tuple[list[BaseMessage], BaseMessage]:
+) -> tuple[list[BaseMessage], BaseMessage | None]:
     """Manage the agent's memory by combining recent interactions and summarized history."""
 
     logger.info("Managing memory - Current chat history length: %s", len(chat_history))
@@ -92,7 +89,8 @@ def manage_memory(
     if len(chat_history) >= max_recent:
         logger.info(
             "Chat history length (%s) exceeded max_recent (%s). Summarizing...",
-            len(chat_history), max_recent
+            len(chat_history),
+            max_recent,
         )
         new_summary = summarize_chat_history(chat_history, llm)
         summarized_history = SystemMessage(
@@ -111,42 +109,38 @@ def manage_memory(
     return chat_history, summarized_history
 
 
-########## SAVE TO DATABASE  ##########
+def manage_chat_history(
+    agent_config: AgentConfig,
+    chat_history: list[BaseMessage],
+    summarized_history: BaseMessage | None = None,
+    max_history: int = 15,
+) -> tuple[list[BaseMessage], BaseMessage | None]:
+    """Manages chat history based on agent capabilities with type safety."""
 
+    if agent_config.capabilities.memory_enabled and summarized_history:
+        if not agent_config.chroma_manager:
+            raise ValueError("Chroma manager required for memory management")
+        if not agent_config.emotional_model:
+            raise ValueError("Emotional model required for memory management")
 
-def add_message_to_db(
-    db: Database,
-    plant_id: int,
-    content: str,
-    sender: str,
-    pad_values: PadValues,
-    summary: bool = False,
-) -> None:
-    """
-    Add a message to the database.
+        try:
+            chat_history, new_summary = manage_memory(
+                chat_history=chat_history,
+                chroma_manager=agent_config.chroma_manager,
+                summarized_history=summarized_history,
+                emodel=agent_config.emotional_model,
+                llm=agent_config.llm,
+            )
+            if new_summary is not summarized_history:
+                summarized_history = new_summary
 
-    Args:
-    db (Database): The database object.
-    plant_id (int): The ID of the plant.
-    content (str): The content of the message.
-    sender (str): The sender of the message ('human', 'ai', or 'system').
-    pad_values (Dict[str, float]): The PAD (Pleasure, Arousal, Dominance) values.
-    summary (bool): Whether the message is a summary of the chat history.
-
-    """
-    query = """
-        INSERT INTO chat_history (plant_id, message_type, content, emotionality, processed, summary)
-        VALUES (%s, %s, %s, %s, TRUE, %s)
-        """   
-    try:
-        emotionality_json = json.dumps(pad_values)
-        params = (plant_id, sender, content, emotionality_json, summary)
-        db.execute_query(query, params)
-        logger.info(
-            "Added message to database: sender=%s, content=%s...", sender, content[:50]
-        )
-    except Exception as e:
-        logger.error("Error adding message to database: %s", str(e))
-        raise DatabaseError(
-            message=f"Error adding message to database: {str(e)}", query=query
-        ) from e
+        except (ValueError, RuntimeError) as e:
+            logger.error("Memory management error: %s", e)
+            # Fallback to simple history management
+            if len(chat_history) > max_history:
+                chat_history = chat_history[-max_history:]
+    else:
+        # Simple history truncation for basic agents
+        if len(chat_history) > max_history:
+            chat_history = chat_history[-max_history:]
+    return chat_history, summarized_history

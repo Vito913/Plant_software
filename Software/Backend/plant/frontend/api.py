@@ -49,7 +49,7 @@ import json
 import logging
 from dataclasses import asdict
 from flask import jsonify, request, Response
-from agent.agent_types import AgentType  # Add this import
+from agent.types import AgentType  
 
 
 def setup_routes(plant_manager, app) -> None:
@@ -102,13 +102,13 @@ def setup_routes(plant_manager, app) -> None:
                 {"status": "processing", "error": "No response generated yet"}
             ), 202
         except ValueError as e:
-            logger.error("Chat value error: %s", str(e))
+            logger.error("Chat value error: %s",e)
             return jsonify({"error": "Invalid input"}), 400
         except KeyError as e:
-            logger.error("Chat key error: %s", str(e))
+            logger.error("Chat key error: %s", e)
             return jsonify({"error": "Missing required field"}), 400
         except (TypeError, AttributeError) as e:
-            logger.error("Chat unexpected error: %s", str(e))
+            logger.error("Chat unexpected error: %s", e)
             return jsonify({"error": "Internal server error"}), 500
 
     @app.route("/health", methods=["GET"])
@@ -117,7 +117,7 @@ def setup_routes(plant_manager, app) -> None:
         try:
             return jsonify({"status": "healthy"}), 200
         except RuntimeError as e:
-            logger.error("Health check error: %s", str(e))
+            logger.error("Health check error: %s", e)
             return jsonify({"error": "Service unhealthy"}), 500
 
     @app.route("/chat/history", methods=["GET"])
@@ -153,7 +153,7 @@ def setup_routes(plant_manager, app) -> None:
                 return jsonify({"data": chat_history}), 200
             return jsonify({"data": []}), 200
         except (ValueError, KeyError, TypeError, AttributeError) as e:
-            logger.error("Get chat error: %s", str(e))
+            logger.error("Get chat error: %s", e)
             return jsonify({"error": "Failed to get chat history"}), 500
 
     @app.route("/sensor/data", methods=["GET"])
@@ -197,7 +197,7 @@ def setup_routes(plant_manager, app) -> None:
                 )
             return jsonify({"data": sensor_data}), 200
         except (ValueError, KeyError, TypeError, AttributeError) as e:
-            logger.error("Get sensor data error: %s",str(e))
+            logger.error("Get sensor data error: %s",e)
             return jsonify({"error": "Failed to get sensor data"}), 500
 
     @app.route("/plant/info", methods=["GET"])
@@ -233,5 +233,5 @@ def setup_routes(plant_manager, app) -> None:
                 )
             return jsonify({"plants": plants_info}), 200
         except (ValueError, KeyError, TypeError, AttributeError) as e:
-            logger.error("Get plant info error: %s", str(e))
+            logger.error("Get plant info error: %s", e)
             return jsonify({"error": "Failed to get plant information"}), 500

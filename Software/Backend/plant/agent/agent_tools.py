@@ -1,8 +1,7 @@
 """File that returns the tools that the agent can use"""
-import datetime
-import json
 import logging
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Callable
+import json
 
 from langchain.agents import tool
 from langchain.prompts import PromptTemplate
@@ -12,8 +11,19 @@ from langchain_openai import ChatOpenAI
 from errors.custom_errors import InitializationError
 from database.chroma_manager import ChromaManager
 from database.database import Database
-from agent.emotional_model import EmotionalResponse
-from helpers.tool_helper import get_access_token, search_plants, get_plant_details
+
+if TYPE_CHECKING:
+    from agent.emotional_model import EmotionalResponse
+
+# Import necessary functions from helpers
+from helpers import (
+    get_access_token,
+    search_plants,
+    get_plant_details,
+    get_time,
+    get_latest_sensor_reading,
+    format_interactions,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +32,7 @@ class ToolManager:
     """ Tool manager class to manage tool dependencies """
     def __init__(self):
         self.chroma_manager: ChromaManager | None = None
-        self.emotional_model: EmotionalResponse | None = None
+        self.emotional_model: "EmotionalResponse | None" = None
         self.llm: ChatOpenAI | None = None
         self.database: Database | None = None
         self._initialize_api_keys()
@@ -38,7 +48,7 @@ class ToolManager:
     def initialize(
         self,
         chroma: ChromaManager | None,
-        emotion_model: EmotionalResponse | None,
+        emotion_model: "EmotionalResponse | None",
         llm_instance: ChatOpenAI | None,
         database: Database | None,
     ):
@@ -76,45 +86,34 @@ class ToolManager:
         sensor_data = {}
 
         for sensor_type in sensor_types:
-            query = """
-            SELECT value 
-            FROM reading 
-            WHERE sensor_id = (
-                SELECT sensor_id 
-                FROM sensor 
-                WHERE sensor_type = %s AND plant_id = %s
-            ) 
-            ORDER BY reading_id DESC 
-            LIMIT 1
-            """
-            params = (sensor_type, plant_id)
-            result = self.database.execute_query(query, params)
-
-            if result and result[0]["value"] is not None:
-                value = result[0]["value"]
-                sensor_data[sensor_type] = (
-                    f"{value} {'%' if sensor_type != 'temperature' else '°C'}"
-                )
+            # Use get_latest_sensor_reading from helpers
+            value = get_latest_sensor_reading(self.database, sensor_type=sensor_type,plant_id= plant_id)
+            if value is not None:
+                unit = '%' if sensor_type != 'temperature' else '°C'
+                sensor_data[sensor_type] = f"{value} {unit}"
             else:
                 sensor_data[sensor_type] = None
 
         return sensor_data
 
     @tool("get_time_now")
-    def get_time(self) -> str:
+    def get_time_tool(self) -> str:
         """Return current time in HH:MM:SS format"""
-        return datetime.datetime.now().strftime("%H:%M:%S")
+        return get_time().strftime("%H:%M:%S")
 
     @tool("get_plant_information")
     def get_plant_information(self, plant_name: str) -> str | dict:
+        search_result = None
+        token = None
         """Get detailed plant information"""
         if not self.llm:
             raise InitializationError("ChatOpenAI", "LLM not initialized")
-
         try:
             token = get_access_token(self.api_key, self.api_secret)
-            search_result = search_plants(str(token), plant_name)
-
+            search_result = search_plants(token, plant_name)
+        except (KeyError, ValueError) as e:
+            logger.error("Error in get_plant_information: %s", e)
+        if search_result:
             if (
                 not isinstance(search_result, dict)
                 or "results" not in search_result
@@ -143,10 +142,7 @@ class ToolManager:
                 )
 
             return "No plant found with that name"
-
-        except (KeyError, ValueError, TypeError) as e:
-            logger.error("Error in get_plant_information: %s", str(e))
-            return f"Error getting plant information: {str(e)}"
+        return "No plants found for the given name."
 
     # Memory-related tools
     @tool("check_what_happened_recently")
@@ -155,7 +151,7 @@ class ToolManager:
         if not self.chroma_manager:
             raise InitializationError("Chroma", "ChromaManager not initialized")
         interactions = self.chroma_manager.get_recent_interactions(n)
-        return self._format_interactions(interactions)
+        return format_interactions(interactions)
 
     @tool("remember_based_on_text")
     def search_memory(self, query: str, n: int = 5) -> str:
@@ -163,7 +159,7 @@ class ToolManager:
         if not self.chroma_manager:
             raise InitializationError("Chroma", "ChromaManager not initialized")
         interactions = self.chroma_manager.search_by_text(query, n)
-        return self._format_interactions(interactions)
+        return format_interactions(interactions)
 
     @tool("remember_by_emotionality")
     def search_by_emotionality(self, n: int = 5) -> str:
@@ -174,7 +170,7 @@ class ToolManager:
             )
         emotionality_dict = self.emotional_model.get_pad()
         interactions = self.chroma_manager.search_by_emotionality(emotionality_dict, n)
-        return self._format_interactions(interactions)
+        return format_interactions(interactions)
 
     @tool("remember_by_text")
     def search_by_text_only(self, query: str, n: int = 5) -> str:
@@ -182,34 +178,33 @@ class ToolManager:
         if not self.chroma_manager:
             raise InitializationError("Chroma", "ChromaManager not initialized")
         interactions = self.chroma_manager.search_by_text(query, n)
-        return self._format_interactions(interactions)
+        return format_interactions(interactions)
 
-    def _format_interactions(self, interactions: list[dict[str, Any]]) -> str:
-        """Format interaction data for output"""
-        formatted = []
-        for interaction in interactions:
-            formatted.append(
-                f"Time: {interaction['time']}\n"
-                f"Emotionality: Pleasure={interaction['emotionality']['pleasure']:.2f}, "
-                f"Arousal={interaction['emotionality']['arousal']:.2f}, "
-                f"Dominance={interaction['emotionality']['dominance']:.2f}\n"
-                f"Summary: {interaction['summary']}\n"
-            )
-        return "\n\n".join(formatted)
 
+    
+    @tool("get_detailed_emotionality")
+    def get_emotionality(self) -> str:
+        """Get detailed emotionality information"""
+        if not self.emotional_model:
+            raise InitializationError("EmotionalModel", "Emotional model not initialized")
+        emotionality_dict = self.emotional_model.get_focused_emotional_state()
+        return str(emotionality_dict)
+        
+        
     def get_all_tools(self) -> list[Callable]:
         """Get all available tools"""
         return [
             self.get_sensor_data,
-            self.get_time,
+            self.get_time_tool,
             self.get_recent_interactions,
             self.search_memory,
             self.search_by_emotionality,
             self.search_by_text_only,
             self.get_plant_information,
+            self.get_emotionality
         ]
 
     def get_basic_tools(self) -> list[Callable]:
         """Get basic tool set"""
-        return [self.get_time, self.get_plant_information, self.get_sensor_data]
+        return [self.get_time_tool, self.get_plant_information, self.get_sensor_data]
 

@@ -111,13 +111,13 @@ class MQTTService:
             try:
                 self.handle_sensor_message(msg.payload)
             except Exception as e:
-                lg.error("Error handling sensor message: %s", str(e))
+                lg.error("Error handling sensor message: %s", e)
                 raise MQTTError(f"Error handling sensor message: {e}", topic=msg.topic) from e
         elif msg.topic == "shock":
             try:
                 self.handle_shock_message()
             except Exception as e:
-                lg.error("Error handling shock message: %s", str(e))
+                lg.error("Error handling shock message: %s", e)
                 raise MQTTError(f"Error handling shock message: {e}", topic=msg.topic) from e
         else:
             lg.warning("Received message on unknown topic: %s", msg.topic)
@@ -216,29 +216,25 @@ class MQTTService:
 
     def start(self) -> None:
         """Start the MQTT service."""
-        try:
-            lg.info("Attempting to resolve hostname %s", self.host)
-            ip_address = socket.gethostbyname(self.host)
-            lg.info("Resolved hostname %s to IP address %s", self.host, ip_address)
+        lg.info("Attempting to resolve hostname %s", self.host)
+        ip_address = socket.gethostbyname(self.host)
+        lg.info("Resolved hostname %s to IP address %s", self.host, ip_address)
 
-            lg.info("Connecting MQTT client...")
-            self.client.connect(self.host, self.mqtt_port, self.keepalive)
-            self.client.loop_start()
+        lg.info("Connecting MQTT client...")
+        self.client.connect(self.host, self.mqtt_port, self.keepalive)
+        self.client.loop_start()
 
-            timeout = 10
-            start_time = time.time()
-            while not self.connected and time.time() - start_time < timeout:
-                time.sleep(0.1)
+        timeout = 10
+        start_time = time.time()
+        while not self.connected and time.time() - start_time < timeout:
+            time.sleep(0.1)
 
-            if not self.connected:
-                raise MQTTError(
-                    "Failed to connect to MQTT broker within timeout period"
-                )
+        if not self.connected:
+            raise MQTTError(
+                "Failed to connect to MQTT broker within timeout period"
+            )
 
-            lg.info("MQTT client connected and loop started")
-        except InitializationError as e:
-            lg.error("Failed to connect to MQTT broker: %s", str(e))
-            raise MQTTError(f"Failed to connect to MQTT broker: {e}") from e
+        lg.info("MQTT client connected and loop started")
 
     def stop(self) -> None:
         """Stop the MQTT service."""
