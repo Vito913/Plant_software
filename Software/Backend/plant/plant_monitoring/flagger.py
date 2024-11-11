@@ -2,8 +2,8 @@
 and flagging conditions of plants based on sensor data.
 Classes:
     Priority: Enum class used to determine the priority of the flag message.
-    SensorData: TypedDict for sensor data.
-    Flags: TypedDict class representing a collection of flags.
+    SensorData: Typeddict for sensor data.
+    Flags: Typeddict class representing a collection of flags.
 Functions:
     get_sensor_data() -> SensorData:
         Get sensor data with caching.
@@ -14,10 +14,9 @@ Functions:
         Monitor current environmental conditions using cached sensor data.
     check_trends(db: Database, plant_id: int, hours: int = 1) -> list[Flags]:
         Analyze sensor patterns over time."""
-from enum import Enum
 import json
 import logging
-from typing import TypedDict, Optional, Dict
+from .types import SensorData, Flags
 from datetime import datetime, timedelta
 from helpers import (
     get_current_readings,
@@ -40,44 +39,9 @@ logger = logging.getLogger(__name__)
 with open("./json/plant.json", "r",encoding="utf-8") as f:
     OPTIMAL_STATS = json.load(f)
 
-
-class Priority(str, Enum):
-    """Used to determine the priority of the flag message."""
-    IMMEDIATE = "immediate"
-    NORMAL = "normal"
-    MONITORING = "monitoring"
-
-
-class SensorData(TypedDict):
-    """
-    TypedDict for sensor data.
-    Attributes:
-        temperature (Optional[float]): The temperature reading from the sensor.
-        humidity (Optional[float]): The humidity reading from the sensor.
-        soil_moisture (Optional[float]): The soil moisture reading from the sensor.
-        light (Optional[float]): The light level reading from the sensor.
-        shock (Optional[float]): The shock event reading from the sensor.
-    """
-    temperature: Optional[float]
-    humidity: Optional[float]
-    soil_moisture: Optional[float]
-    light: Optional[float]
-    shock: Optional[float]
-
-
-class Flags(TypedDict):
-    """
-    A TypedDict class representing a collection of flags.
-
-    Attributes:
-        flag (list[str]): A list of string flags.
-    """
-    flag: list[str]
-
-
 # Cache for sensor readings
-_sensor_cache: Dict[int, tuple[SensorData, datetime]] = {}
-_flag_cache: Dict[int, tuple[list[Flags], datetime]] = {}
+_sensor_cache: dict[int, tuple[SensorData, datetime]] = {}
+_flag_cache: dict[int, tuple[list[Flags], datetime]] = {}
 CACHE_DURATION = timedelta(minutes=10)
 
 

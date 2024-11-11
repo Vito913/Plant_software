@@ -9,21 +9,15 @@ from typing import Callable
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
-from agent.agent_customisation import (
-    AgentConfig,
-    AgentType,
-    create_agent,
-)
-from agent.emotional_model import PadValues
-
+from agent.agent import create_agent
+from agent.types import AgentConfig, AgentType
 from database.database import Database
-from helpers import add_message_to_db, get_time, manage_memory, process_flags
-from plant_monitoring.flagger import (
-    Flags,
-    check_environmental_status,
-    check_immediate_conditions,
-    check_trends,
-)
+from helpers import (add_message_to_db_with_pad, add_simple_message_to_db,
+                     get_current_readings, get_time, manage_chat_history,
+                     process_flags)
+from plant_monitoring.flagger import (check_environmental_status,
+                                      check_immediate_conditions, check_trends)
+from plant_monitoring.types import Flags
 
 
 class PlantMonitoringSystem:
@@ -61,7 +55,13 @@ class PlantMonitoringSystem:
         # Shared data structures
         self.shared_queue: Queue[Flags] = Queue()
         self.recent_flags: list[tuple[list[str], datetime]] = []
-
+        self.chat_history: list[BaseMessage] = []
+        if agent_config.capabilities.agent_type in {
+            AgentType.COMPLEX, AgentType.PAD_COMPLEX
+        }:
+            self.summarized_history = AIMessage(content="You just awoke from your slumber.")
+        else:
+            self.summarized_history = None
         # Initialize timing variables
         self.last_run_mins_five = datetime.now() - timedelta(minutes=5)
         self.nothing_for_thirty = datetime.now()
@@ -69,17 +69,13 @@ class PlantMonitoringSystem:
         self.last_watered = datetime.now() - timedelta(hours=1)
 
 
-            
     # Use self.agent_config.capabilities where needed
     def process_messages(self, return_message: bool = False) -> str | None:
         """Processes messages from the shared queue based on agent type.
-
         Args:
             return_message: Whether to return the processed message.
-
         Returns:
             Optional[str]: Processed message if return_message is True, None otherwise.
-
         Raises:
             ValueError: If agent configuration is invalid
         """
@@ -90,122 +86,90 @@ class PlantMonitoringSystem:
                 one_dict = self.shared_queue.get(timeout=1)
                 self.logger.debug("Popped message from shared_queue: %s", one_dict)
 
-                agent_type = self.agent_config.capabilities.agent_type
-
-                match agent_type:
+            except Empty:
+                continue
+            try:
+                match self.agent_config.capabilities.agent_type:
                     case AgentType.COMPLEX | AgentType.PAD_COMPLEX:
                         message = self.process_complex_agent(one_dict)
                     case AgentType.SENSOR_RAW:
-                        message = self.process_raw_agent(one_dict)
+                        message = self.process_raw_agent()
                     case _:
                         message = self.process_basic_agent(one_dict)
-
                 if return_message:
                     return message
-
-            except Empty:
-                continue
             except (ValueError, RuntimeError) as e:
                 self.logger.error("Error processing message: %s", e)
                 if return_message:
-                    return f"Error: {str(e)}"
-
+                    return f"Error: {e}"
+                else:
+                    raise e
         self.logger.info("Exiting message processing")
         return None
 
-    def process_raw_agent(self, raw_data: Flags) -> str:
-        """Process messages for raw sensor agents."""
-        if not raw_data:
-            raise ValueError("No data to process")
-
-        # Pass raw sensor data directly
-        content = str(raw_data)
-        new_message = AIMessage(content=content)
-        self._manage_chat_history(new_message)
+    def process_raw_agent(self) -> str | None:
+        raw_data = get_current_readings(self.db, 1)
+        if raw_data is None:
+            self.logger.warning("No sensor data available")
+            string_sensor_data = "No sensor data available"
+        else:
+            string_sensor_data = str(raw_data)
+        new_message = AIMessage(content=string_sensor_data)
+        self.chat_history.append(new_message)
+        self.chat_history, _ = manage_chat_history(self.agent_config, self.chat_history)
 
         # Get agent response
         agent_output = self.agent.run(chat_history=self.chat_history)
+        
         if not agent_output or "final_message" not in agent_output:
             raise ValueError("Invalid agent output")
+        else:
+            add_simple_message_to_db(self.db, self.plant_id, agent_output["final_message"], "ai")
+        return agent_output["final_message"]
 
-        return str(agent_output["final_message"])
-
-    def process_basic_agent(self, flags: Flags) -> str:
+    def process_basic_agent(self, flags: Flags |None) -> str:
         """Process messages for basic agents."""
-        if not flags or "flag" not in flags:
+        if self.agent_config.capabilities.input_type != "processed":
+            content = get_current_readings(self.db, 1)
+        elif not flags or "flag" not in flags:
             raise ValueError("Invalid flag format")
+        else:
+            content = process_flags(flags, self.agent_config.llm)
 
-        # Process into simple English
-        content = process_flags(flags, self.agent_config.llm)
         if not content or not isinstance(content, tuple):
             raise ValueError("Invalid flag processing result")
 
-        message_content, _ = content
-        new_message = AIMessage(content=message_content)
-        self._manage_chat_history(new_message)
+        message_content, sender = content
+        if sender == "system":
+            new_message = AIMessage(content=message_content)
+        else:
+            new_message = HumanMessage(content=message_content)
 
-        # Get agent response
+        self.chat_history.append(new_message)
+        self.chat_history, _ = manage_chat_history(self.agent_config, self.chat_history)
         agent_output = self.agent.run(chat_history=self.chat_history)
         if not agent_output or "final_message" not in agent_output:
             raise ValueError("Invalid agent output")
-
-        return str(agent_output["final_message"])
-
-    def _manage_chat_history(self, new_message: BaseMessage) -> None:
-        """Manages chat history based on agent capabilities with type safety."""
-        if new_message is None:
-            raise ValueError("Cannot add None message to history")
-
-        self.chat_history.append(new_message)
-
-        if self.agent_config.capabilities.memory_enabled:
-            if not self.agent_config.chroma_manager:
-                raise ValueError("Chroma manager required for memory management")
-            if not self.agent_config.emotional_model:
-                raise ValueError("Emotional model required for memory management")
-
-            try:
-                if self.summarized_history is None:
-                    raise ValueError("No summarized history history")
-                self.chat_history, new_summary = manage_memory(
-                    chat_history=self.chat_history,
-                    chroma_manager=self.agent_config.chroma_manager,
-                    summarized_history=self.summarized_history,
-                    emodel=self.agent_config.emotional_model,
-                    llm=self.agent_config.llm,
+        if self.agent_config.capabilities.pad_values and self.agent_config.emotional_model:
+            pad_values = self.agent_config.emotional_model.get_highest_severity_pad()
+            if pad_values is None:
+                self.logger.warning("PAD values not available")
+                add_simple_message_to_db(
+                    db=self.db,
+                    plant_id=self.plant_id,
+                    content=message_content,
+                    sender=sender if sender != "environment" else "system",
                 )
+            else:
+                add_message_to_db_with_pad(
+                    db=self.db,
+                    plant_id=self.plant_id,
+                    content=message_content,
+                    sender=sender,
+                    pad_values=pad_values,
+                )        
+        return agent_output["final_message"]
 
-                # Type-safe assignment of summary
-                if new_summary is not None:
-                    self.summarized_history = new_summary
-
-            except (ValueError, RuntimeError) as e:
-                self.logger.error("Memory management error: %s", str(e))
-                # Fallback to simple history management
-                if len(self.chat_history) > self.max_history:
-                    self.chat_history = self.chat_history[-self.max_history :]
-        else:
-            # Simple history truncation for basic agents
-            if len(self.chat_history) > self.max_history:
-                self.chat_history = self.chat_history[-self.max_history :]
-
-    def _get_pad_values(self) -> PadValues:
-        """Safely get PAD values with type checking."""
-        if not self.agent_config.capabilities.pad_values:
-            self.logger.warning("Model does not support PAD values")
-            raise ValueError("PAD values not supported")
-        if not self.agent_config.emotional_model:
-            self.logger.warning(
-                "PAD values requested but emotional model not available"
-            )
-            raise ValueError(
-                "Emotional model not available even though PAD values are supported"
-            )
-        try:
-            return self.agent_config.emotional_model.get_highest_severity_pad()
-        except Exception as e:
-            self.logger.error("Error getting PAD values: %s", str(e))
-            raise ValueError(f"PAD values retrieval failed {e}") from e
 
     def process_complex_agent(self, one_dict: Flags) -> str:
         """Processes a message using the agent."""
@@ -228,9 +192,46 @@ class PlantMonitoringSystem:
             if sender == "human"
             else AIMessage(content=content)
         )
-        self._manage_chat_history(new_message)
-
+        self.chat_history.append(new_message)
+        self.chat_history, summarized_history = manage_chat_history(self.agent_config, self.chat_history, self.summarized_history)
+        if self.summarized_history != summarized_history:
+            self.summarized_history = summarized_history
         # Add message to database with PAD values if enabled
+        pad_values = (
+            self.agent_config.emotional_model.get_pad()
+            if self.agent_config.capabilities.pad_values and self.agent_config.emotional_model
+            else None
+        )
+        if pad_values is None:
+            self.logger.warning("PAD values not available")
+            add_simple_message_to_db(
+                db=self.db,
+                plant_id=self.plant_id,
+                content=content,
+                sender=sender if sender != "environment" else "system",
+            )
+        else:
+            add_message_to_db_with_pad(
+                db=self.db,
+                plant_id=self.plant_id,
+                content=content,
+                sender=sender,
+                pad_values=pad_values,
+            )
+        # Get agent response
+        try:
+            agent_output = self.agent.run(chat_history=self.chat_history)
+            string_message = agent_output["final_message"]
+        except Exception as e:
+            self.logger.error("Agent processing error: %s", e)
+            raise ValueError("Agent processing failed") from e
+
+        # Process agent response
+        ai_message = AIMessage(content=string_message)
+        self.chat_history.append(ai_message)
+        self.chat_history, summarized_history = manage_chat_history(self.agent_config, self.chat_history, self.summarized_history)
+        if self.summarized_history != summarized_history:
+            self.summarized_history = summarized_history
         pad_values = (
             self.agent_config.emotional_model.get_highest_severity_pad()
             if self.agent_config.capabilities.pad_values and self.agent_config.emotional_model
@@ -238,44 +239,31 @@ class PlantMonitoringSystem:
         )
         if pad_values is None:
             self.logger.warning("PAD values not available")
-            pad_values = PadValues(pleasure=0, arousal=0, dominance=0)
-        add_message_to_db(
-            db=self.db,
-            plant_id=self.plant_id,
-            content=content,
-            sender=sender if sender != "environment" else "system",
-            pad_values=pad_values,
-        )
-
-        # Get agent response
-        try:
-            agent_output = self.agent.run(chat_history=self.chat_history)
-            string_message = str(agent_output["final_message"])
-        except Exception as e:
-            self.logger.error("Agent processing error: %s", str(e))
-            raise ValueError("Agent processing failed") from e
-
-        # Process agent response
-        ai_message = AIMessage(content=string_message)
-        self._manage_chat_history(ai_message)
-
-        # Save AI response to database
-        add_message_to_db(
-            db=self.db,
-            plant_id=self.plant_id,
-            content=string_message,
-            sender="ai",
-            pad_values=pad_values,
-            summary=False,
-        )
-
+            add_simple_message_to_db(
+                db=self.db,
+                plant_id=self.plant_id,
+                content=string_message,
+                sender="ai",
+            )
+        else:
+            # Save AI response to database
+            add_message_to_db_with_pad(
+                db=self.db,
+                plant_id=self.plant_id,
+                content=string_message,
+                sender="ai",
+                pad_values=pad_values,
+                summary=False,
+            )
         # Save summary if changed and memory enabled
         if (
             self.agent_config.capabilities.memory_enabled
             and self.summarized_history
             and isinstance(self.summarized_history.content, str)
+            and self.agent_config.emotional_model
         ):
-            add_message_to_db(
+            pad_values =self.agent_config.emotional_model.get_highest_severity_pad()
+            add_message_to_db_with_pad(
                 db=self.db,
                 plant_id=self.plant_id,
                 content=self.summarized_history.content,
@@ -292,94 +280,97 @@ class PlantMonitoringSystem:
 
         while self.running:
             current_time = datetime.now()
-
-            # Process immediate conditions (checked every 10 seconds)
+            # Check immediate conditions (every 10 seconds)
             if (current_time - self.every_ten).seconds > 10:
-                self._process_immediate_flags(current_time)
-
+                immediate_flags = check_immediate_conditions(self.db, self.plant_id)
+                if immediate_flags:
+                    self._add_flags(immediate_flags, current_time)
+                    self.every_ten = current_time
+                else:
+                    self.logger.debug("No immediate flags to process")
             # Check environmental status (every 5 minutes)
             if (current_time - self.last_run_mins_five).seconds >= 300:
-                self._process_environmental_flags(current_time)
-
+                env_flags = check_environmental_status(
+                    self.db, self.plant_id, self.last_watered, self.recent_flags
+                )
+                if env_flags:
+                    self._add_flags(env_flags, current_time)
+                    for flag in env_flags:
+                        if "flag" in flag and flag["flag"] and "wat" in flag["flag"]:
+                            self.last_watered = current_time
+                    self.last_run_mins_five = current_time
+                else:
+                    self.logger.debug("No environmental flags to process")
             # Check trends (every hour)
             if (current_time - self.every_ten).seconds > 3600:
-                self._process_trend_flags(current_time)
-
+                trend_flags = check_trends(self.db, self.plant_id)
+                if trend_flags:
+                    self._add_flags(trend_flags, current_time)
+                    self.every_ten = current_time
+                else:
+                    self.logger.debug("No trend flags to process")
             # Check for inactivity (every 30 minutes)
-            self._check_inactivity(current_time)
+            if (current_time - self.nothing_for_thirty).seconds >= 1800:
+                self.logger.info("Nothing to do for 30 minutes")
+                self._add_flags({"flag": ["huh"]}, current_time)
 
             # Clean up old flags (older than 1 hour)
-            self._cleanup_flags(current_time)
-
+            self.recent_flags = [
+                (flag, flag_time)
+                for flag, flag_time in self.recent_flags
+                if (current_time - flag_time).seconds <= 3600
+            ]
             time.sleep(1)
 
         self.logger.info("Exiting flag checking")
 
-    def _process_immediate_flags(self, current_time: datetime) -> None:
-        """Processes immediate condition flags.
+    # Adjust any references to agent_type and capabilities
+    def run(self):
+        """Starts the main loop and threads for message processing and flag checking."""
+        self.running = True
 
-        Args:
-            current_time: The current datetime.
-        """
-        immediate_flags = check_immediate_conditions(self.db, self.plant_id)
-        if immediate_flags:
-            self._add_flags(immediate_flags, current_time)
-            self.every_ten = current_time
-        else:
-            self.logger.debug("No immediate flags to process")
+        process_thread = None
+        flag_thread = None
+        if self.agent_config.capabilities.agent_type == AgentType.COMPLEX:
+            process_thread = threading.Thread(target=self.process_messages, daemon=True)
+            flag_thread = threading.Thread(target=self.check_flags, daemon=True)
 
-    def _process_environmental_flags(self, current_time: datetime) -> None:
-        """Processes environmental status flags.
+            # Start the threads
+            process_thread.start()
+            flag_thread.start()
+        try:
+            while self.running:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            self.logger.info("Keyboard interrupt received. Exiting.")
+        except RuntimeError as e:
+            self.logger.error("Runtime error in main loop: %s", e)
+        except ValueError as e:
+            self.logger.error("Value error in main loop: %s", e)
+            try:
+                if process_thread is not None and process_thread.is_alive():
+                    process_thread.join()
+            except Exception as e:
+                self.logger.error("Error joining process thread: %s", e)
+            if self.agent_config.capabilities.agent_type in {
+                AgentType.COMPLEX, AgentType.PAD_COMPLEX
+            }:
+                if self.agent_config.capabilities.memory_enabled:
+                    if self.agent_config.chroma_manager and self.agent_config.emotional_model:
+                        # Save final state to Chroma
+                        final_state = {
+                            "chat_history": self.chat_history,
+                            "summarized_history": self.summarized_history,
+                        }
 
-        Args:
-            current_time: The current datetime.
-        """
-        env_flags = check_environmental_status(
-            self.db, self.plant_id, self.last_watered, self.recent_flags
-        )
-        if env_flags:
-            self._add_flags(env_flags, current_time)
-            for flag in env_flags:
-                if "flag" in flag and flag["flag"] and "wat" in flag["flag"]:
-                    self.last_watered = current_time
-            self.last_run_mins_five = current_time
-        else:
-            self.logger.debug("No environmental flags to process")
+                        pad_values = self.agent_config.emotional_model.get_highest_severity_pad()
+                        self.agent_config.chroma_manager.add_interaction(
+                            time=get_time().strftime("%Y-%m-%d %H:%M:%S"),
+                            emotionality=pad_values,
+                            summary=f"Final state:{json.dumps(final_state)}"
+                        )
+                        self.logger.info("Final state saved to Chroma")
 
-    def _process_trend_flags(self, current_time: datetime) -> None:
-        """Processes trend analysis flags.
-
-        Args:
-            current_time: The current datetime.
-        """
-        trend_flags = check_trends(self.db, self.plant_id)
-        if trend_flags:
-            self._add_flags(trend_flags, current_time)
-            self.every_ten = current_time
-        else:
-            self.logger.debug("No trend flags to process")
-
-    def _check_inactivity(self, current_time: datetime) -> None:
-        """Checks for inactivity and adds boredom flag if needed.
-
-        Args:
-            current_time: The current datetime.
-        """
-        if (current_time - self.nothing_for_thirty).seconds >= 1800:
-            self.logger.info("Nothing to do for 30 minutes")
-            self._add_flags({"flag": ["huh"]}, current_time)
-
-    def _cleanup_flags(self, current_time: datetime) -> None:
-        """Removes flags older than 1 hour.
-
-        Args:
-            current_time: The current datetime.
-        """
-        self.recent_flags = [
-            (flag, flag_time)
-            for flag, flag_time in self.recent_flags
-            if (current_time - flag_time).seconds <= 3600
-        ]
 
     def _add_flags(self, flags: list[Flags] | Flags, current_time: datetime) -> None:
         """Adds multiple flags as a single message to the shared queue.
@@ -393,7 +384,7 @@ class PlantMonitoringSystem:
             if "flag" in flags:
                 self.recent_flags.append((flags["flag"], current_time))
                 self.nothing_for_thirty = current_time
-                return
+                self.shared_queue.put(flags)
             else:
                 self.logger.warning("Flag does not contain 'flag' key")
 
@@ -415,50 +406,3 @@ class PlantMonitoringSystem:
             self.nothing_for_thirty = current_time
         else:
             self.logger.warning("No flags to add to queue")
-    # Adjust any references to agent_type and capabilities
-    def run(self):
-        """Starts the main loop and threads for message processing and flag checking."""
-        self.running = True
-
-        process_thread = None
-        flag_thread = None
-        if self.agent_config.capabilities.agent_type == AgentType.COMPLEX:
-            process_thread = threading.Thread(target=self.process_messages, daemon=True)
-            flag_thread = threading.Thread(target=self.check_flags, daemon=True)
-
-            # Start the threads
-            process_thread.start()
-            flag_thread.start()
-        
-        try:
-            while self.running:
-                time.sleep(1)
-        except KeyboardInterrupt:
-            self.logger.info("Keyboard interrupt received. Exiting.")
-        except RuntimeError as e:
-            self.logger.error("Runtime error in main loop: %s", str(e))
-        except ValueError as e:
-            self.logger.error("Value error in main loop: %s", str(e))
-            try:
-                if process_thread is not None and process_thread.is_alive():
-                    process_thread.join()
-            except Exception as e:
-                self.logger.error("Error joining process thread: %s", str(e))
-            if self.agent_config.capabilities.agent_type in {
-                AgentType.COMPLEX, AgentType.PAD_COMPLEX
-            }:
-                if self.agent_config.capabilities.memory_enabled:
-                    if self.agent_config.chroma_manager and self.agent_config.emotional_model:
-                        # Save final state to Chroma
-                        final_state = {
-                            "chat_history": self.chat_history,
-                            "summarized_history": self.summarized_history,
-                        }
-
-                        pad_values = self.agent_config.emotional_model.get_highest_severity_pad()
-                        self.agent_config.chroma_manager.add_interaction(
-                            time=get_time().strftime("%Y-%m-%d %H:%M:%S"),
-                            emotionality=pad_values,
-                            summary=f"Final state:{json.dumps(final_state)}"
-                        )
-                        self.logger.info("Final state saved to Chroma")

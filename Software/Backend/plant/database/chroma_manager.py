@@ -1,10 +1,11 @@
-import chromadb
+
+from chromadb import HttpClient
 from chromadb.config import Settings
 import logging
 import json
 from typing import Any
 from langchain_openai import OpenAIEmbeddings
-from agent.emotional_model import PadValues
+from agent.types import PadValues
 from chromadb.api.types import GetResult, QueryResult
 
 logger = logging.getLogger(__name__)
@@ -12,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 class ChromaManager:
     def __init__(self, host="chroma", port=8000, collection_name="agent_interactions"):
-        self.client = chromadb.HttpClient(host=host, port=port, settings=Settings(allow_reset=True))
+        self.client = HttpClient(host=host, port=port, settings=Settings(allow_reset=True))
         
         # Get the embedding dimension from OpenAI model
         self.embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
@@ -90,7 +91,7 @@ class ChromaManager:
         
         return self._process_results_get_results(results)
 
-    def search_by_emotionality(self, emotionality: PadValues, n: int = 3) -> list[dict[str, Any]]:
+    def search_by_emotionality(self, emotionality: PadValues, n: int = 3) -> list[dict[str,Any]]:
         """Search for similar interactions by emotional state."""
         # Create query vector with emotion values and zero-padded text embedding
         emotion_embedding = self.emotionality_to_embedding(emotionality)
@@ -104,7 +105,7 @@ class ChromaManager:
         )
         return self._process_query_results(results)
 
-    def search_by_text(self, query_text: str, n: int = 3) -> list[dict[str, Any]]:
+    def search_by_text(self, query_text: str, n: int = 3) -> list[dict[str,Any]]:
         """Search for similar interactions by text content."""
         # Create query vector with zero emotion values and text embedding
         emotion_padding = [0.0] * self.emotion_dim
@@ -118,7 +119,7 @@ class ChromaManager:
         )
         return self._process_query_results(results)
 
-    def search_by_text_and_emotion(self, query_text: str, emotionality: PadValues, n: int = 3) -> list[dict[str, Any]]:
+    def search_by_text_and_emotion(self, query_text: str, emotionality: PadValues, n: int = 3) -> list[dict[str,Any]]:
         """Search for similar interactions by both text and emotional state."""
         emotion_embedding = self.emotionality_to_embedding(emotionality)
         text_embedding = self.embeddings.embed_query(query_text)

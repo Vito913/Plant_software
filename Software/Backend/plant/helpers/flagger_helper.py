@@ -35,14 +35,21 @@ import math
 from datetime import datetime
 from typing import Any
 
-import pytz
+
 from langchain.prompts import PromptTemplate
 from langchain.schema.messages import SystemMessage
 from langchain_openai import ChatOpenAI
 
 from database.database import Database
-from plant_monitoring.flagger import Flags
-
+from plant_monitoring.types import Flags
+from .database_helper import (
+    get_current_readings,
+    get_latest_sensor_reading,
+    get_light_quality_readings,
+    get_average_sensor_reading,
+)
+from .time_helpers import get_time_of_day, check_if_night
+    
 logger = logging.getLogger(__name__)
 
 
@@ -181,69 +188,6 @@ flag_mappings: dict[str, dict[str, str]] = {
 }
 
 
-def get_time_of_day() -> str:
-    """Return the time of day period."""
-    current_hour = datetime.now().hour
-    if 5 <= current_hour < 8:
-        return "dawn"
-    elif 8 <= current_hour < 12:
-        return "morning"
-    elif 12 <= current_hour < 13:
-        return "noon"
-    elif 13 <= current_hour < 17:
-        return "afternoon"
-    elif 17 <= current_hour < 20:
-        return "evening"
-    else:
-        return "night"
-
-
-def get_time(timezone: str = "Europe/Zagreb") -> datetime:
-    """Get current time in the specified timezone."""
-    tz = pytz.timezone(timezone)
-    return datetime.now(tz)
-
-
-def check_if_night() -> bool:
-    """return True if it is night time, False otherwise"""
-    current_time = get_time()
-    current_hour = current_time.hour
-    # Define night as between 8 PM (20:00) and 6 AM (06:00)
-    return current_hour < 6 or current_hour >= 20
-
-
-def get_latest_sensor_reading(
-    db: Database, plant_id: int, sensor_type: str, minutes: int = 5
-) -> float | None:
-    """Get the latest sensor reading for a given plant and sensor type."""
-    query = """
-        SELECT r.value
-        FROM reading r
-        JOIN sensor s ON r.sensor_id = s.sensor_id
-        WHERE s.sensor_type = %s AND s.plant_id = %s
-        AND r.timestamp >= NOW() - INTERVAL %s MINUTE
-        ORDER BY r.timestamp DESC
-        LIMIT 1
-    """
-    result = db.execute_query(query, (sensor_type, plant_id, minutes))
-    return result[0]["value"] if result else None
-
-
-def get_average_sensor_reading(
-    db: Database, plant_id: int, sensor_type: str, minutes: int = 5
-) -> float | None:
-    """Get the average sensor reading for a given plant and sensor type."""
-    query = """
-        SELECT AVG(r.value) as avg_value
-        FROM reading r
-        JOIN sensor s ON r.sensor_id = s.sensor_id
-        WHERE s.sensor_type = %s AND s.plant_id = %s
-        AND r.timestamp >= NOW() - INTERVAL %s MINUTE
-    """
-    result = db.execute_query(query, (sensor_type, plant_id, minutes))
-    return result[0]["avg_value"] if result else None
-
-
 def check_temperature(
     temp: float | None, optimal_stats: dict[str, Any]
 ) -> Flags | None:
@@ -300,48 +244,6 @@ def check_compound_conditions(db: Database, plant_id: int) -> list[Flags]:
     return flags
 
 
-def get_current_readings(db: Database, plant_id: int) -> dict[str, float] | None:
-    """Get current sensor readings for a given plant."""
-    query = """
-        SELECT s.sensor_type, AVG(r.value) as avg_value
-        FROM reading r
-        JOIN sensor s ON r.sensor_id = s.sensor_id
-        WHERE s.plant_id = %s
-        AND r.timestamp >= NOW() - INTERVAL 5 MINUTE
-        GROUP BY s.sensor_type
-    """
-    result = db.execute_query(query, (plant_id,))
-    return {row["sensor_type"]: row["avg_value"] for row in result} if result else None
-
-
-def check_shock_events(db: Database, plant_id: int) -> bool:
-    """Check for sudden movements or vibrations"""
-    # Get shock count in last 5 minutes
-    shock_query = """
-        SELECT COUNT(*) as shock_count
-        FROM reading r
-        JOIN sensor s ON r.sensor_id = s.sensor_id
-        WHERE s.sensor_type = 'shock' 
-        AND r.value = 1 
-        AND s.plant_id = %s
-        AND r.timestamp >= NOW() - INTERVAL 1 MINUTE
-    """
-    shock_result = db.execute_query(shock_query, (plant_id,))
-    shock_count = shock_result[0]["shock_count"] if shock_result else 0
-
-    if shock_count > 0:
-        # Reset shock values to 0
-        update_query = """
-            UPDATE reading
-            JOIN sensor ON reading.sensor_id = sensor.sensor_id  
-            SET reading.value = 0
-            WHERE sensor.sensor_type = 'shock' 
-            AND sensor.plant_id = %s
-            AND reading.timestamp >= NOW() - INTERVAL 2 MINUTE
-        """
-        db.execute_query(update_query, (plant_id,))
-        return True
-    return False
 
 
 def check_humidity_shock(db: Database, plant_id: int) -> Flags | None:
@@ -427,45 +329,22 @@ def check_light_levels(light: float | None) -> Flags | None:
             return {"flag": ["hl"]}
 
 
-def get_light_quality_readings(db: Database, plant_id: int) -> list[dict[str, Any]]:
-    """
-    Retrieves the last 10 light quality readings for a given plant.
-
-    Args:
-        db: DatabaseConnection object.
-        plant_id: The ID of the plant.
-
-    Returns:
-        A list of dictionaries containing the light quality reading.
-    """
-    query = """
-    SELECT s.sensor_type, r.value, r.timestamp
-    FROM reading r
-    JOIN sensor s ON r.sensor_id = s.sensor_id
-    WHERE s.plant_id = %s 
-    AND s.sensor_type IN ('light_red', 'light_green', 'light_blue', 'light_clear', 'color_temperature')
-    ORDER BY r.timestamp DESC
-    LIMIT 1
-    """
-    return db.execute_query(query, (plant_id,))
-
-
-def check_color_temperature(reading: dict) -> Flags | None:
+def check_color_temperature(reading: dict[str,float | int]) -> Flags | None:
     """Analyze color temperature of light"""
     try:
         color_temp = reading.get("value")
-        if color_temp is not None:
-            if color_temp < 2700:
-                return {
-                    "flag": ["ct_low"],
-                }
-            elif color_temp > 6500:
-                return {
-                    "flag": ["ct_high"],
-                }
     except (TypeError, ValueError) as e:
         logger.error("Error processing color temperature: %s", e)
         return None
+    if color_temp is not None:
+        if color_temp < 2700:
+            return {
+                "flag": ["ct_low"],
+            }
+        elif color_temp > 6500:
+            return {
+                "flag": ["ct_high"],
+            }
 
 
 def check_rgb_balance(reading: dict) -> list[Flags] | None:
@@ -474,51 +353,51 @@ def check_rgb_balance(reading: dict) -> list[Flags] | None:
     try:
         metadata = json.loads(reading.get("metadata", "{}"))
         rgb_data = metadata.get("light_rgb", {})
-        if rgb_data:
-            red = rgb_data.get("red", 0)
-            green = rgb_data.get("green", 0)
-            blue = rgb_data.get("blue", 0)
-            clear = rgb_data.get("clear", 0)
-
-            total = red + green + blue
-            if total > 0:
-                red_ratio = red / total
-                blue_ratio = blue / total
-                green_ratio = green / total
-
-                if red_ratio > 0.6:
-                    flags.append(
-                        {
-                            "flag": ["red_heavy"],
-                        }
-                    )
-                elif blue_ratio > 0.5:
-                    flags.append(
-                        {
-                            "flag": ["blue_heavy"],
-                        }
-                    )
-                elif green_ratio > 0.6:
-                    flags.append(
-                        {
-                            "flag": ["green_heavy"],
-                        }
-                    )
-
-            if clear > 0:
-                rgb_clear_ratio = (red + green + blue) / clear
-                if rgb_clear_ratio < 0.3:
-                    flags.append(
-                        {
-                            "flag": ["poor_light_qual"],
-                        }
-                    )
-
     except (json.JSONDecodeError, AttributeError) as e:
-        logger.error("Error processing RGB balance:  %s", str(e))
+        logger.error("Error processing RGB balance:  %s", e)
         return None
 
-    return flags if flags else None
+    if rgb_data:
+        red = rgb_data.get("red", 0)
+        green = rgb_data.get("green", 0)
+        blue = rgb_data.get("blue", 0)
+        clear = rgb_data.get("clear", 0)
+
+        total = red + green + blue
+        if total > 0:
+            red_ratio = red / total
+            blue_ratio = blue / total
+            green_ratio = green / total
+
+            if red_ratio > 0.6:
+                flags.append(
+                    {
+                        "flag": ["red_heavy"],
+                    }
+                )
+            elif blue_ratio > 0.5:
+                flags.append(
+                    {
+                        "flag": ["blue_heavy"],
+                    }
+                )
+            elif green_ratio > 0.6:
+                flags.append(
+                    {
+                        "flag": ["green_heavy"],
+                    }
+                )
+
+        if clear > 0:
+            rgb_clear_ratio = (red + green + blue) / clear
+            if rgb_clear_ratio < 0.3:
+                flags.append(
+                    {
+                        "flag": ["poor_light_qual"],
+                    }
+                )
+
+    return flags
 
 
 def calculate_vpd(temperature: float, relative_humidity: float) -> float:
@@ -543,7 +422,7 @@ def get_messages_from_flags(flag_list: list[str]) -> list[tuple[str, str]]:
     return messages
 
 
-def process_flags(flags: Flags, llm: ChatOpenAI) -> tuple[str, str] | None:
+def process_flags(flags: Flags, llm: ChatOpenAI) -> tuple[str, str]:
     """Process environmental flags into natural language responses.
 
     Args:
@@ -552,17 +431,14 @@ def process_flags(flags: Flags, llm: ChatOpenAI) -> tuple[str, str] | None:
 
     Returns:
         tuple[str, str]: (processed message, "environment")
-
-    Raises:
-        ValueError: If flags are invalid or processing fails
     """
-    if flags is None:
-        raise ValueError("No flags provided to process_flags")
 
     messages = get_messages_from_flags(flags["flag"])
     if len(flags["flag"]) == 1:
         if messages:
             return messages[0][0], "environment"
+        else:
+            raise ValueError("Flag not found")
     elif len(flags["flag"]) > 1:
         # Sort by priority
         priority_order = {"immediate": 0, "normal": 1, "monitoring": 2}
@@ -589,5 +465,5 @@ def process_flags(flags: Flags, llm: ChatOpenAI) -> tuple[str, str] | None:
 
         return response.content, "environment"
     else:
-        logger.warning("No valid flags found to process")
-        raise ValueError("No valid flags found to process")
+        raise ValueError("No flags found")
+    

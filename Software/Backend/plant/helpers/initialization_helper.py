@@ -30,8 +30,8 @@ from transformers import Pipeline, pipeline
 
 
 from database.chroma_manager import ChromaManager
-from database.database import Database, DatabaseError
-from errors.custom_errors import ChromaError, InitializationError
+from database.database import Database
+from errors.custom_errors import ChromaError, InitializationError, DatabaseError
 from database.mqtt_manager import MQTTService
 
 logger = logging.getLogger(__name__)
@@ -50,9 +50,9 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
         logger.error("Langsmith API key file not found. Exiting.")
         raise InitializationError("langsmith", "Langsmith API key file not found.") from exc
     except Exception as e:
-        logger.error("Error reading Langsmith API key file: %s", str(e))
+        logger.error("Error reading Langsmith API key file: %s", e)
         raise InitializationError(
-            "langsmith", f"Error reading Langsmith API key file: {str(e)}"
+            "langsmith", f"Error reading Langsmith API key file: {e}"
         ) from e
     try:
         with open("./.secrets/key", "r", encoding="utf-8") as f:
@@ -61,9 +61,9 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
         logger.error("OpenAI API key file not found.")
         raise InitializationError("openai", "OpenAI API key file not found.") from exc
     except Exception as e:
-        logger.error("Error reading OpenAI API key file: %s", str(e))
+        logger.error("Error reading OpenAI API key file: %s",e)
         raise InitializationError(
-            "openai", f"Error reading OpenAI API key file: {str(e)}"
+            "openai", f"Error reading OpenAI API key file: {e}"
         ) from e
     # Set up environment variables for LangChain
     os.environ.update(
@@ -74,6 +74,15 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
             "OPENAI_API_KEY": openai_key,
         }
     )
+
+    logger.info("Initializing emotional model...")
+    emotion_pipeline = pipeline(
+        "text-classification",
+        model="j-hartmann/emotion-english-distilroberta-base",
+        top_k=None,
+    )
+
+    logger.info("Emotional model initialized successfully")
 
     # Initialize the database
     logger.info("Initializing database...")
@@ -89,8 +98,8 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
         db = Database.get_instance(config_file)
         logger.info("Database initialized successfully")
     except DatabaseError as e:
-        logger.error("Error initializing database: %s", str(e))
-        raise InitializationError("database", f"Error initializing database: {str(e)}") from e
+        logger.error("Error initializing database: %s", e)
+        raise InitializationError("database", f"Error initializing database: {e}") from e
 
     # Initialize the MQTT service
     logger.info("Initializing MQTT service...")
@@ -100,24 +109,15 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
         # start the service
         mqtt_service.start()
     except Exception as e:
-        raise InitializationError("MQTT", f"Error initializing MQTT service: {str(e)}") from e
+        raise InitializationError("MQTT", f"Error initializing MQTT service: {e}") from e
     logger.info("MQTT service started successfully")
-
-    logger.info("Initializing emotional model...")
-    emotion_pipeline = pipeline(
-        "text-classification",
-        model="j-hartmann/emotion-english-distilroberta-base",
-        top_k=None,
-    )
-
-    logger.info("Emotional model initialized successfully")
 
     try:
         chroma_manager = ChromaManager()
         logger.info("ChromaManager initialized successfully")
     except ChromaError as e:
         raise InitializationError(
-            "chroma", f"Error initializing ChromaManager: {str(e)}"
+            "chroma", f"Error initializing ChromaManager: {e}"
         ) from e
 
     return (db, emotion_pipeline, mqtt_service, chroma_manager)

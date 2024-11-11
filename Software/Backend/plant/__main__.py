@@ -9,8 +9,8 @@ import time
 from flask import Flask
 from langchain_openai import ChatOpenAI
 
-from agent.agent_customisation import get_agent_capabilities
-from agent.agent_types import AgentConfig, AgentType
+from agent.agent import get_agent_capabilities
+from agent.types import AgentConfig, AgentType
 from agent.emotional_model import EmotionalResponse
 from frontend.api import setup_routes
 from helpers import initialize_main

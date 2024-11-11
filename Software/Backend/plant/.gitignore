@@ -2,9 +2,9 @@ key
 key2
 plant_keys.json
 .vscode
-bee-movie.txt
 credentials.json
 credentials.env
 __pycache__
 .secrets
 chroma_data
+.pytest_cache

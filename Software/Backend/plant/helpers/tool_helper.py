@@ -15,8 +15,6 @@ from typing import Any
 import requests
 logger = logging.getLogger(__name__)
 
-
-
 ########## PLANT SEARCH HELPERS ##########
 def get_access_token(client_id: str, client_secret: str) -> str:
     """Get access token for plant API"""
@@ -61,3 +59,16 @@ def get_plant_details(access_token: str, pid: str) -> dict | None:
     else:
         logger.error("Failed to get plant details. error code: %s", response.status_code)
         return None
+
+def format_interactions(interactions: list[dict[str,Any]]) -> str:
+    """Format interaction data for output"""
+    formatted = []
+    for interaction in interactions:
+        formatted.append(
+            f"Time: {interaction['time']}\n"
+            f"Emotionality: Pleasure={interaction['emotionality']['pleasure']:.2f}, "
+            f"Arousal={interaction['emotionality']['arousal']:.2f}, "
+            f"Dominance={interaction['emotionality']['dominance']:.2f}\n"
+            f"Summary: {interaction['summary']}\n"
+        )
+    return "\n\n".join(formatted)

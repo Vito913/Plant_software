@@ -146,7 +146,7 @@ def download_chat_history(plant_id: int):
 
     except (pd.errors.EmptyDataError, ValueError, KeyError) as e:
         logger.error("Data processing error in download_chat_history: %s", e)
-        st.sidebar.error(f"Error processing chat history: {str(e)}")
+        st.sidebar.error(f"Error processing chat history: {e}")
 
 def download_sensor_data(plant_id: int):
     """Used to download sensor data for a specific plant"""
@@ -208,7 +208,7 @@ def download_sensor_data(plant_id: int):
         return csv_buffer.getvalue()
 
     except requests.RequestException as e:
-        logger.error("Request failed: %s", str(e))
+        logger.error("Request failed: %s", e)
         st.sidebar.error("Failed to download sensor data. Please try again later.")
         return None
 
