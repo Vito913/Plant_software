@@ -79,7 +79,6 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
     emotion_pipeline = pipeline(
         "text-classification",
         model="j-hartmann/emotion-english-distilroberta-base",
-        top_k=None,
     )
 
     logger.info("Emotional model initialized successfully")

@@ -103,6 +103,7 @@ class ToolManager:
 
     @tool("get_plant_information")
     def get_plant_information(self, plant_name: str) -> str | dict:
+        """Get detailed care information about a plant when given a latin plant name"""
         search_result = None
         token = None
         """Get detailed plant information"""

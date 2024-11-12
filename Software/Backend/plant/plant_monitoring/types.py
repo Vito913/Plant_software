@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import TypedDict
 
 class SensorData(TypedDict):
@@ -15,8 +16,13 @@ class SensorData(TypedDict):
     soil_moisture: float | None
     light: float | None
     shock: float | None
-
-
+    light_red: float | None
+    light_green: float | None
+    light_blue: float | None
+    light_clear: float | None
+    color_temperature: float | None
+    timestamp: datetime | None
+    
 class Flags(TypedDict):
     """
     A TypedDict class representing a collection of flags.

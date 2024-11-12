@@ -1,12 +1,11 @@
 from dataclasses import dataclass
-from typing import Literal, TYPE_CHECKING, TypedDict
+from typing import Callable, Literal, TYPE_CHECKING, TypedDict
 from enum import Enum
 from langchain_openai import ChatOpenAI
 from datetime import datetime, timedelta
 
 if TYPE_CHECKING:
     from agent.emotional_model import EmotionalResponse
-    from database.chroma_manager import ChromaManager
 
 
 class AgentType(str, Enum):
@@ -18,9 +17,7 @@ class AgentType(str, Enum):
     APPRAISE_BEFORE = "appraise_before"  # Pad Values + pre appraisal
     APPRAISE_BEFORE_TEXT_PAD = "appraise_before_text_pad"  # PAD as text + pre appraisal
     COMPLEX = "complex"  # Full features + pre/post appraisal + memory
-    PAD_COMPLEX = (
-        "pad_complex"  # Full features + PAD values + pre/post appraisal + memory
-    )
+    PAD_COMPLEX = "pad_complex"  # Full features + PAD values + pre/post appraisal + memory
 
 
 @dataclass
@@ -47,12 +44,14 @@ class AgentConfig:
         emotional_model (Optional[EmotionalResponse]): The emotional model, if any.
         chroma_manager (Optional[ChromaManager]): The memory manager, if any.
     """
+    
     plant_id: int
     plant_type: str
     llm: ChatOpenAI
     capabilities: AgentCapabilities
+    tools: list[Callable]
     emotional_model: "EmotionalResponse | None" = None
-    chroma_manager: "ChromaManager | None" = None
+    
 
 
 

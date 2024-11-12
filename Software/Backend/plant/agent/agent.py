@@ -2,8 +2,7 @@
 This module defines the PlantAgent class and associated state 
 types for simulating a sentient plant agent with reasoning and emotional capabilities.
 Classes:
-    BasePlantState (TypedDict): A base state for the plant agent containing plant type and messages.
-    EmotionalPlantState (BasePlantState): An extended state 
+    BasePlantState (TypedDict): A base state for the plant agent containing plant type and messages 
     that includes emotional model and appraisal information.
     PlantAgent: A class representing a plant agent with reasoning and emotional capabilities.
 Functions:
@@ -18,7 +17,7 @@ Functions:
     logger: Logger instance for logging information."""
 import logging
 
-from typing import Annotated, Any, TypedDict, Callable
+from typing import Annotated, Any, Callable, TypedDict
 
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import BaseMessage
@@ -67,8 +66,8 @@ class PlantAgent:
         plant_type: str,
         llm: ChatOpenAI,
         plant_id: int,
-        capabilities: AgentCapabilities,
         tools: list[Callable],
+        capabilities: AgentCapabilities,
         emotional_model: "EmotionalResponse | None" = None,
     ):
         self.plant_type = plant_type
@@ -158,7 +157,18 @@ class PlantAgent:
 
         return result
     
-
+    def return_capabilities(self) -> AgentCapabilities:
+        """Returns agent capabilities"""
+        return self.capabilities
+    
+    def return_emotional_model(self) -> "EmotionalResponse | None":
+        """Returns emotional model"""
+        return self.emotional_model
+    
+    def return_llm(self) -> ChatOpenAI:
+        """Returns language model"""
+        return self.llm
+    
     def _create_agent_workflow(self) -> CompiledGraph:
         """Creates workflow graph based on capabilities."""
         workflow = StateGraph(self._get_state_class())
@@ -313,7 +323,7 @@ def create_agent(config: AgentConfig) -> PlantAgent:
         "llm": config.llm,
         "capabilities": config.capabilities,
         "emotional_model": config.emotional_model,
-        "chroma_manager": config.chroma_manager,
+        "tools": config.tools,
     }
 
     match config.capabilities.agent_type:

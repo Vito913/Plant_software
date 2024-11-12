@@ -13,9 +13,9 @@ from .flagger_helper import (  # Environmental checks; Light specific checks; Ca
 from .initialization_helper import initialize_main
 from .memory_helper import (manage_memory, summarize_chat,
                             summarize_chat_history, manage_chat_history)
-from .time_helpers import check_if_night, get_time, get_time_of_day
+from .time_helpers import get_time, get_time_of_day
 from .tool_helper import get_access_token, get_plant_details, search_plants, format_interactions
-from .emotion_helpers import ekman_to_pad, pad_to_text
+from .emotion_helpers import ekman_to_pad#, pad_to_text
 
 __all__ = [
     # Memory management
@@ -35,7 +35,7 @@ __all__ = [
     # Time related
     "get_time",
     "get_time_of_day",
-    "check_if_night",
+
     # Sensor readings
     "get_latest_sensor_reading",
     "get_average_sensor_reading",
@@ -62,5 +62,5 @@ __all__ = [
     "format_interactions",
     # Emotion helpers
     "ekman_to_pad",
-    "pad_to_text",
+    #"pad_to_text",
 ]
