@@ -21,12 +21,13 @@ from langchain_openai import ChatOpenAI
 from database.chroma_manager import ChromaManager
 
 from .time_helpers import get_time
-from agent.types import AgentConfig
+from agent.types import AgentCapabilities, AgentConfig
 
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from agent.emotional_model import EmotionalResponse
+
 
 def summarize_chat(chat_history: list[BaseMessage], llm: ChatOpenAI) -> BaseMessage:
     """
@@ -75,12 +76,12 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> 
 def manage_memory(
     chat_history: list[BaseMessage],
     chroma_manager: ChromaManager,
-    summarized_history: BaseMessage | None,
+    summarized_history: BaseMessage,
     emodel: "EmotionalResponse",
     llm: ChatOpenAI,
     max_recent: int = 8,
     max_keep: int = 4,
-) -> tuple[list[BaseMessage], BaseMessage | None]:
+) -> tuple[list[BaseMessage], BaseMessage]:
     """Manage the agent's memory by combining recent interactions and summarized history."""
 
     logger.info("Managing memory - Current chat history length: %s", len(chat_history))
@@ -110,26 +111,33 @@ def manage_memory(
 
 
 def manage_chat_history(
-    agent_config: AgentConfig,
+
     chat_history: list[BaseMessage],
+    capabilities: AgentCapabilities,
+    llm: ChatOpenAI,
     summarized_history: BaseMessage | None = None,
     max_history: int = 15,
+    chroma_manager: ChromaManager | None = None,
+    emodel: "EmotionalResponse | None" = None,
+
+    
 ) -> tuple[list[BaseMessage], BaseMessage | None]:
     """Manages chat history based on agent capabilities with type safety."""
 
-    if agent_config.capabilities.memory_enabled and summarized_history:
-        if not agent_config.chroma_manager:
+    if capabilities.memory_enabled and summarized_history:
+        if not chroma_manager:
             raise ValueError("Chroma manager required for memory management")
-        if not agent_config.emotional_model:
+        if not emodel:
             raise ValueError("Emotional model required for memory management")
 
         try:
             chat_history, new_summary = manage_memory(
                 chat_history=chat_history,
-                chroma_manager=agent_config.chroma_manager,
+                chroma_manager=chroma_manager,
                 summarized_history=summarized_history,
-                emodel=agent_config.emotional_model,
-                llm=agent_config.llm,
+                emodel=emodel,
+                llm=llm,
+                max_recent=max_history,
             )
             if new_summary is not summarized_history:
                 summarized_history = new_summary

@@ -2,7 +2,7 @@ from agent.types import PadValues
 
 
 
-def ekman_to_pad(emotions: list[dict[str, float]]) -> PadValues:
+def ekman_to_pad(emotions: list[dict[str, float | str]]) -> PadValues:
     emo_mapping = {
         "anger": [-0.51, 0.59, 0.25],
         "disgust": [-0.40, 0.20, 0.10],
@@ -15,7 +15,7 @@ def ekman_to_pad(emotions: list[dict[str, float]]) -> PadValues:
     pad = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
     for emotion in emotions:
         label = emotion["label"]
-        score = emotion["score"]
+        score = float(emotion["score"])
         if label in emo_mapping:
             pad["pleasure"] += emo_mapping[label][0] * score
             pad["arousal"] += emo_mapping[label][1] * score

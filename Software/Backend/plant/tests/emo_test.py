@@ -1,10 +1,20 @@
-import pytest
-from unittest.mock import Mock, patch
+import logging
 from datetime import datetime, timedelta
-from transformers import Pipeline
+from unittest.mock import Mock, patch
+
+import pytest
 from langchain_openai import ChatOpenAI
+from transformers import Pipeline
+
 from agent.emotional_model import EmotionalResponse
-from agent.types import EmotionalEvent, PadValues, EmotionalEpisode
+from agent.types import EmotionalEpisode, EmotionalEvent, PadValues
+
+logging.basicConfig(
+    level=logging.DEBUG, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+logger = logging.getLogger(__name__)
+
+
 
 @pytest.fixture
 def mock_llm():

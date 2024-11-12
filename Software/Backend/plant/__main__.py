@@ -9,7 +9,7 @@ import time
 from flask import Flask
 from langchain_openai import ChatOpenAI
 
-from agent.agent import get_agent_capabilities
+from agent.agent import get_agent_capabilities, create_agent
 from agent.types import AgentConfig, AgentType
 from agent.emotional_model import EmotionalResponse
 from frontend.api import setup_routes
@@ -52,7 +52,7 @@ def main():
             'model_name': 'gpt-4o-mini',
             'temperature': 0.7
         },
-        # Add more plant configurations as needed
+
     ]
 
     # Initialize PlantSystemManager
@@ -69,21 +69,25 @@ def main():
         emotional_model = None
         # Get agent capabilities
         agent_type = AgentType(config['agent_type'])
-        capabilities = get_agent_capabilities(agent_type)
 
 
         # Initialize optional components based on capabilities
         tool_manager = ToolManager()
+        tool_manager.initialize(chroma, emotional_model, llm, db)
+
+        capabilities = get_agent_capabilities(agent_type)
+
 
         if capabilities.pad_values or capabilities.pad_text:
             emotional_model = EmotionalResponse(llm=llm, classifier=emotion_pipeline)
-            tool_manager.initialize(chroma, emotional_model, llm, db)
         else:
-            tool_manager.initialize(None, None, llm, db)
+            emotional_model = None
         if capabilities.memory_enabled:
             selected_tools = tool_manager.get_all_tools()
         else:
             selected_tools = tool_manager.get_basic_tools()
+            chroma = None
+        
         # Create agent configuration
         agent_config = AgentConfig(
             plant_id=config['plant_id'],
@@ -91,15 +95,16 @@ def main():
             llm=llm,
             capabilities=capabilities,
             emotional_model=emotional_model,
-            chroma_manager=chroma if capabilities.memory_enabled else None,
+            tools=selected_tools,
         )
+        agent = create_agent(agent_config)
         # Initialize plant monitoring system
         plant_system = PlantMonitoringSystem(
             plant_id=config['plant_id'],
             plant_type=config['plant_type'],
             db=db,
-            agent_config=agent_config,
-            tools=selected_tools,
+            agent=agent,
+            chroma_manager=chroma
         ) 
         plant_manager.add_plant_system(plant_system)
 

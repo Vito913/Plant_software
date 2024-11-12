@@ -55,7 +55,11 @@ def get_plant_details(access_token: str, pid: str) -> dict | None:
     header = {"Authorization": f"Bearer {access_token}"}
     response = requests.get(url, headers=header, timeout=15)
     if response.status_code == 200:
-        return response.json()
+        try:
+            return response.json()
+        except ValueError:
+            logger.error("Invalid JSON response received for plant details.")
+            return None
     else:
         logger.error("Failed to get plant details. error code: %s", response.status_code)
         return None
