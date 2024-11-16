@@ -1,7 +1,7 @@
 """Used to create a chat window for interacting with plants"""
 import io
 import logging
-from typing import TypedDict
+from typing import TypedDict, Optional
 
 import pandas as pd
 import requests
@@ -118,7 +118,7 @@ def main() -> None:
         if csv_data:
             st.download_button("Download All Sensor CSV", csv_data, file_name="sensor_data_all.csv", mime="text/csv")
 
-def download_chat_history(agent_id: int | None = None) -> str | None:
+def download_chat_history(agent_id: Optional[int] = None) -> Optional[str]:
     """Download chat history for a specific plant"""
     try:
         if agent_id:
@@ -165,7 +165,7 @@ def download_chat_history(agent_id: int | None = None) -> str | None:
         st.sidebar.error(f"Error processing chat history: {e}")
         return None
 
-def download_sensor_data(agent_id: int | None = None) -> None | str:
+def download_sensor_data(agent_id: Optional[int] = None) -> Optional[str]:
     """Used to download sensor data for a specific plant"""
     try:
         if agent_id:

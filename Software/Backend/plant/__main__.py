@@ -57,7 +57,7 @@ def main() -> None:
             'plant_id': 1,
             'agent_id': 1,
             'plant_type': 'Fern',
-            'agent_type': 'BASIC',
+            'agent_type': 'SENSOR_PROCESSED',
             'model_name': 'gpt-4o-mini',
             'temperature': 0.7
         },
