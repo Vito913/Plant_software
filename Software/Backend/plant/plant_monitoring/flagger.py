@@ -30,7 +30,7 @@ with open("./json/plant.json", "r", encoding="utf-8") as f:
 # Cache for sensor readings
 _sensor_cache: dict[int, tuple[dict[str, float | int], datetime]] = {}
 _flag_cache: dict[int, tuple[Flags, datetime]] = {}
-CACHE_DURATION = timedelta(minutes=10)
+CACHE_DURATION = timedelta(minutes=5)
 
 
 def get_sensor_data(db: Database, plant_id: int) -> dict[str, float | int]:

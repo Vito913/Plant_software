@@ -246,7 +246,8 @@ def check_humidity_shock(db: Database, plant_id: int) -> Flags | None:
     """Check for sudden humidity changes"""
     current = get_latest_sensor_reading(db, plant_id, "humidity")
     previous = get_average_sensor_reading(db, plant_id, "humidity", minutes=5)
-
+    logger.debug("Current humidity: %s", current)
+    logger.debug("average humidity: %s", previous)
     if current and previous:
         delta = abs(current - previous)
         if delta > 15:  # Significant change threshold
@@ -287,7 +288,7 @@ def check_humidity(
     humidity: float | None, optimal_stats: dict[str, int]
 ) -> Flags | None:
     """Check humidity levels"""
-
+    logger.debug("Checking humidity levels")
     if humidity:
         if humidity < optimal_stats["humidity_min"]:
             logger.debug("Humidity is below optimal range")
@@ -333,7 +334,7 @@ def check_soil_moisture(
 
 def check_light_levels(light: float | None) -> Flags | None:
     """Check light level conditions"""
-
+    logger.debug("light level %s", light)
     if light is None:
         logger.error("Light reading is missing")
         return None

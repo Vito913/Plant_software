@@ -60,14 +60,15 @@ class Database:
         self, query: str, params: tuple[str | bool | int | float, ...] | None
     ) -> list[dict[str, Any]]:
         """Execute a query and return the results"""
-        connection = self.get_connection()
+        connection: PooledMySQLConnection = self.get_connection()
         cursor = connection.cursor(dictionary=True)
         try:
             if params:
                 cursor.execute(query, params)
+                logger.debug("Executing query: %s with params: %s", query, params)
             else:
                 cursor.execute(query)
-            logger.debug("Executing query: %s", query)
+                logger.debug("Executing query: %s", query)
             if cursor.with_rows:
                 results = cursor.fetchall()
             else:

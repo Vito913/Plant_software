@@ -133,44 +133,9 @@ class MQTTService:
         sensor_data: dict[str, Any] = json.loads(payload)
         lg.info("Processing sensor data: %s", sensor_data)
         plant_id: int = int(sensor_data["plant_id"])
-        plant_name: str = str(sensor_data.get("plant_name", ""))
 
-        # Check if the plant is in the database
-        plant_exists_query = "SELECT plant_id FROM plants WHERE plant_id = %s"
-        result: list[dict[str, Any]] = self.database.execute_query(
-            query=plant_exists_query, params=(plant_id,)
-        )
-        if not result:
-            plant_id = add_new_plant(db=self.database, plant_name=plant_name)
-            sensor_data["plant_id"] = plant_id
-
-        # Sensor types to check/add
-        sensor_types = [
-            "light",
-            "humidity",
-            "temperature",
-            "soil_moisture",
-            "color_temperature",
-            "light_red",
-            "light_green",
-            "light_blue",
-            "light_clear",
-            "shock",
-        ]
-
-        # Check if sensors exist, if not, add them
-        for sensor_type in sensor_types:
-            sensor_exists_query = """
-                SELECT sensor_id FROM sensor
-                WHERE sensor_type = %s AND plant_id = %s
-            """
-            sensor_result: list[dict[str, Any]] = self.database.execute_query(
-                query=sensor_exists_query, params=(sensor_type, plant_id)
-            )
-            if not sensor_result:
-                add_sensors_to_plant(
-                    db=self.database, plant_id=plant_id, sensor_types=[sensor_type]
-                )
+        # Removed sensor initialization code
+        # Assume sensors are already initialized in the database
 
         message_id: str = f"{time.time()}_{hash(payload)}"
         with self.lock:
