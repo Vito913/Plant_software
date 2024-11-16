@@ -167,7 +167,8 @@ class PlantMonitoringSystem:
             new_message = HumanMessage(content=message_content)
         else:
             new_message = AIMessage(content=message_content)
-
+            if sender == "environment":
+                sender = "system"
         self.chat_history.append(new_message)
         self.chat_history, _ = manage_chat_history(
             chat_history=self.chat_history,
@@ -195,7 +196,7 @@ class PlantMonitoringSystem:
             plant_id=self.plant_id,
             agent_id=self.agent_id,
             content=message_content,
-            sender=sender if sender != "environment" else "system",
+            sender=sender ,
             )
         return str(agent_output["final_message"])
 
@@ -220,6 +221,8 @@ class PlantMonitoringSystem:
             if sender == "human"
             else AIMessage(content=content)
         )
+        if sender == "environment":
+            sender = "system"
         self.chat_history.append(new_message)
         self.chat_history, summarized_history = manage_chat_history(
             chat_history=self.chat_history,
@@ -246,7 +249,7 @@ class PlantMonitoringSystem:
                 plant_id=self.plant_id,
                 agent_id=self.agent_id,
                 content=content,
-                sender=sender if sender != "environment" else "system",
+                sender=sender,
             )
         else:
             add_message_to_db_with_pad(
@@ -303,7 +306,6 @@ class PlantMonitoringSystem:
                 content=string_message,
                 sender="ai",
                 pad_values=pad_values,
-                summary=False,
             )
         # Save summary if changed and memory enabled
         if (
