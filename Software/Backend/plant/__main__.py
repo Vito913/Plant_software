@@ -57,7 +57,7 @@ def main() -> None:
             'plant_id': 1,
             'agent_id': 1,
             'plant_type': 'Fern',
-            'agent_type': 'SENSOR_PROCESSED',
+            'agent_type': AgentType.SENSOR_PROCESSED,
             'model_name': 'gpt-4o-mini',
             'temperature': 0.7
         },
@@ -65,7 +65,7 @@ def main() -> None:
             'plant_id': 1,
             'agent_id': 2,
             'plant_type': 'Cactus',
-            'agent_type': 'COMPLEX',
+            'agent_type': AgentType.COMPLEX,
             'model_name': 'gpt-4o-mini',
             'temperature': 0.7
         },
@@ -73,15 +73,7 @@ def main() -> None:
             'plant_id': 1,
             'agent_id': 3,
             'plant_type': 'Orchid',
-            'agent_type': 'PAD_COMPLEX',
-            'model_name': 'gpt-4o-mini',
-            'temperature': 0.7
-        },
-        {
-            'plant_id': 1,
-            'agent_id': 4,
-            'plant_type': 'Bonsai',
-            'agent_type': 'BASIC',
+            'agent_type': AgentType.PAD_COMPLEX,
             'model_name': 'gpt-4o-mini',
             'temperature': 0.7
         },
@@ -105,9 +97,10 @@ def main() -> None:
         )
         emotional_model = None
         # Get agent capabilities
-        agent_type = AgentType(config['agent_type'])
-
-
+        
+        agent_type=config.get('agent_type')
+        if agent_type is None:
+            raise ValueError("Agent type must be specified in plant configuration")
         # Initialize optional components based on capabilities
         tool_manager = ToolManager()
         tool_manager.initialize(chroma=chroma, emotion_model=emotional_model, llm_instance=llm, database=db)
