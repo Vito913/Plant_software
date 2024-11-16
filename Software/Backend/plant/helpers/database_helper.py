@@ -43,16 +43,7 @@ def get_average_sensor_reading(
 ) -> float | None:
     """Get the average sensor reading for a given plant and sensor type over a specified time period.
     Output can look like this based on the sensor type:
-        {'light': 450.0,
-        'humidity': 65.5,
-        'temperature': 22.3,
-        'soil_moisture': 75.0,
-        'shock': 0.0,
-        'light_red': 245.5,
-        'light_green': 300.2,
-        'light_blue': 190.8,
-        'light_clear': 400.0,
-        'color_temperature': 5500.0}    
+        {'light': 450.0}
         """
     query = """
         SELECT AVG(r.value) as avg_value
@@ -62,7 +53,7 @@ def get_average_sensor_reading(
         AND r.timestamp >= NOW() - INTERVAL %s MINUTE
     """
     result = db.execute_query(query, (sensor_type, plant_id, minutes))
-    return result[0]["avg_value"] if result else None
+    return result[0]["avg_value"] 
 
 
 def get_current_readings(db: Database, plant_id: int, interval:int=5) -> dict[str, float] | None:
@@ -78,11 +69,12 @@ def get_current_readings(db: Database, plant_id: int, interval:int=5) -> dict[st
         GROUP BY s.sensor_type
     """
     result = db.execute_query(query, (plant_id,))
+    logger.debug("Current readings: %s", result)
     if not result:
         logger.warning("No sensor readings found for plant_id %s", plant_id)
         return None
 
-    readings = {}
+    readings:dict[str,float] = {}
     for row in result:
         if "sensor_type" in row and "avg_value" in row:
             readings[row["sensor_type"]] = row["avg_value"]

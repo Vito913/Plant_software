@@ -98,6 +98,24 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
         logger.error("Error initializing database: %s", e)
         raise InitializationError("database", f"Error initializing database: {e}") from e
 
+    # Initialize sensors for the plant
+    logger.info("Initializing sensors for the plant...")
+    sensor_types = [
+        "light",
+        "humidity",
+        "temperature",
+        "soil_moisture",
+        "color_temperature",
+        "light_red",
+        "light_green",
+        "light_blue",
+        "light_clear",
+        "shock",
+    ]
+    plant_id = 1  # Replace with the actual plant_id as needed
+    add_sensors_to_plant(db, plant_id, sensor_types)
+    logger.info("Sensors initialized successfully")
+
     # Initialize the MQTT service
     logger.info("Initializing MQTT service...")
     # connect to the MQTT service
@@ -117,5 +135,14 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
             "chroma", f"Error initializing ChromaManager: {e}"
         ) from e
 
+    # initialize sensors for plant
+    
+    
     return (db, emotion_pipeline, mqtt_service, chroma_manager)
+
+def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -> None:
+    """Add sensors to a plant in the database"""
+    query = "INSERT IGNORE INTO sensor (plant_id, sensor_type) VALUES (%s, %s)"
+    for sensor_type in sensor_types:
+        db.execute_query(query, (plant_id, sensor_type))
 

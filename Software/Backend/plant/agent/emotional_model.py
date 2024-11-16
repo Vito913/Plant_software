@@ -260,12 +260,13 @@ class EmotionalResponse:
 
         # Use emotion classifier to get initial PAD values
         classifier_result = self.emotion_classifier(input_text)
-        if isinstance(classifier_result, list) and classifier_result:
-            emo_values = classifier_result[0]
+        logger.debug("Classifier result: %s", classifier_result)
+        if classifier_result is None:
+            raise InitializationError("LLM","Classifier result is None")
+        if isinstance(classifier_result, list):
+            pad_values: PadValues = ekman_to_pad(classifier_result[0])
         else:
             raise ValueError("Unexpected classifier result format")
-        pad_values = ekman_to_pad(emo_values)
-
         # Define a prompt for the LLM to provide a more detailed analysis
         prompt = f"""
         You are tasked with analyzing the emotional content of the following text:
