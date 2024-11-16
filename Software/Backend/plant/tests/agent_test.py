@@ -70,13 +70,13 @@ def test_tool_manager_initialization(tool_manager: ToolManager) -> None:
 def test_sensor_data_tool(tool_manager: ToolManager, mock_database: MagicMock) -> None:
     mock_database = create_autospec(spec=Database)
     mock_database.execute_query.return_value = 75.5
-    result = tool_manager.get_sensor_data(tool_input={})
+    result = tool_manager.get_sensor_data()
     
     assert isinstance(result, dict)
     assert all(key in result for key in ['light', 'humidity', 'temperature', 'soil_moisture'])
 
 def test_get_time_tool(tool_manager: ToolManager) -> None:
-    time = tool_manager.get_time_tool(tool_input={})
+    time = tool_manager.get_time_tool()
     assert isinstance(time, str)
     assert ":" in time
 
@@ -115,6 +115,6 @@ def test_plant_information_tool(mock_search: MagicMock, mock_token: MagicMock, t
     tool_manager.llm = mock_llm
     mock_llm.invoke.return_value.content = "test_plant"
     
-    result = tool_manager.get_plant_information(plant_name="test plant", tool_input={})
+    result = tool_manager.get_plant_information(plant_name="test plant")
     assert mock_search.called
     assert mock_token.called
