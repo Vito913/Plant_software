@@ -26,13 +26,11 @@ Raises:
 import json
 import logging
 import os
+from typing import Any
 from transformers import Pipeline, pipeline
 
-
-from database.chroma_manager import ChromaManager
-from database.database import Database
+from database import ChromaManager, Database, MQTTService
 from errors.custom_errors import ChromaError, InitializationError, DatabaseError
-from database.mqtt_manager import MQTTService
 
 logger = logging.getLogger(__name__)
 
@@ -92,9 +90,9 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
         raise InitializationError("database", "Config file not found.") from exc
     try:
         logger.info("Checking database...")
-        db_credentials = json.load(config_file)
+        db_credentials:dict[str,Any] = json.load(config_file)
         Database.check_db(db_credentials=db_credentials)
-        db = Database.get_instance(config_file)
+        db: Database = Database.get_instance(credentials=db_credentials)
         logger.info("Database initialized successfully")
     except DatabaseError as e:
         logger.error("Error initializing database: %s", e)

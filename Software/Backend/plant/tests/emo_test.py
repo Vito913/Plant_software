@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime, timedelta
+from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
@@ -7,7 +8,7 @@ from langchain_openai import ChatOpenAI
 from transformers import Pipeline
 
 from agent.emotional_model import EmotionalResponse
-from agent.types import EmotionalEpisode, EmotionalEvent, PadValues
+from agent.agent_types import EmotionalEpisode, EmotionalEvent, PadValues
 
 logging.basicConfig(
     level=logging.DEBUG, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -17,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 @pytest.fixture
-def mock_llm():
+def mock_llm() -> Mock:
     mock = Mock(spec=ChatOpenAI)
     mock.invoke.return_value = Mock(
         content={"intensity": 0.5, "importance": 0.7, "emotional_description": "Happy"}
@@ -26,7 +27,7 @@ def mock_llm():
 
 
 @pytest.fixture
-def mock_classifier():
+def mock_classifier() -> Mock:
     mock = Mock(spec=Pipeline)
     mock.return_value = [[
         {"label": "anger", "score": 0.004419783595949411},
@@ -41,7 +42,7 @@ def mock_classifier():
 
 
 @pytest.fixture
-def emotional_response(mock_llm: Mock, mock_classifier: Mock):
+def emotional_response(mock_llm: Mock, mock_classifier: Mock) -> EmotionalResponse:
     return EmotionalResponse(
         llm=mock_llm,
         decay_rate=0.05,
@@ -50,7 +51,7 @@ def emotional_response(mock_llm: Mock, mock_classifier: Mock):
     )
 
 
-def test_initialization(emotional_response:EmotionalResponse):
+def test_initialization(emotional_response:EmotionalResponse) -> None:
     assert emotional_response.current_pad == PadValues(
         pleasure=0.0, arousal=0.0, dominance=0.0
     )
@@ -60,7 +61,7 @@ def test_initialization(emotional_response:EmotionalResponse):
 
 
 
-def test_create_event_valid_input(emotional_response:EmotionalResponse):
+def test_create_event_valid_input(emotional_response:EmotionalResponse) -> None:
     stimulus = "test stimulus"
     new_pad = PadValues(pleasure=0.5, arousal=0.5, dominance=0.5)
 
@@ -71,7 +72,7 @@ def test_create_event_valid_input(emotional_response:EmotionalResponse):
     assert stimulus in emotional_response.emotional_memory
 
 
-def test_create_event_invalid_input(emotional_response:EmotionalResponse):
+def test_create_event_invalid_input(emotional_response:EmotionalResponse) -> None:
     with pytest.raises(ValueError):
         emotional_response._create_event(
             "", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.5, 0.5
@@ -83,7 +84,7 @@ def test_create_event_invalid_input(emotional_response:EmotionalResponse):
         )
 
 
-def test_appraise(emotional_response:EmotionalResponse, mock_llm: Mock):
+def test_appraise(emotional_response:EmotionalResponse, mock_llm: Mock) -> None:
     test_input = "I am very happy"
     emotional_response.appraise(test_input)
 
@@ -91,11 +92,11 @@ def test_appraise(emotional_response:EmotionalResponse, mock_llm: Mock):
     assert mock_llm.invoke.called
 
 
-def test_get_episodes_empty(emotional_response:EmotionalResponse):
+def test_get_episodes_empty(emotional_response:EmotionalResponse) -> None:
     assert emotional_response.get_episodes() == []
 
 
-def test_get_episodes_with_data(emotional_response:EmotionalResponse):
+def test_get_episodes_with_data(emotional_response:EmotionalResponse) -> None:
     emotional_response._create_event(
         "test stimulus", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.8, 0.7
     )
@@ -105,19 +106,19 @@ def test_get_episodes_with_data(emotional_response:EmotionalResponse):
     assert isinstance(episodes[0], EmotionalEpisode)
 
 
-def test_get_pad(emotional_response: EmotionalResponse):
+def test_get_pad(emotional_response: EmotionalResponse) -> None:
     initial_pad = emotional_response.get_pad()
     assert isinstance(initial_pad, dict)
     assert initial_pad == PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
 
 
-def test_get_focused_emotional_state(emotional_response: EmotionalResponse):
+def test_get_focused_emotional_state(emotional_response: EmotionalResponse) -> None:
     # Create an event first
     emotional_response._create_event(
         "test stimulus", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.8, 0.7
     )
 
-    state = emotional_response.get_focused_emotional_state()
+    state: dict[str, Any] = emotional_response.get_focused_emotional_state()
 
     assert "current_pad" in state
     assert state["current_pad"].__class__ is dict
@@ -126,20 +127,20 @@ def test_get_focused_emotional_state(emotional_response: EmotionalResponse):
 
 
 
-def test_get_highest_severity_pad_no_episodes(emotional_response: EmotionalResponse):
+def test_get_highest_severity_pad_no_episodes(emotional_response: EmotionalResponse) -> None:
     highest_severity_pad = emotional_response.get_highest_severity_pad()
     assert highest_severity_pad == emotional_response.current_pad
 
 
-def test_get_highest_severity_pad_with_episodes(emotional_response: EmotionalResponse):
+def test_get_highest_severity_pad_with_episodes(emotional_response: EmotionalResponse) -> None:
     emotional_response._create_event(
-        "test stimulus", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.8, 0.7
+        stimulus="test stimulus", new_pad=PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), intensity=0.8, importance=0.7
     )
     highest_severity_pad = emotional_response.get_highest_severity_pad()
     assert highest_severity_pad == PadValues(pleasure=0.5, arousal=0.5, dominance=0.5)
 
 
-def test_get_episode_description(emotional_response: EmotionalResponse):
+def test_get_episode_description(emotional_response: EmotionalResponse) -> None:
     event = EmotionalEvent(
         stimulus="test stimulus",
         pad_values=PadValues(pleasure=0.5, arousal=0.5, dominance=0.5),
@@ -154,13 +155,13 @@ def test_get_episode_description(emotional_response: EmotionalResponse):
         duration=timedelta(hours=1),
         severity=0.8 * 0.7,
     )
-    description = emotional_response.get_episode_description(episode)
+    description = emotional_response.get_episode_description(episode=episode)
     assert description == "test stimulus"
 
 
-def test_get_emotional_memory(emotional_response: EmotionalResponse):
+def test_get_emotional_memory(emotional_response: EmotionalResponse) -> None:
     emotional_response._create_event(
-        "test stimulus", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.8, 0.7
+        stimulus="test stimulus", new_pad=PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), intensity=0.8, importance=0.7
     )
     memory = emotional_response.get_emotional_memory()
     assert "test stimulus" in memory
@@ -168,7 +169,7 @@ def test_get_emotional_memory(emotional_response: EmotionalResponse):
     assert isinstance(memory["test stimulus"][0], EmotionalEvent)
 
 
-def test_apply_decay(emotional_response: EmotionalResponse):
+def test_apply_decay(emotional_response: EmotionalResponse) -> None:
     """Test that the decay function properly reduces PAD values over time."""
     # Set initial PAD values
     emotional_response.current_pad = PadValues(pleasure=1.0, arousal=1.0, dominance=1.0)

@@ -13,7 +13,7 @@ from transformers import Pipeline, pipeline
 
 from errors.custom_errors import InitializationError
 from helpers import ekman_to_pad
-from agent.types import PadValues, EmotionalEpisode, EmotionalEvent
+from agent.agent_types import PadValues, EmotionalEpisode, EmotionalEvent
 
 logger = logging.getLogger(__name__)
 
@@ -145,7 +145,7 @@ class EmotionalResponse:
         new_pad: PadValues,
         intensity: float,
         importance: float,
-    ):
+    ) -> None:
         if not stimulus:
             raise ValueError("Stimulus cannot be empty")
         if not 0 <= intensity <= 1:
@@ -169,10 +169,9 @@ class EmotionalResponse:
         self.emotional_events.append(event)
 
         # Update current PAD values
-        for dimension in self.current_pad:
-            change = (new_pad[dimension] - self.current_pad[dimension]) * intensity
-            self.current_pad[dimension] += change * (1 - self.emotional_stability)
-
+        self.current_pad["pleasure"] += (new_pad["pleasure"] - self.current_pad["pleasure"]) * intensity * (1 - self.emotional_stability)
+        self.current_pad["arousal"] += (new_pad["arousal"] - self.current_pad["arousal"]) * intensity * (1 - self.emotional_stability)
+        self.current_pad["dominance"] += (new_pad["dominance"] - self.current_pad["dominance"]) * intensity * (1 - self.emotional_stability)
         # Create or update emotional episode
         self._update_emotional_episodes(event)
 
@@ -243,9 +242,9 @@ class EmotionalResponse:
         # Apply decay if any time has passed
         if time_delta > 0:
             decay_factor = math.exp(-self.decay_rate * time_delta / 3600)
-            for dimension in self.current_pad:
-                self.current_pad[dimension] *= decay_factor
-        
+            self.current_pad["pleasure"] *= decay_factor
+            self.current_pad["arousal"] *= decay_factor
+            self.current_pad["dominance"] *= decay_factor
         # Update timestamp
         self.last_update = current_time
         
@@ -254,7 +253,7 @@ class EmotionalResponse:
     def _get_current_episode(self) -> EmotionalEpisode | None:
         if not self.active_episodes:
             return None
-        return max(self.active_episodes.values(), key=lambda episode: episode.severity)
+        return max(self.active_episodes.values(), key=lambda episode: episode.severity)  # type: ignore
 
     def _llm_emotional_analysis(self, input_text: str) -> dict[str, Any]:
         logger.info("Performing LLM emotional analysis on: %s", input_text)
@@ -301,7 +300,7 @@ class EmotionalResponse:
             if not match:
                 raise ValueError("No valid JSON object found in response")
 
-            analysis = json.loads(match.group(0))
+            analysis:dict[str,Any] = json.loads(match.group(0))
 
             # Ensure pad_values are present
             if "pad_values" not in analysis:

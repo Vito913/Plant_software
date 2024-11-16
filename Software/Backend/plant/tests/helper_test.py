@@ -1,3 +1,4 @@
+from typing import Any
 import unittest
 from unittest.mock import Mock, patch
 from langchain.schema.messages import (
@@ -8,11 +9,10 @@ from langchain.schema.messages import (
 )
 from langchain_openai import ChatOpenAI
 from agent.agent import get_agent_capabilities
-from agent.types import AgentConfig, AgentType, PadValues
-from plant_monitoring.types import Flags
+from agent.agent_types import AgentConfig, AgentType, PadValues
+from plant_monitoring.flags_types import Flags
 from datetime import datetime
-from database.database import Database
-from database.chroma_manager import ChromaManager
+from database import Database, ChromaManager
 from agent.emotional_model import EmotionalResponse
 import logging
 
@@ -23,7 +23,6 @@ from helpers import (
     format_interactions,
     summarize_chat,
     summarize_chat_history,
-    manage_memory,
     manage_chat_history,
     get_latest_sensor_reading,
     get_average_sensor_reading,
@@ -57,7 +56,7 @@ logger = logging.getLogger(__name__)
 
 
 class FlaggerCheck(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.mock_db = Mock(spec=Database)
         self.mock_llm = Mock(spec=ChatOpenAI)
         self.optimal_stats = {
@@ -70,14 +69,14 @@ class FlaggerCheck(unittest.TestCase):
         }
 
     ######### Check temperature #########
-    def test_check_temperature(self):
+    def test_check_temperature(self) -> None:
         self.assertEqual(check_temperature(15, self.optimal_stats), {"flag": ["tl"]})
         self.assertEqual(check_temperature(30, self.optimal_stats), {"flag": ["th"]})
         self.assertIsNone(check_temperature(22, self.optimal_stats))
 
     ######### Check light conditions #########
 
-    def test_check_light_levels(self):
+    def test_check_light_levels(self) -> None:
         with patch("helpers.flagger_helper.get_time_of_day", return_value="morning"):
             self.assertEqual(check_light_levels(2), {"flag": ["ll"]})
             self.assertEqual(check_light_levels(20), {"flag": ["lml"]})
@@ -88,7 +87,7 @@ class FlaggerCheck(unittest.TestCase):
             self.assertEqual(check_light_levels(600), {"flag": ["nlh"]})
             self.assertIsNone(check_light_levels(100))
 
-    def test_check_rgb_balance(self):
+    def test_check_rgb_balance(self) -> None:
         # Test case for red-heavy light spectrum
         readings = [
             {"sensor_type": "light_red", "value": 100},
@@ -119,19 +118,19 @@ class FlaggerCheck(unittest.TestCase):
         result = check_rgb_balance(readings)
         self.assertIsNone(result)
 
-    def test_check_color_temperature(self):
+    def test_check_color_temperature(self) -> None:
         # Test case for low color temperature
         reading = {"sensor_type": "colour_temperature", "value": 2000}
         result = check_color_temperature(reading)
         self.assertIsNotNone(result)
         if result:
-            self.assertEqual(result["flag"], ["ct_low"])
+            self.assertEqual(result.get("flag"), ["ct_low"])
         # Test case for high color temperature
         reading = {"sensor_type": "colour_temperature", "value": 7000}
         result = check_color_temperature(reading)
         self.assertIsNotNone(result)
         if result:
-            self.assertEqual(result["flag"], ["ct_high"])
+            self.assertEqual(result.get("flag"), ["ct_high"])
         # Test case for optimal color temperature
         reading = {"sensor_type": "colour_temperature", "value": 4000}
         result = check_color_temperature(reading)
@@ -141,7 +140,7 @@ class FlaggerCheck(unittest.TestCase):
         result = check_color_temperature(reading)
         self.assertIsNone(result)
 
-    def test_check_light_quality(self):
+    def test_check_light_quality(self) -> None:
         mock_readings = [
             {"sensor_type": "colour_temperature", "value": 2000},
             {"sensor_type": "light_red", "value": 100},
@@ -154,12 +153,12 @@ class FlaggerCheck(unittest.TestCase):
 
         result = check_light_quality(self.mock_db, 1)
         self.assertIsNotNone(result)
-        if result:
-            self.assertIsInstance(result["flag"], list)
-            self.assertIn("ct_low", result["flag"])
+        if result and "flag" in result:
+            self.assertIsInstance(result.get("flag"), list)
+            self.assertIn("ct_low",result["flag"])
 
     ######### Check humidity #########
-    def test_check_humidity_shock(self):
+    def test_check_humidity_shock(self) -> None:
         self.mock_db.execute_query.side_effect = [
             [{"value": 80.0}],  # Current reading
             [{"avg_value": 60.0}],  # Previous average
@@ -175,18 +174,18 @@ class FlaggerCheck(unittest.TestCase):
         result = check_humidity_shock(self.mock_db, 1)
         self.assertEqual(result, {"flag": ["hd"]})
 
-    def test_check_humidity(self):
+    def test_check_humidity(self) -> None:
         self.assertEqual(check_humidity(30, self.optimal_stats), {"flag": ["hl"]})
         self.assertEqual(check_humidity(90, self.optimal_stats), {"flag": ["hh"]})
         self.assertIsNone(check_humidity(60, self.optimal_stats))
 
-    def test_calculate_vpd(self):
+    def test_calculate_vpd(self) -> None:
         vpd = calculate_vpd(25, 60)
         self.assertIsInstance(vpd, float)
         self.assertTrue(0 < vpd < 3)
 
     ######### Check environmental changes #########
-    def test_check_draft(self):
+    def test_check_draft(self) -> None:
         self.mock_db.execute_query.side_effect = [
             [{"value": 25.0}],  # Current temperature
             [{"avg_value": 20.0}],  # Average temperature
@@ -194,32 +193,32 @@ class FlaggerCheck(unittest.TestCase):
             [{"avg_value": 40.0}],  # Average humidity
         ]
 
-        result = check_draft(self.mock_db, 1)
-        self.assertEqual(result, {"flag": ["dr"]})
+        result: Flags | None = check_draft(db=self.mock_db, plant_id=1)
+        self.assertEqual(first=result, second={"flag": ["dr"]})
 
     ######### Check more complex conditions #########
 
-    def test_check_compound_conditions(self):
+    def test_check_compound_conditions(self) -> None:
         self.mock_db.execute_query.return_value = [
             {"sensor_type": "temperature", "avg_value": 25.0},
             {"sensor_type": "humidity", "avg_value": 85.0},
             {"sensor_type": "soil_moisture", "avg_value": 85.0},
         ]
 
-        flags = check_compound_conditions(self.mock_db, 1)
+        flags: Flags | None = check_compound_conditions(db=self.mock_db, plant_id=1)
         self.assertIsNotNone(flags)
-        if flags:
+        if flags and "flag" in flags:
             self.assertTrue("fungal_risk" in flags["flag"])
             self.assertTrue("overwatering_risk" in flags["flag"])
 
     ######### Check shock events #########
-    def test_check_shock_events(self):
+    def test_check_shock_events(self) -> None:
         self.mock_db.execute_query.return_value = [{"shock_count": 1}]
         flags = check_shock_events(self.mock_db, 1)
         self.assertTrue(flags)
 
     ######### Check flags processing #########
-    def test_process_flags(self):
+    def test_process_flags(self) -> None:
         flags = Flags({"flag": ["th", "hh"]})
         self.mock_llm.invoke.return_value = AIMessage(content="Combined message")
 
@@ -228,18 +227,18 @@ class FlaggerCheck(unittest.TestCase):
         self.assertEqual(message, "Combined message")
         self.mock_llm.invoke.assert_called_once()
 
-    def test_get_messages_from_flags(self):
+    def test_get_messages_from_flags(self) -> None:
         flags = ["th", "hh", "invalid_flag"]
         messages = get_messages_from_flags(flags)
         self.assertEqual(len(messages), 2)  # Should only return valid flags
         self.assertTrue(all(isinstance(m, tuple) and len(m) == 2 for m in messages))
 
     ######### Check time #########
-    def test_get_time(self):
+    def test_get_time(self) -> None:
         current_time = get_time()
         self.assertIsInstance(current_time, datetime)
 
-    def test_get_time_of_day(self):
+    def test_get_time_of_day(self) -> None:
         with patch("helpers.time_helpers.datetime") as mock_datetime:
             test_cases = [
                 (8, "morning"),
@@ -253,12 +252,12 @@ class FlaggerCheck(unittest.TestCase):
                     self.assertEqual(get_time_of_day(), expected)
 
     ######### Check Ekman to PAD conversion #########
-    def test_ekman_to_pad(self):
-        ekman = [
+    def test_ekman_to_pad(self) -> None:
+        ekman:list[dict[str,str|float]] = [
             {"label": "anger", "score": 0.004419783595949411},
             {"label": "disgust", "score": 0.0016119900392368436},
         ]
-        pad = ekman_to_pad(ekman)
+        pad = ekman_to_pad(emotions=ekman)
         self.assertIsInstance(pad, dict)
         self.assertIn("pleasure", pad)
         self.assertIn("arousal", pad)
@@ -266,7 +265,7 @@ class FlaggerCheck(unittest.TestCase):
 
 
 class MemoryCheck(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         # Mock dependencies
         self.mock_llm = Mock(spec=ChatOpenAI)
         self.mock_chroma = Mock(spec=ChromaManager)
@@ -282,15 +281,15 @@ class MemoryCheck(unittest.TestCase):
 
         # Create AgentConfig
         self.agent_config = AgentConfig(
-            plant_id=1,
+            agent_id=1,
             plant_type="test_plant",
             llm=self.mock_llm,
             capabilities=capabilities,
             emotional_model=self.mock_emotional_model,
-            chroma_manager=self.mock_chroma,
+            tools=[],
         )
 
-    def test_summarize_chat(self):
+    def test_summarize_chat(self) -> None:
         chat_history = [
             SystemMessage(content="System message"),
             HumanMessage(content="User message"),
@@ -311,7 +310,7 @@ class MemoryCheck(unittest.TestCase):
         self.assertTrue(any("User message" in msg.content for msg in call_args))
         self.assertTrue(any("AI response" in msg.content for msg in call_args))
 
-    def test_summarize_chat_history(self):
+    def test_summarize_chat_history(self) -> None:
         chat_history = [
             SystemMessage(content="System message"),
             HumanMessage(content="User question"),
@@ -328,40 +327,7 @@ class MemoryCheck(unittest.TestCase):
         self.assertIsInstance(summary, str)
         self.mock_llm.invoke.assert_called_once()
 
-    @patch("helpers.memory_helper.summarize_chat_history")
-    def test_manage_memory(self, mock_summarize_chat_history):
-        chat_history = [
-            SystemMessage(content="System message"),
-            HumanMessage(content="User message 1"),
-            AIMessage(content="AI response 1"),
-            HumanMessage(content="User message 2"),
-            AIMessage(content="AI response 2"),
-            HumanMessage(content="User message 3"),
-            AIMessage(content="AI response 3"),
-            HumanMessage(content="User message 4"),
-            AIMessage(content="AI response 4"),
-        ]
-
-        mock_summarize_chat_history.return_value = "Summarized chat history"
-
-        # Mock methods
-        self.mock_chroma.add_interaction = Mock()
-
-        chat_history, summarized_history = manage_memory(
-            chat_history=chat_history,
-            chroma_manager=self.mock_chroma,
-            summarized_history=None,
-            emodel=self.mock_emotional_model,
-            llm=self.mock_llm,
-            max_recent=5,
-            max_keep=3,
-        )
-
-        self.assertIsNotNone(summarized_history)
-        self.assertLessEqual(len(chat_history), 3)
-        self.mock_chroma.add_interaction.assert_called_once()
-
-    def test_manage_chat_history_with_capabilities(self):
+    def test_manage_chat_history_with_capabilities(self) -> None:
         chat_history = [
             SystemMessage(content="System message"),
             HumanMessage(content="User message 1"),
@@ -369,21 +335,27 @@ class MemoryCheck(unittest.TestCase):
             HumanMessage(content="User message 2"),
             AIMessage(content="AI response 2"),
         ]
+       # Mock LLM response
+        self.mock_llm.invoke.return_value = AIMessage(content="Summarized chat")
 
         summarized_history = SystemMessage(content="Previous conversation summary")
 
         new_history, new_summary = manage_chat_history(
-            agent_config=self.agent_config,
             chat_history=chat_history,
             summarized_history=summarized_history,
+            memory_enabled=True,
+            llm=self.mock_llm,
             max_history=3,
+            keep_history=4,
+            chroma_manager=self.mock_chroma,
+            emodel=self.mock_emotional_model,
         )
 
         self.assertLessEqual(len(new_history), 4)
         self.assertIsInstance(new_summary, BaseMessage)
         self.assertIs(new_summary, summarized_history)
 
-    def test_manage_chat_history_without_memory(self):
+    def test_manage_chat_history_without_memory(self) -> None:
         # Modify capabilities to disable memory
         capabilities = get_agent_capabilities(AgentType.SENSOR_RAW)
         self.agent_config.capabilities = capabilities
@@ -397,10 +369,10 @@ class MemoryCheck(unittest.TestCase):
         ]
 
         new_history, new_summary = manage_chat_history(
-            agent_config=self.agent_config,
+            memory_enabled=False,
             chat_history=chat_history,
-            summarized_history=None,
-            max_history=3,
+            max_history=5,
+            keep_history=3,
         )
 
         self.assertEqual(len(new_history), 3)
@@ -408,18 +380,18 @@ class MemoryCheck(unittest.TestCase):
 
 
 class DatabaseCheck(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.mock_db = Mock(spec=Database)
 
     ######### Check get from database #########
-    def test_get_current_readings(self):
+    def test_get_current_readings(self) -> None:
         self.mock_db.execute_query.return_value = [
             {"sensor_type": "temperature", "avg_value": 25.0},
             {"sensor_type": "humidity", "avg_value": 60.0},
             {"sensor_type": "soil_moisture", "avg_value": 45.0},
         ]
 
-        readings = get_current_readings(self.mock_db, 1)
+        readings: dict[str, float] | None = get_current_readings(self.mock_db, 1)
         self.assertIsNotNone(readings)
         self.assertIsInstance(readings, dict)
         if readings:
@@ -428,16 +400,16 @@ class DatabaseCheck(unittest.TestCase):
             self.assertEqual(readings["soil_moisture"], 45.0)
         self.mock_db.execute_query.assert_called_once()
 
-    def test_database_helpers(self):
+    def test_database_helpers(self) -> None:
         self.mock_db.execute_query.return_value = [{"value": 25.0}]
-        reading = get_latest_sensor_reading(self.mock_db, 1, "temperature")
+        reading: float | None = get_latest_sensor_reading(self.mock_db, 1, "temperature")
         self.assertEqual(reading, 25.0)
 
         self.mock_db.execute_query.return_value = [{"avg_value": 25.0}]
-        avg_reading = get_average_sensor_reading(self.mock_db, 1, "temperature")
+        avg_reading: float | None = get_average_sensor_reading(self.mock_db, 1, "temperature")
         self.assertEqual(avg_reading, 25.0)
 
-    def test_get_light_quality_readings(self):
+    def test_get_light_quality_readings(self) -> None:
         # Setup mock database return value as a list containing a dict
         mock_reading = [
             {"sensor_type": "colour_temperature", "value": 2000},
@@ -450,7 +422,7 @@ class DatabaseCheck(unittest.TestCase):
         self.mock_db.execute_query.return_value = mock_reading
 
         # Call the function
-        readings = get_light_quality_readings(self.mock_db, 1)
+        readings: list[dict[str, Any]] = get_light_quality_readings(self.mock_db, 1)
 
         # Verify database was queried
         self.mock_db.execute_query.assert_called_once()
@@ -463,18 +435,27 @@ class DatabaseCheck(unittest.TestCase):
         )
 
     ######### Check add to database #########
-    def test_add_simple_message_to_db(self):
+    def test_add_simple_message_to_db(self) -> None:
         message = "Test message"
-        add_simple_message_to_db(self.mock_db, 1, message, "human")
+        add_simple_message_to_db(
+            db=self.mock_db, agent_id=1, plant_id=1, content=message, sender="human"
+        )
         self.mock_db.execute_query.assert_called_once()
         args = self.mock_db.execute_query.call_args[0]
         self.assertIn("INSERT INTO", args[0])
 
-    def test_add_message_to_db_with_pad(self):
+    def test_add_message_to_db_with_pad(self) -> None:
         pad_values = PadValues({"pleasure": 0.5, "arousal": 0.3, "dominance": 0.7})
         message = "Test message"
 
-        add_message_to_db_with_pad(self.mock_db, 1, message, "human", pad_values)
+        add_message_to_db_with_pad(
+            db=self.mock_db,
+            agent_id=1,
+            plant_id=1,
+            content=message,
+            sender="human",
+            pad_values=pad_values,
+        )
 
         self.mock_db.execute_query.assert_called_once()
         args = self.mock_db.execute_query.call_args[0]
@@ -484,14 +465,14 @@ class DatabaseCheck(unittest.TestCase):
 class ToolCheck(unittest.TestCase):
 
     @patch("requests.post")
-    def test_get_access_token(self, mock_post):
+    def test_get_access_token(self, mock_post:Mock) -> None:
         mock_post.return_value.status_code = 200
         mock_post.return_value.json.return_value = {"access_token": "test_token"}
         token = get_access_token("client_id", "client_secret")
         self.assertEqual(token, "test_token")
 
     @patch("requests.get")
-    def test_search_plants(self, mock_get):
+    def test_search_plants(self, mock_get:Mock) -> None:
         mock_get.return_value.status_code = 200
         mock_get.return_value.json.return_value = {"results": []}
 
@@ -499,7 +480,7 @@ class ToolCheck(unittest.TestCase):
         self.assertEqual(result, {"results": []})
 
     @patch("requests.get")
-    def test_get_plant_details(self, mock_get):
+    def test_get_plant_details(self, mock_get:Mock) -> None:
         # Test successful plant details retrieval
         mock_get.return_value.status_code = 200
         mock_get.return_value.json.return_value = {
@@ -529,7 +510,7 @@ class ToolCheck(unittest.TestCase):
         result = get_plant_details("test_token", "1")
         self.assertIsNone(result)
 
-    def test_format_interactions(self):
+    def test_format_interactions(self) -> None:
         interactions = [
             {
                 "time": "2023-01-01",
@@ -539,7 +520,7 @@ class ToolCheck(unittest.TestCase):
         ]
         result = format_interactions(interactions)
         self.assertIsInstance(result, str)
-  
+
 
 if __name__ == "__main__":
     unittest.main()

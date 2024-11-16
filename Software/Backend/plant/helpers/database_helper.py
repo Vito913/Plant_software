@@ -1,8 +1,8 @@
 import json
 import logging
 from typing import Any
-from agent.types import PadValues
-from database.database import Database
+from agent.agent_types import PadValues
+from database import Database
 from errors.custom_errors import DatabaseError
 
 logger = logging.getLogger(__name__)
@@ -35,6 +35,7 @@ def get_latest_sensor_reading(
     """
     result = db.execute_query(query, (sensor_type, plant_id, minutes))
     return result[0]["value"] if result else None
+
 
 
 def get_average_sensor_reading(
@@ -77,7 +78,19 @@ def get_current_readings(db: Database, plant_id: int, interval:int=5) -> dict[st
         GROUP BY s.sensor_type
     """
     result = db.execute_query(query, (plant_id,))
-    return {row["sensor_type"]: row["avg_value"] for row in result} if result else None
+    if not result:
+        logger.warning("No sensor readings found for plant_id %s", plant_id)
+        return None
+
+    readings = {}
+    for row in result:
+        if "sensor_type" in row and "avg_value" in row:
+            readings[row["sensor_type"]] = row["avg_value"]
+        else:
+            logger.error("Unexpected query result format: %s", row)
+            raise KeyError("Missing expected keys in query result")
+
+    return readings
 
 
 def check_shock_events(db: Database, plant_id: int) -> bool:
@@ -146,9 +159,10 @@ def get_light_quality_readings(db: Database, plant_id: int) -> list[dict[str, An
 ########## Database setters ##########
 def add_message_to_db_with_pad(
     db: Database,
-    plant_id: int,
+    agent_id: int,
     content: str,
     sender: str,
+    plant_id: int,
     pad_values: PadValues,
     summary: bool = False,
 ) -> None:
@@ -165,12 +179,12 @@ def add_message_to_db_with_pad(
 
     """
     query = """
-        INSERT INTO chat_history (plant_id, message_type, content, emotionality, processed, summary)
-        VALUES (%s, %s, %s, %s, TRUE, %s)
+        INSERT INTO chat_history (agent_id, message_type, content, emotionality, summary, plant_id)
+        VALUES (%s, %s, %s, %s, %s, %s)
         """
     try:
         emotionality_json = json.dumps(pad_values)
-        params = (plant_id, sender, content, emotionality_json, summary)
+        params = (agent_id, sender, content, emotionality_json, summary, plant_id)
         db.execute_query(query, params)
         logger.info(
             "Added message to database: sender=%s, content=%s...", sender, content[:50]
@@ -184,16 +198,17 @@ def add_message_to_db_with_pad(
 
 def add_simple_message_to_db(
     db: Database,
-    plant_id: int,
+    agent_id: int,
     content: str,
+    plant_id: int,
     sender: str,
 ) -> None:
     query = """
-        INSERT INTO chat_history (plant_id, message_type, content, processed)
-        VALUES (%s, %s, %s, TRUE)
+        INSERT INTO chat_history (agent_id, message_type, content, plant_id)
+        VALUES (%s, %s, %s, %s)
         """
     try:
-        params = (plant_id, sender, content)
+        params = (agent_id, sender, content, plant_id)
         db.execute_query(query, params)
         logger.info(
             "Added message to database: sender=%s, content=%s...", sender, content[:50]

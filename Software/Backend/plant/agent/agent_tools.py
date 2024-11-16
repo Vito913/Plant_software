@@ -9,8 +9,7 @@ from langchain.schema.messages import AIMessage
 from langchain_openai import ChatOpenAI
 
 from errors.custom_errors import InitializationError
-from database.chroma_manager import ChromaManager
-from database.database import Database
+from database import Database, ChromaManager
 
 if TYPE_CHECKING:
     from agent.emotional_model import EmotionalResponse
@@ -20,7 +19,7 @@ from helpers import (
     get_access_token,
     search_plants,
     get_plant_details,
-    get_time,
+    get_formatted_time,
     get_latest_sensor_reading,
     format_interactions,
 )
@@ -30,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 class ToolManager:
     """ Tool manager class to manage tool dependencies """
-    def __init__(self):
+    def __init__(self) -> None:
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: "EmotionalResponse | None" = None
         self.llm: ChatOpenAI | None = None
@@ -38,7 +37,7 @@ class ToolManager:
         self._initialize_api_keys()
         self.is_initialized = False
 
-    def _initialize_api_keys(self):
+    def _initialize_api_keys(self) -> None:
         """Initialize API keys from config files"""
         with open("./.secrets/plant_keys.json", "r", encoding="utf-8") as f:
             template = json.load(f)
@@ -51,7 +50,7 @@ class ToolManager:
         emotion_model: "EmotionalResponse | None",
         llm_instance: ChatOpenAI | None,
         database: Database | None,
-    ):
+    ) -> None:
         """Initialize tool dependencies if not already initialized"""
         if self.is_initialized:
             # Only update emotional model and LLM if provided
@@ -68,7 +67,7 @@ class ToolManager:
         self.is_initialized = bool(database and llm_instance)  # Minimum requirements
         logger.info("Tool manager initialized with new dependencies")
 
-    def check_initialization(self):
+    def check_initialization(self) -> None:
         """Check if minimum required dependencies are initialized"""
         if not self.is_initialized:
             raise InitializationError(
@@ -92,14 +91,14 @@ class ToolManager:
                 unit = '%' if sensor_type != 'temperature' else '°C'
                 sensor_data[sensor_type] = f"{value} {unit}"
             else:
-                sensor_data[sensor_type] = None
+                sensor_data[sensor_type] = "No data available"
 
         return sensor_data
 
     @tool("get_time_now")
     def get_time_tool(self) -> str:
         """Return current time in HH:MM:SS format"""
-        return get_time().strftime("%H:%M:%S")
+        return get_formatted_time()
 
     @tool("get_plant_information")
     def get_plant_information(self, plant_name: str) -> str | dict:

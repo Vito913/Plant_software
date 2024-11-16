@@ -1,13 +1,16 @@
+from typing import Any
+
+
 class InitializationError(Exception):
     """ Custom exception for initialization errors """
-    def __init__(self, component, message):
+    def __init__(self, component: str, message: str) -> None:
         self.component = component
         self.message = message
         super().__init__(f"InitializationError in {self.component}: {self.message}")
 
 class DatabaseError(Exception):
     """ Custom exception for database errors """
-    def __init__(self, message, error_code=None, query=None):
+    def __init__(self, message: str, error_code: str | None = None, query: str | None = None) -> None:
         self.message = message
         self.error_code = error_code
         self.query = query
@@ -17,15 +20,15 @@ class DatabaseError(Exception):
 
 class MQTTError(Exception):
     """Custom exception for MQTT errors"""
-    def __init__(self, message, topic=None):
+    def __init__(self, message: str, topic: str | None = None) -> None:
         self.message = message
         self.topic = topic
-        topic_info = f"Topic: {self.topic}" if self.topic else ""
+        topic_info = f"Topic: {self.topic}" if self.topic is not None else ""
         super().__init__(f"MQTTError: {self.message}\n{topic_info}")
 
 class ChromaError(Exception):
     """Custom exception for Chroma errors"""
-    def __init__(self, message, details=None):
+    def __init__(self, message: str, details: Any | None = None) -> None:
         self.message = message
         self.details = details
         details_info = f"Details: {self.details}" if self.details else ""

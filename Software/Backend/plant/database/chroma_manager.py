@@ -1,18 +1,18 @@
 
-from chromadb import HttpClient
+from chromadb import Collection, HttpClient
 from chromadb.config import Settings
 import logging
 import json
-from typing import Any
+from typing import Any, List, Sequence
 from langchain_openai import OpenAIEmbeddings
-from agent.types import PadValues
+from agent.agent_types import PadValues
 from chromadb.api.types import GetResult, QueryResult
 
 logger = logging.getLogger(__name__)
 
 
 class ChromaManager:
-    def __init__(self, host="chroma", port=8000, collection_name="agent_interactions"):
+    def __init__(self, host: str = "chroma", port: int = 8000, collection_name: str = "agent_interactions") -> None:
         self.client = HttpClient(host=host, port=port, settings=Settings(allow_reset=True))
         
         # Get the embedding dimension from OpenAI model
@@ -53,15 +53,15 @@ class ChromaManager:
         """Add an interaction with combined emotion and text embeddings."""
 
         # Generate embeddings
-        emotion_embedding = self.emotionality_to_embedding(emotionality)
-        text_embedding = self.embeddings.embed_query(summary)
+        emotion_embedding: List[float] = self.emotionality_to_embedding(emotionality)
+        text_embedding: List[float] = self.embeddings.embed_query(summary)
         
         # Add dimension validation
         if len(text_embedding) != self.text_embedding_dim:
             raise ValueError(f"Text embedding dimension mismatch. Expected {self.text_embedding_dim}, got {len(text_embedding)}")
         
         # Combine embeddings
-        combined_embedding = self.combine_embeddings(emotion_embedding, text_embedding)
+        combined_embedding: Sequence[float] = self.combine_embeddings(emotion_embedding, text_embedding)
         
         # Verify final dimension
         if len(combined_embedding) != self.total_dim:
@@ -75,7 +75,7 @@ class ChromaManager:
                 "summary": summary
             }],
             documents=[summary],
-            embeddings=[combined_embedding],
+            embeddings=combined_embedding,
             ids=[f"interaction_{time}"]
         )
         logger.info(f"Successfully added interaction: {time}")
@@ -94,12 +94,12 @@ class ChromaManager:
     def search_by_emotionality(self, emotionality: PadValues, n: int = 3) -> list[dict[str,Any]]:
         """Search for similar interactions by emotional state."""
         # Create query vector with emotion values and zero-padded text embedding
-        emotion_embedding = self.emotionality_to_embedding(emotionality)
-        text_padding = [0.0] * self.text_embedding_dim
-        query_embedding = self.combine_embeddings(emotion_embedding, text_padding)
+        emotion_embedding: list[float] = self.emotionality_to_embedding(emotionality=emotionality)
+        text_padding: list[float] = [0.0] * self.text_embedding_dim
+        query_embedding: Sequence[float] = self.combine_embeddings(emotion_embedding=emotion_embedding, text_embedding=text_padding)
         
         results = self.collection.query(
-            query_embeddings=[query_embedding],
+            query_embeddings=query_embedding,
             n_results=n,
             include=["metadatas", "documents"]
         )
@@ -108,12 +108,12 @@ class ChromaManager:
     def search_by_text(self, query_text: str, n: int = 3) -> list[dict[str,Any]]:
         """Search for similar interactions by text content."""
         # Create query vector with zero emotion values and text embedding
-        emotion_padding = [0.0] * self.emotion_dim
-        text_embedding = self.embeddings.embed_query(query_text)
-        query_embedding = self.combine_embeddings(emotion_padding, text_embedding)
+        emotion_padding: list[float] = [0.0] * self.emotion_dim
+        text_embedding: list[float] = self.embeddings.embed_query(text=query_text)
+        query_embedding: Sequence[float] = self.combine_embeddings(emotion_embedding=emotion_padding, text_embedding=text_embedding)
         
         results = self.collection.query(
-            query_embeddings=[query_embedding],
+            query_embeddings=query_embedding,
             n_results=n,
             include=["metadatas", "documents", "distances"]
         )
@@ -121,12 +121,12 @@ class ChromaManager:
 
     def search_by_text_and_emotion(self, query_text: str, emotionality: PadValues, n: int = 3) -> list[dict[str,Any]]:
         """Search for similar interactions by both text and emotional state."""
-        emotion_embedding = self.emotionality_to_embedding(emotionality)
-        text_embedding = self.embeddings.embed_query(query_text)
-        query_embedding = self.combine_embeddings(emotion_embedding, text_embedding)
+        emotion_embedding: List[float] = self.emotionality_to_embedding(emotionality)
+        text_embedding: List[float] = self.embeddings.embed_query(query_text)
+        query_embedding: Sequence[float] = self.combine_embeddings(emotion_embedding, text_embedding)
         
         results = self.collection.query(
-            query_embeddings=[query_embedding],
+            query_embeddings=query_embedding,
             n_results=n,
             include=["metadatas", "documents"]
         )
@@ -135,9 +135,7 @@ class ChromaManager:
     def _process_results_get_results(self, results: GetResult) -> list[dict[str, Any]]:
         """Process query results into a standardized format."""
         interactions = []
-        if not results:
-            return interactions
-        
+
         for i in range(len(results['ids'])):
             metadata = results['metadatas'][i] if results['metadatas'] else {}
             emotionality = metadata.get('emotionality', '{}')
@@ -161,7 +159,7 @@ class ChromaManager:
         Returns:
             list[dict[str, Any]]: List of processed interaction dictionaries
         """
-        interactions = []
+        interactions:list[Any] = []
         if not results or not results['ids']:
             return interactions
 
@@ -192,5 +190,5 @@ class ChromaManager:
 
         return interactions
 
-    def get_instance(self):
+    def get_instance(self) -> Collection:
         return self.collection

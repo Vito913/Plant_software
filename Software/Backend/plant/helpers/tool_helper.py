@@ -28,7 +28,7 @@ def get_access_token(client_id: str, client_secret: str) -> str:
     response = requests.post(url, data=data, timeout=10)
     if response.status_code == 200:
         logger.info("Successfully got access token for plant API")
-        return response.json()["access_token"]
+        return str(response.json()["access_token"])
     else:
         logger.error("Failed to get access token. error code: {response.status_code}")
         raise ValueError("Failed to get access token for plant API")
@@ -43,7 +43,7 @@ def search_plants(
     response = requests.get(url, headers=headers, timeout=10)
     if response.status_code == 200:
         logger.info("Successfully searched for plants with name: %s", alias)
-        return response.json()
+        return dict(response.json())
     else:
         logger.error("Failed to search plants. error code: %s", response.status_code)
         return "You were not able to find any plant with that name, maybe try again using the latin name"
@@ -56,7 +56,7 @@ def get_plant_details(access_token: str, pid: str) -> dict | None:
     response = requests.get(url, headers=header, timeout=15)
     if response.status_code == 200:
         try:
-            return response.json()
+            return dict(response.json())
         except ValueError:
             logger.error("Invalid JSON response received for plant details.")
             return None

@@ -8,10 +8,14 @@ import time
 
 from flask import Flask
 from langchain_openai import ChatOpenAI
+from transformers import Pipeline
 
-from agent.agent import get_agent_capabilities, create_agent
-from agent.types import AgentConfig, AgentType
+from agent.agent import PlantAgent, get_agent_capabilities, create_agent
+from agent.agent_types import AgentCapabilities, AgentConfig, AgentType
 from agent.emotional_model import EmotionalResponse
+from database.chroma_manager import ChromaManager
+from database.database import Database
+from database.mqtt_manager import MQTTService
 from frontend.api import setup_routes
 from helpers import initialize_main
 from plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
@@ -20,7 +24,7 @@ from agent.agent_tools import ToolManager
 logger = logging.getLogger(__name__)
 
 
-def main():
+def main() -> None:
     """
     Main function to run the Plant Monitoring System.
     """
@@ -31,12 +35,16 @@ def main():
     parser.add_argument(
         "--verbose", "-v", help="enable debug logging", action="store_true"
     )
-    args = parser.parse_args()
+    args: argparse.Namespace = parser.parse_args()
 
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
     )
+    db: Database
+    emotion_pipeline: Pipeline
+    mqtt_service: MQTTService
+    chroma: ChromaManager | None
     db, emotion_pipeline, mqtt_service, chroma = initialize_main()
     app = Flask(__name__)  # Initialize Flask app
 
@@ -47,12 +55,36 @@ def main():
     plant_configs = [
         {
             'plant_id': 1,
-            'plant_type': 'Great Basil',
-            'agent_type': 'complex',  # Full system
+            'agent_id': 1,
+            'plant_type': 'Fern',
+            'agent_type': 'BASIC',
             'model_name': 'gpt-4o-mini',
             'temperature': 0.7
         },
-
+        {
+            'plant_id': 1,
+            'agent_id': 2,
+            'plant_type': 'Cactus',
+            'agent_type': 'COMPLEX',
+            'model_name': 'gpt-4o-mini',
+            'temperature': 0.7
+        },
+        {
+            'plant_id': 1,
+            'agent_id': 3,
+            'plant_type': 'Orchid',
+            'agent_type': 'PAD_COMPLEX',
+            'model_name': 'gpt-4o-mini',
+            'temperature': 0.7
+        },
+        {
+            'plant_id': 1,
+            'agent_id': 4,
+            'plant_type': 'Bonsai',
+            'agent_type': 'BASIC',
+            'model_name': 'gpt-4o-mini',
+            'temperature': 0.7
+        },
     ]
 
     # Initialize PlantSystemManager
@@ -60,11 +92,16 @@ def main():
     
     for config in plant_configs:
         logger.info(
-            "Starting Plant Monitoring System for Plant ID: %s", config['plant_id']
+            "Starting Plant Monitoring System for Agent ID: %s", config.get('agent_id')
         )
+        model_name: str = str(config.get('model_name'))
+        temperature: float = float(config.get('temperature', 0.7))
+        agent_id: int = int(config.get('agent_id', 0))
+        plant_type: str = str(config.get('plant_type'))
+        plant_id: int = int(config.get('plant_id', 1))
         llm = ChatOpenAI(
-            model=config['model_name'],
-            temperature=config['temperature'],
+            model=model_name,
+            temperature=temperature,
         )
         emotional_model = None
         # Get agent capabilities
@@ -73,9 +110,9 @@ def main():
 
         # Initialize optional components based on capabilities
         tool_manager = ToolManager()
-        tool_manager.initialize(chroma, emotional_model, llm, db)
+        tool_manager.initialize(chroma=chroma, emotion_model=emotional_model, llm_instance=llm, database=db)
 
-        capabilities = get_agent_capabilities(agent_type)
+        capabilities: AgentCapabilities = get_agent_capabilities(agent_type=agent_type)
 
 
         if capabilities.pad_values or capabilities.pad_text:
@@ -90,21 +127,22 @@ def main():
         
         # Create agent configuration
         agent_config = AgentConfig(
-            plant_id=config['plant_id'],
-            plant_type=config['plant_type'],
+            agent_id=agent_id,
+            plant_type=plant_type,
             llm=llm,
             capabilities=capabilities,
             emotional_model=emotional_model,
             tools=selected_tools,
         )
-        agent = create_agent(agent_config)
+        agent: PlantAgent = create_agent(agent_config)
         # Initialize plant monitoring system
         plant_system = PlantMonitoringSystem(
-            plant_id=config['plant_id'],
-            plant_type=config['plant_type'],
             db=db,
             agent=agent,
-            chroma_manager=chroma
+            chroma_manager=chroma,
+            plant_id=plant_id,
+            max_history=15,
+            max_keep=5,
         ) 
         plant_manager.add_plant_system(plant_system)
 
@@ -117,23 +155,18 @@ def main():
     )
     api_thread.start()
 
-    # Start each PlantMonitoringSystem in its own thread
-    threads = []
-    for system in plant_manager.plant_systems.values():
-        t = threading.Thread(target=system.run, name=f"PlantThread-{system.plant_id}")
-        t.start()
-        threads.append(t)
+    # Start all plant systems
+    plant_manager.start_all_systems()
 
     try:
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
         logger.info("Keyboard interrupt received. Stopping all systems.")
+    finally:
         plant_manager.stop_all()
         mqtt_service.stop()
-    finally:
-        for t in threads:
-            t.join()
+        # No need to join threads here as they are managed by PlantSystemManager
         if mqtt_thread.is_alive():
             mqtt_thread.join()
         if api_thread.is_alive():

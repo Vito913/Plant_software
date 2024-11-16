@@ -1,168 +1,276 @@
-import unittest
-from unittest.mock import MagicMock, patch
 from datetime import datetime, timedelta
-from database.database import Database
-from plant_monitoring.types import SensorData, Flags
-import plant_monitoring.flagger as flagger
-from plant_monitoring.flagger import (
-    get_sensor_data,
-    get_all_flags,
-    check_immediate_conditions,
-    check_environmental_status,
-    check_trends,
-)
+from queue import Queue
+import pytest
+from unittest.mock import Mock
+from langchain_openai import ChatOpenAI
 
-class TestFlagger(unittest.TestCase):
-    def setUp(self):
-        self.db = MagicMock(spec=Database)
-        self.plant_id = 1
-        self.last_watered = datetime.now() - timedelta(days=1)
-        self.recent_flags = []
+from agent.agent import PlantAgent, get_agent_capabilities
+from agent.agent_types import AgentType
+from agent.emotional_model import EmotionalResponse
+from database import ChromaManager, Database
+from plant_monitoring.flags_types import Flags
+from plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
 
-    @patch('plant_monitoring.flagger.get_current_readings')
-    def test_get_sensor_data_with_cache(self, mock_get_current_readings):
-        # Set up cached data
-        cache_time = datetime.now()
-        cached_data = SensorData({
-            "timestamp": cache_time,
-            "temperature": 25,
-            "humidity": 60,
-            "soil_moisture": 25,
-            "light": 1000,
-            "shock": 0,
-            "light_red": 20,
-            "light_green": 50,
-            "light_blue": 30,
-            "light_clear": 20,
-            "color_temperature": None,
-        })
+@pytest.fixture
+def current_time() -> datetime: 
+    return datetime(2024, 1, 1, 12, 0, 0)
 
-        flagger._sensor_cache[self.plant_id] = (cached_data, cache_time)
+@pytest.fixture
+def monitor_setup():
+    db = Mock(spec=Database)
+    db.execute_query.return_value = [
+        {"sensor_type": "temperature", "avg_value": 25.0},
+        {"sensor_type": "humidity", "avg_value": 60.0},
+        {"sensor_type": "soil_moisture", "avg_value": 45.0},
+    ]
+    agent = Mock(spec=PlantAgent)
+    chroma = Mock(spec=ChromaManager)
+    
+    agent.agent_id = 1
+    agent.capabilities = get_agent_capabilities(agent_type=AgentType.COMPLEX)
+    agent.llm = Mock(spec=ChatOpenAI)
+    agent.emotional_model = Mock(spec=EmotionalResponse)
 
-        # Call the function
-        result = get_sensor_data(self.db, self.plant_id)
+    monitor = PlantMonitoringSystem(
+        db=db, 
+        plant_id=1,
+        agent=agent,
+        chroma_manager=chroma
+    )
+    
+    return {
+        'monitor': monitor,
+        'db': db, 
+        'agent': agent,
+        'chroma': chroma
+    }
 
-        # Verify that get_current_readings was not called
-        mock_get_current_readings.assert_not_called()
-        self.assertEqual(result, cached_data)
+@pytest.mark.parametrize("agent_type,expected_message", [
+    (AgentType.SENSOR_RAW, "Raw response"),
+    (AgentType.SENSOR_PROCESSED, "Processed response"),
+    (AgentType.COMPLEX, "Complex response")
+])
 
-    @patch('plant_monitoring.flagger.get_current_readings')
-    def test_get_sensor_data_without_cache(self, mock_get_current_readings):
-        # Invalidate cache
-        past_time = datetime.now() - timedelta(minutes=15)
-        flagger._sensor_cache[self.plant_id] = (SensorData({
-            'timestamp': past_time,
-            'temperature': 25,
-            'humidity': 50,
-            'soil_moisture': 30,
-            'light': 300,
-            'shock': 0,
-            'light_red': 0,
-            'light_green': 0,
-            'light_blue': 0,
-            'light_clear': 0,
-            'color_temperature': None,
-        }), past_time)
+def test_agent_type_responses(monitor_setup, agent_type, expected_message):
+    monitor = monitor_setup['monitor']
+    agent = monitor_setup['agent']
+    agent.capabilities = get_agent_capabilities(agent_type=agent_type)
+    agent.run.return_value = {"final_message": expected_message}
+    
+    if agent_type == AgentType.SENSOR_RAW:
+        result = monitor.process_raw_agent()
+    elif agent_type == AgentType.SENSOR_PROCESSED:
+        result = monitor.process_basic_agent(Flags({"flag": ["test"]}))
+    else:
+        result = monitor.process_complex_agent(Flags({"flag": ["test"]}))
+        
+    assert result == expected_message
 
-        # Mock sensor readings
-        mock_readings = {'temperature': 26}
-        mock_get_current_readings.return_value = mock_readings
+@pytest.mark.parametrize("chat_history_length", [5, 15, 25])
+def test_chat_history_management(monitor_setup, chat_history_length):
+    monitor = monitor_setup['monitor']
+    monitor.max_history = 20
+    
+    for i in range(chat_history_length):
+        monitor.chat_history.append(f"Message {i}")
+        
+    monitor.process_complex_agent(Flags({"flag": ["test"]}))
+    assert len(monitor.chat_history) <= monitor.max_history
 
-        # Call the function
-        result = get_sensor_data(self.db, self.plant_id)
+def test_emotional_model_integration(monitor_setup):
+    monitor = monitor_setup['monitor']
+    agent = monitor_setup['agent']
+    
+    test_pad = {"pleasure": 0.7, "arousal": 0.3, "dominance": 0.5}
+    agent.emotional_model.get_pad.return_value = test_pad
+    
+    result = monitor.process_complex_agent(Flags({"flag": ["test"]}))
+    assert result is not None
+    agent.emotional_model.get_pad.assert_called_once()
 
-        # Verify that get_current_readings was called
-        mock_get_current_readings.assert_called_once_with(self.db, self.plant_id)
-        self.assertEqual(result, mock_readings)
+def test_init(monitor_setup):
+    monitor = monitor_setup['monitor']
+    assert monitor.plant_id == 1
+    assert monitor.agent.agent_id == 1 
+    assert isinstance(monitor.shared_queue, Queue)
+    assert len(monitor.recent_flags) == 0
+    assert len(monitor.chat_history) == 0
 
-    @patch('plant_monitoring.flagger.check_immediate_conditions')
-    @patch('plant_monitoring.flagger.check_environmental_status')
-    @patch('plant_monitoring.flagger.check_trends')
-    def test_get_all_flags(self, mock_check_trends, mock_check_environmental_status, mock_check_immediate_conditions):
-        # Mock flag functions
-        mock_check_immediate_conditions.return_value = Flags({'flag': ['mv']})
-        mock_check_environmental_status.return_value = Flags({'flag': ['sm']})
-        mock_check_trends.return_value = Flags({'flag': ['lt']})
+def test_process_raw_agent(monitor_setup):
+    monitor = monitor_setup['monitor'] 
+    db = monitor_setup['db']
+    agent = monitor_setup['agent']
 
-        # Call the function
-        result = get_all_flags(self.db, self.plant_id, self.last_watered, self.recent_flags)
+    agent.capabilities = get_agent_capabilities(agent_type=AgentType.SENSOR_RAW)
+    db.execute_query = Mock(return_value=[{"sensor_type": "temp", "avg_value": 25.0}])
+    agent.run = Mock(return_value={"final_message": "Test response"})
 
-        # Verify the combined flags
-        expected_flags = Flags({'flag': ['mv', 'sm', 'lt']})
-        self.assertEqual(result, expected_flags)
+    result = monitor.process_raw_agent()
+    assert result == "Test response"
 
-    @patch('plant_monitoring.flagger.get_current_readings')
-    @patch('plant_monitoring.flagger.check_shock_events')
-    @patch('plant_monitoring.flagger.check_humidity_shock')
-    @patch('plant_monitoring.flagger.check_draft')
-    def test_check_immediate_conditions(self, mock_check_draft, mock_check_humidity_shock, mock_check_shock_events, mock_get_current_readings):
-        # Mock current readings
-        mock_get_current_readings.return_value = {'soil_moisture': 50}
-        # Mock other checks
-        mock_check_shock_events.return_value = True
-        mock_check_humidity_shock.return_value = ['hs']
-        mock_check_draft.return_value = True
+def test_process_basic_agent(monitor_setup):
+    monitor = monitor_setup['monitor']
+    agent = monitor_setup['agent']
+    db = monitor_setup['db']
 
-        # Call the function
-        result = check_immediate_conditions(self.db, self.plant_id)
+    agent.capabilities = get_agent_capabilities(agent_type=AgentType.SENSOR_PROCESSED)
+    test_flags = Flags({"flag": ["test"]})
+    agent.run = Mock(return_value={"final_message": "Basic response"})
+    
+    result = monitor.process_basic_agent(flags=test_flags)
+    assert result == "Basic response"
 
-        # Verify the flags
-        expected_flags = Flags({'flag': ['wat', 'mv', 'hs', 'd']})
-        self.assertEqual(result, expected_flags)
+def test_process_complex_agent(monitor_setup):
+    monitor = monitor_setup['monitor']
+    agent = monitor_setup['agent']
+    db = monitor_setup['db']
+    chroma = monitor_setup['chroma']
 
-    @patch('plant_monitoring.flagger.get_sensor_data')
-    @patch('plant_monitoring.flagger.check_soil_moisture')
-    @patch('plant_monitoring.flagger.check_temperature')
-    @patch('plant_monitoring.flagger.check_humidity')
-    @patch('plant_monitoring.flagger.check_light_levels')
-    def test_check_environmental_status(self, mock_check_light_levels, mock_check_humidity, mock_check_temperature, mock_check_soil_moisture, mock_get_sensor_data):
-        # Mock sensor data
-        mock_sensor_data = SensorData({
-            'timestamp': datetime.now(),
-            'temperature': 22,
-            'humidity': 40,
-            'soil_moisture': 30,
-            'light': 300,
-            'shock': 0,
-            'light_red': 0,
-            'light_green': 0,
-            'light_blue': 0,
-            'light_clear': 0,
-            'color_temperature': None,
-        })
-        mock_get_sensor_data.return_value = mock_sensor_data
-        # Mock checks
-        mock_check_soil_moisture.return_value = ['sm']
-        mock_check_temperature.return_value = ['tm']
-        mock_check_humidity.return_value = ['hm']
-        mock_check_light_levels.return_value = ['lt']
+    test_flags = Flags({"flag": ["test"], "message": "Test message"})
+    
+    agent.emotional_model.get_pad.return_value = {"pleasure": 0.5, "arousal": 0.5, "dominance": 0.5}
+    agent.emotional_model.get_highest_severity_pad.return_value = {"pleasure": 0.5, "arousal": 0.5, "dominance": 0.5}
+    agent.run.return_value = {"final_message": "Complex response"}
+    chroma.add_interaction = Mock()
 
-        # Call the function
-        result = check_environmental_status(self.db, self.plant_id, self.last_watered, self.recent_flags)
+    result = monitor.process_complex_agent(one_dict=test_flags)
+    
+    assert result == "Complex response"
+    assert len(monitor.chat_history) > 0
+    db.execute_query.assert_called()
 
-        # Verify the flags
-        expected_flags = Flags({'flag': ['sm', 'tm', 'hm', 'lt']})
-        self.assertEqual(result, expected_flags)
+def test_check_flags(monitor_setup):
+    monitor = monitor_setup['monitor']
+    db = monitor_setup['db']
+    
+    current_time = datetime(2024, 1, 1, 12, 0, 0)
+    
+    sensor_readings = [
+        {"sensor_type": "moisture", "avg_value": 50.0},
+        {"sensor_type": "temperature", "avg_value": 25.0}, 
+        {"sensor_type": "humidity", "avg_value": 60.0}
+    ]
 
-    @patch('plant_monitoring.flagger.db.execute_query')
-    def test_check_trends(self, mock_execute_query):
-        # Mock database query result
-        mock_execute_query.return_value = [
-            {
-                'sensor_type': 'temperature',
-                'avg_value': 22,
-                'std_dev': 1.5,
-                'min_value': 20,
-                'max_value': 24,
-                'reading_count': 60
-            }
-        ]
+    db.execute_query.side_effect = lambda query, params=None: {
+        "SELECT s.sensor_type": sensor_readings,
+        "SELECT condition": [{"condition": "alert"}],
+        "SELECT status": [{"status": "needs_water"}], 
+        "SELECT trend": [{"trend": "rising"}]
+    }.get(query[:20], [])
 
-        # Call the function
-        result = check_trends(self.db, self.plant_id)
+    def test_helper(method_name: str, expected_flag: list[str]) -> None:
+        while not monitor.shared_queue.empty():
+            monitor.shared_queue.get()
+        
+        method = getattr(monitor, f"_{method_name}")
+        method(current_time)
+        
+        assert not monitor.shared_queue.empty()
+        flag: Flags = monitor.shared_queue.get()
+        assert "flag" in flag
+        assert flag.get("flag") == expected_flag
 
-        # Verify that no flags are returned
-        self.assertIsNone(result)
+    monitor.capabilities.agent_type = AgentType.SENSOR_RAW
+    monitor.environmental_status = current_time - timedelta(minutes=6)
+    test_helper("check_sensor_raw", ["run"])
+    assert monitor.nothing_for_thirty == current_time
 
-if __name__ == '__main__':
-    unittest.main()
+    monitor.check_immediate = current_time - timedelta(seconds=11)
+    test_helper("check_immediate_conditions", ["alert"])
+    assert monitor.check_immediate == current_time
+    assert monitor.nothing_for_thirty == current_time
+
+def test_flag_cleanup(monitor_setup):
+    monitor = monitor_setup['monitor']
+    current_time = datetime.now()
+    old_time = current_time - timedelta(hours=2)
+    recent_time = current_time - timedelta(minutes=30)
+    test_flags = Flags({"flag": ["test"]})
+    
+    monitor.recent_flags = [
+        (test_flags, old_time),
+        (test_flags, recent_time)
+    ]
+    
+    monitor._cleanup_old_flags(current_time)
+    assert len(monitor.recent_flags) == 1
+    assert monitor.recent_flags[0][0] == test_flags
+    assert monitor.recent_flags[0][1] == recent_time
+
+def test_invalid_flags(monitor_setup):
+    monitor = monitor_setup['monitor']
+    invalid_flags = Flags({"flag": ["format"]})
+    with pytest.raises(ValueError):
+        monitor.process_basic_agent(invalid_flags)
+
+def test_queue_operations(monitor_setup):
+    monitor = monitor_setup['monitor']
+    test_flags = Flags({"flag": ["test"]})
+    monitor._add_flags(test_flags, datetime.now())
+    assert monitor.shared_queue.qsize() == 1
+
+def test_process_messages_shutdown(monitor_setup):
+    monitor = monitor_setup['monitor']
+    monitor.running = False
+    result = monitor.process_messages()
+    assert result is None
+
+def test_environmental_checks(monitor_setup):
+    monitor = monitor_setup['monitor']
+    current_time = datetime.now()
+    
+    monitor.environmental_status = current_time - timedelta(minutes=6)
+    monitor._check_environmental_status(current_time)
+    assert monitor.environmental_status == current_time
+
+def test_trend_checks(monitor_setup): 
+    monitor = monitor_setup['monitor']
+    current_time = datetime.now()
+    
+    monitor.last_trend_check = current_time - timedelta(hours=2)
+    monitor._check_trends(current_time)
+    assert monitor.nothing_for_thirty == current_time
+    assert monitor.last_trend_check == current_time
+
+def test_inactivity_check(monitor_setup):
+    monitor = monitor_setup['monitor']
+    current_time = datetime.now()
+    
+    monitor.nothing_for_thirty = current_time - timedelta(minutes=31)
+    monitor._check_inactivity(current_time)
+    assert not monitor.shared_queue.empty()
+
+def test_timestamp_management(monitor_setup, current_time):
+    monitor = monitor_setup['monitor']
+    
+    monitor.environmental_status = current_time - timedelta(minutes=10)
+    monitor.check_immediate = current_time - timedelta(minutes=5)
+    monitor.nothing_for_thirty = current_time - timedelta(minutes=25)
+    
+    monitor.check_flags()
+    
+    assert monitor.environmental_status <= current_time
+    assert monitor.check_immediate <= current_time
+    assert monitor.nothing_for_thirty <= current_time
+
+@pytest.mark.parametrize("sensor_data", [
+    [{"sensor_type": "moisture", "avg_value": 20.0}],
+    [{"sensor_type": "temperature", "avg_value": 25.0}],
+    [{"sensor_type": "humidity", "avg_value": 60.0}]
+])
+def test_sensor_processing(monitor_setup, sensor_data):
+    monitor = monitor_setup['monitor']
+    db = monitor_setup['db']
+    
+    db.execute_query = Mock(return_value=sensor_data)
+    result = monitor.process_raw_agent()
+    assert result is not None
+
+def test_chroma_integration(monitor_setup):
+    monitor = monitor_setup['monitor']
+    chroma = monitor_setup['chroma']
+    
+    test_flags = Flags({"flag": ["test"], "message": "Test interaction"})
+    monitor.process_complex_agent(test_flags)
+    
+    chroma.add_interaction.assert_called()

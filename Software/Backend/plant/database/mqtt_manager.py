@@ -6,23 +6,38 @@ import time
 from collections import deque
 from threading import Lock
 from typing import Any
-
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
 
 from errors.custom_errors import MQTTError
-from database.database import Database
+from database import Database
 
 # Start Logging for the MQTT Service
 lg = logging.getLogger(__name__)
 
 # Plant Information needs to be sent to the microcontroller
-plant_information = {
+plant_information:dict[str,int|str] = {
     "plant_id": 1,
     "plant_name": "RoBERTa Thyme",
     "plant_species": "Thymus vulgaris",
 }
 
+
+def add_new_plant(db: Database, plant_name:str)-> int:
+    query = "INSERT INTO plants (plant_name) VALUES (%s)"
+    db.execute_query(query, (plant_name,))
+    result = db.execute_query("SELECT LAST_INSERT_ID() as plant_id", params=None)
+    if isinstance(result[0]["plant_id"], int):
+        return result[0]["plant_id"]
+    else:
+        raise ValueError("Failed to get plant ID")
+
+  
+def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -> None:
+    """Add sensors to a plant in the database"""
+    query = "INSERT INTO sensor (plant_id, sensor_type) VALUES (%s, %s)"
+    for sensor_type in sensor_types:
+        db.execute_query(query, (plant_id, sensor_type))
 
 class MQTTService:
     """
@@ -36,27 +51,6 @@ class MQTTService:
         processed_messages (deque): A deque to store processed message IDs.
         connected (bool): A flag indicating if the client is connected to the broker.
         lock (Lock): A threading lock to manage concurrent access.
-    Methods:
-        on_connect(client, userdata, flags, rc, properties=None):
-            Callback for when the client receives a CONNACK response from the server.
-        on_disconnect(client, userdata, rc):
-            Callback for when the client disconnects from the server.
-        on_message(client, userdata, msg):
-            Callback for when a PUBLISH message is received from the server.
-        handle_start_message(client):
-            Handles messages on the 'start' topic.
-        handle_sensor_message(payload):
-            Handles messages on the 'sensors' topic and stores sensor data in the database.
-        handle_shock_message():
-            Handles messages on the 'shock' topic and logs shock events.
-        get_sensor_id(sensor_type, plant_id):
-            Retrieves the sensor ID for a given sensor type and plant ID.
-        start():
-            Starts the MQTT service and connects to the broker.
-        stop():
-            Stops the MQTT service and disconnects from the broker.
-        is_connected():
-            Checks if the MQTT client is connected to the broker.
     """
     def __init__(
         self,
@@ -64,7 +58,7 @@ class MQTTService:
         host: str = "mqtt",
         mqtt_port: int = 1883,
         keepalive: int = 60,
-        client_class=mqtt.Client(
+        client_class:mqtt.Client = mqtt.Client(
             protocol=mqtt.MQTTv311,
             callback_api_version=CallbackAPIVersion(2),
         ),
@@ -78,11 +72,11 @@ class MQTTService:
         self.client.on_message = self.on_message
         self.client.on_disconnect = self.on_disconnect
         self.client.enable_logger(lg)
-        self.processed_messages = deque(maxlen=20)
+        self.processed_messages: deque[str] = deque(maxlen=20)
         self.connected = False
         self.lock = Lock()
 
-    def on_connect(self, client, userdata, flags, rc, properties=None) -> None:
+    def on_connect(self, client, _userdata, _flags, rc, _properties=None) -> None:
         """handle connection to the MQTT broker"""
         if rc == 0:
             lg.info("Connected to MQTT broker")
@@ -92,7 +86,7 @@ class MQTTService:
         else:
             lg.error("Failed to connect to MQTT broker with result code %d", rc)
 
-    def on_disconnect(self, client, userdata, rc) -> None:
+    def on_disconnect(self, _client, _userdata, rc) -> None:
         """handle disconnection from the MQTT broker"""
         lg.warning("Disconnected from MQTT broker with result code %d", rc)
         self.connected = False
@@ -122,7 +116,7 @@ class MQTTService:
         else:
             lg.warning("Received message on unknown topic: %s", msg.topic)
 
-    def handle_start_message(self, client) -> None:
+    def handle_start_message(self, client: mqtt.Client) -> None:
         """send the plant information to the microcontroller"""
         lg.info("Received start message. Preparing to send init message.")
         credentials_json = json.dumps(plant_information)
@@ -138,15 +132,42 @@ class MQTTService:
         """Sends the sensor data to the database."""
         sensor_data: dict[str, Any] = json.loads(payload)
         lg.info("Processing sensor data: %s", sensor_data)
+        plant_id:int = int(plant_information["plant_id"])
+        plant_name:str = str(plant_information["plant_name"])
+        
+        #check if the plant is in the database
+        plant_exists_query = "SELECT plant_id FROM plants WHERE plant_id = %s"
+        result: list[dict[str, Any]] = self.database.execute_query(query=plant_exists_query, params=(plant_id,))
+        if not result:
+            plant_information["plant_id"] = add_new_plant(db=self.database, plant_name=plant_name)
+            
+        # Check if sensors exist, if not, add them
+        sensor_types = [
+            "light", "humidity", "temperature", "soil_moisture",
+            "color_temperature", "light_red", "light_green",
+            "light_blue", "light_clear", "shock"
+        ]
 
-        message_id = f"{time.time()}_{hash(payload)}"
+        # Check if sensors exist, if not, add them
+        for sensor_type in sensor_types:
+            sensor_exists_query = """
+                SELECT sensor_id FROM sensor
+                WHERE sensor_type = %s AND plant_id = %s
+            """
+            sensor_result: list[dict[str, Any]] = self.database.execute_query(
+                query=sensor_exists_query, params=(sensor_type, plant_id)
+            )
+            if not sensor_result:
+                add_sensors_to_plant(db=self.database, plant_id=plant_id, sensor_types=[sensor_type])
+
+        message_id: str = f"{time.time()}_{hash(payload)}"
         with self.lock:
             if message_id in self.processed_messages:
                 lg.debug("Duplicate message detected. Skipping processing for message ID: %s", message_id)
                 return
             self.processed_messages.append(message_id)
 
-        light_sensor_id = self.get_sensor_id("light", plant_information["plant_id"])
+        light_sensor_id: int = self.get_sensor_id(sensor_type="light", plant_id=int(plant_information["plant_id"]))
         self.database.insert_data(
             table="reading",
             data={
@@ -158,7 +179,7 @@ class MQTTService:
 
         rgb_data = sensor_data.get("light_rgb", {})
         for color in ["red", "green", "blue", "clear"]:
-            rgb_sensor_id = self.get_sensor_id(f"light_{color}", plant_information["plant_id"])
+            rgb_sensor_id: int = self.get_sensor_id(sensor_type=f"light_{color}", plant_id=int(plant_information["plant_id"]))
             self.database.insert_data(
                 table="reading",
                 data={
@@ -167,7 +188,7 @@ class MQTTService:
                 },
             )
 
-        color_temp_sensor_id = self.get_sensor_id("color_temperature", plant_information["plant_id"])
+        color_temp_sensor_id: int = self.get_sensor_id(sensor_type="color_temperature", plant_id=int(plant_information["plant_id"]))
         self.database.insert_data(
             table="reading",
             data={
@@ -178,7 +199,7 @@ class MQTTService:
         )
 
         for sensor_type in ["humidity", "temperature", "soil_moisture"]:
-            sensor_id = self.get_sensor_id(sensor_type, plant_information["plant_id"])
+            sensor_id: int = self.get_sensor_id(sensor_type=sensor_type, plant_id=int(plant_information["plant_id"]))
             value = sensor_data[sensor_type]
             self.database.insert_data(
                 table="reading",
@@ -194,7 +215,7 @@ class MQTTService:
     def handle_shock_message(self) -> None:
         """Check if a shock has been detected and log it."""
         lg.info("Shock detected")
-        sensor_id = self.get_sensor_id("shock", plant_information["plant_id"])
+        sensor_id: int = self.get_sensor_id(sensor_type="shock", plant_id=int(plant_information["plant_id"]))
         self.database.insert_data(
             table="reading",
             data={
