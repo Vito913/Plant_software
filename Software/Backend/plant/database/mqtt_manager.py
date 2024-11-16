@@ -132,20 +132,30 @@ class MQTTService:
         """Sends the sensor data to the database."""
         sensor_data: dict[str, Any] = json.loads(payload)
         lg.info("Processing sensor data: %s", sensor_data)
-        plant_id:int = int(plant_information["plant_id"])
-        plant_name:str = str(plant_information["plant_name"])
-        
-        #check if the plant is in the database
+        plant_id: int = int(sensor_data["plant_id"])
+        plant_name: str = str(sensor_data.get("plant_name", ""))
+
+        # Check if the plant is in the database
         plant_exists_query = "SELECT plant_id FROM plants WHERE plant_id = %s"
-        result: list[dict[str, Any]] = self.database.execute_query(query=plant_exists_query, params=(plant_id,))
+        result: list[dict[str, Any]] = self.database.execute_query(
+            query=plant_exists_query, params=(plant_id,)
+        )
         if not result:
-            plant_information["plant_id"] = add_new_plant(db=self.database, plant_name=plant_name)
-            
-        # Check if sensors exist, if not, add them
+            plant_id = add_new_plant(db=self.database, plant_name=plant_name)
+            sensor_data["plant_id"] = plant_id
+
+        # Sensor types to check/add
         sensor_types = [
-            "light", "humidity", "temperature", "soil_moisture",
-            "color_temperature", "light_red", "light_green",
-            "light_blue", "light_clear", "shock"
+            "light",
+            "humidity",
+            "temperature",
+            "soil_moisture",
+            "color_temperature",
+            "light_red",
+            "light_green",
+            "light_blue",
+            "light_clear",
+            "shock",
         ]
 
         # Check if sensors exist, if not, add them
@@ -158,16 +168,23 @@ class MQTTService:
                 query=sensor_exists_query, params=(sensor_type, plant_id)
             )
             if not sensor_result:
-                add_sensors_to_plant(db=self.database, plant_id=plant_id, sensor_types=[sensor_type])
+                add_sensors_to_plant(
+                    db=self.database, plant_id=plant_id, sensor_types=[sensor_type]
+                )
 
         message_id: str = f"{time.time()}_{hash(payload)}"
         with self.lock:
             if message_id in self.processed_messages:
-                lg.debug("Duplicate message detected. Skipping processing for message ID: %s", message_id)
+                lg.debug(
+                    "Duplicate message detected. Skipping processing for message ID: %s",
+                    message_id,
+                )
                 return
             self.processed_messages.append(message_id)
 
-        light_sensor_id: int = self.get_sensor_id(sensor_type="light", plant_id=int(plant_information["plant_id"]))
+        light_sensor_id: int = self.get_sensor_id(
+            sensor_type="light", plant_id=plant_id
+        )
         self.database.insert_data(
             table="reading",
             data={
@@ -179,7 +196,9 @@ class MQTTService:
 
         rgb_data = sensor_data.get("light_rgb", {})
         for color in ["red", "green", "blue", "clear"]:
-            rgb_sensor_id: int = self.get_sensor_id(sensor_type=f"light_{color}", plant_id=int(plant_information["plant_id"]))
+            rgb_sensor_id: int = self.get_sensor_id(
+                sensor_type=f"light_{color}", plant_id=plant_id
+            )
             self.database.insert_data(
                 table="reading",
                 data={
@@ -188,7 +207,9 @@ class MQTTService:
                 },
             )
 
-        color_temp_sensor_id: int = self.get_sensor_id(sensor_type="color_temperature", plant_id=int(plant_information["plant_id"]))
+        color_temp_sensor_id: int = self.get_sensor_id(
+            sensor_type="color_temperature", plant_id=plant_id
+        )
         self.database.insert_data(
             table="reading",
             data={
@@ -199,7 +220,9 @@ class MQTTService:
         )
 
         for sensor_type in ["humidity", "temperature", "soil_moisture"]:
-            sensor_id: int = self.get_sensor_id(sensor_type=sensor_type, plant_id=int(plant_information["plant_id"]))
+            sensor_id: int = self.get_sensor_id(
+                sensor_type=sensor_type, plant_id=plant_id
+            )
             value = sensor_data[sensor_type]
             self.database.insert_data(
                 table="reading",
@@ -208,7 +231,12 @@ class MQTTService:
                     "value": value,
                 },
             )
-            lg.debug("Inserted %s data: sensor_id=%d, value=%s", sensor_type, sensor_id, value)
+            lg.debug(
+                "Inserted %s data: sensor_id=%d, value=%s",
+                sensor_type,
+                sensor_id,
+                value,
+            )
 
         lg.debug("Completed processing sensor data for message ID: %s", message_id)
 
@@ -225,16 +253,18 @@ class MQTTService:
         )
 
     def get_sensor_id(self, sensor_type: str, plant_id: int) -> int:
-        """Returns the id of the sensor"""
+        """Returns the id of the sensor."""
+        if plant_id <= 0:
+            raise ValueError(f"Invalid plant_id: {plant_id}")
         result = self.database.execute_query(
             query="SELECT sensor_id FROM sensor WHERE sensor_type = %s AND plant_id = %s",
             params=(sensor_type, plant_id),
         )
-        if result and len(result) > 0:
+        if result:
             return result[0]["sensor_id"]
         else:
-            raise ValueError(f"No sensor found for type {sensor_type} and plant_id{plant_id}")
-
+            raise ValueError(f"No sensor found for type {sensor_type} and plant_id {plant_id}")
+        
     def start(self) -> None:
         """Start the MQTT service."""
         lg.info("Attempting to resolve hostname %s", self.host)
