@@ -4,6 +4,10 @@ def get_time() -> datetime:
     """Get current time"""
     return datetime.now()
 
+def get_formatted_time() -> str:
+    """Get current time in formatted string"""
+    return get_time().strftime("%Y-%m-%d %H:%M:%S")
+
 def get_time_of_day() -> str:
     """Get current time of day period"""
     hour = get_time().hour

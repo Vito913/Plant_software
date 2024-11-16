@@ -1,49 +1,58 @@
-import unittest
-from errors.custom_errors import InitializationError, DatabaseError, MQTTError, ChromaError
+import pytest
+from errors import InitializationError, DatabaseError, MQTTError, ChromaError
 
-class TestCustomErrors(unittest.TestCase):
-    
-    def test_initialization_error(self):
-        with self.assertRaises(InitializationError) as context:
-            raise InitializationError("test_component", "test message")
-        self.assertEqual(str(context.exception), 
-                        "InitializationError in test_component: test message")
+def test_initialization_error():
+    with pytest.raises(InitializationError) as exc_info:
+        raise InitializationError("test_component", "test message")
+    assert str(exc_info.value) == "InitializationError in test_component: test message"
+    assert exc_info.value.component == "test_component"
+    assert exc_info.value.message == "test message"
 
-    def test_database_error_basic(self):
-        with self.assertRaises(DatabaseError) as context:
-            raise DatabaseError("test message")
-        self.assertEqual(str(context.exception), 
-                        "DatabaseError: test message\n\n")
 
-    def test_database_error_full(self):
-        with self.assertRaises(DatabaseError) as context:
-            raise DatabaseError("test message", error_code="ERR001", query="SELECT * FROM test")
-        self.assertEqual(str(context.exception),
-                        "DatabaseError: test message\nError code: ERR001\nQuery: SELECT * FROM test")
+def test_database_error():
+    # Test with all parameters
+    with pytest.raises(DatabaseError) as exc_info:
+        raise DatabaseError("db error", "ERR001", "SELECT * FROM table")
+    assert "DatabaseError: db error" in str(exc_info.value)
+    assert "Error code: ERR001" in str(exc_info.value)
+    assert "Query: SELECT * FROM table" in str(exc_info.value)
+    assert exc_info.value.error_code == "ERR001"
+    assert exc_info.value.query == "SELECT * FROM table"
 
-    def test_mqtt_error_basic(self):
-        with self.assertRaises(MQTTError) as context:
-            raise MQTTError("test message")
-        self.assertEqual(str(context.exception),
-                        "MQTTError: test message\n")
+    # Test with minimal parameters
+    with pytest.raises(DatabaseError) as exc_info:
+        raise DatabaseError("db error")
+    assert "DatabaseError: db error" in str(exc_info.value)
+    assert exc_info.value.error_code is None
+    assert exc_info.value.query is None
 
-    def test_mqtt_error_with_topic(self):
-        with self.assertRaises(MQTTError) as context:
-            raise MQTTError("test message", topic="test/topic")
-        self.assertEqual(str(context.exception),
-                        "MQTTError: test message\nTopic: test/topic")
 
-    def test_chroma_error_basic(self):
-        with self.assertRaises(ChromaError) as context:
-            raise ChromaError("test message")
-        self.assertEqual(str(context.exception),
-                        "ChromaError: test message\n")
+def test_mqtt_error():
+    # Test with topic
+    with pytest.raises(MQTTError) as exc_info:
+        raise MQTTError("connection failed", "test/topic")
+    assert "MQTTError: connection failed" in str(exc_info.value)
+    assert "Topic: test/topic" in str(exc_info.value)
+    assert exc_info.value.topic == "test/topic"
 
-    def test_chroma_error_with_details(self):
-        with self.assertRaises(ChromaError) as context:
-            raise ChromaError("test message", details="test details")
-        self.assertEqual(str(context.exception),
-                        "ChromaError: test message\nDetails: test details")
+    # Test without topic
+    with pytest.raises(MQTTError) as exc_info:
+        raise MQTTError("connection failed")
+    assert "MQTTError: connection failed" in str(exc_info.value)
+    assert exc_info.value.topic is None
 
-if __name__ == '__main__':
-    unittest.main()
+
+def test_chroma_error():
+    # Test with details
+    details = {"error_type": "connection", "code": 500}
+    with pytest.raises(ChromaError) as exc_info:
+        raise ChromaError("vector store error", details)
+    assert "ChromaError: vector store error" in str(exc_info.value)
+    assert "Details: " in str(exc_info.value)
+    assert exc_info.value.details == details
+
+    # Test without details
+    with pytest.raises(ChromaError) as exc_info:
+        raise ChromaError("vector store error")
+    assert "ChromaError: vector store error" in str(exc_info.value)
+    assert exc_info.value.details is None

@@ -2,6 +2,7 @@ services:
   db:
     image: mysql:latest
     volumes:
+      - ./database/data:/var/lib/mysql
       - ./database/server.sql:/docker-entrypoint-initdb.d/server.sql
     env_file:
       - ./.secrets/credentials.env

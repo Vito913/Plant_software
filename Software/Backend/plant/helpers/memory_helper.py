@@ -18,10 +18,9 @@ from langchain.schema.messages import SystemMessage
 from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 
-from database.chroma_manager import ChromaManager
+from database import ChromaManager
 
-from .time_helpers import get_time
-from agent.types import AgentCapabilities, AgentConfig
+from .time_helpers import get_formatted_time
 
 logger = logging.getLogger(__name__)
 
@@ -73,82 +72,40 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> 
         raise ValueError(f"Expected string but got {type(summary.content)}")
 
 
-def manage_memory(
-    chat_history: list[BaseMessage],
-    chroma_manager: ChromaManager,
-    summarized_history: BaseMessage,
-    emodel: "EmotionalResponse",
-    llm: ChatOpenAI,
-    max_recent: int = 8,
-    max_keep: int = 4,
-) -> tuple[list[BaseMessage], BaseMessage]:
-    """Manage the agent's memory by combining recent interactions and summarized history."""
-
-    logger.info("Managing memory - Current chat history length: %s", len(chat_history))
-
-    # Force summarization if chat history exceeds max_recent
-    if len(chat_history) >= max_recent:
-        logger.info(
-            "Chat history length (%s) exceeded max_recent (%s). Summarizing...",
-            len(chat_history),
-            max_recent,
-        )
-        new_summary = summarize_chat_history(chat_history, llm)
-        summarized_history = SystemMessage(
-            content=f"What happened recently: {new_summary}"
-        )
-
-        chroma_manager.add_interaction(
-            time=get_time().strftime("%Y-%m-%d, %H:%M:%S"),
-            emotionality=emodel.get_highest_severity_pad(),
-            summary=new_summary,
-        )
-        # Keep only the most recent messages
-        chat_history = chat_history[-max_keep:]  # can be changed for more context
-        logger.info("Memory summarized and chat history trimmed")
-
-    return chat_history, summarized_history
-
 
 def manage_chat_history(
 
     chat_history: list[BaseMessage],
-    capabilities: AgentCapabilities,
-    llm: ChatOpenAI,
-    summarized_history: BaseMessage | None = None,
+    memory_enabled: bool,
+    llm: ChatOpenAI | None = None,
     max_history: int = 15,
+    keep_history: int = 5,
+    summarized_history: BaseMessage | None = None,
     chroma_manager: ChromaManager | None = None,
     emodel: "EmotionalResponse | None" = None,
-
     
 ) -> tuple[list[BaseMessage], BaseMessage | None]:
     """Manages chat history based on agent capabilities with type safety."""
-
-    if capabilities.memory_enabled and summarized_history:
-        if not chroma_manager:
-            raise ValueError("Chroma manager required for memory management")
-        if not emodel:
-            raise ValueError("Emotional model required for memory management")
-
-        try:
-            chat_history, new_summary = manage_memory(
-                chat_history=chat_history,
-                chroma_manager=chroma_manager,
-                summarized_history=summarized_history,
-                emodel=emodel,
-                llm=llm,
-                max_recent=max_history,
+    if not summarized_history:
+        memory_enabled = False
+    if len(chat_history) >= max_history:
+        logger.info("Chat history length exceeded max_history. Trimming...")
+        if memory_enabled and llm:
+            if not chroma_manager:
+                raise ValueError("Chroma manager required for memory management")
+            if not emodel:
+                raise ValueError("Emotional model required for memory management")
+            new_summary: str = summarize_chat_history(chat_history=chat_history, llm=llm)
+            chroma_manager.add_interaction(
+                time=get_formatted_time(),
+                emotionality=emodel.get_highest_severity_pad(),
+                summary=new_summary,
             )
-            if new_summary is not summarized_history:
-                summarized_history = new_summary
-
-        except (ValueError, RuntimeError) as e:
-            logger.error("Memory management error: %s", e)
-            # Fallback to simple history management
-            if len(chat_history) > max_history:
-                chat_history = chat_history[-max_history:]
-    else:
-        # Simple history truncation for basic agents
-        if len(chat_history) > max_history:
-            chat_history = chat_history[-max_history:]
+            chat_history = chat_history[-keep_history:]
+        else:
+            # Simple history truncation for basic agents
+            chat_history = chat_history[-keep_history:]
     return chat_history, summarized_history
+
+
+

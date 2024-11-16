@@ -3,6 +3,7 @@ import logging
 import threading
 import time
 from typing import Any
+from typing import Self
 
 from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
@@ -18,14 +19,14 @@ class Database:
     _pool = None
 
     @classmethod
-    def get_instance(cls, credentials):
+    def get_instance(cls, credentials:dict[str,str]) -> Self:
         """Get the singleton instance of the database"""
         if cls._instance is None:
             cls._instance = cls(credentials)
         return cls._instance
 
-    def __init__(self, credentials):
-        self.credentials = credentials
+    def __init__(self, credentials:dict[str,str]) -> None:
+        self.credentials: dict[str, Any] = credentials
         self._create_pool()
 
     def _create_pool(self) -> None:
@@ -50,7 +51,7 @@ class Database:
         if self._pool is None:
             raise InitializationError("Database", "Connection pool is not initialized")
         try:
-            return self._pool.get_connection()
+            return self._pool.get_connection()  # type: ignore
         except Error as e:
             logger.error("Error getting connection from pool: %s", e)
             raise DatabaseError(f"Failed to get connection from pool: {e}") from e
@@ -89,7 +90,7 @@ class Database:
 
     def schedule_hourly_cleanup(self) -> None:
         """Remove old sensor data every hour"""
-        def cleanup():
+        def cleanup() -> None:
             while True:
                 self.remove_old_sensor_data()
                 time.sleep(3600)  # Sleep for one hour

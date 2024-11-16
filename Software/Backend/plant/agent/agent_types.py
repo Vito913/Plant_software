@@ -37,15 +37,14 @@ class AgentConfig:
     Configuration for initializing an Agent.
 
     Attributes:
-        plant_id (int): The ID of the plant.
+        
         plant_type (str): The type of the plant.
         llm (ChatOpenAI): The language model to use.
         capabilities (AgentCapabilities): The capabilities of the agent.
         emotional_model (Optional[EmotionalResponse]): The emotional model, if any.
         chroma_manager (Optional[ChromaManager]): The memory manager, if any.
     """
-    
-    plant_id: int
+    agent_id: int
     plant_type: str
     llm: ChatOpenAI
     capabilities: AgentCapabilities
@@ -103,8 +102,6 @@ class EmotionalEpisode:
     end_time: datetime
     duration: timedelta
     severity: float = 0.0
-
-    def __lt__(self, other):
-        if not isinstance(other, EmotionalEpisode):
-            return NotImplemented
+    def __lt__(self, other: "EmotionalEpisode") -> bool:
         return self.severity < other.severity
+

@@ -17,10 +17,10 @@ Functions:
     logger: Logger instance for logging information."""
 import logging
 
-from typing import Annotated, Any, Callable, TypedDict
+from typing import Annotated, Any, Callable, TypedDict, Union
 
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_core.messages import BaseMessage
+from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_core.runnables.config import RunnableConfig
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, StateGraph
@@ -29,7 +29,7 @@ from langgraph.graph.graph import CompiledGraph
 
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from agent.types import AgentCapabilities, AgentType, AgentConfig, PadValues
+from agent.agent_types import AgentCapabilities, AgentType, AgentConfig, PadValues
 from agent.emotional_model import EmotionalResponse
 logger = logging.getLogger(__name__)
 
@@ -48,39 +48,41 @@ class BasePlantState(TypedDict):
 
 
 # Extended state for emotional capabilities
-class EmotionalPlantState(BasePlantState):
-    """more advanced state based on emotional capabilities"""
+class EmotionalPlantState(TypedDict):
+    """Emotional state extending base state"""
+    plant_type: str
+    messages: Annotated[list[BaseMessage], add_messages]
     pad_before: PadValues
     emotional_model: "EmotionalResponse"
     first_appraisal: bool
 
 
-# Union type for state handling
-PlantState = BasePlantState | EmotionalPlantState
+PlantState = Union[BasePlantState, EmotionalPlantState]
 
-
+# Type alias for state handler functions
+StateHandler = Callable[[PlantState], PlantState]
 class PlantAgent:
     """Defines a plant agent with reasoning and emotional capabilities"""
     def __init__(
         self,
         plant_type: str,
         llm: ChatOpenAI,
-        plant_id: int,
+        agent_id: int,
         tools: list[Callable],
         capabilities: AgentCapabilities,
         emotional_model: "EmotionalResponse | None" = None,
-    ):
-        self.plant_type = plant_type
-        self.plant_id = plant_id
-        self.llm = llm
-        self.capabilities = capabilities
-        self.emotional_model = emotional_model
+    ) -> None:
+        self.plant_type: str = plant_type
+        self.agent_id: int = agent_id
+        self.llm: ChatOpenAI = llm
+        self.capabilities: AgentCapabilities = capabilities
+        self.emotional_model: EmotionalResponse | None = emotional_model
         self.call_count = 0
         self.tools = tools
         self.llm_with_tools = self.llm.bind_tools(self.tools)
-        self.app = self._create_agent_workflow()
-        self.agent_prompt_template = self._create_prompt_template()
-        self.state_class = self._get_state_class()
+        self.app: CompiledGraph = self._create_agent_workflow()
+        self.agent_prompt_template: ChatPromptTemplate = self._create_prompt_template()
+        self.state_class: type = self._get_state_class()
         if self.capabilities.pad_values and not self.emotional_model:
             raise ValueError("Emotional model is required for agents with PAD capabilities")
 
@@ -91,13 +93,15 @@ class PlantAgent:
             "plant_type": state["plant_type"],
             "messages": state["messages"],
         }
-        if "emotional_model" in state:
-            prompt_vars.update(
-                {
-                    "emotionality": state["emotional_model"].get_pad(),
-                    "current_episodes": state["emotional_model"].get_episodes(),
-                }
-            )
+        if type(state) is EmotionalPlantState:
+            if "emotional_model" in state and "pad_before" in state:
+                pad_values: PadValues = state["emotional_model"].get_pad()
+                prompt_vars.update(
+                    {
+                        "emotionality": [pad_values["pleasure"], pad_values["arousal"], pad_values["dominance"]],
+                        "current_episodes": state["emotional_model"].get_episodes(),
+                    }
+                )
         try:
             finalized_prompt = self.agent_prompt_template.invoke(prompt_vars)
             messages = self.llm_with_tools.invoke(finalized_prompt)
@@ -140,7 +144,7 @@ class PlantAgent:
             state = BasePlantState(messages=chat_history, plant_type=self.plant_type)
             
         config = RunnableConfig(
-            configurable={"thread_id": f"{self.plant_id}_{self.call_count}"}
+            configurable={"thread_id": f"{self.agent_id}_{self.call_count}"}
         )
 
         output = self.app.invoke(input=state, config=config)
@@ -156,18 +160,6 @@ class PlantAgent:
             result["pad_before"] = output.get("pad_before")
 
         return result
-    
-    def return_capabilities(self) -> AgentCapabilities:
-        """Returns agent capabilities"""
-        return self.capabilities
-    
-    def return_emotional_model(self) -> "EmotionalResponse | None":
-        """Returns emotional model"""
-        return self.emotional_model
-    
-    def return_llm(self) -> ChatOpenAI:
-        """Returns language model"""
-        return self.llm
     
     def _create_agent_workflow(self) -> CompiledGraph:
         """Creates workflow graph based on capabilities."""
@@ -206,35 +198,30 @@ class PlantAgent:
         if self.capabilities.pad_values or self.capabilities.pad_text:
             return EmotionalPlantState
         return BasePlantState
-
+    
     def _create_prompt_template(self) -> ChatPromptTemplate:
         """Creates dynamic prompt template based on capabilities"""
-        messages = [
-            (
-                "system",
-                """You are a sentient {plant_type}. 
-                You will be given sensor information, and you need to respond based on that information.""",
-            ),
-            MessagesPlaceholder(variable_name="messages"),
-        ]
-
+        # Base system message
+        system_message = """You are a sentient {plant_type}.
+        You will be given sensor information, and you need to respond based on that information."""
+        
+        # Add capability-specific instructions
         if self.capabilities.input_type == "processed":
-            messages.insert(
-                1, ("system", "You receive processed sensor data as meaningful flags.")
-            )
-
+            system_message += """
+            You receive processed sensor data as meaningful flags."""
+        
         if self.capabilities.pad_values:
-            messages.insert(
-                1, ("system", "Your emotional state (PAD values): {emotionality}")
-            )
-
+            system_message += """
+            Your emotional state (PAD values): {emotionality}"""
+            
         if self.capabilities.emotional_episodes:
-            messages.insert(
-                1, ("system", "Your emotional episodes: {current_episodes}")
-            )
+            system_message += """
+            Your emotional episodes: {current_episodes}"""
 
-        return ChatPromptTemplate.from_messages(messages)
-    
+        return ChatPromptTemplate.from_messages([
+            SystemMessage(content=system_message),
+            MessagesPlaceholder(variable_name="messages"),
+        ])
 
 def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
     """Define agent capabilities based on agent type."""
@@ -317,13 +304,13 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
 
 def create_agent(config: AgentConfig) -> PlantAgent:
     """Creates progressively capable agents based on configuration"""
-    base_params = {
-        "plant_id": config.plant_id,
+    base_params: dict[str, Any] = {
         "plant_type": config.plant_type,
         "llm": config.llm,
+        "agent_id": config.agent_id,
+        "tools": config.tools,
         "capabilities": config.capabilities,
         "emotional_model": config.emotional_model,
-        "tools": config.tools,
     }
 
     match config.capabilities.agent_type:
