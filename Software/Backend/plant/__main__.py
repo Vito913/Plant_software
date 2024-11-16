@@ -56,24 +56,8 @@ def main() -> None:
         {
             'plant_id': 1,
             'agent_id': 1,
-            'plant_type': 'Fern',
-            'agent_type': AgentType.SENSOR_PROCESSED,
-            'model_name': 'gpt-4o-mini',
-            'temperature': 0.7
-        },
-        {
-            'plant_id': 1,
-            'agent_id': 2,
-            'plant_type': 'Cactus',
+            'plant_type': 'Great Basil',
             'agent_type': AgentType.COMPLEX,
-            'model_name': 'gpt-4o-mini',
-            'temperature': 0.7
-        },
-        {
-            'plant_id': 1,
-            'agent_id': 3,
-            'plant_type': 'Orchid',
-            'agent_type': AgentType.PAD_COMPLEX,
             'model_name': 'gpt-4o-mini',
             'temperature': 0.7
         },
