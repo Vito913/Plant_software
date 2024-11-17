@@ -264,7 +264,7 @@ class EmotionalResponse:
         if classifier_result is None:
             raise InitializationError("LLM","Classifier result is None")
         if isinstance(classifier_result, list):
-            pad_values: PadValues = ekman_to_pad(classifier_result[0])
+            pad_values: PadValues = ekman_to_pad(classifier_result)
         else:
             raise ValueError("Unexpected classifier result format")
         # Define a prompt for the LLM to provide a more detailed analysis

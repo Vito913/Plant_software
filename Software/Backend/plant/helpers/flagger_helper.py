@@ -172,7 +172,7 @@ def check_temperature(
     temp: float | None, optimal_stats: dict[str, int]
 ) -> Flags | None:
     """Check temperature conditions"""
-    if temp: 
+    if temp is not None: 
         if temp < optimal_stats["min_temp"]:
             return {"flag": ["tl"]}
         elif temp > optimal_stats["max_temp"]:
@@ -248,7 +248,7 @@ def check_humidity_shock(db: Database, plant_id: int) -> Flags | None:
     previous = get_average_sensor_reading(db, plant_id, "humidity", minutes=5)
     logger.debug("Current humidity: %s", current)
     logger.debug("average humidity: %s", previous)
-    if current and previous:
+    if current is not None and previous is not None:
         delta = abs(current - previous)
         if delta > 15:  # Significant change threshold
             flag_type = "hs" if current > previous else "hd"
@@ -267,7 +267,10 @@ def check_draft(db: Database, plant_id: int) -> Flags | None:
     current_humidity = get_latest_sensor_reading(db, plant_id, "humidity")
     prev_humidity = get_average_sensor_reading(db, plant_id, "humidity", minutes=5)
 
-    if current_temp and prev_temp and current_humidity and prev_humidity:
+    if (
+        current_temp is not None and prev_temp is not None and
+        current_humidity is not None and prev_humidity is not None
+    ):
         temp_delta = abs(current_temp - prev_temp)
         humidity_delta = abs(current_humidity - prev_humidity)
 
@@ -289,7 +292,7 @@ def check_humidity(
 ) -> Flags | None:
     """Check humidity levels"""
     logger.debug("Checking humidity levels")
-    if humidity:
+    if humidity is not None:
         if humidity < optimal_stats["humidity_min"]:
             logger.debug("Humidity is below optimal range")
             return Flags({"flag": ["hl"]})
@@ -310,20 +313,20 @@ def check_soil_moisture(
 ) -> Flags | None:
     """Check soil moisture conditions"""
     all_flags:list[str] = []
-    if not moisture:
+    if moisture is not None:
+        has_been_watered = (datetime.now() - watered_time).seconds < 3600
+
+        if moisture < optimal_stats["soil_moisture_min"]:
+            all_flags.append("wl")
+        elif moisture > optimal_stats["soil_moisture_max"]:
+            if has_been_watered:
+                all_flags.append("wh")
+            else:
+                if any(flag == "hl" for flag, _ in recent_flags):
+                    all_flags.append("wat")
+    else:
         logger.warning("Soil moisture reading is missing")
         return None
-
-    has_been_watered = (datetime.now() - watered_time).seconds < 3600
-
-    if moisture < optimal_stats["soil_moisture_min"]:
-        all_flags.append("wl")
-    elif moisture > optimal_stats["soil_moisture_max"]:
-        if has_been_watered:
-            all_flags.append("wh")
-        else:
-            if any(flag == "hl" for flag, _ in recent_flags):
-                all_flags.append("wat")
     if all_flags:
         logger.debug("found soil moisture flags: %s", all_flags)
         return Flags({"flag": all_flags})
@@ -335,23 +338,22 @@ def check_soil_moisture(
 def check_light_levels(light: float | None) -> Flags | None:
     """Check light level conditions"""
     logger.debug("light level %s", light)
-    if light is None:
+    if light is not None:
+        if get_time_of_day() == "night":
+            if light > 500:
+                return Flags({"flag": ["nlh"]})
+        else:
+            if light < 5:
+                return Flags({"flag": ["ll"]})
+            elif light < 50:
+                return Flags({"flag": ["lml"]})
+            elif light < 200:
+                return Flags({"flag": ["lmh"]})
+            elif light > 500:
+                return Flags({"flag": ["hl"]})
+    else:
         logger.error("Light reading is missing")
         return None
-
-    if get_time_of_day() == "night":
-        if light > 500:
-            return Flags({"flag": ["nlh"]})
-    else:
-        if light < 5:
-            return Flags({"flag": ["ll"]})
-        elif light < 50:
-            return Flags({"flag": ["lml"]})
-        elif light < 200:
-            return Flags({"flag": ["lmh"]})
-        elif light > 500:
-            return Flags({"flag": ["hl"]})
-    return None
 
 def check_color_temperature(reading: dict[str, Any]) -> Flags | None:
     """Analyze color temperature of light

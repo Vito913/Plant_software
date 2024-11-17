@@ -121,9 +121,10 @@ def check_immediate_conditions(
         all_flags.extend(humidity_flags.get("flag", []))
     if draft := check_draft(db, plant_id):
         all_flags.extend(draft.get("flag", []))
-    if all_flags == []:
-        return None
-    return Flags({"flag": all_flags})
+    if all_flags:
+        return Flags({"flag": all_flags})
+    return None
+   
 
 
 def check_environmental_status(
