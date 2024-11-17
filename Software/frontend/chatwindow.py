@@ -45,7 +45,7 @@ def send_message(prompt: str, agent_id: int) -> None:
     try:
         response = requests.post(
             f"{API_ENDPOINT}chat",
-            json={"agent_id": agent_id, "message": {"flag": ["chat"], "message": prompt}},
+            json={"agent_id": agent_id, "message":prompt},
             timeout=30
         )
         response.raise_for_status()
