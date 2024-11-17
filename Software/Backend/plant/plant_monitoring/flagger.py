@@ -27,28 +27,54 @@ logger = logging.getLogger(__name__)
 with open("./json/plant.json", "r", encoding="utf-8") as f:
     OPTIMAL_STATS = json.load(f)
 
-# Cache for sensor readings
-_sensor_cache: dict[int, tuple[dict[str, float | int], datetime]] = {}
-_flag_cache: dict[int, tuple[Flags, datetime]] = {}
-CACHE_DURATION = timedelta(minutes=5)
+class Cache:
+    def __init__(self,duration:timedelta) -> None:
+        self.duration = duration
+        self.sensor_data: dict[int, tuple[dict[str, float| int], datetime]] = {}
+        self.flag_data: dict[int, tuple[Flags,datetime]] = {}
+    
+    def get_sensor_data(self, plant_id:int) -> dict[str, float | int] | None:
+        if plant_id in self.sensor_data:
+            data,timestamp = self.sensor_data[plant_id]
+            if datetime.now() -  timestamp < self.duration:
+                return data
+        return None
+    def set_sensor_data(self, plant_id:int, data:dict[str, float | int]) -> dict[str, float | int] |None:
+        self.sensor_data[plant_id] = (data, datetime.now())
+    
+    def get_flag_data(self, plant_id:int) -> Flags | None:
+        if plant_id in self.flag_data:
+            data,timestamp = self.flag_data[plant_id]
+            if datetime.now() -  timestamp < self.duration:
+                return data
+        return None
 
+    def set_flag_data(self, plant_id:int, data:Flags) -> Flags | None:
+        self.flag_data[plant_id] = (data, datetime.now())
+    
+    def cleanup(self) -> None:
+        current_time = datetime.now()
+        self.sensor_data = {
+            k: v for k, v in self.sensor_data.items() 
+            if current_time - v[1] < self.duration
+        }
+        self.flag_data = {
+            k: v for k, v in self.flag_data.items() 
+            if current_time - v[1] < self.duration
+        }
+    
+cache = Cache(timedelta(minutes=5))
 
 def get_sensor_data(db: Database, plant_id: int) -> dict[str, float | int]:
     """Get sensor data with caching."""
-    current_time = datetime.now()
+    # Try to get from cache first
+    if cached_data := cache.get_sensor_data(plant_id):
+        return cached_data
 
-    # Check cache first
-    if plant_id in _sensor_cache:
-        cached_data, cache_time = _sensor_cache[plant_id]
-        if current_time - cache_time < CACHE_DURATION:
-            return cached_data
-
-    # Get fresh readings if cache expired
+    # Get fresh readings if cache missed
     sensor_data = get_current_readings(db, plant_id) or {}
-    _sensor_cache[plant_id] = (sensor_data, current_time)
+    cache.set_sensor_data(plant_id, sensor_data)
     return sensor_data
-
-
 def get_all_flags(
     db: Database,
     plant_id: int,
@@ -56,36 +82,31 @@ def get_all_flags(
     recent_flags: list[tuple[Flags, datetime]],
 ) -> Flags | None:
     """Get all flags with caching."""
-    current_time = datetime.now()
+    # Try cache first
+    if cached_flags := cache.get_flag_data(plant_id):
+        return cached_flags
 
-    # Check cache first
-    if plant_id in _flag_cache:
-        cached_flags, cache_time = _flag_cache[plant_id]
-        if current_time - cache_time < CACHE_DURATION:
-            return cached_flags
-
-    all_flags = []
+    all_flags: list[str] = []
 
     # Check immediate conditions
-    immediate = check_immediate_conditions(db, plant_id)
-    if immediate:
+    if immediate := check_immediate_conditions(db, plant_id):
         all_flags.extend(immediate.get("flag", []))
 
     # Check environmental status
-    env_status = check_environmental_status(db, plant_id, last_watered, recent_flags)
-    if env_status:
+    if env_status := check_environmental_status(db, plant_id, last_watered, recent_flags):
         all_flags.extend(env_status.get("flag", []))
 
     # Check trends
-    trends = check_trends(db, plant_id)
-    if trends:
+    if trends := check_trends(db, plant_id):
         all_flags.extend(trends.get("flag", []))
-    if all_flags == []:
+
+    if not all_flags:
         return None
-    # Update cache
-    else:
-        _flag_cache[plant_id] = (Flags({"flag": all_flags}), current_time)
-        return Flags({"flag": all_flags})
+
+    flags = Flags({"flag": all_flags})
+    cache.set_flag_data(plant_id, flags)
+    return flags
+
 
 
 def check_immediate_conditions(
@@ -135,7 +156,7 @@ def check_environmental_status(
 ) -> Flags | None:
     """Monitor current environmental conditions using cached sensor data"""
     sensor_data = get_sensor_data(db, plant_id)
-    optimal_stats = OPTIMAL_STATS
+    optimal_stats:dict[str,int] = OPTIMAL_STATS
     all_flags = []
 
     # Soil moisture check

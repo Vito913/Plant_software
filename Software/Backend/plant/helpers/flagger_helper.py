@@ -312,6 +312,8 @@ def check_soil_moisture(
     optimal_stats: dict[str, int],
 ) -> Flags | None:
     """Check soil moisture conditions"""
+    logger.debug("moisture %s", moisture)
+    logger.debug("watered_time %s", watered_time)
     all_flags:list[str] = []
     if moisture is not None:
         has_been_watered = (datetime.now() - watered_time).seconds < 3600
