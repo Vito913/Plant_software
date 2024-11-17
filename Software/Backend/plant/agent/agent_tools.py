@@ -36,6 +36,7 @@ class ToolManager:
         self.database: Database | None = None
         self._initialize_api_keys()
         self.is_initialized = False
+        self._tools: list[Callable] | None = None
 
     def _initialize_api_keys(self) -> None:
         """Initialize API keys from config files"""
@@ -75,136 +76,127 @@ class ToolManager:
                 "Tool manager not properly initialized. Database and LLM are required.",
             )
 
-    @tool("sensor_information_get")
-    def get_sensor_data(self, plant_id: int = 1) -> dict:
-        """Get latest sensor data for the plant"""
-        if not self.database:
-            raise InitializationError("Database", "Database not initialized")
+    def _create_tools(self) -> list[Callable]:
+        """Create tool instances bound to this manager instance"""
+        
+        @tool("sensor_information_get")
+        def get_sensor_data(plant_id: int = 1) -> dict[str, int | float]:
+            """Get latest sensor data for the plant"""
+            if not self.database:
+                raise InitializationError("Database", "Database not initialized")
 
-        sensor_types = ["light", "humidity", "temperature", "soil_moisture"]
-        sensor_data = {}
+            sensor_types = ["light", "humidity", "temperature", "soil_moisture"]
+            sensor_data = {}
 
-        for sensor_type in sensor_types:
-            # Use get_latest_sensor_reading from helpers
-            value = get_latest_sensor_reading(self.database, sensor_type=sensor_type,plant_id= plant_id)
-            if value is not None:
-                unit = '%' if sensor_type != 'temperature' else '°C'
-                sensor_data[sensor_type] = f"{value} {unit}"
-            else:
-                sensor_data[sensor_type] = "No data available"
+            for sensor_type in sensor_types:
+                value = get_latest_sensor_reading(self.database, sensor_type=sensor_type, plant_id=plant_id)
+                if value is not None:
+                    unit = '°C' if sensor_type == 'temperature' else '%'
+                    sensor_data[sensor_type] = f"{value} {unit}"
+                else:
+                    sensor_data[sensor_type] = "No data available"
+            return sensor_data
 
-        return sensor_data
+        @tool("get_time_now")
+        def get_time_tool() -> str:
+            """Return current time in HH:MM:SS format"""
+            return get_formatted_time()
 
-    @tool("get_time_now")
-    def get_time_tool(self) -> str:
-        """Return current time in HH:MM:SS format"""
-        return get_formatted_time()
+        @tool("get_plant_information")
+        def get_plant_information(self, plant_name: str) -> str | dict:
+            """Get detailed care information about a plant when given a latin plant name"""
+            search_result = None
+            token = None
+            """Get detailed plant information"""
+            if not self.llm:
+                raise InitializationError("ChatOpenAI", "LLM not initialized")
+            try:
+                token = get_access_token(self.api_key, self.api_secret)
+                search_result = search_plants(token, plant_name)
+            except (KeyError, ValueError) as e:
+                logger.error("Error in get_plant_information: %s", e)
+            if search_result:
+                if (
+                    not isinstance(search_result, dict)
+                    or "results" not in search_result
+                    or not search_result["results"]
+                ):
+                    return "No plants found for the given name."
 
-    @tool("get_plant_information")
-    def get_plant_information(self, plant_name: str) -> str | dict:
-        """Get detailed care information about a plant when given a latin plant name"""
-        search_result = None
-        token = None
-        """Get detailed plant information"""
-        if not self.llm:
-            raise InitializationError("ChatOpenAI", "LLM not initialized")
-        try:
-            token = get_access_token(self.api_key, self.api_secret)
-            search_result = search_plants(token, plant_name)
-        except (KeyError, ValueError) as e:
-            logger.error("Error in get_plant_information: %s", e)
-        if search_result:
-            if (
-                not isinstance(search_result, dict)
-                or "results" not in search_result
-                or not search_result["results"]
-            ):
-                return "No plants found for the given name."
+                pid_list = [result["pid"].lower() for result in search_result["results"]]
 
-            pid_list = [result["pid"].lower() for result in search_result["results"]]
-
-            tool_template = PromptTemplate.from_template(
-                "Given the plant name '{plant_name}', select the most relevant plant ID (Latin name) and return just the latin name and nothing else from the following list: {pid_list}"
-            )
-            plant_id_str = tool_template.format(
-                plant_name=plant_name, pid_list=", ".join(pid_list)
-            )
-
-            selected_plant_id = self.llm.invoke([AIMessage(content=plant_id_str)])
-            plant_latin = str(selected_plant_id.content).lower()
-
-            if plant_latin in pid_list and token:
-                plant_details = get_plant_details(token, plant_latin)
-                return (
-                    plant_details
-                    if plant_details
-                    else f"No details found for plant ID '{plant_latin}'."
+                tool_template = PromptTemplate.from_template(
+                    "Given the plant name '{plant_name}', select the most relevant plant ID (Latin name) and return just the latin name and nothing else from the following list: {pid_list}"
+                )
+                plant_id_str = tool_template.format(
+                    plant_name=plant_name, pid_list=", ".join(pid_list)
                 )
 
-            return "No plant found with that name"
-        return "No plants found for the given name."
+                selected_plant_id = self.llm.invoke([AIMessage(content=plant_id_str)])
+                plant_latin = str(selected_plant_id.content).lower()
 
-    # Memory-related tools
-    @tool("check_what_happened_recently")
-    def get_recent_interactions(self, n: int = 5) -> str:
-        """Get information about recent interactions"""
-        if not self.chroma_manager:
-            raise InitializationError("Chroma", "ChromaManager not initialized")
-        interactions = self.chroma_manager.get_recent_interactions(n)
-        return format_interactions(interactions)
+                if plant_latin in pid_list and token:
+                    plant_details = get_plant_details(token, plant_latin)
+                    return (
+                        plant_details
+                        if plant_details
+                        else f"No details found for plant ID '{plant_latin}'."
+                    )
 
-    @tool("remember_based_on_text")
-    def search_memory(self, query: str, n: int = 5) -> str:
-        """Search memory by text query"""
-        if not self.chroma_manager:
-            raise InitializationError("Chroma", "ChromaManager not initialized")
-        interactions = self.chroma_manager.search_by_text(query, n)
-        return format_interactions(interactions)
+                return "No plant found with that name"
+            return "No plants found for the given name."
 
-    @tool("remember_by_emotionality")
-    def search_by_emotionality(self, n: int = 5) -> str:
-        """Search memory by current emotionality"""
-        if not self.emotional_model or not self.chroma_manager:
-            raise InitializationError(
-                "Dependencies", "Emotional model or ChromaManager not initialized"
-            )
-        emotionality_dict = self.emotional_model.get_pad()
-        interactions = self.chroma_manager.search_by_emotionality(emotionality_dict, n)
-        return format_interactions(interactions)
+        @tool("check_what_happened_recently")
+        def get_recent_interactions(n: int = 5) -> str:
+            """Get information about recent interactions"""
+            if not self.chroma_manager:
+                raise InitializationError("Chroma", "ChromaManager not initialized")
+            interactions = self.chroma_manager.get_recent_interactions(n)
+            return format_interactions(interactions)
 
-    @tool("remember_by_text")
-    def search_by_text_only(self, query: str, n: int = 5) -> str:
-        """Search memory by text only"""
-        if not self.chroma_manager:
-            raise InitializationError("Chroma", "ChromaManager not initialized")
-        interactions = self.chroma_manager.search_by_text(query, n)
-        return format_interactions(interactions)
+        @tool("remember_based_on_text")
+        def search_memory(query: str, n: int = 5) -> str:
+            """Search memory by text query"""
+            if not self.chroma_manager:
+                raise InitializationError("Chroma", "ChromaManager not initialized")
+            interactions = self.chroma_manager.search_by_text(query, n)
+            return format_interactions(interactions)
 
+        @tool("remember_by_emotionality")
+        def search_by_emotionality(n: int = 5) -> str:
+            """Search memory by current emotionality"""
+            if not self.emotional_model or not self.chroma_manager:
+                raise InitializationError("Dependencies", "Required models not initialized")
+            emotionality_dict = self.emotional_model.get_pad()
+            interactions = self.chroma_manager.search_by_emotionality(emotionality_dict, n)
+            return format_interactions(interactions)
 
-    
-    @tool("get_detailed_emotionality")
-    def get_emotionality(self) -> str:
-        """Get detailed emotionality information"""
-        if not self.emotional_model:
-            raise InitializationError("EmotionalModel", "Emotional model not initialized")
-        emotionality_dict = self.emotional_model.get_focused_emotional_state()
-        return str(emotionality_dict)
-        
-        
+        @tool("get_detailed_emotionality")
+        def get_emotionality() -> str:
+            """Get detailed emotionality information"""
+            if not self.emotional_model:
+                raise InitializationError("EmotionalModel", "Emotional model not initialized")
+            emotionality_dict = self.emotional_model.get_focused_emotional_state()
+            return str(emotionality_dict)
+
+        return [
+            get_sensor_data,
+            get_time_tool,
+            get_plant_information,
+            get_recent_interactions,
+            search_memory,
+            search_by_emotionality,
+            get_emotionality
+        ]
+
     def get_all_tools(self) -> list[Callable]:
         """Get all available tools"""
-        return [
-            self.get_sensor_data,
-            self.get_time_tool,
-            self.get_recent_interactions,
-            self.search_memory,
-            self.search_by_emotionality,
-            self.search_by_text_only,
-            self.get_plant_information,
-            self.get_emotionality
-        ]
+        if not self._tools:
+            self._tools = self._create_tools()
+        return self._tools
 
     def get_basic_tools(self) -> list[Callable]:
         """Get basic tool set"""
-        return [self.get_time_tool, self.get_plant_information, self.get_sensor_data]
-
+        all_tools = self.get_all_tools()
+        basic_names = ['get_time_tool', 'get_plant_information', 'get_sensor_data']
+        return [t for t in all_tools if t.__name__ in basic_names]
