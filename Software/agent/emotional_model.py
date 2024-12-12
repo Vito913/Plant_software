@@ -11,9 +11,9 @@ from typing import Any
 from langchain_openai import ChatOpenAI
 from transformers import Pipeline, pipeline
 
-from errors.custom_errors import InitializationError
-from helpers import ekman_to_pad
-from agent.agent_types import PadValues, EmotionalEpisode, EmotionalEvent
+from errors import InitializationError
+from agent_helpers import ekman_to_pad
+from used_types import PadValues, EmotionalEpisode, EmotionalEvent
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,7 @@ class EmotionalResponse:
         llm: ChatOpenAI,
         initial_pad: PadValues = PadValues(pleasure=0.0,arousal=0.0,dominance=0.0),
         decay_rate: float = 0.05,
-        emotional_stability: float = 0.3,
+        emotional_stability: float = 0.6,
         max_episode_duration: timedelta = timedelta(hours=12),
         classifier: Pipeline = pipeline(
             "text-classification",
@@ -286,7 +286,7 @@ class EmotionalResponse:
         {{
             "intensity": <float>,
             "importance": <float>,
-            "emotional_description": "<description>",
+            "emotional_description": "Max 3 words",
 
         }}
         """

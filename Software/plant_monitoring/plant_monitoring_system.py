@@ -7,25 +7,22 @@ import time
 from datetime import datetime, timedelta
 from queue import Empty, Queue
 
+
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 
-from agent.agent import PlantAgent
-from agent.agent_types import AgentType, PadValues
-from database import Database, ChromaManager
-from helpers import (
-    add_message_to_db_with_pad,
-    add_simple_message_to_db,
-    get_current_readings,
-    get_formatted_time,
-    manage_chat_history,
-    process_flags,
-)
-from plant_monitoring.flagger import (
+from agent import PlantAgent
+from used_types import AgentType, PadValues, Flags
+from database import Database, ChromaManager, add_simple_message_to_db, get_current_readings, add_message_to_db_with_pad
+
+
+from helpers import get_formatted_time
+from plant_monitoring_helpers import manage_chat_history, process_flags
+
+from .flagger import (
     check_environmental_status,
     check_immediate_conditions,
     check_trends,
 )
-from plant_monitoring.flags_types import Flags
 
 
 class PlantMonitoringSystem:
@@ -38,17 +35,22 @@ class PlantMonitoringSystem:
         db: Database,
         plant_id: int,
         agent: PlantAgent,
+        agent_type: AgentType,
         chroma_manager: ChromaManager | None = None,
         max_history: int = 15,
         max_keep: int = 4,
     ):
 
+        self.logger = logging.getLogger(f"PlantMonitoringSystem-{self.agent_id}")
+        
         self.running = False
+        
         self.plant_id = 1  # Ensure plant_id is set to 1
         self.agent_id = agent.agent_id
         self.agent = agent
-        self.logger = logging.getLogger(f"PlantMonitoringSystem-{self.agent_id}")
-
+        self.agent_type = agent_type
+        
+        
         # Services
         self.db = db
         self.chroma_manager = chroma_manager
@@ -66,7 +68,7 @@ class PlantMonitoringSystem:
         self.chat_history: list[BaseMessage] = []
         # Initialize summarized history if complex agent
         self.summarized_history: BaseMessage | None
-        if self.capabilities.agent_type in {AgentType.COMPLEX, AgentType.PAD_COMPLEX}:
+        if self.agent_type in {AgentType.COMPLEX, AgentType.PAD_COMPLEX}:
             self.summarized_history = AIMessage(
                 content="You just awoke from your slumber."
             )
@@ -99,7 +101,7 @@ class PlantMonitoringSystem:
             except Empty:
                 continue
             try:
-                match self.capabilities.agent_type:
+                match self.agent_type:
                     case AgentType.COMPLEX | AgentType.PAD_COMPLEX:
                         message = self.process_complex_agent(one_dict)
                     case AgentType.SENSOR_RAW:
@@ -143,7 +145,7 @@ class PlantMonitoringSystem:
                 db=self.db,
                 agent_id=self.agent_id,
                 content=agent_output["final_message"],
-                plant_id=1,
+                plant_id=self.plant_id,
                 sender="ai",
             )
         return str(object=agent_output["final_message"])
@@ -196,7 +198,7 @@ class PlantMonitoringSystem:
             plant_id=self.plant_id,
             agent_id=self.agent_id,
             content=message_content,
-            sender=sender ,
+            sender=sender,
             )
         return str(agent_output["final_message"])
 
@@ -367,7 +369,7 @@ class PlantMonitoringSystem:
         finally:
             if process_thread is not None and process_thread.is_alive():
                 process_thread.join()
-            if self.capabilities.agent_type in {
+            if self.agent_type in {
                 AgentType.COMPLEX,
                 AgentType.PAD_COMPLEX,
             }:
@@ -390,7 +392,7 @@ class PlantMonitoringSystem:
 
     def _check_sensor_raw(self, current_time: datetime) -> None:
         """Check sensor raw data every 5 minutes."""
-        if (self.capabilities.agent_type == AgentType.SENSOR_RAW and 
+        if (self.agent_type == AgentType.SENSOR_RAW and 
             current_time - self.environmental_status > timedelta(minutes=5)):
             self.environmental_status = current_time
             self._add_flags({"flag": ["run"]}, current_time)

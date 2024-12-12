@@ -8,9 +8,8 @@ from langchain.schema.messages import (
     BaseMessage,
 )
 from langchain_openai import ChatOpenAI
-from agent.agent import get_agent_capabilities
-from agent.agent_types import AgentConfig, AgentType, PadValues
-from plant_monitoring.flags_types import Flags
+from agent.agent_types.agent_types import AgentConfig, AgentType, PadValues
+from plant_monitoring.plant_monitoring_types.flag_types import Flags
 from datetime import datetime
 from database import Database, ChromaManager
 from agent.emotional_model import EmotionalResponse
@@ -21,7 +20,6 @@ from helpers import (
     search_plants,
     get_plant_details,
     format_interactions,
-    summarize_chat,
     summarize_chat_history,
     manage_chat_history,
     get_latest_sensor_reading,

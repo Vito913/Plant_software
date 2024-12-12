@@ -1,6 +1,7 @@
 """File that returns the tools that the agent can use"""
 import logging
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
+from collections.abc import Callable
 import json
 
 from langchain.agents import tool
@@ -8,21 +9,22 @@ from langchain.prompts import PromptTemplate
 from langchain.schema.messages import AIMessage
 from langchain_openai import ChatOpenAI
 
-from errors.custom_errors import InitializationError
-from database import Database, ChromaManager
+from errors import InitializationError
+from database import Database, ChromaManager, get_latest_sensor_reading
 
-if TYPE_CHECKING:
-    from agent.emotional_model import EmotionalResponse
 
 # Import necessary functions from helpers
-from helpers import (
+from agent_helpers import (
     get_access_token,
     search_plants,
     get_plant_details,
-    get_formatted_time,
-    get_latest_sensor_reading,
     format_interactions,
 )
+
+from helpers import get_formatted_time
+
+if TYPE_CHECKING:
+    from agent.emotional_model import EmotionalResponse
 
 logger = logging.getLogger(__name__)
 

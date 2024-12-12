@@ -27,14 +27,12 @@ import json
 import logging
 from dataclasses import asdict
 from flask import jsonify, request, Response
-from agent.agent_types import AgentType
-from database.database import Database
-from helpers import get_current_readings, get_light_quality_readings
-from plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
-from plant_monitoring.plant_system_manager import PlantSystemManager
+
+from database import get_current_readings, get_light_quality_readings, Database
+from plant_monitoring import PlantSystemManager, PlantMonitoringSystem
+from used_types import Flags, AgentType
 from flask import Flask
 
-from plant_monitoring.flags_types import Flags
 
 
 def validate_agent(
@@ -99,7 +97,7 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
                     404,
                 )
             # Verify this is a complex agent
-            if plant_system.capabilities.agent_type not in [
+            if plant_system.agent_type not in [
                 AgentType.COMPLEX,
                 AgentType.PAD_COMPLEX,
             ]:
@@ -313,7 +311,7 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
                         {
                             "agent_id": agent_id,
                             "plant_type": plant_system.agent.plant_type,
-                            "agent_type": plant_system.capabilities.agent_type,
+                            "agent_type": plant_system.agent_type,
                             "capabilities": asdict(plant_system.capabilities),
                         }
                     ),
@@ -326,7 +324,7 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
                 plant_info = {
                     "agent_id": system.agent_id,
                     "plant_type": system.agent.plant_type,
-                    "agent_type": system.capabilities.agent_type.value,
+                    "agent_type": system.agent_type.value,
                     "capabilities": asdict(system.capabilities),
                 }
                 plants_info.append(plant_info)

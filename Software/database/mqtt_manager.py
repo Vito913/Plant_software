@@ -9,8 +9,8 @@ from typing import Any
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
 
-from errors.custom_errors import MQTTError
-from database import Database
+from errors import MQTTError
+from .database import Database
 
 # Start Logging for the MQTT Service
 lg = logging.getLogger(__name__)

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from database import Database
 from plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
 from plant_monitoring.plant_system_manager import PlantSystemManager
-from plant_monitoring.flags_types import Flags
+from used_types.flag_types import Flags
 import plant_monitoring.flagger as flagger
 
 from plant_monitoring.flagger import (
