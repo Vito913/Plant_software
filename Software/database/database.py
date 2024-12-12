@@ -1,31 +1,33 @@
 """Used to interact with the database"""
+
 import logging
 import threading
 import time
-from typing import Any
-from typing import Self
+from typing import Any, Self
+
 
 from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
 
-from errors.custom_errors import DatabaseError, InitializationError
+from errors import DatabaseError, InitializationError
 
 logger = logging.getLogger(__name__)
 
 
 class Database:
     """Starts a connection pool to the database and provides methods to interact with it"""
+
     _instance = None
     _pool = None
 
     @classmethod
-    def get_instance(cls, credentials:dict[str,str]) -> Self:
+    def get_instance(cls, credentials: dict[str, str]) -> Self:
         """Get the singleton instance of the database"""
         if cls._instance is None:
             cls._instance = cls(credentials)
         return cls._instance
 
-    def __init__(self, credentials:dict[str,str]) -> None:
+    def __init__(self, credentials: dict[str, str]) -> None:
         self.credentials: dict[str, Any] = credentials
         self._create_pool()
 
@@ -91,6 +93,7 @@ class Database:
 
     def schedule_hourly_cleanup(self) -> None:
         """Remove old sensor data every hour"""
+
         def cleanup() -> None:
             while True:
                 self.remove_old_sensor_data()
@@ -115,9 +118,7 @@ class Database:
         """checks if the database is ready to accept connections"""
         for attempt in range(max_retries):
             logger.info(
-                "Checking database connection (Attempt %d/%d)",
-                attempt + 1,
-                max_retries
+                "Checking database connection (Attempt %d/%d)", attempt + 1, max_retries
             )
             try:
                 database = cls.get_instance(db_credentials)

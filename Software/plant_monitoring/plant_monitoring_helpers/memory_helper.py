@@ -13,14 +13,12 @@ Functions:
 import logging
 from typing import TYPE_CHECKING
 
-from langchain.prompts import PromptTemplate
-from langchain.schema.messages import SystemMessage
 from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 
 from database import ChromaManager
 
-from .time_helpers import get_formatted_time
+from helpers import get_formatted_time
 
 logger = logging.getLogger(__name__)
 
@@ -28,20 +26,6 @@ if TYPE_CHECKING:
     from agent.emotional_model import EmotionalResponse
 
 
-def summarize_chat(chat_history: list[BaseMessage], llm: ChatOpenAI) -> BaseMessage:
-    """
-    Summarize the chat history to shorter form for memory
-    """
-    chat_history_str = "\n".join(
-        f"{type(message).__name__}: {message.content}" for message in chat_history
-    )
-
-    tool_prompt = PromptTemplate.from_template(
-        f"Given the chat history, summarize the conversation in a few sentences. this is the chat history: {chat_history_str}"
-    )
-    tool_string = tool_prompt.format(chat_history_str=chat_history_str)
-    tool_message = SystemMessage(content=tool_string)
-    return llm.invoke([tool_message])
 
 
 def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:

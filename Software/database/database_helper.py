@@ -1,9 +1,9 @@
 import json
 import logging
 from typing import Any
-from agent.agent_types import PadValues
-from database import Database
-from errors.custom_errors import DatabaseError
+from used_types import PadValues
+from .database import Database
+from errors import DatabaseError
 
 logger = logging.getLogger(__name__)
 

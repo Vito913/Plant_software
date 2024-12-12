@@ -3,11 +3,11 @@ from chromadb import Collection, HttpClient
 from chromadb.config import Settings
 import logging
 import json
-from typing import Any, List, Sequence
+from typing import Any, Sequence
 from langchain_openai import OpenAIEmbeddings
-from agent.agent_types import PadValues
 from chromadb.api.types import GetResult, QueryResult
 
+from used_types import PadValues
 logger = logging.getLogger(__name__)
 
 
@@ -53,8 +53,8 @@ class ChromaManager:
         """Add an interaction with combined emotion and text embeddings."""
 
         # Generate embeddings
-        emotion_embedding: List[float] = self.emotionality_to_embedding(emotionality)
-        text_embedding: List[float] = self.embeddings.embed_query(summary)
+        emotion_embedding: list[float] = self.emotionality_to_embedding(emotionality)
+        text_embedding: list[float] = self.embeddings.embed_query(summary)
         
         # Add dimension validation
         if len(text_embedding) != self.text_embedding_dim:
@@ -121,8 +121,8 @@ class ChromaManager:
 
     def search_by_text_and_emotion(self, query_text: str, emotionality: PadValues, n: int = 3) -> list[dict[str,Any]]:
         """Search for similar interactions by both text and emotional state."""
-        emotion_embedding: List[float] = self.emotionality_to_embedding(emotionality)
-        text_embedding: List[float] = self.embeddings.embed_query(query_text)
+        emotion_embedding: list[float] = self.emotionality_to_embedding(emotionality)
+        text_embedding: list[float] = self.embeddings.embed_query(query_text)
         query_embedding: Sequence[float] = self.combine_embeddings(emotion_embedding, text_embedding)
         
         results = self.collection.query(

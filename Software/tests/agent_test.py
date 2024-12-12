@@ -3,8 +3,8 @@ import pytest
 from unittest.mock import MagicMock, patch, create_autospec
 from langchain.schema import SystemMessage, HumanMessage
 from langchain_openai import ChatOpenAI
-from agent.agent import PlantAgent, get_agent_capabilities, create_agent, AgentType
-from agent.agent_types import AgentCapabilities, AgentConfig
+from agent.agent import PlantAgent, create_agent, AgentType
+from agent.agent_helpers.agent_types import AgentCapabilities, AgentConfig
 from database import Database
 from agent.agent_tools import ToolManager
 

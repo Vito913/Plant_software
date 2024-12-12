@@ -10,17 +10,17 @@ from flask import Flask
 from langchain_openai import ChatOpenAI
 from transformers import Pipeline
 
-from agent.agent import PlantAgent, get_agent_capabilities, create_agent
-from agent.agent_types import AgentCapabilities, AgentConfig, AgentType
+from agent.agent import PlantAgent, create_agent
+from agent.agent_helpers.agent_helper import get_agent_capabilities
 from agent.emotional_model import EmotionalResponse
-from database.chroma_manager import ChromaManager
-from database.database import Database
-from database.mqtt_manager import MQTTService
+
+from database import Database, MQTTService, ChromaManager
 from frontend.api import setup_routes
 from helpers import initialize_main
-from plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
-from plant_monitoring.plant_system_manager import PlantSystemManager
+from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from agent.agent_tools import ToolManager
+from used_types import AgentCapabilities, AgentConfig, AgentType
+
 logger = logging.getLogger(__name__)
 
 
@@ -28,6 +28,7 @@ def main() -> None:
     """
     Main function to run the Plant Monitoring System.
     """
+    
     parser = argparse.ArgumentParser(
         prog="Plant Monitoring System",
         description="Runs the agent and handles interactions with the server"
@@ -35,8 +36,20 @@ def main() -> None:
     parser.add_argument(
         "--verbose", "-v", help="enable debug logging", action="store_true"
     )
-    args: argparse.Namespace = parser.parse_args()
+    parser.add_argument("--simple", "-s", help="only runs the model with small tools")
 
+    parser.add_argument(
+        "--pad-used", "-p", help="use pad values", action="store_true"
+    )
+    parser.add_argument("--pad-text", "-t", help="use pad text", action="store_true")
+    parser.add_argument("--memory", "-m", help="use memory", action="store_true")
+    parser.add_argument("--chroma", "-c", help="use chroma", action="store_true")
+    
+    parser.add_argument("-za-alexa", "-za", help="implementacija biljke za alexov projekt", action="store_true")
+    
+    args: argparse.Namespace = parser.parse_args()
+    
+    
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
@@ -61,6 +74,15 @@ def main() -> None:
             'model_name': 'gpt-4o-mini',
             'temperature': 0.7
         },
+        {
+            "plant_id": 1,
+            "agent_id": 2,
+            "plant_type": "Dracaena trifasciata (SnakePlant)",
+            "agent_type": AgentType.ALEX,
+            "model_name": "gpt-4o-mini",
+            "temperature": 0.7
+            
+        }
     ]
 
     # Initialize PlantSystemManager
@@ -111,7 +133,7 @@ def main() -> None:
             emotional_model=emotional_model,
             tools=selected_tools,
         )
-        agent: PlantAgent = create_agent(agent_config)
+        agent: PlantAgent = create_agent(agent_config,agent_type)
         # Initialize plant monitoring system
         plant_system = PlantMonitoringSystem(
             db=db,
@@ -120,6 +142,7 @@ def main() -> None:
             plant_id=plant_id,
             max_history=15,
             max_keep=5,
+            agent_type=agent_type,
         ) 
         plant_manager.add_plant_system(plant_system)
 

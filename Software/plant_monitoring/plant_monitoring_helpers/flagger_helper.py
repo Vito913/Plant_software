@@ -20,15 +20,15 @@ from langchain.prompts import PromptTemplate
 from langchain.schema.messages import SystemMessage
 from langchain_openai import ChatOpenAI
 
-from database import Database
-from plant_monitoring.flags_types import Flags
-from .database_helper import (
+from used_types import Flags
+from database import (
     get_current_readings,
     get_latest_sensor_reading,
     get_light_quality_readings,
     get_average_sensor_reading,
+    Database,
 )
-from .time_helpers import get_time_of_day
+from helpers import get_time_of_day
 
 logger = logging.getLogger(__name__)
 
@@ -184,7 +184,106 @@ def check_temperature(
         logger.warning("Temperature reading is missing")
         return None
     
-def check_light_quality(db: Database, plant_id: int) -> Flags | None:
+    
+
+def check_color_temperature(reading: dict[str, Any]) -> Flags | None:
+    """Analyze color temperature of light
+
+    Input reading format from get_light_quality_readings:
+    {
+        'sensor_type': 'color_temperature',
+        'value': float,
+        'timestamp': datetime
+    }
+    """
+    if reading and "colour_temperature" in reading["sensor_type"]:
+        color_temp = reading["value"]
+        if color_temp < 2700:
+            return {"flag": ["ct_low"]}
+        elif color_temp > 6500:
+            return {"flag": ["ct_high"]}
+        else:
+            logger.debug("Color temperature is within optimal range")
+            return None
+    else:
+        return None
+
+
+def check_rgb_balance(readings: list[dict[str, Any]]) -> Flags | None:
+    """Analyze RGB light balance
+    Args:
+        readings: List of dictionaries containing light sensor readings with format:
+            [
+                {
+                    'sensor_type': str ('light_red'|'light_green'|'light_blue'|'light_clear'),
+                    'value': float,
+                    'timestamp': datetime
+                },
+                ...
+            ]
+    """
+    all_flags = []
+    valid_sensors = {"light_red", "light_green", "light_blue", "light_clear"}
+
+    # Initialize light values
+    red = 0.0
+    green = 0.0
+    blue = 0.0
+    clear = 0.0
+
+    # Process all readings
+    for reading in readings:
+        sensor_type = reading.get("sensor_type")
+        if not isinstance(sensor_type, str) or sensor_type not in valid_sensors:
+            continue
+
+        value = reading.get("value")
+        if not isinstance(value, (int, float)):
+            logger.error("Invalid value type for sensor %s", sensor_type)
+            continue
+
+        # Update values based on sensor type
+        if sensor_type == "light_red":
+            red = float(value)
+        elif sensor_type == "light_green":
+            green = float(value)
+        elif sensor_type == "light_blue":
+            blue = float(value)
+        elif sensor_type == "light_clear":
+            clear = float(value)
+
+    # Calculate ratios
+    try:
+        total = red + green + blue
+        if total > 0:
+            red_ratio = red / total
+            blue_ratio = blue / total
+            green_ratio = green / total
+
+            # Check light balance
+            if red_ratio > 0.5:
+                all_flags.append("red_heavy")
+            elif blue_ratio > 0.5:
+                all_flags.append("blue_heavy")
+            elif green_ratio > 0.5:
+                all_flags.append("green_heavy")
+
+        if clear > 0:
+            rgb_clear_ratio = (red + green + blue) / clear
+            if rgb_clear_ratio < 0.2:
+                all_flags.append("poor_light_qual")
+
+    except ZeroDivisionError:
+        logger.warning("Zero values detected in light readings")
+        return None
+    if all_flags:
+        logger.debug("found RGB balance flags: %s", all_flags)
+        return Flags({"flag": all_flags})
+    else:
+        logger.debug("No RGB balance flags found")
+        return None
+
+def check_light_quality(db: Database, plant_id: int) -> Flags | None: # unused for now
     """Check light quality conditions"""
     all_flags = []
     readings = get_light_quality_readings(db, plant_id)
@@ -210,7 +309,7 @@ def check_light_quality(db: Database, plant_id: int) -> Flags | None:
         logger.debug("No light quality flags found for plant %s", plant_id)
         return None
 
-def check_compound_conditions(db: Database, plant_id: int) -> Flags | None:
+def check_compound_conditions(db: Database, plant_id: int) -> Flags | None: # unused for now
     """Check compound environmental conditions"""
     all_flags = []
     readings = get_current_readings(db, plant_id)
@@ -357,102 +456,7 @@ def check_light_levels(light: float | None) -> Flags | None:
         logger.error("Light reading is missing")
         return None
 
-def check_color_temperature(reading: dict[str, Any]) -> Flags | None:
-    """Analyze color temperature of light
 
-    Input reading format from get_light_quality_readings:
-    {
-        'sensor_type': 'color_temperature',
-        'value': float,
-        'timestamp': datetime
-    }
-    """
-    if reading and "colour_temperature" in reading["sensor_type"]:
-        color_temp = reading["value"]
-        if color_temp < 2700:
-            return {"flag": ["ct_low"], "message": ""}
-        elif color_temp > 6500:
-            return {"flag": ["ct_high"]}
-        else:
-            logger.debug("Color temperature is within optimal range")
-            return None
-    else:
-        return None
-
-
-def check_rgb_balance(readings: list[dict[str, Any]]) -> Flags | None:
-    """Analyze RGB light balance
-    Args:
-        readings: List of dictionaries containing light sensor readings with format:
-            [
-                {
-                    'sensor_type': str ('light_red'|'light_green'|'light_blue'|'light_clear'),
-                    'value': float,
-                    'timestamp': datetime
-                },
-                ...
-            ]
-    """
-    all_flags = []
-    valid_sensors = {"light_red", "light_green", "light_blue", "light_clear"}
-
-    # Initialize light values
-    red = 0.0
-    green = 0.0
-    blue = 0.0
-    clear = 0.0
-
-    # Process all readings
-    for reading in readings:
-        sensor_type = reading.get("sensor_type")
-        if not isinstance(sensor_type, str) or sensor_type not in valid_sensors:
-            continue
-
-        value = reading.get("value")
-        if not isinstance(value, (int, float)):
-            logger.error("Invalid value type for sensor %s", sensor_type)
-            continue
-
-        # Update values based on sensor type
-        if sensor_type == "light_red":
-            red = float(value)
-        elif sensor_type == "light_green":
-            green = float(value)
-        elif sensor_type == "light_blue":
-            blue = float(value)
-        elif sensor_type == "light_clear":
-            clear = float(value)
-
-    # Calculate ratios
-    try:
-        total = red + green + blue
-        if total > 0:
-            red_ratio = red / total
-            blue_ratio = blue / total
-            green_ratio = green / total
-
-            # Check light balance
-            if red_ratio > 0.5:
-                all_flags.append("red_heavy")
-            elif blue_ratio > 0.5:
-                all_flags.append("blue_heavy")
-            elif green_ratio > 0.5:
-                all_flags.append("green_heavy")
-
-        if clear > 0:
-            rgb_clear_ratio = (red + green + blue) / clear
-            if rgb_clear_ratio < 0.2:
-                all_flags.append("poor_light_qual")
-
-    except ZeroDivisionError:
-        logger.warning("Zero values detected in light readings")
-        return None
-    if all_flags:
-        logger.debug("found RGB balance flags: %s", all_flags)
-        return Flags({"flag": all_flags})
-    else:
-        logger.debug("No RGB balance flags found")
-        return None
 
 
 def calculate_vpd(temperature: float, relative_humidity: float) -> float:

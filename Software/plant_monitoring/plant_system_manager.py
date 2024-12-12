@@ -3,7 +3,7 @@ import logging
 import threading
 import time
 
-from plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
+from .plant_monitoring_system import PlantMonitoringSystem
 
 class PlantSystemManager:
     """Manages multiple PlantMonitoringSystem instances."""

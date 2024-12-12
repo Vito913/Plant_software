@@ -30,7 +30,7 @@ from typing import Any
 from transformers import Pipeline, pipeline
 
 from database import ChromaManager, Database, MQTTService
-from errors.custom_errors import ChromaError, InitializationError, DatabaseError
+from errors import ChromaError, InitializationError, DatabaseError
 
 logger = logging.getLogger(__name__)
 
