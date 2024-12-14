@@ -85,6 +85,9 @@ def main() -> None:
         }
     ]
 
+    if args.za_alexa:
+        plant_configs = plant_configs[1:]
+    
     # Initialize PlantSystemManager
     plant_manager = PlantSystemManager()
     

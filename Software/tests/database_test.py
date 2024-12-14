@@ -2,7 +2,7 @@ from typing import Any
 import unittest
 from unittest.mock import MagicMock, patch
 from mysql.connector import Error
-from errors.custom_errors import DatabaseError, InitializationError
+from errors import DatabaseError, InitializationError
 from database import Database
 
 class TestDatabase(unittest.TestCase):

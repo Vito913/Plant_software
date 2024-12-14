@@ -3,10 +3,11 @@ import pytest
 from unittest.mock import MagicMock, patch, create_autospec
 from langchain.schema import SystemMessage, HumanMessage
 from langchain_openai import ChatOpenAI
-from agent.agent import PlantAgent, create_agent, AgentType
-from agent.agent_helpers.agent_types import AgentCapabilities, AgentConfig
+from agent import PlantAgent, create_agent, ToolManager
+from agent.agent_helpers import get_agent_capabilities
+from used_types import AgentCapabilities, AgentConfig, AgentType
 from database import Database
-from agent.agent_tools import ToolManager
+
 
 @pytest.fixture
 def mock_llm() -> MagicMock:
@@ -57,7 +58,7 @@ def test_create_basic_agent(mock_llm: MagicMock) -> None:
         emotional_model=None,
         tools=[]
     )
-    agent: PlantAgent = create_agent(config=config)
+    agent: PlantAgent = create_agent(config=config, agent_type=AgentType.SENSOR_RAW)
     assert isinstance(agent, PlantAgent)
 
 def test_tool_manager_initialization(tool_manager: ToolManager) -> None:
@@ -98,7 +99,7 @@ def test_invalid_agent_creation(mock_llm: MagicMock) -> None:
             emotional_model=None,
             tools=[]
         )
-        create_agent(config)
+        create_agent(config, agent_type=AgentType.PAD_BASIC)
 
 def test_tool_manager_dependencies(tool_manager: ToolManager) -> None:
     assert tool_manager.get_basic_tools() == [

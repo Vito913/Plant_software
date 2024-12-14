@@ -72,6 +72,7 @@ def get_sensor_data(db: Database, plant_id: int) -> dict[str, float | int]:
     sensor_data = get_current_readings(db, plant_id) or {}
     cache.set_sensor_data(plant_id, sensor_data)
     return sensor_data
+
 def get_all_flags(
     db: Database,
     plant_id: int,

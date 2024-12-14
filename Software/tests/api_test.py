@@ -3,9 +3,9 @@ import pytest
 from dataclasses import asdict
 from unittest.mock import MagicMock
 from flask import Flask
-from agent.agent import get_agent_capabilities
+from agent.agent_helpers import get_agent_capabilities
 from frontend.api import setup_routes
-from agent.agent_types import AgentType
+from used_types import AgentType
 # from plant_monitoring.flags_types import Flags
 from plant_monitoring.plant_system_manager import PlantSystemManager
 
