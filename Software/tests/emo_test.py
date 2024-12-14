@@ -7,8 +7,8 @@ import pytest
 from langchain_openai import ChatOpenAI
 from transformers import Pipeline
 
-from agent.emotional_model import EmotionalResponse
-from agent.agent_types.agent_types import EmotionalEpisode, EmotionalEvent, PadValues
+from agent import EmotionalResponse
+from used_types import EmotionalEpisode, EmotionalEvent, PadValues
 
 logging.basicConfig(
     level=logging.DEBUG, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"

@@ -4,12 +4,12 @@ import pytest
 from unittest.mock import Mock
 from langchain_openai import ChatOpenAI
 
-from agent.agent import PlantAgent, get_agent_capabilities
-from agent.agent_types import AgentType
-from agent.emotional_model import EmotionalResponse
+from used_types import AgentType, Flags
+from agent.agent_helpers import get_agent_capabilities
+
 from database import ChromaManager, Database
-from plant_monitoring.flags_types import Flags
-from plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
+from agent import PlantAgent, EmotionalResponse
+from plant_monitoring import PlantMonitoringSystem
 
 @pytest.fixture
 def current_time() -> datetime: 
@@ -35,7 +35,8 @@ def monitor_setup():
         db=db, 
         plant_id=1,
         agent=agent,
-        chroma_manager=chroma
+        chroma_manager=chroma,
+        agent_type=AgentType.COMPLEX
     )
     
     return {
