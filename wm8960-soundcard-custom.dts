@@ -1,0 +1,85 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+    compatible = "brcm,bcm2835";
+
+    fragment@0 {
+        target = <&i2s>;
+        __overlay__ {
+            status = "okay";
+        };
+    };
+
+    fragment@1 {
+        target = <&i2c1>;
+        __overlay__ {
+            #address-cells = <1>;
+            #size-cells = <0>;
+            status = "okay";
+
+            wm8960: wm8960@1a {
+                compatible = "wlf,wm8960";
+                reg = <0x1a>;
+                #sound-dai-cells = <0>;
+                status = "okay";
+                
+                /* Power supplies */
+                DCVDD-supply = <&vdd_3v3_reg>;
+                DBVDD-supply = <&vdd_3v3_reg>;
+                AVDD-supply = <&vdd_3v3_reg>;
+                SPKVDD1-supply = <&vdd_5v0_reg>;
+                SPKVDD2-supply = <&vdd_5v0_reg>;
+
+                /* Clock configuration */
+                clocks = <&clocks BCM2835_CLOCK_GP0>;
+                clock-names = "mclk";
+
+                wlf,shared-lrclk;
+                wlf,fixed-mclk;
+            };
+        };
+    };
+
+    fragment@2 {
+        target = <&sound>;
+        __overlay__ {
+            compatible = "simple-audio-card";
+            simple-audio-card,name = "wm8960-soundcard";
+            simple-audio-card,format = "i2s";
+            simple-audio-card,widgets =
+                "Microphone", "Mic Jack",
+                "Headphone", "Headphone Jack",
+                "Speaker", "Speaker";
+            status = "okay";
+
+            simple-audio-card,cpu {
+                sound-dai = <&i2s>;
+            };
+
+            simple-audio-card,codec {
+                sound-dai = <&wm8960>;
+                system-clock-frequency = <24000000>;
+            };
+        };
+    };
+};
+
+/* Power supply definitions */
+/ {
+    vdd_3v3_reg: fixedregulator@0 {
+        compatible = "regulator-fixed";
+        regulator-name = "3v3";
+        regulator-min-microvolt = <3300000>;
+        regulator-max-microvolt = <3300000>;
+        regulator-always-on;
+    };
+
+    vdd_5v0_reg: fixedregulator@1 {
+        compatible = "regulator-fixed";
+        regulator-name = "5v0";
+        regulator-min-microvolt = <5000000>;
+        regulator-max-microvolt = <5000000>;
+        regulator-always-on;
+    };
+};
