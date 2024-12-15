@@ -11,8 +11,8 @@ SAMPLE_RATE = 44100
 CHANNELS = 2
 BUTTON_PIN = 23
 CHUNK_SIZE = 1024
-GAIN = 2.0  # Reduced gain
-NOISE_GATE = 0.02  # Increased noise gate
+GAIN = 5.0  # Increased gain
+NOISE_GATE = 0.01  # Lowered noise gate
 
 def find_wm8960_device():
     """Find the WM8960 device index."""
@@ -31,14 +31,10 @@ def process_audio(data):
     if rms < NOISE_GATE:
         return np.zeros_like(data)
     
-    # Normalize and apply gain
-    max_val = np.max(np.abs(data))
-    if max_val > 0:
-        normalized = data / max_val
-        gained = normalized * GAIN
-        # Soft clip to prevent harsh distortion
-        return np.tanh(gained) * 0.7
-    return data * 0.7
+    # Apply gain with soft clipping
+    gained = data * GAIN
+    # Use smoother clipping curve
+    return np.tanh(gained) * 0.95  # Increased output volume
 
 def test_audio():
     # Initialize GPIO
@@ -112,11 +108,12 @@ def test_audio():
                         duration = len(recording_array) / SAMPLE_RATE
                         print(f"Recorded {duration:.1f} seconds of audio")
                         
-                        # Ensure we're not recording during playback
-                        time.sleep(0.1)  # Small delay to ensure input is stopped
+                        # Small delay to prevent feedback
+                        time.sleep(0.05)
                         
                         print("Playing back...")
-                        sd.play(recording_array, SAMPLE_RATE, device=device_index)
+                        # Play at slightly higher volume
+                        sd.play(recording_array * 1.2, SAMPLE_RATE, device=device_index)
                         sd.wait()
                         print("\nReady for next recording!")
                     else:
