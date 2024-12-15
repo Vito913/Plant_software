@@ -9,7 +9,7 @@ import time
 SAMPLE_RATE = 44100
 CHANNELS = 1
 DEVICE_ID = 1  # wm8960 card
-BUTTON_PIN = 18
+BUTTON_PIN = 23  # Changed from 18 to 23 to match the working button configuration
 
 # Initialize GPIO
 GPIO.setmode(GPIO.BCM)
