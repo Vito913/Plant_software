@@ -42,7 +42,7 @@ class EmotionalResponse:
         self.emotional_stability = emotional_stability
         self.max_episode_duration = max_episode_duration
         self.emotional_events: list[EmotionalEvent] = []
-        self.emotional_episodes: list[EmotionalEpisode] = []
+        self.emotional_episodes: list[EmotionalEpisode] = [] # needs to be combined with active episodes
         self.active_episodes: dict[str, Any] = {}
         self.emotional_memory: dict[str, list[EmotionalEvent]] = {}
         self.llm = llm
@@ -87,13 +87,13 @@ class EmotionalResponse:
         else:
             return current_episode.event.pad_values
 
-    def get_episode_description(self, episode: EmotionalEpisode) -> str:
+    def get_episode_description(self, episode: EmotionalEpisode) -> str: # unused but can be useful for agent input
         """Returns a description of the given emotional episode."""
         if episode.event.stimulus:
             return episode.event.stimulus
         return "Neutral"
 
-    def get_emotional_memory(self) -> dict[str, list[EmotionalEvent]]:
+    def get_emotional_memory(self) -> dict[str, list[EmotionalEvent]]: # useless
         """get the emotional memory."""
         return self.emotional_memory
 

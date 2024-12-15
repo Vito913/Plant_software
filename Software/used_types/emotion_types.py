@@ -33,7 +33,7 @@ class EmotionalEvent:
     intensity: float
     importance: float
 
-@dataclass
+@dataclass()
 class EmotionalEpisode:
     """
     Represents an emotional episode with a specific event, start and end times, duration, and severity.
@@ -51,6 +51,4 @@ class EmotionalEpisode:
     end_time: datetime
     duration: timedelta
     severity: float = 0.0
-    def __lt__(self, other: "EmotionalEpisode") -> bool:
-        return self.severity < other.severity
 

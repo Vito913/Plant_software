@@ -137,7 +137,6 @@ class PlantAgent:
         """Runs agent with appropriate state"""
         logger.info("Starting agent run. Call count: %s", self.call_count)
 
-        state: PlantState = {"messages": chat_history, "plant_type": self.plant_type}
 
         if self.state_class is EmotionalPlantState and self.emotional_model is not None:
             state = EmotionalPlantState(
@@ -211,12 +210,12 @@ class PlantAgent:
     def _create_prompt_template(self) -> ChatPromptTemplate:
         """Creates dynamic prompt template based on capabilities"""
         # Base system message
-        system_message = """You are a sentient {plant_type}.
-        You will be given sensor information, and you need to respond based on that information."""
+        system_message = "You are a sentient {plant_type}."
 
         # Add capability-specific instructions
         if self.capabilities.input_type == "processed":
             system_message += """
+            You will be given sensor information, and you need to respond based on that information.
             You receive processed sensor data as meaningful flags."""
 
         if self.capabilities.pad_values:
