@@ -1,0 +1,9 @@
+# I2S Configuration
+dtparam=i2s=on
+dtoverlay=i2s-mmap
+
+# WM8960 Audio HAT Configuration
+dtoverlay=wm8960-soundcard
+
+# Additional audio settings
+dtparam=audio=on
