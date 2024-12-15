@@ -105,25 +105,31 @@ def main() -> None:
                 
                 duration = time.time() - start_time
                 
-                # Record and process audio
-                record_audio("./audio/recording.wav", duration, AUDIO_CONFIG)
-                input_text = transcribe_audio("./audio/recording.wav")
-                
-                if not isinstance(input_text, str):
-                    logger.error("Failed to transcribe audio")
+                # Only process if duration is meaningful
+                if duration < 0.5:
+                    logger.info("Button press too short, ignoring...")
                     continue
                 
-                # Process through agent
-                env.run_agent(input_text)
-                response = env.memory[-1].content
-                
-                # Generate and play response
-                text_to_speech(response, "./audio/response.mp3")
-                play_audio("./audio/response.mp3", AUDIO_CONFIG)
+                # Record and process audio
+                if record_audio("./audio/recording.wav", duration, AUDIO_CONFIG):
+                    input_text = transcribe_audio("./audio/recording.wav")
+                    
+                    if not isinstance(input_text, str) or not input_text.strip():
+                        logger.error("Failed to transcribe audio or empty transcription")
+                        continue
+                    
+                    # Process through agent
+                    env.run_agent(input_text)
+                    response = env.memory[-1].content
+                    
+                    # Generate and play response
+                    text_to_speech(response, "./audio/response.mp3")
+                    play_audio("./audio/response.mp3", AUDIO_CONFIG)
+                else:
+                    logger.info("No audio recorded (silence), skipping processing")
                 
             except Exception as e:
                 logger.error(f"Error in interaction loop: {str(e)}")
-                # Could add error feedback here (like a beep)
                 continue
                 
         time.sleep(0.1)
