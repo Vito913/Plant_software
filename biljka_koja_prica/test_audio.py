@@ -8,8 +8,8 @@ import time
 # Audio parameters
 SAMPLE_RATE = 44100
 CHANNELS = 1
-DEVICE_ID = 1  # wm8960 card
-BUTTON_PIN = 23  # Changed from 18 to 23 to match the working button configuration
+DEVICE_ID = 0  # Changed to 0 for wm8960-soundcard
+BUTTON_PIN = 23
 CHUNK_SIZE = 1024  # For level monitoring
 
 # Initialize GPIO
@@ -30,32 +30,62 @@ def calculate_audio_level(data):
     """Calculate the RMS level of audio data."""
     return np.sqrt(np.mean(np.square(data)))
 
-def audio_callback(indata, frames, time, status):
-    if status:
-        print(f"Status: {status}")
-    if recording:
-        audio_queue.put(indata.copy())
-        # Show audio level
-        level = calculate_audio_level(indata)
-        bars = int(level * 200)
-        print(f"Input Level: {'#' * bars}{' ' * (50 - bars)} {level:.4f}", end='\r')
+def print_device_info():
+    """Print detailed information about the audio device."""
+    try:
+        device_info = sd.query_devices(DEVICE_ID)
+        print(f"\nDetailed device info for device {DEVICE_ID}:")
+        print(f"Name: {device_info['name']}")
+        print(f"Max Input Channels: {device_info['max_input_channels']}")
+        print(f"Max Output Channels: {device_info['max_output_channels']}")
+        print(f"Default Sample Rate: {device_info['default_samplerate']}")
+        return True
+    except Exception as e:
+        print(f"Error getting device info: {e}")
+        return False
 
 def test_audio_devices():
     """Test if audio devices are properly configured."""
     try:
+        if not print_device_info():
+            return False
+
         print("\nTesting audio output with a test tone...")
-        test_tone = generate_test_tone()
+        test_tone = generate_test_tone(duration=2, frequency=440)
+        # Increase volume of test tone
+        test_tone = test_tone * 0.5  # 50% volume
         sd.play(test_tone, SAMPLE_RATE, device=DEVICE_ID)
         sd.wait()
         print("Test tone played successfully!")
         
         print("\nTesting audio input configuration...")
-        with sd.InputStream(samplerate=SAMPLE_RATE, channels=CHANNELS, device=DEVICE_ID):
+        with sd.InputStream(samplerate=SAMPLE_RATE, 
+                          channels=CHANNELS, 
+                          device=DEVICE_ID,
+                          dtype=np.int16):  # Added explicit data type
             print("Audio input configured successfully!")
+            print("Testing short recording...")
+            data = sd.rec(int(SAMPLE_RATE * 1), 
+                        samplerate=SAMPLE_RATE,
+                        channels=CHANNELS,
+                        device=DEVICE_ID,
+                        dtype=np.int16)
+            sd.wait()
+            print(f"Recording max amplitude: {np.max(np.abs(data))}")
         return True
     except Exception as e:
         print(f"Audio device test failed: {e}")
         return False
+
+def audio_callback(indata, frames, time, status):
+    if status:
+        print(f"Status: {status}")
+    if recording:
+        audio_queue.put(indata.copy())
+        # Show audio level and raw data info
+        level = calculate_audio_level(indata)
+        bars = int(level * 200)
+        print(f"Input Level: {'#' * bars}{' ' * (50 - bars)} {level:.4f} | Max: {np.max(np.abs(indata)):.4f}", end='\r')
 
 def test_audio():
     global recording
