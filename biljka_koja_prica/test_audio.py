@@ -11,6 +11,7 @@ SAMPLE_RATE = 44100
 CHANNELS = 2
 BUTTON_PIN = 23
 CHUNK_SIZE = 1024
+GAIN = 5.0  # Amplification factor
 
 def find_wm8960_device():
     """Find the WM8960 device index."""
@@ -19,6 +20,19 @@ def find_wm8960_device():
         if "wm8960" in dev['name'].lower():
             return i
     return None
+
+def amplify_audio(data, gain=GAIN):
+    """Amplify audio data with clipping prevention."""
+    # Normalize to -1 to 1 range first
+    max_val = np.max(np.abs(data))
+    if max_val > 0:
+        normalized = data / max_val
+    else:
+        normalized = data
+    
+    # Apply gain with soft clipping
+    amplified = np.tanh(normalized * gain)
+    return amplified
 
 def test_audio():
     # Initialize GPIO
@@ -44,7 +58,9 @@ def test_audio():
             if status:
                 print(f"Status: {status}")
             if recording:
-                audio_queue.put(indata.copy())
+                # Amplify the input data before queuing
+                amplified_data = amplify_audio(indata)
+                audio_queue.put(amplified_data.copy())
 
         # Main recording/playback loop
         with sd.InputStream(
@@ -77,7 +93,7 @@ def test_audio():
                             # Print a simple level meter
                             level = np.max(np.abs(chunk))
                             meter = '#' * int(level * 50)
-                            print(f"\rLevel: {meter:<50}", end='', flush=True)
+                            print(f"\rLevel: {meter:<50} {level:.2f}", end='', flush=True)
                         except queue.Empty:
                             continue
                     
