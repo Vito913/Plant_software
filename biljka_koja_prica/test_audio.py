@@ -11,8 +11,8 @@ SAMPLE_RATE = 44100
 CHANNELS = 2
 BUTTON_PIN = 23
 CHUNK_SIZE = 1024
-GAIN = 4.0  # Increased gain
-NOISE_GATE = 0.01  # Noise gate threshold
+GAIN = 2.0  # Reduced gain
+NOISE_GATE = 0.02  # Increased noise gate
 
 def find_wm8960_device():
     """Find the WM8960 device index."""
@@ -22,18 +22,23 @@ def find_wm8960_device():
             return i
     return None
 
-def process_audio(data, gain=GAIN):
-    """Process audio with noise gate and gain."""
-    # Calculate RMS value for noise gate
+def process_audio(data):
+    """Process audio with noise gate and gain control."""
+    # Calculate RMS value
     rms = np.sqrt(np.mean(np.square(data)))
     
     # Apply noise gate
     if rms < NOISE_GATE:
         return np.zeros_like(data)
     
-    # Apply gain with soft clipping
-    gained = data * gain
-    return np.clip(gained, -0.95, 0.95)  # Prevent clipping
+    # Normalize and apply gain
+    max_val = np.max(np.abs(data))
+    if max_val > 0:
+        normalized = data / max_val
+        gained = normalized * GAIN
+        # Soft clip to prevent harsh distortion
+        return np.tanh(gained) * 0.7
+    return data * 0.7
 
 def test_audio():
     # Initialize GPIO
@@ -56,12 +61,11 @@ def test_audio():
         
         def audio_callback(indata, frames, time, status):
             """Callback to handle incoming audio data"""
-            if status and status.output_underflow:
-                print('Output underflow: increase blocksize?')
+            if status:
+                print(f"Status: {status}")
             if recording:
-                # Process and queue the audio
-                processed = process_audio(indata)
-                audio_queue.put(processed.copy())
+                processed = process_audio(indata.copy())
+                audio_queue.put(processed)
 
         # Main recording/playback loop
         with sd.InputStream(
@@ -71,15 +75,6 @@ def test_audio():
             callback=audio_callback,
             blocksize=CHUNK_SIZE
         ):
-            # Create output stream for playback
-            output_stream = sd.OutputStream(
-                device=device_index,
-                channels=CHANNELS,
-                samplerate=SAMPLE_RATE,
-                blocksize=CHUNK_SIZE
-            )
-            output_stream.start()
-
             while True:
                 try:
                     # Clear the queue
@@ -99,7 +94,7 @@ def test_audio():
                     while not GPIO.input(BUTTON_PIN):
                         try:
                             chunk = audio_queue.get(timeout=0.1)
-                            if np.max(np.abs(chunk)) > NOISE_GATE:  # Only keep chunks above noise gate
+                            if np.max(np.abs(chunk)) > NOISE_GATE:
                                 recorded_chunks.append(chunk)
                             # Print a simple level meter
                             level = np.max(np.abs(chunk))
@@ -111,34 +106,25 @@ def test_audio():
                     recording = False
                     print("\nRecording stopped!")
                     
-                    # Get any remaining chunks from the queue
-                    while not audio_queue.empty():
-                        chunk = audio_queue.get()
-                        if np.max(np.abs(chunk)) > NOISE_GATE:  # Only keep chunks above noise gate
-                            recorded_chunks.append(chunk)
-                    
                     if recorded_chunks:
-                        # Combine all chunks and ensure proper format
+                        # Combine all chunks
                         recording_array = np.vstack(recorded_chunks)
-                        # Ensure float32 format and proper range
-                        recording_array = recording_array.astype(np.float32)
-                        
                         duration = len(recording_array) / SAMPLE_RATE
                         print(f"Recorded {duration:.1f} seconds of audio")
                         
-                        # Play back the recording using output stream
+                        # Ensure we're not recording during playback
+                        time.sleep(0.1)  # Small delay to ensure input is stopped
+                        
                         print("Playing back...")
-                        try:
-                            output_stream.write(recording_array)
-                            print("\nReady for next recording!")
-                        except Exception as e:
-                            print(f"Playback error: {e}")
+                        sd.play(recording_array, SAMPLE_RATE, device=device_index)
+                        sd.wait()
+                        print("\nReady for next recording!")
                     else:
                         print("No audio recorded!")
                     
                 except Exception as e:
                     print(f"Error during recording/playback: {e}")
-                    time.sleep(1)  # Pause before retrying
+                    time.sleep(1)
                 
     except KeyboardInterrupt:
         print("\nExiting...")
