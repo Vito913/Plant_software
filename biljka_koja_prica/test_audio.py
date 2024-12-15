@@ -11,7 +11,8 @@ SAMPLE_RATE = 44100
 CHANNELS = 2
 BUTTON_PIN = 23
 CHUNK_SIZE = 1024
-GAIN = 2.0  # Reduced gain to prevent feedback
+GAIN = 4.0  # Increased gain
+NOISE_GATE = 0.01  # Noise gate threshold
 
 def find_wm8960_device():
     """Find the WM8960 device index."""
@@ -21,18 +22,18 @@ def find_wm8960_device():
             return i
     return None
 
-def amplify_audio(data, gain=GAIN):
-    """Amplify audio data with clipping prevention."""
-    # Normalize to -1 to 1 range first
-    max_val = np.max(np.abs(data))
-    if max_val > 0:
-        normalized = data / max_val
-    else:
-        normalized = data
+def process_audio(data, gain=GAIN):
+    """Process audio with noise gate and gain."""
+    # Calculate RMS value for noise gate
+    rms = np.sqrt(np.mean(np.square(data)))
+    
+    # Apply noise gate
+    if rms < NOISE_GATE:
+        return np.zeros_like(data)
     
     # Apply gain with soft clipping
-    amplified = np.tanh(normalized * gain)
-    return amplified * 0.8  # Reduce output volume slightly
+    gained = data * gain
+    return np.clip(gained, -0.95, 0.95)  # Prevent clipping
 
 def test_audio():
     # Initialize GPIO
@@ -55,12 +56,12 @@ def test_audio():
         
         def audio_callback(indata, frames, time, status):
             """Callback to handle incoming audio data"""
-            if status:
-                print(f"Status: {status}")
+            if status and status.output_underflow:
+                print('Output underflow: increase blocksize?')
             if recording:
-                # Apply gain control
-                amplified_data = amplify_audio(indata)
-                audio_queue.put(amplified_data.copy())
+                # Process and queue the audio
+                processed = process_audio(indata)
+                audio_queue.put(processed.copy())
 
         # Main recording/playback loop
         with sd.InputStream(
@@ -89,7 +90,8 @@ def test_audio():
                     while not GPIO.input(BUTTON_PIN):
                         try:
                             chunk = audio_queue.get(timeout=0.1)
-                            recorded_chunks.append(chunk)
+                            if np.max(np.abs(chunk)) > NOISE_GATE:  # Only keep chunks above noise gate
+                                recorded_chunks.append(chunk)
                             # Print a simple level meter
                             level = np.max(np.abs(chunk))
                             meter = '#' * int(level * 50)
@@ -102,7 +104,9 @@ def test_audio():
                     
                     # Get any remaining chunks from the queue
                     while not audio_queue.empty():
-                        recorded_chunks.append(audio_queue.get())
+                        chunk = audio_queue.get()
+                        if np.max(np.abs(chunk)) > NOISE_GATE:  # Only keep chunks above noise gate
+                            recorded_chunks.append(chunk)
                     
                     if recorded_chunks:
                         # Combine all chunks
@@ -110,7 +114,7 @@ def test_audio():
                         duration = len(recording_array) / SAMPLE_RATE
                         print(f"Recorded {duration:.1f} seconds of audio")
                         
-                        # Mute input during playback to prevent feedback
+                        # Play back the recording
                         print("Playing back...")
                         sd.play(recording_array, SAMPLE_RATE, device=device_index)
                         sd.wait()
