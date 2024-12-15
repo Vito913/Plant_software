@@ -27,7 +27,7 @@ AUDIO_CONFIG = {
 }
 
 # GPIO Configuration
-BUTTON_PIN = 14
+BUTTON_PIN = 23  # Changed from 14 to 23
 GPIO.setmode(GPIO.BCM)
 GPIO.setup(BUTTON_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
 
