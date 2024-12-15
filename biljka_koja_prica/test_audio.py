@@ -4,6 +4,7 @@ import time
 import RPi.GPIO as GPIO
 import queue
 import threading
+import sys
 
 # Audio parameters
 SAMPLE_RATE = 44100
@@ -31,6 +32,9 @@ def test_audio():
             print("WM8960 device not found!")
             return
 
+        print("\nPress and hold the button to record, release to play back.")
+        print("Press Ctrl+C to exit.")
+        
         # Create a queue for audio chunks
         audio_queue = queue.Queue()
         recording = False
@@ -42,61 +46,68 @@ def test_audio():
             if recording:
                 audio_queue.put(indata.copy())
 
-        # Wait for button press
-        print("Press and hold the button to record, release to play back...")
-        
-        try:
-            with sd.InputStream(
-                device=device_index,
-                channels=CHANNELS,
-                samplerate=SAMPLE_RATE,
-                callback=audio_callback,
-                blocksize=CHUNK_SIZE
-            ):
-                # Wait for button press
-                while GPIO.input(BUTTON_PIN):
-                    time.sleep(0.1)
-                
-                print("Recording... (Release button to stop)")
-                recording = True
-                recorded_chunks = []
-                
-                # Record while button is pressed
-                while not GPIO.input(BUTTON_PIN):
-                    try:
-                        chunk = audio_queue.get(timeout=0.1)
-                        recorded_chunks.append(chunk)
-                        # Print a simple level meter
-                        level = np.max(np.abs(chunk))
-                        meter = '#' * int(level * 50)
-                        print(f"\rLevel: {meter:<50}", end='', flush=True)
-                    except queue.Empty:
-                        continue
-                
-                recording = False
-                print("\nRecording stopped!")
-                
-                # Get any remaining chunks from the queue
-                while not audio_queue.empty():
-                    recorded_chunks.append(audio_queue.get())
-                
-                if recorded_chunks:
-                    # Combine all chunks
-                    recording_array = np.vstack(recorded_chunks)
-                    duration = len(recording_array) / SAMPLE_RATE
-                    print(f"\nRecorded {duration:.1f} seconds of audio")
+        # Main recording/playback loop
+        with sd.InputStream(
+            device=device_index,
+            channels=CHANNELS,
+            samplerate=SAMPLE_RATE,
+            callback=audio_callback,
+            blocksize=CHUNK_SIZE
+        ):
+            while True:
+                try:
+                    # Clear the queue
+                    while not audio_queue.empty():
+                        audio_queue.get()
                     
-                    # Play back the recording
-                    print("Playing back...")
-                    sd.play(recording_array, SAMPLE_RATE, device=device_index)
-                    sd.wait()
-                    print("Playback complete!")
-                else:
-                    print("No audio recorded!")
+                    # Wait for button press
+                    while GPIO.input(BUTTON_PIN):
+                        time.sleep(0.1)
+                    
+                    # Button pressed, start recording
+                    print("\nRecording... (Release button to stop)")
+                    recording = True
+                    recorded_chunks = []
+                    
+                    # Record while button is pressed
+                    while not GPIO.input(BUTTON_PIN):
+                        try:
+                            chunk = audio_queue.get(timeout=0.1)
+                            recorded_chunks.append(chunk)
+                            # Print a simple level meter
+                            level = np.max(np.abs(chunk))
+                            meter = '#' * int(level * 50)
+                            print(f"\rLevel: {meter:<50}", end='', flush=True)
+                        except queue.Empty:
+                            continue
+                    
+                    recording = False
+                    print("\nRecording stopped!")
+                    
+                    # Get any remaining chunks from the queue
+                    while not audio_queue.empty():
+                        recorded_chunks.append(audio_queue.get())
+                    
+                    if recorded_chunks:
+                        # Combine all chunks
+                        recording_array = np.vstack(recorded_chunks)
+                        duration = len(recording_array) / SAMPLE_RATE
+                        print(f"Recorded {duration:.1f} seconds of audio")
+                        
+                        # Play back the recording
+                        print("Playing back...")
+                        sd.play(recording_array, SAMPLE_RATE, device=device_index)
+                        sd.wait()
+                        print("\nReady for next recording!")
+                    else:
+                        print("No audio recorded!")
+                    
+                except Exception as e:
+                    print(f"Error during recording/playback: {e}")
+                    time.sleep(1)  # Pause before retrying
                 
-        except Exception as e:
-            print(f"Error during recording: {e}")
-            
+    except KeyboardInterrupt:
+        print("\nExiting...")
     except Exception as e:
         print(f"Test failed: {e}")
     finally:
