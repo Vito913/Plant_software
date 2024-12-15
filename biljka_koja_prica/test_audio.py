@@ -71,6 +71,15 @@ def test_audio():
             callback=audio_callback,
             blocksize=CHUNK_SIZE
         ):
+            # Create output stream for playback
+            output_stream = sd.OutputStream(
+                device=device_index,
+                channels=CHANNELS,
+                samplerate=SAMPLE_RATE,
+                blocksize=CHUNK_SIZE
+            )
+            output_stream.start()
+
             while True:
                 try:
                     # Clear the queue
@@ -109,16 +118,21 @@ def test_audio():
                             recorded_chunks.append(chunk)
                     
                     if recorded_chunks:
-                        # Combine all chunks
+                        # Combine all chunks and ensure proper format
                         recording_array = np.vstack(recorded_chunks)
+                        # Ensure float32 format and proper range
+                        recording_array = recording_array.astype(np.float32)
+                        
                         duration = len(recording_array) / SAMPLE_RATE
                         print(f"Recorded {duration:.1f} seconds of audio")
                         
-                        # Play back the recording
+                        # Play back the recording using output stream
                         print("Playing back...")
-                        sd.play(recording_array, SAMPLE_RATE, device=device_index)
-                        sd.wait()
-                        print("\nReady for next recording!")
+                        try:
+                            output_stream.write(recording_array)
+                            print("\nReady for next recording!")
+                        except Exception as e:
+                            print(f"Playback error: {e}")
                     else:
                         print("No audio recorded!")
                     
