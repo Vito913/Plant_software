@@ -18,7 +18,7 @@ class AgentStates(TypedDict):
     plant_type: str
     messages: Annotated[list[BaseMessage], add_messages]
     emotional_model: "EmotionalModel"
-
+    is_input_bad: bool
 
 class PlantAgent:
     def __init__(
@@ -26,7 +26,7 @@ class PlantAgent:
         plant_type: str,
         llm: ChatOpenAI,
         tools: list[Callable],
-        emotional_model: "EmotionalModel",
+        emotional_model: EmotionalModel,
     ) -> None:
         self.logger = logging.getLogger(__name__)
         self.plant_type = plant_type
@@ -38,6 +38,8 @@ class PlantAgent:
         self.llm_with_tools = llm.bind_tools(self.tools)
         self.agent_prompt_template = self._create_prompt_template()
 
+
+
     def reasoner(self, state: AgentStates) -> AgentStates:
         """Core reasoning functionality"""
         self.logger.info("Performing reasoning")
@@ -45,25 +47,23 @@ class PlantAgent:
             "plant_type": state["plant_type"],
             "messages": state["messages"],
         }
-
-        if "emotional_model" in state and "pad_before" in state:
-            pad_values: PadValues = state["emotional_model"].get_pad()
-            prompt_vars.update(
-                {
-                    "emotionality": [
-                        pad_values.pleasure,
-                        pad_values.arousal,
-                        pad_values.dominance,
-                    ],
-                    "current_episodes": state["emotional_model"].get_episodes(),
-                }
-            )
+        pad_values: PadValues = state["emotional_model"].get_pad()
+        prompt_vars.update(
+            {
+                "emotionality": [
+                    pad_values.pleasure,
+                    pad_values.arousal,
+                    pad_values.dominance,
+                ],
+                "current_episodes": state["emotional_model"].get_episodes(),
+            }
+        )
 
         finalized_prompt = self.agent_prompt_template.invoke(prompt_vars)
         messages = self.llm_with_tools.invoke(finalized_prompt)
         state["messages"].append(messages)
-
         return state
+
 
     def appraise(self, state: AgentStates) -> AgentStates:
         """Emotional appraisal if enabled"""
@@ -76,7 +76,7 @@ class PlantAgent:
     def run(self,chat_history: list[BaseMessage]):
         self.logger.info("Running agent")
         
-        state = AgentStates(messages=chat_history, plant_type=self.plant_type, emotional_model=self.emotional_model)
+        state = AgentStates(messages=chat_history, plant_type=self.plant_type, emotional_model=self.emotional_model, is_input_bad=False)
         config = RunnableConfig(
             configurable={"thread_id": self.call_count}
         )
@@ -86,17 +86,17 @@ class PlantAgent:
         return output["messages"][-1]
         
     def _create_graph(self):
+        
         workflow = StateGraph(AgentStates)
 
         workflow.add_node("reasoner", self.reasoner)
         workflow.add_node("tools", ToolNode(self.tools))
         workflow.add_node("post_appraise", self.appraise)
-        workflow.add_node("pre_appraise", self.appraise)
 
-        workflow.set_entry_point("pre_appraise")
+        workflow.set_entry_point("reasoner")
 
         workflow.add_edge("tools", "reasoner")
-        workflow.add_edge("pre_appraise", "reasoner")
+
         workflow.add_conditional_edges("reasoner", tools_condition)
         workflow.add_edge("reasoner", "post_appraise")
         workflow.add_edge("post_appraise", END)

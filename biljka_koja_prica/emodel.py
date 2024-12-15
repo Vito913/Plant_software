@@ -4,8 +4,9 @@ import math
 import re
 from typing import Any
 from langchain_openai import ChatOpenAI
-from transformers import Pipeline, pipeline
 import logging
+
+import requests
 
 from agent_types import EmotionalEpisode, EmotionalEvent, PadValues
 
@@ -18,9 +19,8 @@ class EmotionalModel:
         decay_rate: float = 0.05,
         emotional_stability: float = 0.6,
         max_episode_duration: timedelta = timedelta(hours=2),
-        classifier: Pipeline = pipeline("text-classification",
-            model="j-hartmann/emotion-english-distilroberta-base",
-            top_k=None,)
+        api_token: str = "",
+        
     ) -> None:
         self.llm = llm
 
@@ -31,11 +31,11 @@ class EmotionalModel:
         self.emotional_episodes: list[EmotionalEpisode] = []
         self.latest_event: EmotionalEvent | None = None
         self.llm = llm
-        self.emotion_classifier = classifier
+        self.api_token = api_token
         self.last_update = datetime.now()
         self.logger = logging.getLogger(__name__)
         self.logger.info("EmotionalResponse initialized")
-    
+        self.api_url = "https://api-inference.huggingface.co/models/j-hartmann/emotion-english-distilroberta-base"
     
 
     def appraise(self, input_text: str) -> None:
@@ -117,24 +117,31 @@ class EmotionalModel:
             return None
         return max(self.emotional_episodes, key=lambda episode: episode.severity) 
 
+    def _emotion_classifier(self,input_text:str) -> list[list[dict[str, float | str]]]:
+        headers = {"Authorization": f"Bearer {self.api_token}"}
+        payload = {"inputs": input_text}
+
+        response = requests.post(self.api_url, headers=headers, json=payload)
+        if response.status_code == 200:
+            return response.json()
+        else:
+            self.logger.error(f"API request failed with status code {response.status_code}")
+            return []
+        
     def _llm_emotional_analysis(self, input_text: str) -> dict[str, Any]:
         self.logger.info("Performing LLM emotional analysis on: %s", input_text)
-
-        # Use emotion classifier to get initial PAD values
-        classifier_result = self.emotion_classifier(input_text)
-        self.logger.debug("Classifier result: %s", classifier_result)
-        if classifier_result is None:
-            raise ValueError("LLM","Classifier result is None")
-        if isinstance(classifier_result, list):
-            pad_values: PadValues = self._ekman_to_pad(classifier_result)
-        else:
-            raise ValueError("Unexpected classifier result format")
+        classifier_result = self._emotion_classifier(input_text)
+        if not classifier_result:
+            raise ValueError("Failed to classify emotions using the API")
+        
+        pad_values: PadValues = self._ekman_to_pad(classifier_result)
         # Define a prompt for the LLM to provide a more detailed analysis
         prompt = f"""
         You are tasked with analyzing the emotional content of the following text:
         "{input_text}"
 
-        This analysis uses the PAD emotional model. The current PAD values are:
+        You also need to take in account your feelings.
+        Currently you are feeling this much of each one of these :
         - Pleasure: {pad_values.pleasure}
         - Arousal: {pad_values.arousal}
         - Dominance: {pad_values.dominance}
@@ -216,18 +223,18 @@ class EmotionalModel:
 
 
     
-    def _ekman_to_pad(self,emotions: list[dict[str, float | str]]) -> PadValues:
-        emo_mapping: dict[str, list[float]] = {
-            "anger": [-0.51, 0.59, 0.25],
-            "disgust": [-0.40, 0.20, 0.10],
-            "fear": [-0.64, 0.60, -0.42],
-            "joy": [0.46, 0.20, 0.15],
-            "sadness": [-0.4, -0.2, -0.5],
-            "surprise": [0.30, 0.67, 0.25],
+    def _ekman_to_pad(self,emotions: list[list[dict[str, float | str]]]) -> PadValues:
+        emo_mapping  = {
+            "anger": (-0.51, 0.59, 0.25),
+            "disgust": (-0.40, 0.20, 0.10),
+            "fear": (-0.64, 0.60, -0.42),
+            "joy": (0.46, 0.20, 0.15),
+            "sadness": (-0.4, -0.2, -0.5),
+            "surprise": (0.30, 0.67, 0.25),
         }
 
         pad = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
-        for emotion in emotions:
+        for emotion in emotions[0]:
             label = emotion["label"]
             score = float(emotion["score"])
             if label in emo_mapping:

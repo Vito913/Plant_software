@@ -1,31 +1,29 @@
 import json
+import os
 from typing import Any, Sequence
-from chromadb import GetResult, HttpClient, QueryResult
-from chromadb.config import Settings
+from chromadb import PersistentClient, GetResult, QueryResult
 from langchain_openai import OpenAIEmbeddings
 from agent_types import PadValues
 from datetime import datetime
 import logging
 
 
-
 class ChromaManager:
     def __init__(
-        self, host="chroma", port=8000, collection_name="Plant_recollection"
+        self, collection_name="Plant_recollection", persist_directory="./chroma"
     ) -> None:
-        self.embeddings = OpenAIEmbeddings(model="text-embeddings-3-small")
-        self.client = HttpClient(
-            host=host, port=port, settings=Settings(allow_reset=True)
-        )
         self.logger = logging.getLogger(__name__)
+        self.embeddings = OpenAIEmbeddings(model="text-embeddings-3-small")
+
         self.text_embedding_dim = (
             1536  # This is the dimension of the text embeddings from OpenAI
         )
         self.emotion_dim = 3
         self.total_dim = self.text_embedding_dim + self.emotion_dim
-        self.collection = self.client.get_or_create_collection(
-            name=collection_name, metadata={"Dimensions": self.total_dim}
-        )
+        # Ensure persistence directory exists
+        os.makedirs(persist_directory, exist_ok=True)
+        self.vectorstore = PersistentClient(path=persist_directory)
+        self.collection = self.vectorstore.get_or_create_collection(collection_name)
 
     def add_interaction(self, emotion: PadValues, text: str) -> None:
         emotion_embedding = emotion.return_list()
@@ -40,9 +38,7 @@ class ChromaManager:
             documents=[text],
             ids=[f"interaction_at_{time}"],
         )
-        self.logger.debug("Added interaction at %s with text: %s", time , text)
-
-
+        self.logger.debug("Added interaction at %s with text: %s", time, text)
 
     def get_recent_interactions(self, n: int = 5) -> list[dict[str, str]]:
         """Get the n most recent interactions."""
@@ -50,15 +46,20 @@ class ChromaManager:
 
         return self._process_get_result(results)
 
-
-    def search_by_text(self, query_text:str, num_results:int=5) -> list[dict[str, Any]]:
+    def search_by_text(
+        self, query_text: str, num_results: int = 5
+    ) -> list[dict[str, Any]]:
         emotion_padding = [0.0, 0.0, 0.0]
-        
+
         text_embedding = self.embeddings.embed_query(text=query_text)
-        
-        query = self._combine_embeddings(emotion_vector=emotion_padding, text_vector=text_embedding)
+
+        query = self._combine_embeddings(
+            emotion_vector=emotion_padding, text_vector=text_embedding
+        )
         results = self.collection.query(
-            query_embeddings=query,n_results=num_results,include= ["documents", "metadatas"]
+            query_embeddings=query,
+            n_results=num_results,
+            include=["documents", "metadatas"],
         )
         return self._process_query_results(results)
 
@@ -70,7 +71,7 @@ class ChromaManager:
         emotion_embedding: list[float] = emotionality.return_list()
         text_padding: list[float] = [0.0] * self.text_embedding_dim
         query_embedding: Sequence[float] = self._combine_embeddings(
-            emotion_vector=emotion_embedding,text_vector= text_padding
+            emotion_vector=emotion_embedding, text_vector=text_padding
         )
 
         results = self.collection.query(
@@ -153,7 +154,7 @@ class ChromaManager:
             interactions.append(interaction)
 
         return interactions
-    
+
     def _combine_embeddings(
         self, emotion_vector: list[float], text_vector: list[float]
     ) -> list[float]:
