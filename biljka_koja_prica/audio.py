@@ -7,7 +7,7 @@ import wave
 import os
 import logging
 from openai import OpenAI
-from gtts import gTTS
+import pyttsx3
 
 logger = logging.getLogger(__name__)
 
@@ -15,10 +15,10 @@ logger = logging.getLogger(__name__)
 SAMPLE_RATE = 44100
 INPUT_CHANNELS = 1  # INMP441 is mono
 OUTPUT_CHANNELS = 2  # WM8960 is stereo
-DTYPE = 'int32'  # For 24-bit audio in 32-bit container
-CHUNK_SIZE = 1024  # Buffer size for audio processing
+DTYPE = 'float32'  # Changed from int32 to float32
+CHUNK_SIZE = 2048  # Increased from 1024 to help with overflow
 BUTTON_PIN = 23
-GAIN = 10.0
+GAIN = 8.0  # Adjusted from 10.0
 NOISE_GATE = 0.001
 
 def find_audio_devices():
@@ -58,14 +58,14 @@ def process_audio(data):
     # Calculate RMS value safely
     squared = np.square(data)
     mean_squared = np.mean(squared) if squared.size > 0 else 0
-    rms = np.sqrt(max(mean_squared, 0))  # Ensure non-negative value
+    rms = np.sqrt(max(mean_squared, 0))
     
     # Apply noise gate
     if rms < NOISE_GATE:
         data = np.zeros_like(data)
     else:
-        # Apply gain only if signal is above noise gate
-        data *= GAIN
+        # Apply gain with clipping prevention
+        data = np.clip(data * GAIN, -1.0, 1.0)
     
     return data
 
@@ -73,7 +73,6 @@ def record_audio(filename, duration, device_config):
     """Record audio using I2S microphone"""
     logger.info(f"Recording audio for {duration} seconds")
     try:
-        # Setup audio callback and queue
         audio_queue = queue.Queue()
         recording = True
 
@@ -91,9 +90,9 @@ def record_audio(filename, duration, device_config):
             samplerate=SAMPLE_RATE,
             callback=audio_callback,
             dtype=DTYPE,
-            blocksize=CHUNK_SIZE
+            blocksize=CHUNK_SIZE,
+            latency='high'  # Added to help prevent overflow
         ) as stream:
-            # Record for specified duration
             chunks = []
             end_time = time.time() + duration
             while time.time() < end_time:
@@ -105,17 +104,17 @@ def record_audio(filename, duration, device_config):
             
             recording = False
             
-            # Combine and save audio
             if chunks:
                 audio_data = np.vstack(chunks)
                 
-                # Check if the audio contains any non-zero values
                 if np.any(audio_data != 0):
-                    audio_data = (audio_data * np.float32(2**23)).astype(np.int32)  # Scale for 24-bit audio
+                    # Scale to 16-bit PCM
+                    audio_data = np.clip(audio_data, -1.0, 1.0)
+                    audio_data = (audio_data * 32767).astype(np.int16)
                     
                     with wave.open(filename, 'wb') as wf:
                         wf.setnchannels(INPUT_CHANNELS)
-                        wf.setsampwidth(4)  # 32-bit container for 24-bit audio
+                        wf.setsampwidth(2)  # 16-bit
                         wf.setframerate(SAMPLE_RATE)
                         wf.writeframes(audio_data.tobytes())
                     
@@ -137,21 +136,21 @@ def play_audio(filename, device_config):
     logger.info(f"Playing audio from {filename}")
     try:
         if filename.endswith('.mp3'):
-            os.system(f"play -q {filename} -t alsa")
-            return
-            
-        with wave.open(filename, 'rb') as wf:
-            data = wf.readframes(wf.getnframes())
-            audio_array = np.frombuffer(data, dtype=np.int32)
-            
-            if wf.getnchannels() == 2:
-                audio_array = audio_array.reshape(-1, 2)
-            
-            sd.play(audio_array, 
-                   samplerate=wf.getframerate(),
-                   device=device_config['output_device'])
-            sd.wait()
-            
+            # Use sox for MP3 playback
+            os.system(f'play {filename}')
+        else:
+            # Use sounddevice for WAV playback
+            with wave.open(filename, 'rb') as wf:
+                data = wf.readframes(wf.getnframes())
+                audio_array = np.frombuffer(data, dtype=np.int16)
+                
+                if wf.getnchannels() == 2:
+                    audio_array = audio_array.reshape(-1, 2)
+                
+                sd.play(audio_array, 
+                       samplerate=wf.getframerate(),
+                       device=device_config['output_device'])
+                sd.wait()
     except Exception as e:
         logger.error(f"Error playing audio: {str(e)}")
         raise
@@ -177,11 +176,18 @@ def transcribe_audio(filename):
         return None
 
 def text_to_speech(text, filename):
-    """Convert text to speech using gTTS"""
+    """Convert text to speech using pyttsx3"""
     logger.info("Converting text to speech...")
     try:
-        tts = gTTS(text=text, lang='en')
-        tts.save(filename)
+        engine = pyttsx3.init()
+        # Set properties
+        engine.setProperty('rate', 150)    # Speed of speech
+        engine.setProperty('volume', 0.9)  # Volume (0.0 to 1.0)
+        
+        # Save to WAV file
+        engine.save_to_file(text, filename)
+        engine.runAndWait()
+        logger.info(f"Speech saved to {filename}")
     except Exception as e:
         logger.error(f"Error in text-to-speech conversion: {str(e)}")
         raise

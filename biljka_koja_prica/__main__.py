@@ -111,8 +111,8 @@ def main() -> None:
                     response = env.memory[-1].content
                     
                     # Generate and play response
-                    text_to_speech(response, "./audio/response.mp3")
-                    play_audio("./audio/response.mp3", AUDIO_CONFIG)
+                    text_to_speech(response, "./audio/response.wav")
+                    play_audio("./audio/response.wav", AUDIO_CONFIG)
                 else:
                     logger.info("No audio recorded (silence), skipping processing")
                 
