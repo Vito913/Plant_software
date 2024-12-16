@@ -163,43 +163,21 @@ def play_audio(filename, device_config):
     logger.info(f"Playing audio from {filename}")
     try:
         if filename.endswith('.mp3'):
-            # Use sox for MP3 playback with explicit device and format conversion
+            # Use sox for MP3 playback with explicit device
             hw_card = device_config.get('hw_card', '1')
             logger.info(f"Playing MP3 on ALSA device hw:{hw_card}")
-            
-            # Convert to proper format for the WM8960:
-            # - Convert to stereo (-c 2)
-            # - Set sample rate to 48000Hz (-r 48000)
-            # - Set bit depth to 24 (-b 24)
-            # - Use signed integer encoding (-e signed)
-            # - Use default dithering
-            cmd = (
-                f'play {filename} -t alsa hw:{hw_card} '
-                f'remix 1,1 '  # Convert mono to stereo by duplicating channel
-                f'-r 48000 '   # Set sample rate
-                f'-b 24 '      # Set bit depth
-                f'-e signed '  # Set encoding
-                f'--no-show-progress'  # Reduce logging noise
-            )
-            logger.info(f"Running command: {cmd}")
-            os.system(cmd)
+            os.system(f'play {filename}')  # Simple playback without format conversion
         else:
             # Use sounddevice for WAV playback
             with wave.open(filename, 'rb') as wf:
                 data = wf.readframes(wf.getnframes())
                 audio_array = np.frombuffer(data, dtype=np.int16)
                 
-                # Convert mono to stereo if needed
-                if wf.getnchannels() == 1:
-                    audio_array = np.column_stack((audio_array, audio_array))
-                elif wf.getnchannels() == 2:
+                if wf.getnchannels() == 2:
                     audio_array = audio_array.reshape(-1, 2)
                 
-                # Convert to float32 for processing
-                audio_array = audio_array.astype(np.float32) / 32768.0
-                
                 sd.play(audio_array, 
-                       samplerate=48000,  # Match WM8960's native rate
+                       samplerate=44100,  # Use standard rate
                        device=device_config['output_device'])
                 sd.wait()
     except Exception as e:
@@ -208,8 +186,17 @@ def play_audio(filename, device_config):
 
 def transcribe_audio(filename):
     """Transcribe audio using OpenAI's Whisper API"""
-    logger.info("Transcribing audio...")
+    logger.info(f"Starting transcription of {filename}...")
     try:
+        # Check if file exists and has content
+        if not os.path.exists(filename):
+            logger.error(f"Audio file {filename} does not exist")
+            return None
+            
+        if os.path.getsize(filename) < 1024:  # Less than 1KB is probably silence
+            logger.info("Audio file is too small (likely silence), skipping transcription")
+            return None
+            
         client = OpenAI()  # This will use OPENAI_API_KEY from environment
         
         with open(filename, "rb") as audio_file:
@@ -219,7 +206,11 @@ def transcribe_audio(filename):
                 response_format="text"
             )
             
-        logger.info("Transcription completed")
+        if not transcription or not transcription.strip():
+            logger.warning("Transcription completed but returned empty result")
+            return None
+            
+        logger.info(f"Transcription completed successfully: {transcription[:50]}...")
         return transcription
         
     except Exception as e:

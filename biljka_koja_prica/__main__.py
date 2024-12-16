@@ -101,11 +101,16 @@ def main() -> None:
                 
                 # Record audio while button is pressed
                 if record_audio("./audio/recording.wav", None, AUDIO_CONFIG):
+                    logger.info("Processing recorded audio...")
                     input_text = transcribe_audio("./audio/recording.wav")
                     
-                    if not isinstance(input_text, str) or not input_text.strip():
-                        logger.error("Failed to transcribe audio or empty transcription")
+                    if not input_text:
+                        logger.info("No speech detected or transcription failed, playing feedback...")
+                        text_to_speech("I couldn't hear you clearly. Could you please try speaking again?", "./audio/feedback.mp3")
+                        play_audio("./audio/feedback.mp3", AUDIO_CONFIG)
                         continue
+                    
+                    logger.info(f"Successfully transcribed: {input_text}")
                     
                     # Process through agent
                     env.run_agent(input_text)
@@ -115,7 +120,9 @@ def main() -> None:
                     text_to_speech(response, "./audio/response.mp3")
                     play_audio("./audio/response.mp3", AUDIO_CONFIG)
                 else:
-                    logger.info("No audio recorded (silence), skipping processing")
+                    logger.info("No audio recorded (silence), playing feedback...")
+                    text_to_speech("I didn't hear anything. Please press the button while speaking.", "./audio/feedback.mp3")
+                    play_audio("./audio/feedback.mp3", AUDIO_CONFIG)
                 
             except Exception as e:
                 logger.error(f"Error in interaction loop: {str(e)}")
