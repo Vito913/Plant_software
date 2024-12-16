@@ -44,9 +44,18 @@ def init_main():
     # Hugging Face API key
     with open(".secrets/hf_key", "r") as f:
         emodel_key = f.read().strip()
+    # Langsmith API key
+    with open(".secrets/key2", "r") as f:
+        langsmith = f.read().strip()
     
-    os.environ.update({"OPENAI_API_KEY": key})
-
+    os.environ.update(
+        {
+            "LANGCHAIN_TRACING_V2": "true",
+            "LANGCHAIN_API_KEY": langsmith,
+            "LANGCHAIN_PROJECT": "plant_2",
+            "OPENAI_API_KEY": key,
+        }
+    )
     # Initialize AI components
     llm = ChatOpenAI(model="gpt-4o-mini")
     logger.info("Initializing emotional model...")
