@@ -29,7 +29,7 @@ GPIO.setup(BUTTON_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
 def init_audio():
     """Initialize audio devices"""
     try:
-        AUDIO_CONFIG['input_device'], AUDIO_CONFIG['output_device'] = initialize_audio_devices()
+        AUDIO_CONFIG.update(initialize_audio_devices())
         logger.info("Audio devices initialized successfully")
     except Exception as e:
         logger.error(f"Failed to initialize audio devices: {str(e)}")
