@@ -50,32 +50,38 @@ def init_main():
     
     os.environ.update(
         {
-            "LANGCHAIN_TRACING_V2": "true",
-            "LANGCHAIN_API_KEY": langsmith,
-            "LANGCHAIN_PROJECT": "plant_2",
             "OPENAI_API_KEY": key,
+            "HUGGINGFACEHUB_API_TOKEN": emodel_key,
+            "LANGCHAIN_API_KEY": langsmith,
         }
     )
-    # Initialize AI components
-    llm = ChatOpenAI(model="gpt-4o-mini")
-    logger.info("Initializing emotional model...")
 
-    emotional_model = EmotionalModel(llm=llm, api_token=emodel_key)
-    logger.info("Emotional model initialized successfully")
-
-    # Initialize agent environment
-    logger.info("Initializing agent environment...")
+    # Initialize components
+    llm = ChatOpenAI(temperature=0.7, model="gpt-4-1106-preview")
+    emotional_model = EmotionalModel(api_key=emodel_key)
     chroma_manager = ChromaManager()
-    logger.info("ChromaManager initialized successfully")
     
-    agent_env = AgentEnvironment(
+    # Load library context if it exists
+    context_file = "./rotten_context.txt"
+    if os.path.exists(context_file):
+        try:
+            loader = ContextLoader()
+            chunks = loader.load_context(context_file)
+            chroma_manager.add_context_chunks(chunks)
+            logger.info("Successfully loaded context from rotten_context.txt")
+        except Exception as e:
+            logger.error(f"Failed to load context: {str(e)}")
+    
+    # Initialize agent with all components
+    env = AgentEnvironment(
         llm=llm,
         emotional_model=emotional_model,
         chroma_manager=chroma_manager,
-        plant_type="Dracaena trifasciata (SnakePlant)"
+        plant_type="Monstera deliciosa"
     )
-    agent_env.initialize_agent()
-    return agent_env
+    env.initialize_agent()
+    
+    return env
 
 def main() -> None:
     # Initialize audio first

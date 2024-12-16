@@ -98,6 +98,62 @@ class ChromaManager:
         )
         return self._process_query_results(results)
 
+    def add_context_chunks(self, chunks: list[dict[str, str]]) -> None:
+        """Add multiple chunks of context information to the collection.
+        
+        Args:
+            chunks: List of dictionaries containing text and metadata for each chunk
+        """
+        for chunk in chunks:
+            text_embedding = self.embeddings.embed_query(text=chunk['text'])
+            emotion_embedding = [0.0] * self.emotion_dim
+            time = datetime.now().isoformat()
+            
+            combined_embedding = self._combine_embeddings(
+                emotion_vector=emotion_embedding,
+                text_vector=text_embedding
+            )
+            
+            metadata = chunk['metadata']
+            metadata['time'] = time
+            metadata['type'] = 'context'
+            
+            self.collection.upsert(
+                metadatas=[metadata],
+                embeddings=combined_embedding,
+                documents=[chunk['text']],
+                ids=[f"context_chunk_{metadata['chunk_id']}_{time}"]
+            )
+        
+        self.logger.info(f"Added {len(chunks)} context chunks to the collection")
+
+    def get_relevant_context(self, query: str, num_results: int = 3) -> list[dict[str, Any]]:
+        """Get context information relevant to a query.
+        
+        Args:
+            query: The query to find relevant context for
+            num_results: Number of context items to return
+        """
+        query_embedding = self.embeddings.embed_query(text=query)
+        emotion_embedding = [0.0] * self.emotion_dim
+        combined_query = self._combine_embeddings(
+            emotion_vector=emotion_embedding,
+            text_vector=query_embedding
+        )
+        
+        results = self.collection.query(
+            query_embeddings=combined_query,
+            n_results=num_results,
+            where={"type": "context"}
+        )
+        
+        processed_results = self._process_query_results(results)
+        
+        # Sort by chunk_id if available to maintain context coherence
+        processed_results.sort(key=lambda x: x.get('metadata', {}).get('chunk_id', 0))
+        
+        return processed_results
+
     def _process_get_result(self, results: GetResult) -> list[dict[str, Any]]:
         """Process query results into a standardized format."""
         interactions = []

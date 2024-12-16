@@ -12,6 +12,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 
 from agent_types import PadValues
 from emodel import EmotionalModel
+from chroma_manager import ChromaManager  # Import ChromaManager
 
 
 class AgentStates(TypedDict):
@@ -19,7 +20,7 @@ class AgentStates(TypedDict):
     human_message: Optional[BaseMessage]
     messages: Annotated[list[BaseMessage], add_messages]
     emotional_model: EmotionalModel
-
+    chroma_manager: ChromaManager  # Add chroma_manager to AgentStates
 
 
 class PlantAgent:
@@ -29,11 +30,13 @@ class PlantAgent:
         llm: ChatOpenAI,
         tools: list[Callable],
         emotional_model: EmotionalModel,
+        chroma_manager: ChromaManager,  # Add chroma_manager to __init__
     ) -> None:
         self.logger = logging.getLogger(__name__)
         self.plant_type = plant_type
         self.tools = tools
         self.emotional_model = emotional_model
+        self.chroma_manager = chroma_manager  # Initialize chroma_manager
         self.call_count = 1
         self.pad_before = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
         self.app = self._create_graph()
@@ -45,12 +48,18 @@ class PlantAgent:
         """Core reasoning functionality"""
         self.logger.info("Performing reasoning")
         
+        # Get relevant context based on the last message
+        last_message = state["messages"][-1].content
+        relevant_context = state["chroma_manager"].get_relevant_context(last_message)
+        context_str = "\n".join([ctx["document"] for ctx in relevant_context]) if relevant_context else "No specific context available"
+        
         # Base prompt variables
         prompt_vars = {
             "plant_type": state["plant_type"],
             "messages": state["messages"],
             "emotionality": state["emotional_model"].get_pad().return_dict(),
-            "current_episodes": state["emotional_model"].get_episodes() or "No current episodes"  # Provide default
+            "current_episodes": state["emotional_model"].get_episodes() or "No current episodes",
+            "relevant_context": context_str
         }
         
         # Create and invoke prompt
@@ -80,6 +89,7 @@ class PlantAgent:
             plant_type=self.plant_type,
             emotional_model=self.emotional_model,
             human_message=None,
+            chroma_manager=self.chroma_manager,  # Initialize chroma_manager in state
         )
         config = RunnableConfig(configurable={"thread_id": self.call_count})
         output = self.app.invoke(input=state, config=config)
@@ -115,7 +125,10 @@ class PlantAgent:
             You can respond to the humans in any way you like.
             Keep in mind that you have emotions that you need to base your responses on. 
             To you the emotionality will be represented as vectors in the PAD (Pleasure, Arousal, Dominance) space.
-            Your current emotional state is: {emotionality}"""),
+            Your current emotional state is: {emotionality}
+            
+            Here is some relevant context about your environment:
+            {relevant_context}"""),
             ("system", "Your emotional episodes: {current_episodes}"),
             MessagesPlaceholder(variable_name="messages")
         ]
