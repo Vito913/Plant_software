@@ -6,6 +6,7 @@ import queue
 import wave
 import os
 import logging
+import subprocess
 from openai import OpenAI
 from gtts import gTTS
 
@@ -24,6 +25,7 @@ NOISE_GATE = 0.001
 # Global state for audio interruption
 is_playing = False
 should_stop = False
+current_process = None
 
 def find_audio_devices():
     """Find both I2S input and WM8960 output devices"""
@@ -164,9 +166,15 @@ def record_audio(filename, duration, device_config):
 
 def stop_audio():
     """Stop current audio playback"""
-    global should_stop
+    global should_stop, is_playing
     should_stop = True
+    is_playing = False
     sd.stop()
+    # Kill any running play processes
+    try:
+        subprocess.run(['pkill', '-f', 'play'], check=False)
+    except Exception as e:
+        logger.error(f"Error killing play process: {e}")
 
 def button_callback(channel):
     """Callback for button press - now handles interrupting playback"""
@@ -186,7 +194,18 @@ def play_audio(filename, device_config):
             # Use sox for MP3 playback with explicit device
             hw_card = device_config.get('hw_card', '1')
             logger.info(f"Playing MP3 on ALSA device hw:{hw_card}")
-            os.system(f'play {filename}')  # Simple playback without format conversion
+            
+            # Start play process
+            process = subprocess.Popen(['play', filename])
+            
+            # Wait for process while checking for interruption
+            while process.poll() is None and not should_stop:
+                time.sleep(0.1)
+                
+            if should_stop:
+                process.terminate()
+                process.wait()
+                logger.info("Audio playback interrupted")
         else:
             # Use sounddevice for WAV playback
             with wave.open(filename, 'rb') as wf:
