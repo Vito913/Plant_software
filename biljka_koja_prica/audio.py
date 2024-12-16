@@ -26,19 +26,17 @@ def find_audio_devices():
     devices = sd.query_devices()
     input_device = None
     output_device = None
-    input_samplerate = None
-    output_samplerate = None
+    input_samplerate = 44100  # Force 44100Hz for compatibility
+    output_samplerate = 44100  # Force 44100Hz for compatibility
     
     logger.info("Available audio devices:")
     for i, device in enumerate(devices):
         logger.info(f"Device {i}: {device['name']} (in: {device['max_input_channels']}, out: {device['max_output_channels']}, default samplerate: {device['default_samplerate']})")
         device_name = device['name'].lower()
-        if 'i2s' in device_name and device['max_input_channels'] > 0:
+        if device['max_input_channels'] > 0:  # Any input device
             input_device = i
-            input_samplerate = int(device['default_samplerate'])
-        elif 'wm8960' in device_name and device['max_output_channels'] > 0:
+        if 'wm8960' in device_name and device['max_output_channels'] > 0:
             output_device = i
-            output_samplerate = int(device['default_samplerate'])
     
     return {'input_device': input_device, 
             'output_device': output_device,
@@ -157,8 +155,9 @@ def play_audio(filename, device_config):
     logger.info(f"Playing audio from {filename}")
     try:
         if filename.endswith('.mp3'):
-            # Use sox for MP3 playback without explicit device
-            os.system(f'play {filename}')
+            # Use sox for MP3 playback with explicit device
+            device_num = device_config['output_device']
+            os.system(f'play {filename} -t alsa hw:{device_num}')
         else:
             # Use sounddevice for WAV playback
             with wave.open(filename, 'rb') as wf:
@@ -169,7 +168,7 @@ def play_audio(filename, device_config):
                     audio_array = audio_array.reshape(-1, 2)
                 
                 sd.play(audio_array, 
-                       samplerate=wf.getframerate(),
+                       samplerate=44100,  # Force 44100Hz
                        device=device_config['output_device'])
                 sd.wait()
     except Exception as e:
