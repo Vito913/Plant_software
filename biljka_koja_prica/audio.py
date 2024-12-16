@@ -8,6 +8,7 @@ import os
 import logging
 from openai import OpenAI
 from gtts import gTTS
+import soundfile as sf
 
 logger = logging.getLogger(__name__)
 
@@ -149,22 +150,10 @@ def play_audio(filename, device_config):
     """Play audio through WM8960"""
     logger.info(f"Playing audio from {filename}")
     try:
-        if filename.endswith('.mp3'):
-            # Use sox for MP3 playback with explicit ALSA device
-            os.system(f'play {filename} -t alsa hw:1,0')  # card 1, device 0 is the WM8960
-        else:
-            # Use sounddevice for WAV playback
-            with wave.open(filename, 'rb') as wf:
-                data = wf.readframes(wf.getnframes())
-                audio_array = np.frombuffer(data, dtype=np.int16)
-                
-                if wf.getnchannels() == 2:
-                    audio_array = audio_array.reshape(-1, 2)
-                
-                sd.play(audio_array, 
-                       samplerate=wf.getframerate(),
-                       device=device_config['output_device'])
-                sd.wait()
+        # Use soundfile for both MP3 and WAV playback
+        data, samplerate = sf.read(filename)
+        sd.play(data, samplerate=samplerate, device=device_config['output_device'])
+        sd.wait()
     except Exception as e:
         logger.error(f"Error playing audio: {str(e)}")
         raise
