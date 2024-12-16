@@ -6,6 +6,7 @@ from langchain_openai import ChatOpenAI
 from agent_interaction import AgentEnvironment
 from chroma_manager import ChromaManager
 from emodel import EmotionalModel
+from context_loader import ContextLoader
 import RPi.GPIO as GPIO
 
 from audio import (

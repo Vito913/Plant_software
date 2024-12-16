@@ -33,6 +33,7 @@ class AgentEnvironment:
             llm=self.llm,
             tools=self.tools,
             emotional_model=self.emotional_model,
+            chroma_manager=self.chroma_manager,
         )
         
     
