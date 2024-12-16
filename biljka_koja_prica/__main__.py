@@ -58,7 +58,7 @@ def init_main():
 
     # Initialize components
     llm = ChatOpenAI(temperature=0.7, model="gpt-4-1106-preview")
-    emotional_model = EmotionalModel(api_key=emodel_key)
+    emotional_model = EmotionalModel(llm=llm, api_token=emodel_key)
     chroma_manager = ChromaManager()
     
     # Load library context if it exists
