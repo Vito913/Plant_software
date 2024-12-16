@@ -70,8 +70,8 @@ def process_audio(data):
     return data
 
 def record_audio(filename, duration, device_config):
-    """Record audio using I2S microphone"""
-    logger.info(f"Recording audio for {duration} seconds")
+    """Record audio using I2S microphone. If duration is None, record until button is released."""
+    logger.info("Starting audio recording...")
     try:
         audio_queue = queue.Queue()
         recording = True
@@ -90,23 +90,35 @@ def record_audio(filename, duration, device_config):
             samplerate=SAMPLE_RATE,
             callback=audio_callback,
             dtype=DTYPE,
-            blocksize=CHUNK_SIZE,
-            latency='high'  # Added to help prevent overflow
+            blocksize=CHUNK_SIZE
         ) as stream:
             chunks = []
-            end_time = time.time() + duration
-            while time.time() < end_time:
-                try:
-                    chunk = audio_queue.get(timeout=0.1)
-                    chunks.append(chunk)
-                except queue.Empty:
-                    continue
+            
+            if duration is None:
+                # Record until button is released
+                while not GPIO.input(BUTTON_PIN):
+                    try:
+                        chunk = audio_queue.get(timeout=0.1)
+                        chunks.append(chunk)
+                    except queue.Empty:
+                        continue
+            else:
+                # Record for specified duration
+                end_time = time.time() + duration
+                while time.time() < end_time:
+                    try:
+                        chunk = audio_queue.get(timeout=0.1)
+                        chunks.append(chunk)
+                    except queue.Empty:
+                        continue
             
             recording = False
             
+            # Combine and save audio
             if chunks:
                 audio_data = np.vstack(chunks)
                 
+                # Check if the audio contains any non-zero values
                 if np.any(audio_data != 0):
                     # Scale to 16-bit PCM
                     audio_data = np.clip(audio_data, -1.0, 1.0)

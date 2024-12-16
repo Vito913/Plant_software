@@ -96,19 +96,8 @@ def main() -> None:
                 logger.info("Button pressed. Recording audio...")
                 start_time = time.time()
                 
-                # Wait for button release
-                while not GPIO.input(BUTTON_PIN):
-                    time.sleep(0.1)
-                
-                duration = time.time() - start_time
-                
-                # Only process if duration is meaningful
-                if duration < 0.5:
-                    logger.info("Button press too short, ignoring...")
-                    continue
-                
-                # Record and process audio
-                if record_audio("./audio/recording.wav", duration, AUDIO_CONFIG):
+                # Record audio while button is pressed
+                if record_audio("./audio/recording.wav", None, AUDIO_CONFIG):  # None duration means record until button release
                     input_text = transcribe_audio("./audio/recording.wav")
                     
                     if not isinstance(input_text, str) or not input_text.strip():
@@ -120,8 +109,8 @@ def main() -> None:
                     response = env.memory[-1].content
                     
                     # Generate and play response
-                    text_to_speech(response, "./audio/response.wav")
-                    play_audio("./audio/response.wav", AUDIO_CONFIG)
+                    text_to_speech(response, "./audio/response.mp3")
+                    play_audio("./audio/response.mp3", AUDIO_CONFIG)
                 else:
                     logger.info("No audio recorded (silence), skipping processing")
                 
