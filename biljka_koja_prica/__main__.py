@@ -78,7 +78,7 @@ def init_main():
         llm=llm,
         emotional_model=emotional_model,
         chroma_manager=chroma_manager,
-        plant_type="Monstera deliciosa"
+        plant_type="Sansevieria trifasciata"
     )
     env.initialize_agent()
     
