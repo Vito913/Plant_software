@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from typing import Annotated, TypedDict
+from typing import Annotated, TypedDict, Optional
 import logging
 
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
@@ -16,7 +16,7 @@ from emodel import EmotionalModel
 
 class AgentStates(TypedDict):
     plant_type: str
-    human_message: BaseMessage | None
+    human_message: Optional[BaseMessage]
     messages: Annotated[list[BaseMessage], add_messages]
     emotional_model: EmotionalModel
 
