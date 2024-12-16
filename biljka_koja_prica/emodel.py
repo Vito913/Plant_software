@@ -4,6 +4,7 @@ import math
 import re
 from typing import Any, Union, Optional, Dict, List
 from langchain_openai import ChatOpenAI
+from langchain_core.messages import BaseMessage
 import logging
 
 import requests
