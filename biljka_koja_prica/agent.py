@@ -16,9 +16,10 @@ from emodel import EmotionalModel
 
 class AgentStates(TypedDict):
     plant_type: str
+    human_message: BaseMessage | None
     messages: Annotated[list[BaseMessage], add_messages]
     emotional_model: EmotionalModel
-    is_input_bad: bool
+
 
 
 class PlantAgent:
@@ -68,21 +69,27 @@ class PlantAgent:
         state["messages"].append(messages)
         return state
     
+    
+    def user_input(self, state: AgentStates) -> AgentStates:
+        """User input processing"""
+        self.logger.info("Processing user input")
+        state["human_message"] = state["messages"][-1]
+        return state
+    
     def appraise(self, state: AgentStates) -> AgentStates:
         """Emotional appraisal if enabled"""
         self.logger.info("Performing appraisal")
-        input_text = state["messages"][-2:]  # get the last two messages
-        state["emotional_model"].appraise(input_text)
+        agent_input = state["messages"][-1]  # get the last two messages
+        state["emotional_model"].appraise(agent_input, state["human_message"])
         return state
 
     def run(self, chat_history: list[BaseMessage]):
         self.logger.info("Running agent")
-
         state = AgentStates(
             messages=chat_history,
             plant_type=self.plant_type,
             emotional_model=self.emotional_model,
-            is_input_bad=False,
+            human_message=None,
         )
         config = RunnableConfig(configurable={"thread_id": self.call_count})
         output = self.app.invoke(input=state, config=config)
@@ -97,8 +104,10 @@ class PlantAgent:
         workflow.add_node("reasoner", self.reasoner)
         workflow.add_node("tools", ToolNode(self.tools))
         workflow.add_node("post_appraise", self.appraise)
-
-        workflow.set_entry_point("reasoner")
+        workflow.add_node("user_input", self.user_input)
+        
+        workflow.set_entry_point("user_input")
+        workflow.add_edge("user_input", "reasoner")
 
         workflow.add_edge("tools", "reasoner")
 

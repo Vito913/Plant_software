@@ -38,17 +38,13 @@ class EmotionalModel:
         self.logger.info("EmotionalResponse initialized")
         self.api_url = "https://api-inference.huggingface.co/models/j-hartmann/emotion-english-distilroberta-base"
 
-    def appraise(self, last_two_messages: List[BaseMessage]) -> None:
+    def appraise(self, ai_messages, user_messages) -> None:
         """Appraises the emotional content of the input text and updates the emotional state."""
         self.logger.info("Starting emotional appraisal")
         # Extract text
+    
 
-        ai_response = last_two_messages[-1]
-        user_response = last_two_messages[-2]
-        input_text = """AI: {ai_messages}
-                        Human: {user_messages}""".format(
-            ai_messages=ai_response.content, user_messages=user_response.content
-        )
+        input_text = f"AI: {ai_messages.content} , Human: {user_messages.content}"
         # Perform emotional analysis
         llm_analysis = self._llm_emotional_analysis(input_text)
 
