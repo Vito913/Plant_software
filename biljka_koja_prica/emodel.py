@@ -127,7 +127,7 @@ class EmotionalModel:
 
     def _emotion_classifier(
         self, input_text: str
-    ) -> List[List[Dict[str, float | str]]]:
+    ) -> List[List[Dict[str, Union[float, str]]]]:
         headers = {"Authorization": f"Bearer {self.api_token}"}
         payload = {"inputs": input_text}
 
