@@ -13,7 +13,7 @@ class ChromaManager:
         self, collection_name="Plant_recollection", persist_directory="./chroma"
     ) -> None:
         self.logger = logging.getLogger(__name__)
-        self.embeddings = OpenAIEmbeddings(model="text-embeddings-3-small")
+        self.embeddings = OpenAIEmbeddings(model="text-embedding-ada-002")
 
         self.text_embedding_dim = (
             1536  # This is the dimension of the text embeddings from OpenAI
