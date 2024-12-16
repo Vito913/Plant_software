@@ -2,15 +2,13 @@ import logging
 import os
 import time
 from langchain_openai import ChatOpenAI
-from transformers import pipeline
-import sounddevice as sd
 
 from agent_interaction import AgentEnvironment
 from chroma_manager import ChromaManager
 from emodel import EmotionalModel
 import RPi.GPIO as GPIO
 
-from talkers_and_listeners import (
+from audio import (
     play_audio, 
     record_audio, 
     text_to_speech, 
@@ -21,10 +19,7 @@ from talkers_and_listeners import (
 logger = logging.getLogger(__name__)
 
 # Audio Configuration
-AUDIO_CONFIG = {
-    'input_device': None,
-    'output_device': None,
-}
+AUDIO_CONFIG = {}
 
 # GPIO Configuration
 BUTTON_PIN = 23  # Changed from 14 to 23
@@ -42,28 +37,21 @@ def init_audio():
 
 def init_main():
     """Initialize the main components of the application"""
-    # Load API keys
+    # OpenAI API key
     with open(".secrets/key", "r") as f:
         key = f.read().strip()
 
-    with open(".secrets/key2", "r", encoding="utf-8") as f:
-        langsmith = f.read().strip()
+    # Hugging Face API key
+    with open(".secrets/hf_key", "r") as f:
+        emodel_key = f.read().strip()
     
-    os.environ.update({
-        "LANGCHAIN_TRACING_V2": "true",
-        "LANGCHAIN_API_KEY": langsmith,
-        "LANGCHAIN_PROJECT": "talking_plant",
-        "OPENAI_API_KEY": key,
-    })
+    os.environ.update({"OPENAI_API_KEY": key})
 
     # Initialize AI components
     llm = ChatOpenAI(model="gpt-4o-mini")
     logger.info("Initializing emotional model...")
-    emotion_pipeline = pipeline(
-        "text-classification",
-        model="j-hartmann/emotion-english-distilroberta-base",
-    )
-    emotional_model = EmotionalModel(llm=llm, classifier=emotion_pipeline)
+
+    emotional_model = EmotionalModel(llm=llm, api_token=emodel_key)
     logger.info("Emotional model initialized successfully")
 
     # Initialize agent environment
