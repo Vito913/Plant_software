@@ -18,8 +18,8 @@ OUTPUT_CHANNELS = 2  # WM8960 is stereo
 DTYPE = 'int32'  # For 24-bit audio in 32-bit container
 CHUNK_SIZE = 1024  # Buffer size for audio processing
 BUTTON_PIN = 23
-GAIN = 5.0
-NOISE_GATE = 0.01
+GAIN = 10.0
+NOISE_GATE = 0.001
 
 def find_audio_devices():
     """Find both I2S input and WM8960 output devices"""
@@ -52,11 +52,22 @@ def initialize_audio_devices():
 
 def process_audio(data):
     """Process audio with noise gate and gain control"""
-    rms = np.sqrt(np.mean(np.square(data)))
+    # Convert to float32 for processing
+    data = data.astype(np.float32)
+    
+    # Calculate RMS value safely
+    squared = np.square(data)
+    mean_squared = np.mean(squared) if squared.size > 0 else 0
+    rms = np.sqrt(max(mean_squared, 0))  # Ensure non-negative value
+    
+    # Apply noise gate
     if rms < NOISE_GATE:
-        return np.zeros_like(data)
-    gained = data * GAIN
-    return np.tanh(gained) * 0.95
+        data = np.zeros_like(data)
+    else:
+        # Apply gain only if signal is above noise gate
+        data *= GAIN
+    
+    return data
 
 def record_audio(filename, duration, device_config):
     """Record audio using I2S microphone"""
@@ -97,21 +108,29 @@ def record_audio(filename, duration, device_config):
             # Combine and save audio
             if chunks:
                 audio_data = np.vstack(chunks)
-                audio_data = (audio_data * np.float32(2**8)).astype(np.int16)
                 
-                with wave.open(filename, 'wb') as wf:
-                    wf.setnchannels(INPUT_CHANNELS)
-                    wf.setsampwidth(2)  # 16-bit
-                    wf.setframerate(SAMPLE_RATE)
-                    wf.writeframes(audio_data.tobytes())
-                
-                logger.info(f"Audio saved to {filename}")
+                # Check if the audio contains any non-zero values
+                if np.any(audio_data != 0):
+                    audio_data = (audio_data * np.float32(2**23)).astype(np.int32)  # Scale for 24-bit audio
+                    
+                    with wave.open(filename, 'wb') as wf:
+                        wf.setnchannels(INPUT_CHANNELS)
+                        wf.setsampwidth(4)  # 32-bit container for 24-bit audio
+                        wf.setframerate(SAMPLE_RATE)
+                        wf.writeframes(audio_data.tobytes())
+                    
+                    logger.info(f"Audio saved to {filename}")
+                    return True
+                else:
+                    logger.info("Audio contains only silence")
+                    return False
             else:
-                raise RuntimeError("No audio data recorded")
+                logger.warning("No audio chunks recorded")
+                return False
 
     except Exception as e:
         logger.error(f"Error recording audio: {str(e)}")
-        raise
+        return False
 
 def play_audio(filename, device_config):
     """Play audio through WM8960"""
@@ -123,7 +142,7 @@ def play_audio(filename, device_config):
             
         with wave.open(filename, 'rb') as wf:
             data = wf.readframes(wf.getnframes())
-            audio_array = np.frombuffer(data, dtype=np.int16)
+            audio_array = np.frombuffer(data, dtype=np.int32)
             
             if wf.getnchannels() == 2:
                 audio_array = audio_array.reshape(-1, 2)
