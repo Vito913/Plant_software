@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Union, Dict, Any, Optional, List
 
 
 @dataclass
@@ -15,10 +16,10 @@ class PadValues:
     arousal: float
     dominance: float
     
-    def return_list(self) -> list[float]:
+    def return_list(self) -> List[float]:
         return [self.pleasure, self.arousal, self.dominance]
 
-    def return_dict(self) -> dict[str, float]:
+    def return_dict(self) -> Dict[str, float]:
         return {
             "pleasure": self.pleasure,
             "arousal": self.arousal,

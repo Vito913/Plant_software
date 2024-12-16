@@ -2,10 +2,10 @@ from datetime import datetime, timedelta
 import json
 import math
 import re
-from typing import Any
+from typing import Any, Union, Optional, Dict, List
 from langchain_openai import ChatOpenAI
 import logging
-from langchain_core.messages import BaseMessage
+
 import requests
 
 from agent_types import EmotionalEpisode, EmotionalEvent, PadValues
@@ -15,11 +15,12 @@ class EmotionalModel:
     def __init__(
         self,
         llm: ChatOpenAI,
-        api_token: str,
         initial_pad: PadValues = PadValues(0.0, 0.0, 0.0),
         decay_rate: float = 0.05,
         emotional_stability: float = 0.6,
         max_episode_duration: timedelta = timedelta(hours=2),
+        api_token: str = "",
+        
     ) -> None:
         self.llm = llm
 
@@ -27,8 +28,8 @@ class EmotionalModel:
         self.decay_rate = decay_rate
         self.emotional_stability = emotional_stability
         self.max_episode_duration = max_episode_duration
-        self.emotional_episodes: list[EmotionalEpisode] = []
-        self.latest_event: EmotionalEvent | None = None
+        self.emotional_episodes: List[EmotionalEpisode] = []
+        self.latest_event: Optional[EmotionalEvent] = None
         self.llm = llm
         self.api_token = api_token
         self.last_update = datetime.now()
@@ -36,7 +37,7 @@ class EmotionalModel:
         self.logger.info("EmotionalResponse initialized")
         self.api_url = "https://api-inference.huggingface.co/models/j-hartmann/emotion-english-distilroberta-base"
 
-    def appraise(self, last_two_messages: list[BaseMessage]) -> None:
+    def appraise(self, last_two_messages: List[BaseMessage]) -> None:
         """Appraises the emotional content of the input text and updates the emotional state."""
         self.logger.info("Starting emotional appraisal")
         # Extract text
@@ -62,7 +63,7 @@ class EmotionalModel:
             importance=importance,
         )
 
-    def get_episodes(self) -> list[EmotionalEpisode]:
+    def get_episodes(self) -> List[EmotionalEpisode]:
         return self.emotional_episodes
 
     def get_pad(self) -> PadValues:
@@ -77,7 +78,7 @@ class EmotionalModel:
         else:
             return current_episode.event.pad_values
 
-    def get_focused_emotional_state(self) -> dict[str, Any]:
+    def get_focused_emotional_state(self) -> Dict[str, Any]:
         """Gets a focused view of the current emotional state."""
         current_episode = self._get_current_episode()
         latest_event = self.latest_event
@@ -118,14 +119,14 @@ class EmotionalModel:
             ),
         }
 
-    def _get_current_episode(self) -> EmotionalEpisode | None:
+    def _get_current_episode(self) -> Optional[EmotionalEpisode]:
         if not self.emotional_episodes:
             return None
         return max(self.emotional_episodes, key=lambda episode: episode.severity)
 
     def _emotion_classifier(
         self, input_text: str
-    ) -> list[list[dict[str, float | str]]]:
+    ) -> List[List[Dict[str, float | str]]]:
         headers = {"Authorization": f"Bearer {self.api_token}"}
         payload = {"inputs": input_text}
 
@@ -138,7 +139,7 @@ class EmotionalModel:
             )
             return []
 
-    def _llm_emotional_analysis(self, input_text: str) -> dict[str, Any]:
+    def _llm_emotional_analysis(self, input_text: str) -> Dict[str, Any]:
         self.logger.info("Performing LLM emotional analysis on: %s", input_text)
         classifier_result = self._emotion_classifier(input_text)
         if not classifier_result:
@@ -181,7 +182,7 @@ class EmotionalModel:
             if not match:
                 raise ValueError("No valid JSON object found in response")
 
-            analysis: dict[str, Any] = json.loads(match.group(0))
+            analysis: Dict[str, Any] = json.loads(match.group(0))
 
             # Validate required fields and their types
             required_fields = {
@@ -199,9 +200,7 @@ class EmotionalModel:
             # Ensure values are within valid ranges
             analysis["intensity"] = max(0.0, min(1.0, float(analysis["intensity"])))
             analysis["importance"] = max(0.0, min(1.0, float(analysis["importance"])))
-            analysis["emotional_description"] = str(analysis["emotional_description"])[
-                :50
-            ]
+            analysis["emotional_description"] = str(analysis["emotional_description"])[:50]
             analysis["pad_values"] = pad_values
 
             return analysis
@@ -232,7 +231,7 @@ class EmotionalModel:
 
         self.logger.debug("Applied decay. Current PAD: %s", self.current_pad)
 
-    def _ekman_to_pad(self, emotions: list[list[dict[str, float | str]]]) -> PadValues:
+    def _ekman_to_pad(self, emotions: List[List[Dict[str, float | str]]]) -> PadValues:
         emo_mapping = {
             "anger": (-0.51, 0.59, 0.25),
             "disgust": (-0.40, 0.20, 0.10),
