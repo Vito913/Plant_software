@@ -12,7 +12,7 @@ from gtts import gTTS
 logger = logging.getLogger(__name__)
 
 # Audio parameters
-SAMPLE_RATE = 44100
+SAMPLE_RATE = None  # Will be set after device initialization
 INPUT_CHANNELS = 1  # INMP441 is mono
 OUTPUT_CHANNELS = 2  # WM8960 is stereo
 DTYPE = 'float32'  # Changed from int32 to float32
@@ -26,31 +26,38 @@ def find_audio_devices():
     devices = sd.query_devices()
     input_device = None
     output_device = None
+    input_samplerate = None
+    output_samplerate = None
     
     logger.info("Available audio devices:")
     for i, device in enumerate(devices):
-        logger.info(f"Device {i}: {device['name']} (in: {device['max_input_channels']}, out: {device['max_output_channels']})")
+        logger.info(f"Device {i}: {device['name']} (in: {device['max_input_channels']}, out: {device['max_output_channels']}, default samplerate: {device['default_samplerate']})")
         device_name = device['name'].lower()
         if 'i2s' in device_name and device['max_input_channels'] > 0:
             input_device = i
+            input_samplerate = int(device['default_samplerate'])
         elif 'wm8960' in device_name and device['max_output_channels'] > 0:
             output_device = i
+            output_samplerate = int(device['default_samplerate'])
     
-    return input_device, output_device
+    return {'input_device': input_device, 
+            'output_device': output_device,
+            'input_samplerate': input_samplerate,
+            'output_samplerate': output_samplerate}
 
 def initialize_audio_devices():
     """Initialize and return the audio devices"""
-    input_device, output_device = find_audio_devices()
+    device_config = find_audio_devices()
     
-    if input_device is None:
-        raise RuntimeError("I2S input device not found!")
-    if output_device is None:
-        raise RuntimeError("WM8960 output device not found!")
+    if device_config['input_device'] is None:
+        raise RuntimeError("Could not find I2S input device")
+    if device_config['output_device'] is None:
+        raise RuntimeError("Could not find WM8960 output device")
     
-    logger.info(f"Found input device at index {input_device}")
-    logger.info(f"Found output device at index {output_device}")
+    global SAMPLE_RATE
+    SAMPLE_RATE = device_config['input_samplerate']
     
-    return input_device, output_device
+    return device_config
 
 def process_audio(data):
     """Process audio with noise gate and gain control"""
@@ -89,7 +96,7 @@ def record_audio(filename, duration, device_config):
         with sd.InputStream(
             device=device_config['input_device'],
             channels=INPUT_CHANNELS,
-            samplerate=SAMPLE_RATE,
+            samplerate=device_config['input_samplerate'],
             callback=audio_callback,
             dtype=DTYPE,
             blocksize=CHUNK_SIZE
@@ -129,7 +136,7 @@ def record_audio(filename, duration, device_config):
                     with wave.open(filename, 'wb') as wf:
                         wf.setnchannels(INPUT_CHANNELS)
                         wf.setsampwidth(2)  # 16-bit
-                        wf.setframerate(SAMPLE_RATE)
+                        wf.setframerate(device_config['input_samplerate'])
                         wf.writeframes(audio_data.tobytes())
                     
                     logger.info(f"Audio saved to {filename}")
@@ -205,11 +212,9 @@ def test_audio():
     GPIO.setmode(GPIO.BCM)
     GPIO.setup(BUTTON_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
     
-    device_config = {
-    }
+    device_config = initialize_audio_devices()
     
     try:
-        device_config['input_device'], device_config['output_device'] = initialize_audio_devices()
         logger.info("Audio devices initialized successfully")
         
         print("\nPress and hold the button to record, release to play back.")
