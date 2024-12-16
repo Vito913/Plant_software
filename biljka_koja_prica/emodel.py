@@ -6,6 +6,7 @@ from typing import Any, Union, Optional, Dict, List
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import BaseMessage
 import logging
+import time
 
 import requests
 
@@ -123,26 +124,34 @@ class EmotionalModel:
 
     def _emotion_classifier(
         self, input_text: str
-    ) -> List[List[Dict[str, Union[float, str]]]]:
+    ) -> Optional[List[List[Dict[str, Union[float, str]]]]]:
         headers = {"Authorization": f"Bearer {self.api_token}"}
         payload = {"inputs": input_text}
-
-        response = requests.post(self.api_url, headers=headers, json=payload)
-        if response.status_code == 200:
-            return response.json()
-        else:
-            self.logger.error(
-                f"API request failed with status code {response.status_code}"
-            )
-            return []
+        
+        try:
+            response = requests.post(self.api_url, headers=headers, json=payload)
+            if response.status_code == 200:
+                return response.json()
+            else:
+                self.logger.warning(
+                    f"API request failed with status code {response.status_code}, skipping emotion classification"
+                )
+                return None
+        except requests.exceptions.RequestException as e:
+            self.logger.warning(f"Request failed: {str(e)}, skipping emotion classification")
+            return None
 
     def _llm_emotional_analysis(self, input_text: str) -> Dict[str, Any]:
         self.logger.info("Performing LLM emotional analysis on: %s", input_text)
         classifier_result = self._emotion_classifier(input_text)
-        if not classifier_result:
-            raise ValueError("Failed to classify emotions using the API")
+        
+        # Use current emotional state if API call fails
+        if classifier_result is None:
+            self.logger.info("Using current emotional state due to API failure")
+            pad_values = self.current_pad
+        else:
+            pad_values = self._ekman_to_pad(classifier_result)
 
-        pad_values: PadValues = self._ekman_to_pad(classifier_result)
         # Define a prompt for the LLM to provide a more detailed analysis
         prompt = f"""
         You are tasked with analyzing the emotional content of the following text:
