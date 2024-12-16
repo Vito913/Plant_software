@@ -21,6 +21,10 @@ BUTTON_PIN = 23
 GAIN = 8.0  # Adjusted from 10.0
 NOISE_GATE = 0.001
 
+# Global state for audio interruption
+is_playing = False
+should_stop = False
+
 def find_audio_devices():
     """Find both I2S input and WM8960 output devices"""
     devices = sd.query_devices()
@@ -158,10 +162,26 @@ def record_audio(filename, duration, device_config):
         logger.error(f"Error recording audio: {str(e)}")
         return False
 
+def stop_audio():
+    """Stop current audio playback"""
+    global should_stop
+    should_stop = True
+    sd.stop()
+
+def button_callback(channel):
+    """Callback for button press - now handles interrupting playback"""
+    global should_stop
+    if is_playing:
+        stop_audio()
+
 def play_audio(filename, device_config):
     """Play audio through WM8960"""
+    global is_playing, should_stop
     logger.info(f"Playing audio from {filename}")
     try:
+        is_playing = True
+        should_stop = False
+        
         if filename.endswith('.mp3'):
             # Use sox for MP3 playback with explicit device
             hw_card = device_config.get('hw_card', '1')
@@ -179,10 +199,20 @@ def play_audio(filename, device_config):
                 sd.play(audio_array, 
                        samplerate=44100,  # Use standard rate
                        device=device_config['output_device'])
-                sd.wait()
+                
+                # Wait but check for interruption
+                while sd.get_stream().active and not should_stop:
+                    sd.sleep(100)  # Sleep in smaller chunks to check interrupt flag
+                
+                if should_stop:
+                    sd.stop()
+                    logger.info("Audio playback interrupted")
     except Exception as e:
         logger.error(f"Error playing audio: {str(e)}")
         raise
+    finally:
+        is_playing = False
+        should_stop = False
 
 def transcribe_audio(filename):
     """Transcribe audio using OpenAI's Whisper API"""
@@ -233,6 +263,7 @@ def test_audio():
     """Test audio recording and playback"""
     GPIO.setmode(GPIO.BCM)
     GPIO.setup(BUTTON_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+    GPIO.add_event_detect(BUTTON_PIN, GPIO.RISING, callback=button_callback)
     
     device_config = initialize_audio_devices()
     
