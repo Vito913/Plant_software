@@ -142,12 +142,12 @@ class ChromaManager:
         )
         
         results = self.collection.query(
-            query_embeddings=combined_query,
+            query_embeddings=[combined_query],  # Needs to be a list
             n_results=num_results,
             where={"type": "context"}
         )
         
-        processed_results = self._process_query_results(results)
+        processed_results = self._process_query_result(results)
         
         # Sort by chunk_id if available to maintain context coherence
         processed_results.sort(key=lambda x: x.get('metadata', {}).get('chunk_id', 0))
@@ -210,6 +210,22 @@ class ChromaManager:
             interactions.append(interaction)
 
         return interactions
+
+    def _process_query_result(self, results: QueryResult) -> list[dict[str, Any]]:
+        """Process query results into a standardized format."""
+        processed_results = []
+        
+        if not results or not results['documents']:
+            return processed_results
+            
+        for i in range(len(results['documents'][0])):
+            result = {
+                'document': results['documents'][0][i],
+                'metadata': results['metadatas'][0][i] if results['metadatas'] else {}
+            }
+            processed_results.append(result)
+            
+        return processed_results
 
     def _combine_embeddings(
         self, emotion_vector: list[float], text_vector: list[float]

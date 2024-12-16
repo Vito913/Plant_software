@@ -51,7 +51,18 @@ class PlantAgent:
         # Get relevant context based on the last message
         last_message = state["messages"][-1].content
         relevant_context = state["chroma_manager"].get_relevant_context(last_message)
-        context_str = "\n".join([ctx["document"] for ctx in relevant_context]) if relevant_context else "No specific context available"
+        
+        # Format context in a more readable way
+        if relevant_context:
+            context_parts = []
+            for ctx in relevant_context:
+                if 'document' in ctx:
+                    context_parts.append(ctx['document'])
+            context_str = "\n\n".join(context_parts)
+        else:
+            context_str = "No specific context available"
+            
+        self.logger.info(f"Retrieved {len(relevant_context)} context chunks")
         
         # Base prompt variables
         prompt_vars = {
