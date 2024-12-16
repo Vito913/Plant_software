@@ -40,6 +40,7 @@ class PlantAgent:
         self.llm_with_tools = llm.bind_tools(self.tools)
         self.agent_prompt_template = self._create_prompt_template()
 
+
     def reasoner(self, state: AgentStates) -> AgentStates:
         """Core reasoning functionality"""
         self.logger.info("Performing reasoning")
@@ -48,27 +49,16 @@ class PlantAgent:
         prompt_vars = {
             "plant_type": state["plant_type"],
             "messages": state["messages"],
+            "emotionality": state["emotional_model"].get_pad().return_dict(),
+            "current_episodes": state["emotional_model"].get_episodes() or "No current episodes"  # Provide default
         }
-        
-        # Always include PAD values
-        pad_values: PadValues = state["emotional_model"].get_pad()
-        prompt_vars.update({
-            "emotionality": pad_values.return_dict(),
-        })
-        
-        # Check for episodes and conditionally include them
-        episodes = state["emotional_model"].get_episodes()
-        if episodes:
-            prompt_vars.update({
-                "current_episodes": episodes
-            })
         
         # Create and invoke prompt
         finalized_prompt = self.agent_prompt_template.invoke(prompt_vars)
         messages = self.llm_with_tools.invoke(finalized_prompt)
         state["messages"].append(messages)
         return state
-    
+        
     
     def user_input(self, state: AgentStates) -> AgentStates:
         """User input processing"""
@@ -118,22 +108,18 @@ class PlantAgent:
 
 
     def _create_prompt_template(self):
-        # Base system message template
-        base_system_message = """You are a sentient {plant_type}. You will be interacting with humans.
-        The humans will be asking you questions about your life and experiences. 
-        You can respond to the humans in any way you like.
-        Keep in mind that you have emotions that you need to base your responses on. 
-        To you the emotionality will be represented as vectors in the PAD (Pleasure, Arousal, Dominance) space.
-        Your current emotional state is {emotionality}."""
-
-        # Separate emotional episodes template
-        emotional_template = """Your emotional episodes: {current_episodes}"""
-
-        # Create template with conditional sections
-        template = ChatPromptTemplate.from_messages([
-            SystemMessage(content=base_system_message),
-            SystemMessage(content=emotional_template, optional=True),
+        # Base system message template - only include emotional episodes if they exist
+        base_template = [
+            ("system", """You are a sentient {plant_type}. You will be interacting with humans.
+            The humans will be asking you questions about your life and experiences. 
+            You can respond to the humans in any way you like.
+            Keep in mind that you have emotions that you need to base your responses on. 
+            To you the emotionality will be represented as vectors in the PAD (Pleasure, Arousal, Dominance) space.
+            Your current emotional state is: {emotionality}"""),
+            ("system", "Your emotional episodes: {current_episodes}"),
             MessagesPlaceholder(variable_name="messages")
-        ])
+        ]
 
+        # Create template
+        template = ChatPromptTemplate.from_messages(base_template)
         return template
