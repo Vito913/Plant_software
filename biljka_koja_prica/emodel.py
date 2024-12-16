@@ -5,7 +5,7 @@ import re
 from typing import Any
 from langchain_openai import ChatOpenAI
 import logging
-
+from langchain_core.messages import BaseMessage
 import requests
 
 from agent_types import EmotionalEpisode, EmotionalEvent, PadValues
@@ -15,12 +15,11 @@ class EmotionalModel:
     def __init__(
         self,
         llm: ChatOpenAI,
+        api_token: str,
         initial_pad: PadValues = PadValues(0.0, 0.0, 0.0),
         decay_rate: float = 0.05,
         emotional_stability: float = 0.6,
         max_episode_duration: timedelta = timedelta(hours=2),
-        api_token: str = "",
-        
     ) -> None:
         self.llm = llm
 
@@ -36,14 +35,18 @@ class EmotionalModel:
         self.logger = logging.getLogger(__name__)
         self.logger.info("EmotionalResponse initialized")
         self.api_url = "https://api-inference.huggingface.co/models/j-hartmann/emotion-english-distilroberta-base"
-    
 
-    def appraise(self, input_text: str) -> None:
+    def appraise(self, last_two_messages: list[BaseMessage]) -> None:
         """Appraises the emotional content of the input text and updates the emotional state."""
         self.logger.info("Starting emotional appraisal")
-        if not input_text.strip():
-            self.logger.warning("Input text is empty or whitespace.")
-            return
+        # Extract text
+
+        ai_response = last_two_messages[-1]
+        user_response = last_two_messages[-2]
+        input_text = """AI: {ai_messages}
+                        Human: {user_messages}""".format(
+            ai_messages=ai_response.content, user_messages=user_response.content
+        )
         # Perform emotional analysis
         llm_analysis = self._llm_emotional_analysis(input_text)
 
@@ -58,14 +61,13 @@ class EmotionalModel:
             intensity=intensity,
             importance=importance,
         )
-    
 
     def get_episodes(self) -> list[EmotionalEpisode]:
         return self.emotional_episodes
-    
+
     def get_pad(self) -> PadValues:
         return self.current_pad
-    
+
     def get_highest_severity_pad(self) -> PadValues:
         """Returns the PAD values of the current most severe emotional episode."""
         current_episode = self._get_current_episode()
@@ -74,7 +76,6 @@ class EmotionalModel:
             return self.current_pad
         else:
             return current_episode.event.pad_values
-        
 
     def get_focused_emotional_state(self) -> dict[str, Any]:
         """Gets a focused view of the current emotional state."""
@@ -87,37 +88,44 @@ class EmotionalModel:
                 "arousal": self.current_pad.arousal,
                 "dominance": self.current_pad.dominance,
             },
-            "current_episode": {
-                "stimulus": current_episode.event.stimulus,
-                "severity": current_episode.severity,
-                "duration": str((
-                    datetime.now() - current_episode.start_time
-                ).total_seconds()
-                / 60, ) + " minutes"
-            }
-            if current_episode
-            else None,
-            "latest_event": {
-                "stimulus": latest_event.stimulus,
-                "pad_values": {
-                    "pleasure": latest_event.pad_values.pleasure,
-                    "arousal": latest_event.pad_values.arousal,
-                    "dominance": latest_event.pad_values.dominance,
-                },
-                "intensity": latest_event.intensity,
-                "importance": latest_event.importance,
-                "timestamp": latest_event.timestamp.isoformat(),
-            }
-            if latest_event
-            else None,
-        }        
+            "current_episode": (
+                {
+                    "stimulus": current_episode.event.stimulus,
+                    "severity": current_episode.severity,
+                    "duration": str(
+                        (datetime.now() - current_episode.start_time).total_seconds()
+                        / 60,
+                    )
+                    + " minutes",
+                }
+                if current_episode
+                else None
+            ),
+            "latest_event": (
+                {
+                    "stimulus": latest_event.stimulus,
+                    "pad_values": {
+                        "pleasure": latest_event.pad_values.pleasure,
+                        "arousal": latest_event.pad_values.arousal,
+                        "dominance": latest_event.pad_values.dominance,
+                    },
+                    "intensity": latest_event.intensity,
+                    "importance": latest_event.importance,
+                    "timestamp": latest_event.timestamp.isoformat(),
+                }
+                if latest_event
+                else None
+            ),
+        }
 
     def _get_current_episode(self) -> EmotionalEpisode | None:
         if not self.emotional_episodes:
             return None
-        return max(self.emotional_episodes, key=lambda episode: episode.severity) 
+        return max(self.emotional_episodes, key=lambda episode: episode.severity)
 
-    def _emotion_classifier(self,input_text:str) -> list[list[dict[str, float | str]]]:
+    def _emotion_classifier(
+        self, input_text: str
+    ) -> list[list[dict[str, float | str]]]:
         headers = {"Authorization": f"Bearer {self.api_token}"}
         payload = {"inputs": input_text}
 
@@ -125,15 +133,17 @@ class EmotionalModel:
         if response.status_code == 200:
             return response.json()
         else:
-            self.logger.error(f"API request failed with status code {response.status_code}")
+            self.logger.error(
+                f"API request failed with status code {response.status_code}"
+            )
             return []
-        
+
     def _llm_emotional_analysis(self, input_text: str) -> dict[str, Any]:
         self.logger.info("Performing LLM emotional analysis on: %s", input_text)
         classifier_result = self._emotion_classifier(input_text)
         if not classifier_result:
             raise ValueError("Failed to classify emotions using the API")
-        
+
         pad_values: PadValues = self._ekman_to_pad(classifier_result)
         # Define a prompt for the LLM to provide a more detailed analysis
         prompt = f"""
@@ -167,7 +177,7 @@ class EmotionalModel:
                 raise ValueError("LLM response is None")
 
             response_content = str(response.content).strip()
-            match = re.search(r'\{.*\}', response_content, re.DOTALL)
+            match = re.search(r"\{.*\}", response_content, re.DOTALL)
             if not match:
                 raise ValueError("No valid JSON object found in response")
 
@@ -177,7 +187,7 @@ class EmotionalModel:
             required_fields = {
                 "intensity": float,
                 "importance": float,
-                "emotional_description": str
+                "emotional_description": str,
             }
 
             for field, expected_type in required_fields.items():
@@ -189,7 +199,9 @@ class EmotionalModel:
             # Ensure values are within valid ranges
             analysis["intensity"] = max(0.0, min(1.0, float(analysis["intensity"])))
             analysis["importance"] = max(0.0, min(1.0, float(analysis["importance"])))
-            analysis["emotional_description"] = str(analysis["emotional_description"])[:50]
+            analysis["emotional_description"] = str(analysis["emotional_description"])[
+                :50
+            ]
             analysis["pad_values"] = pad_values
 
             return analysis
@@ -200,9 +212,8 @@ class EmotionalModel:
                 "intensity": 0.2,
                 "importance": 0.2,
                 "emotional_description": "Neutral",
-                "pad_values": pad_values
+                "pad_values": pad_values,
             }
-
 
     def _apply_decay(self) -> None:
         current_time = datetime.now()
@@ -218,13 +229,11 @@ class EmotionalModel:
             self.current_pad.dominance *= decay_factor
         # Update timestamp
         self.last_update = current_time
-        
+
         self.logger.debug("Applied decay. Current PAD: %s", self.current_pad)
 
-
-    
-    def _ekman_to_pad(self,emotions: list[list[dict[str, float | str]]]) -> PadValues:
-        emo_mapping  = {
+    def _ekman_to_pad(self, emotions: list[list[dict[str, float | str]]]) -> PadValues:
+        emo_mapping = {
             "anger": (-0.51, 0.59, 0.25),
             "disgust": (-0.40, 0.20, 0.10),
             "fear": (-0.64, 0.60, -0.42),
@@ -243,13 +252,13 @@ class EmotionalModel:
                 pad.dominance += emo_mapping[label][2] * score
         return pad
 
-
     def _update_emotional_episodes(self, event: EmotionalEvent) -> None:
 
         current_time = datetime.now()
         # Close any episodes that have exceeded the maximum duration
         self.emotional_episodes = [
-            episode for episode in self.emotional_episodes
+            episode
+            for episode in self.emotional_episodes
             if (current_time - episode.start_time) <= self.max_episode_duration
         ]
         # Check if the new event belongs to an existing active episode
@@ -268,7 +277,6 @@ class EmotionalModel:
         if event.importance >= 0.65:
             new_episode = self._create_episode(event, current_time)
             self.emotional_episodes.append(new_episode)
-
 
     def _create_episode(
         self, event: EmotionalEvent, current_time: datetime
@@ -291,7 +299,6 @@ class EmotionalModel:
             duration=duration,
             severity=event.intensity * event.importance,
         )
-        
 
     def _create_event(
         self,
@@ -303,7 +310,10 @@ class EmotionalModel:
 
         self.logger.debug(
             "create_event: stimulus=%s, new_pad=%s, intensity=%s, importance=%s",
-            stimulus, new_pad, intensity, importance
+            stimulus,
+            new_pad,
+            intensity,
+            importance,
         )
         self._apply_decay()
 
@@ -316,12 +326,24 @@ class EmotionalModel:
         )
 
         # Update current PAD values
-        self.current_pad.pleasure += (new_pad.pleasure - self.current_pad.pleasure) * intensity * (1 - self.emotional_stability)
-        self.current_pad.arousal += (new_pad.arousal - self.current_pad.arousal) * intensity * (1 - self.emotional_stability)
-        self.current_pad.dominance += (new_pad.dominance - self.current_pad.dominance) * intensity * (1 - self.emotional_stability)
+        self.current_pad.pleasure += (
+            (new_pad.pleasure - self.current_pad.pleasure)
+            * intensity
+            * (1 - self.emotional_stability)
+        )
+        self.current_pad.arousal += (
+            (new_pad.arousal - self.current_pad.arousal)
+            * intensity
+            * (1 - self.emotional_stability)
+        )
+        self.current_pad.dominance += (
+            (new_pad.dominance - self.current_pad.dominance)
+            * intensity
+            * (1 - self.emotional_stability)
+        )
 
         self.logger.debug("Emotion updated. Current PAD: %s", self.current_pad)
-        
+
         # Update latest event
         self.latest_event = event
 

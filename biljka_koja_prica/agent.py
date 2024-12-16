@@ -68,8 +68,8 @@ class PlantAgent:
     def appraise(self, state: AgentStates) -> AgentStates:
         """Emotional appraisal if enabled"""
         self.logger.info("Performing appraisal")
-        input_text = state["messages"][-1].content
-        state["emotional_model"].appraise(str(input_text))
+        input_text = state["messages"][-2:] # get the last two messages
+        state["emotional_model"].appraise(input_text)
         return state
 
 
