@@ -92,74 +92,59 @@ def process_audio(data):
 
 def record_audio(filename, duration, device_config):
     """Record audio using I2S microphone. If duration is None, record until button is released."""
+    global current_process
     logger.info("Starting audio recording...")
     try:
-        audio_queue = queue.Queue()
-        recording = True
-
-        def audio_callback(indata, frames, time, status):
+        # Initialize recording parameters
+        frames = []
+        q = queue.Queue()
+        is_recording = True
+        
+        def callback(indata, frames, time, status):
             if status:
-                logger.warning(f"Audio status: {status}")
-            if recording:
-                processed = process_audio(indata.copy())
-                audio_queue.put(processed)
-
-        # Record audio
-        with sd.InputStream(
-            device=device_config['input_device'],
-            channels=INPUT_CHANNELS,
-            samplerate=device_config['input_samplerate'],
-            callback=audio_callback,
-            dtype=DTYPE,
-            blocksize=CHUNK_SIZE
-        ) as stream:
-            chunks = []
+                logger.warning(f"Audio callback status: {status}")
+            processed = process_audio(indata.copy())
+            q.put(processed)
+        
+        # Start recording stream
+        with sd.InputStream(device=device_config['input_device'],
+                          channels=INPUT_CHANNELS,
+                          callback=callback,
+                          samplerate=44100,
+                          blocksize=CHUNK_SIZE):
+            logger.info("Recording started...")
             
-            if duration is None:
-                # Record until button is released
-                while not GPIO.input(BUTTON_PIN):
-                    try:
-                        chunk = audio_queue.get(timeout=0.1)
-                        chunks.append(chunk)
-                    except queue.Empty:
-                        continue
-            else:
-                # Record for specified duration
-                end_time = time.time() + duration
-                while time.time() < end_time:
-                    try:
-                        chunk = audio_queue.get(timeout=0.1)
-                        chunks.append(chunk)
-                    except queue.Empty:
-                        continue
-            
-            recording = False
-            
-            # Combine and save audio
-            if chunks:
-                audio_data = np.vstack(chunks)
+            # Record until button is released or duration is reached
+            start_time = time.time()
+            while is_recording:
+                if duration and (time.time() - start_time) >= duration:
+                    break
                 
-                # Check if the audio contains any non-zero values
-                if np.any(audio_data != 0):
-                    # Scale to 16-bit PCM
-                    audio_data = np.clip(audio_data, -1.0, 1.0)
-                    audio_data = (audio_data * 32767).astype(np.int16)
-                    
-                    with wave.open(filename, 'wb') as wf:
-                        wf.setnchannels(INPUT_CHANNELS)
-                        wf.setsampwidth(2)  # 16-bit
-                        wf.setframerate(device_config['input_samplerate'])
-                        wf.writeframes(audio_data.tobytes())
-                    
-                    logger.info(f"Audio saved to {filename}")
-                    return True
-                else:
-                    logger.info("Audio contains only silence")
-                    return False
-            else:
-                logger.warning("No audio chunks recorded")
-                return False
-
+                # Check button state
+                if GPIO.input(BUTTON_PIN) == GPIO.HIGH:  # Button released
+                    break
+                
+                try:
+                    data = q.get(timeout=0.1)
+                    if data is not None:
+                        frames.append(data)
+                except queue.Empty:
+                    continue  # No data available
+        
+        if not frames:  # No audio recorded
+            return False
+            
+        # Save recorded audio
+        audio_data = np.concatenate(frames, axis=0)
+        with wave.open(filename, 'wb') as wf:
+            wf.setnchannels(INPUT_CHANNELS)
+            wf.setsampwidth(2)  # 16-bit audio
+            wf.setframerate(44100)
+            wf.writeframes((audio_data * 32767).astype(np.int16).tobytes())
+        
+        logger.info(f"Audio saved to {filename}")
+        return True
+        
     except Exception as e:
         logger.error(f"Error recording audio: {str(e)}")
         return False
@@ -184,7 +169,7 @@ def button_callback(channel):
 
 def play_audio(filename, device_config):
     """Play audio through WM8960"""
-    global is_playing, should_stop
+    global is_playing, should_stop, current_process
     logger.info(f"Playing audio from {filename}")
     try:
         is_playing = True
@@ -196,16 +181,19 @@ def play_audio(filename, device_config):
             logger.info(f"Playing MP3 on ALSA device hw:{hw_card}")
             
             # Start play process
-            process = subprocess.Popen(['play', filename])
+            process = subprocess.Popen(['play', filename], 
+                                    stdout=subprocess.PIPE, 
+                                    stderr=subprocess.PIPE)
             
             # Wait for process while checking for interruption
-            while process.poll() is None and not should_stop:
-                time.sleep(0.1)
+            while process.poll() is None:
+                if GPIO.input(BUTTON_PIN) == GPIO.LOW:  # Button pressed
+                    process.terminate()
+                    process.wait()
+                    logger.info("Audio playback interrupted")
+                    return
+                time.sleep(0.05)
                 
-            if should_stop:
-                process.terminate()
-                process.wait()
-                logger.info("Audio playback interrupted")
         else:
             # Use sounddevice for WAV playback
             with wave.open(filename, 'rb') as wf:
@@ -216,16 +204,17 @@ def play_audio(filename, device_config):
                     audio_array = audio_array.reshape(-1, 2)
                 
                 sd.play(audio_array, 
-                       samplerate=44100,  # Use standard rate
+                       samplerate=44100,
                        device=device_config['output_device'])
                 
                 # Wait but check for interruption
-                while sd.get_stream().active and not should_stop:
-                    sd.sleep(100)  # Sleep in smaller chunks to check interrupt flag
+                while sd.get_stream().active:
+                    if GPIO.input(BUTTON_PIN) == GPIO.LOW:  # Button pressed
+                        sd.stop()
+                        logger.info("Audio playback interrupted")
+                        return
+                    sd.sleep(50)  # Sleep in smaller chunks to check button state
                 
-                if should_stop:
-                    sd.stop()
-                    logger.info("Audio playback interrupted")
     except Exception as e:
         logger.error(f"Error playing audio: {str(e)}")
         raise

@@ -89,13 +89,6 @@ def init_main():
 current_process = None
 should_interrupt = False
 
-def button_callback(channel):
-    """Interrupt handler for button press"""
-    global should_interrupt, current_process
-    should_interrupt = True
-    if current_process == "playing":
-        stop_audio()
-
 def main() -> None:
     # Initialize audio first
     init_audio()
@@ -106,27 +99,21 @@ def main() -> None:
     # Ensure audio directory exists
     os.makedirs("./audio", exist_ok=True)
     
-    # Clean up any existing event detection
-    try:
-        GPIO.remove_event_detect(BUTTON_PIN)
-    except:
-        pass
-        
-    # Set up button interrupt with debounce
-    try:
-        GPIO.add_event_detect(BUTTON_PIN, GPIO.BOTH, callback=button_callback, bouncetime=200)
-    except RuntimeError as e:
-        logger.warning(f"Could not set up edge detection: {e}. Falling back to polling.")
-    
     logger.info("System initialized. Ready for interaction.")
     
     global current_process, should_interrupt
+    last_state = GPIO.input(BUTTON_PIN)
     
     while True:
         current_state = GPIO.input(BUTTON_PIN)
         
-        # Button pressed (LOW)
-        if not current_state:
+        # Button just pressed (transition from HIGH to LOW)
+        if current_state == GPIO.LOW and last_state == GPIO.HIGH:
+            should_interrupt = True
+            if current_process == "playing":
+                stop_audio()
+            time.sleep(0.1)  # Small debounce
+            
             try:
                 should_interrupt = False
                 current_process = "recording"
@@ -192,7 +179,9 @@ def main() -> None:
             finally:
                 current_process = None
         
-        time.sleep(0.1)
+        # Update last state
+        last_state = current_state
+        time.sleep(0.05)  # Small delay to prevent CPU hogging
 
 if __name__ == "__main__":
     logging.basicConfig(
