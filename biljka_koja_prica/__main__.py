@@ -89,15 +89,18 @@ def main() -> None:
     
     logger.info("System initialized. Ready for interaction.")
     
+    button_pressed = False
     while True:
-        button_state = GPIO.input(BUTTON_PIN)
-        if not button_state:  # Button pressed
+        current_state = GPIO.input(BUTTON_PIN)
+        
+        # Button just pressed (transition from not pressed to pressed)
+        if not current_state and not button_pressed:
             try:
                 logger.info("Button pressed. Recording audio...")
-                start_time = time.time()
+                button_pressed = True
                 
                 # Record audio while button is pressed
-                if record_audio("./audio/recording.wav", None, AUDIO_CONFIG):  # None duration means record until button release
+                if record_audio("./audio/recording.wav", None, AUDIO_CONFIG):
                     input_text = transcribe_audio("./audio/recording.wav")
                     
                     if not isinstance(input_text, str) or not input_text.strip():
@@ -117,7 +120,12 @@ def main() -> None:
             except Exception as e:
                 logger.error(f"Error in interaction loop: {str(e)}")
                 continue
-                
+        
+        # Button released
+        elif current_state and button_pressed:
+            button_pressed = False
+            time.sleep(0.2)  # Debounce delay
+            
         time.sleep(0.1)
 
 if __name__ == "__main__":
