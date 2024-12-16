@@ -27,7 +27,9 @@ def find_audio_devices():
     input_device = None
     output_device = None
     
+    logger.info("Available audio devices:")
     for i, device in enumerate(devices):
+        logger.info(f"Device {i}: {device['name']} (in: {device['max_input_channels']}, out: {device['max_output_channels']})")
         device_name = device['name'].lower()
         if 'i2s' in device_name and device['max_input_channels'] > 0:
             input_device = i
@@ -148,8 +150,8 @@ def play_audio(filename, device_config):
     logger.info(f"Playing audio from {filename}")
     try:
         if filename.endswith('.mp3'):
-            # Use sox for MP3 playback
-            os.system(f'play {filename}')
+            # Use sox for MP3 playback with explicit ALSA device
+            os.system(f'play {filename} -t alsa hw:2')  # hw:2 is the WM8960 device
         else:
             # Use sounddevice for WAV playback
             with wave.open(filename, 'rb') as wf:
