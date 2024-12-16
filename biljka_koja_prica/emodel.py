@@ -215,6 +215,37 @@ class EmotionalModel:
                 "pad_values": pad_values,
             }
 
+    def perform_emotional_analysis(self, text):
+        """Perform emotional analysis on text using HuggingFace API"""
+        self.logger.info(f"Performing LLM emotional analysis on: {text}")
+        try:
+            response = requests.post(
+                self.api_url,
+                headers={"Authorization": f"Bearer {self.api_token}"},
+                json={"inputs": text},
+                timeout=10  # Add timeout
+            )
+            
+            if response.status_code == 503:
+                self.logger.warning("API temporarily unavailable, using neutral fallback emotions")
+                return self.get_fallback_emotions()
+            
+            response.raise_for_status()
+            emotions = response.json()
+            return emotions[0]  # Return first result
+            
+        except requests.exceptions.RequestException as e:
+            self.logger.error(f"API request failed: {str(e)}")
+            return self.get_fallback_emotions()
+    
+    def get_fallback_emotions(self):
+        """Return neutral fallback emotions when API fails"""
+        return [
+            {'label': 'neutral', 'score': 0.8},
+            {'label': 'joy', 'score': 0.1},
+            {'label': 'sadness', 'score': 0.1}
+        ]
+
     def _apply_decay(self) -> None:
         current_time = datetime.now()
 

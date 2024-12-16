@@ -77,6 +77,42 @@ def init_main():
     agent_env.initialize_agent()
     return agent_env
 
+def interaction_loop(audio_manager, agent, emotional_model):
+    """Main interaction loop"""
+    try:
+        while True:
+            # Record audio when button is pressed
+            if GPIO.input(BUTTON_PIN) == GPIO.LOW:
+                try:
+                    audio_file = audio_manager.record_audio()
+                    if audio_file:
+                        # Process audio and get response
+                        text = audio_manager.transcribe_audio(audio_file)
+                        if text:
+                            response = agent.get_response(text)
+                            if response:
+                                try:
+                                    emotional_model.perform_appraisal(text, response)
+                                except Exception as e:
+                                    logger.warning(f"Emotional analysis failed, continuing without it: {str(e)}")
+                                
+                                audio_manager.text_to_speech(response)
+                except Exception as e:
+                    logger.error(f"Error processing audio: {str(e)}")
+                    # Notify user of error through audio
+                    error_msg = "Sorry, I had trouble processing that. Could you try again?"
+                    audio_manager.text_to_speech(error_msg)
+            
+            time.sleep(0.1)  # Small delay to prevent CPU overuse
+            
+    except KeyboardInterrupt:
+        logger.info("Shutting down gracefully...")
+    except Exception as e:
+        logger.error(f"Fatal error in interaction loop: {str(e)}")
+        raise
+    finally:
+        GPIO.cleanup()
+
 def main() -> None:
     # Initialize audio first
     init_audio()
@@ -89,36 +125,7 @@ def main() -> None:
     
     logger.info("System initialized. Ready for interaction.")
     
-    while True:
-        button_state = GPIO.input(BUTTON_PIN)
-        if not button_state:  # Button pressed
-            try:
-                logger.info("Button pressed. Recording audio...")
-                start_time = time.time()
-                
-                # Record audio while button is pressed
-                if record_audio("./audio/recording.wav", None, AUDIO_CONFIG):  # None duration means record until button release
-                    input_text = transcribe_audio("./audio/recording.wav")
-                    
-                    if not isinstance(input_text, str) or not input_text.strip():
-                        logger.error("Failed to transcribe audio or empty transcription")
-                        continue
-                    
-                    # Process through agent
-                    env.run_agent(input_text)
-                    response = env.memory[-1].content
-                    
-                    # Generate and play response
-                    text_to_speech(response, "./audio/response.mp3")
-                    play_audio("./audio/response.mp3", AUDIO_CONFIG)
-                else:
-                    logger.info("No audio recorded (silence), skipping processing")
-                
-            except Exception as e:
-                logger.error(f"Error in interaction loop: {str(e)}")
-                continue
-                
-        time.sleep(0.1)
+    interaction_loop(env, env, env.emotional_model)
 
 if __name__ == "__main__":
     logging.basicConfig(
