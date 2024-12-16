@@ -7,7 +7,7 @@ import wave
 import os
 import logging
 from openai import OpenAI
-import pyttsx3
+from gtts import gTTS
 
 logger = logging.getLogger(__name__)
 
@@ -176,17 +176,11 @@ def transcribe_audio(filename):
         return None
 
 def text_to_speech(text, filename):
-    """Convert text to speech using pyttsx3"""
+    """Convert text to speech using gtts"""
     logger.info("Converting text to speech...")
     try:
-        engine = pyttsx3.init()
-        # Set properties
-        engine.setProperty('rate', 150)    # Speed of speech
-        engine.setProperty('volume', 0.9)  # Volume (0.0 to 1.0)
-        
-        # Save to WAV file
-        engine.save_to_file(text, filename)
-        engine.runAndWait()
+        tts = gTTS(text=text, lang='en')
+        tts.save(filename)
         logger.info(f"Speech saved to {filename}")
     except Exception as e:
         logger.error(f"Error in text-to-speech conversion: {str(e)}")
