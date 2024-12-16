@@ -150,8 +150,8 @@ def play_audio(filename, device_config):
     logger.info(f"Playing audio from {filename}")
     try:
         if filename.endswith('.mp3'):
-            # Use sox for MP3 playback with explicit ALSA device
-            os.system(f'play {filename} -t alsa hw:1,0')  # card 1, device 0 is the WM8960
+            # Use sox for MP3 playback without explicit device
+            os.system(f'play {filename}')
         else:
             # Use sounddevice for WAV playback
             with wave.open(filename, 'rb') as wf:
