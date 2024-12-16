@@ -106,8 +106,17 @@ def main() -> None:
     # Ensure audio directory exists
     os.makedirs("./audio", exist_ok=True)
     
-    # Set up button interrupt
-    GPIO.add_event_detect(BUTTON_PIN, GPIO.BOTH, callback=button_callback)
+    # Clean up any existing event detection
+    try:
+        GPIO.remove_event_detect(BUTTON_PIN)
+    except:
+        pass
+        
+    # Set up button interrupt with debounce
+    try:
+        GPIO.add_event_detect(BUTTON_PIN, GPIO.BOTH, callback=button_callback, bouncetime=200)
+    except RuntimeError as e:
+        logger.warning(f"Could not set up edge detection: {e}. Falling back to polling.")
     
     logger.info("System initialized. Ready for interaction.")
     
