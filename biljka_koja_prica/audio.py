@@ -6,7 +6,7 @@ import queue
 import wave
 import os
 import logging
-import whisper
+from openai import OpenAI
 from gtts import gTTS
 
 logger = logging.getLogger(__name__)
@@ -138,14 +138,24 @@ def play_audio(filename, device_config):
         raise
 
 def transcribe_audio(filename):
-    """Transcribe audio using Whisper"""
+    """Transcribe audio using OpenAI's Whisper API"""
     logger.info("Transcribing audio...")
     try:
-        result = model.transcribe(filename)
-        return result["text"]
+        client = OpenAI()  # This will use OPENAI_API_KEY from environment
+        
+        with open(filename, "rb") as audio_file:
+            transcription = client.audio.transcriptions.create(
+                model="whisper-1",
+                file=audio_file,
+                response_format="text"
+            )
+            
+        logger.info("Transcription completed")
+        return transcription
+        
     except Exception as e:
         logger.error(f"Error transcribing audio: {str(e)}")
-        raise
+        return None
 
 def text_to_speech(text, filename):
     """Convert text to speech using gTTS"""
@@ -156,14 +166,6 @@ def text_to_speech(text, filename):
     except Exception as e:
         logger.error(f"Error in text-to-speech conversion: {str(e)}")
         raise
-
-# Load Whisper model at module initialization
-try:
-    model = whisper.load_model("base")
-    logger.info("Whisper model loaded successfully")
-except Exception as e:
-    logger.error(f"Failed to load Whisper model: {str(e)}")
-    raise
 
 def test_audio():
     """Test audio recording and playback"""

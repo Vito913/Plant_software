@@ -122,7 +122,7 @@ def main() -> None:
                 
         time.sleep(0.1)
 
-if name == "main":
+if __name__ == "__main__":
     logging.basicConfig(
         level=logging.INFO,
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
