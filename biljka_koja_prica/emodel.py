@@ -232,7 +232,7 @@ class EmotionalModel:
 
         self.logger.debug("Applied decay. Current PAD: %s", self.current_pad)
 
-    def _ekman_to_pad(self, emotions: List[List[Dict[str, float | str]]]) -> PadValues:
+    def _ekman_to_pad(self, emotions: List[List[Dict[str, Union[float, str]]]]) -> PadValues:
         emo_mapping = {
             "anger": (-0.51, 0.59, 0.25),
             "disgust": (-0.40, 0.20, 0.10),
