@@ -5,6 +5,8 @@ from agent_tools import ToolManager
 from chroma_manager import ChromaManager
 from emodel import EmotionalModel
 import logging
+import json
+from agent_types import PadValues
 
 class AgentEnvironment:
     def __init__(
@@ -110,3 +112,16 @@ class AgentEnvironment:
             chat_history = [summary_message] + recent_messages
 
         return chat_history
+
+    def _serialize_pad_values(self, pad: PadValues) -> dict:
+        """Serialize PadValues to a dictionary"""
+        return {
+            "pleasure": pad.pleasure,
+            "arousal": pad.arousal,
+            "dominance": pad.dominance
+        }
+
+    def get_current_emotional_state(self) -> dict:
+        """Get the current emotional state in a serializable format"""
+        current_pad = self.emotional_model.current_pad
+        return self._serialize_pad_values(current_pad)

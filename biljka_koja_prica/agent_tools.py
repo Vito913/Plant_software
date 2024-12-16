@@ -1,5 +1,6 @@
 from datetime import datetime
 import logging
+import json
 from typing import Any, Callable
 
 from langchain.agents import tool
@@ -61,6 +62,12 @@ class ToolManager:
             emotional_state = self.emotional_model.get_focused_emotional_state()
             return emotional_state
 
+        @tool("get_emotional_state")
+        def get_emotional_state(self) -> str:
+            """Get the current emotional state of the plant"""
+            current_pad = self.emotional_model.current_pad
+            return json.dumps(current_pad.return_dict())
+
         @tool("check_time_difference")
         def check_time_difference(time1: str, time2: str) -> str:
             """Calculate time difference between two ISO (YYYY-MM-DDTHH:MM:SS) format timestamps
@@ -90,6 +97,7 @@ class ToolManager:
             check_time_difference,
             search_similar_text,
             search_memory,
+            get_emotional_state,
         ]
         
     def get_tools(self) -> list[Callable]:

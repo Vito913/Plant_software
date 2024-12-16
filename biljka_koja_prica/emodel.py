@@ -76,46 +76,14 @@ class EmotionalModel:
         else:
             return current_episode.event.pad_values
 
-    def get_focused_emotional_state(self) -> Dict[str, Any]:
-        """Gets a focused view of the current emotional state."""
-        current_episode = self._get_current_episode()
-        latest_event = self.latest_event
+    def get_current_emotional_state(self) -> Dict[str, float]:
+        """Get the current emotional state in a serializable format"""
+        return self.current_pad.return_dict()
 
-        return {
-            "current_pad": {
-                "pleasure": self.current_pad.pleasure,
-                "arousal": self.current_pad.arousal,
-                "dominance": self.current_pad.dominance,
-            },
-            "current_episode": (
-                {
-                    "stimulus": current_episode.event.stimulus,
-                    "severity": current_episode.severity,
-                    "duration": str(
-                        (datetime.now() - current_episode.start_time).total_seconds()
-                        / 60,
-                    )
-                    + " minutes",
-                }
-                if current_episode
-                else None
-            ),
-            "latest_event": (
-                {
-                    "stimulus": latest_event.stimulus,
-                    "pad_values": {
-                        "pleasure": latest_event.pad_values.pleasure,
-                        "arousal": latest_event.pad_values.arousal,
-                        "dominance": latest_event.pad_values.dominance,
-                    },
-                    "intensity": latest_event.intensity,
-                    "importance": latest_event.importance,
-                    "timestamp": latest_event.timestamp.isoformat(),
-                }
-                if latest_event
-                else None
-            ),
-        }
+    def get_focused_emotional_state(self) -> str:
+        """Get a focused representation of the current emotional state"""
+        pad_dict = self.current_pad.return_dict()
+        return json.dumps(pad_dict)
 
     def _get_current_episode(self) -> Optional[EmotionalEpisode]:
         if not self.emotional_episodes:
