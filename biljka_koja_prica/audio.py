@@ -26,6 +26,7 @@ def find_audio_devices():
     devices = sd.query_devices()
     input_device = None
     output_device = None
+    hw_card = None
     input_samplerate = 44100  # Force 44100Hz for compatibility
     output_samplerate = 44100  # Force 44100Hz for compatibility
     
@@ -35,13 +36,20 @@ def find_audio_devices():
         device_name = device['name'].lower()
         if device['max_input_channels'] > 0:  # Any input device
             input_device = i
-        if 'wm8960' in device_name and device['max_output_channels'] > 0:
-            output_device = i
+        if 'wm8960' in device_name:
+            if 'hw:' in device_name:
+                # Extract the hardware card number from the name (e.g., "hw:1,0" -> "1")
+                hw_card = device_name.split('hw:')[1].split(',')[0]
+            if device['max_output_channels'] > 0:
+                output_device = i
     
-    return {'input_device': input_device, 
-            'output_device': output_device,
-            'input_samplerate': input_samplerate,
-            'output_samplerate': output_samplerate}
+    return {
+        'input_device': input_device, 
+        'output_device': output_device,
+        'input_samplerate': input_samplerate,
+        'output_samplerate': output_samplerate,
+        'hw_card': hw_card
+    }
 
 def initialize_audio_devices():
     """Initialize and return the audio devices"""
@@ -156,8 +164,9 @@ def play_audio(filename, device_config):
     try:
         if filename.endswith('.mp3'):
             # Use sox for MP3 playback with explicit device
-            device_num = device_config['output_device']
-            os.system(f'play {filename} -t alsa hw:{device_num}')
+            hw_card = device_config.get('hw_card', '1')  # Default to card 1 if not found
+            logger.info(f"Playing MP3 on ALSA device hw:{hw_card}")
+            os.system(f'play {filename} -t alsa hw:{hw_card}')
         else:
             # Use sounddevice for WAV playback
             with wave.open(filename, 'rb') as wf:
