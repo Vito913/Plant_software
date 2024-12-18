@@ -152,6 +152,7 @@ def check_database(db_credentials: dict[str, Any], max_retries:int = 5, delay:in
                 tables = db.execute_query("SHOW TABLES", params=())
                 logger.info("Tables: %s", tables)
                 connection.close()
+                break
 
         except (DatabaseError, InitializationError) as e:
             logger.warning("Database still not finished initializing: %s", e)

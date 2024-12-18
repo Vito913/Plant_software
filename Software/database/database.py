@@ -15,9 +15,9 @@ from errors import DatabaseError, InitializationError
 class Database:
     """Starts a connection pool to the database and provides methods to interact with it"""
     def __init__(self, credentials: dict[str, str]) -> None:
+        self.logger = logging.getLogger(__name__)
         self.credentials: dict[str, Any] = credentials
         self._create_pool()
-        self.logger = logging.getLogger(__name__)
 
     _instance = None
     _pool = None
