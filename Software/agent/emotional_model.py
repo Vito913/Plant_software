@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from langchain_openai import ChatOpenAI
-from transformers import Pipeline, pipeline
+from transformers import Pipeline
 
 from errors import InitializationError
 from agent_helpers import ekman_to_pad
@@ -24,16 +24,12 @@ class EmotionalResponse:
     def __init__(
         self,
         llm: ChatOpenAI,
+        classifier: Pipeline, 
         initial_pad: PadValues = PadValues(pleasure=0.0,arousal=0.0,dominance=0.0),
         decay_rate: float = 0.05,
         emotional_stability: float = 0.6,
         max_event: int = 5,
         max_episode_duration: timedelta = timedelta(hours=12),
-        classifier: Pipeline = pipeline(
-            "text-classification",
-            model="j-hartmann/emotion-english-distilroberta-base",
-            top_k=None,
-        ),
     ):
         
         self.current_pad = initial_pad # used to store the current emotional state
