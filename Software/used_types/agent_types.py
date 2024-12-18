@@ -1,13 +1,12 @@
 from dataclasses import dataclass
 from typing import Literal, TYPE_CHECKING
-from enum import Enum
 from langchain_openai import ChatOpenAI
 from collections.abc import Callable
 if TYPE_CHECKING:
     from agent.emotional_model import EmotionalResponse
 
 
-class AgentType(str, Enum):
+class AgentType(str):
     """Used to determine the type of agent to create"""
     SENSOR_RAW = "sensor_raw"  # Just raw sensor data no appraisal
     SENSOR_PROCESSED = "sensor_processed"  # Processed flags no appraisal

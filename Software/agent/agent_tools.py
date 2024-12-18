@@ -11,6 +11,7 @@ from langchain_openai import ChatOpenAI
 
 from errors import InitializationError
 from database import Database, ChromaManager, get_latest_sensor_reading
+from used_types import AgentCapabilities
 
 
 # Import necessary functions from helpers
@@ -29,7 +30,8 @@ if TYPE_CHECKING:
 
 class ToolManager:
     """ Tool manager class to manage tool dependencies """
-    def __init__(self) -> None:
+    def __init__(self, capabilities: AgentCapabilities) -> None:
+        self.capabilities = capabilities
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: "EmotionalResponse | None" = None
         self.llm: ChatOpenAI | None = None
@@ -48,10 +50,10 @@ class ToolManager:
 
     def initialize(
         self,
-        chroma: ChromaManager | None,
+        llm_instance: ChatOpenAI,
+        database: Database,
         emotion_model: "EmotionalResponse | None",
-        llm_instance: ChatOpenAI | None,
-        database: Database | None,
+        chroma: ChromaManager | None,
     ) -> None:
         """Initialize tool dependencies if not already initialized"""
         if self.is_initialized:
@@ -61,24 +63,18 @@ class ToolManager:
             if llm_instance is not None:
                 self.llm = llm_instance
             return
-
-        self.chroma_manager = chroma
-        self.emotional_model = emotion_model
+        if self.capabilities.memory_enabled:
+            self.chroma_manager = chroma
+        if self.capabilities.pad_values or self.capabilities.pad_text:    
+            self.emotional_model = emotion_model    
         self.llm = llm_instance
         self.database = database
         self.is_initialized = bool(database and llm_instance)  # Minimum requirements
         self.logger.info("Tool manager initialized with new dependencies")
 
-    def check_initialization(self) -> None:
-        """Check if minimum required dependencies are initialized"""
-        if not self.is_initialized:
-            raise InitializationError(
-                "ToolManager",
-                "Tool manager not properly initialized. Database and LLM are required.",
-            )
-
     def _create_tools(self) -> list[Callable]:
         """Create tool instances bound to this manager instance"""
+        tools = []
         
         @tool("sensor_information_get")
         def get_sensor_data(plant_id: int = 1) -> dict[str, int | float]:
@@ -98,11 +94,15 @@ class ToolManager:
                     sensor_data[sensor_type] = "No data available"
             return sensor_data
 
+        tools.append(get_sensor_data)
+
         @tool("get_time_now")
         def get_time_tool() -> str:
             """Return current time in HH:MM:SS format"""
             return get_formatted_time()
 
+        tools.append(get_time_tool)
+        
         @tool("get_plant_information")
         def get_plant_information(self, plant_name: str) -> str | dict:
             """Get detailed care information about a plant when given a latin plant name"""
@@ -147,57 +147,53 @@ class ToolManager:
                 return "No plant found with that name"
             return "No plants found for the given name."
 
-        @tool("check_what_happened_recently")
-        def get_recent_interactions(n: int = 5) -> str:
-            """Get information about recent interactions"""
-            if not self.chroma_manager:
-                raise InitializationError("Chroma", "ChromaManager not initialized")
-            interactions = self.chroma_manager.get_recent_interactions(n)
-            return format_interactions(interactions)
+        tools.append(get_plant_information)
+        
+        if self.capabilities.memory_enabled:
+            @tool("check_what_happened_recently")
+            def get_recent_interactions(n: int = 5) -> str:
+                """Get information about recent interactions"""
+                if not self.chroma_manager:
+                    raise InitializationError("Chroma", "ChromaManager not initialized")
+                interactions = self.chroma_manager.get_recent_interactions(n)
+                return format_interactions(interactions)
 
-        @tool("remember_based_on_text")
-        def search_memory(query: str, n: int = 5) -> str:
-            """Search memory by text query"""
-            if not self.chroma_manager:
-                raise InitializationError("Chroma", "ChromaManager not initialized")
-            interactions = self.chroma_manager.search_by_text(query, n)
-            return format_interactions(interactions)
+            tools.append(get_recent_interactions)
+            
+            @tool("remember_based_on_text")
+            def search_memory(query: str, n: int = 5) -> str:
+                """Search memory by text query"""
+                if not self.chroma_manager:
+                    raise InitializationError("Chroma", "ChromaManager not initialized")
+                interactions = self.chroma_manager.search_by_text(query, n)
+                return format_interactions(interactions)
 
-        @tool("remember_by_emotionality")
-        def search_by_emotionality(n: int = 5) -> str:
-            """Search memory by current emotionality"""
-            if not self.emotional_model or not self.chroma_manager:
-                raise InitializationError("Dependencies", "Required models not initialized")
-            emotionality_dict = self.emotional_model.get_pad()
-            interactions = self.chroma_manager.search_by_emotionality(emotionality_dict, n)
-            return format_interactions(interactions)
+            tools.append(search_memory)
 
-        @tool("get_detailed_emotionality")
-        def get_emotionality() -> str:
-            """Get detailed emotionality information"""
-            if not self.emotional_model:
-                raise InitializationError("EmotionalModel", "Emotional model not initialized")
-            emotionality_dict = self.emotional_model.get_focused_emotional_state()
-            return str(emotionality_dict)
+            @tool("remember_by_emotionality")
+            def search_by_emotionality(n: int = 5) -> str:
+                """Search memory by current emotionality"""
+                if not self.emotional_model or not self.chroma_manager:
+                    raise InitializationError("Dependencies", "Required models not initialized")
+                emotionality_dict = self.emotional_model.get_pad()
+                interactions = self.chroma_manager.search_by_emotionality(emotionality_dict, n)
+                return format_interactions(interactions)
 
-        return [
-            get_sensor_data,
-            get_time_tool,
-            get_plant_information,
-            get_recent_interactions,
-            search_memory,
-            search_by_emotionality,
-            get_emotionality
-        ]
+            tools.append(search_by_emotionality)
+            
+        if self.capabilities.pad_values or self.capabilities.pad_text:
+            @tool("get_detailed_emotionality")
+            def get_emotionality() -> str:
+                """Get detailed emotionality information"""
+                if not self.emotional_model:
+                    raise InitializationError("EmotionalModel", "Emotional model not initialized")
+                emotionality_dict = self.emotional_model.get_focused_emotional_state()
+                return str(emotionality_dict)
 
-    def get_all_tools(self) -> list[Callable]:
-        """Get all available tools"""
+        return tools
+
+    def get_tools(self) -> list[Callable]:
+        """Get tools appropriate for the agent's capabilities."""
         if not self._tools:
             self._tools = self._create_tools()
         return self._tools
-
-    def get_basic_tools(self) -> list[Callable]:
-        """Get basic tool set"""
-        all_tools = self.get_all_tools()
-        basic_names = ['get_time_tool', 'get_plant_information', 'get_sensor_data']
-        return [t for t in all_tools if t.__name__ in basic_names]

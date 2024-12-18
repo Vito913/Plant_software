@@ -27,7 +27,6 @@ class ChromaManager:
             metadata={"dimension": self.total_dim }
         )
         self.logger = logging.getLogger(__name__)
-        self.logger.info(f"Initialized ChromaDB collection with dimension {self.total_dim}")
 
     def emotionality_to_embedding(self, emotionality: PadValues) -> list[float]:
         """Convert PAD values to a normalized embedding."""

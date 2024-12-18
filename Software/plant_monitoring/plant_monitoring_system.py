@@ -33,10 +33,10 @@ class PlantMonitoringSystem:
     def __init__(
         self,
         db: Database,
-        plant_id: int,
+        chroma_manager: ChromaManager | None,
         agent: PlantAgent,
         agent_type: AgentType,
-        chroma_manager: ChromaManager | None = None,
+
         max_history: int = 15,
         max_keep: int = 4,
     ):
@@ -45,17 +45,21 @@ class PlantMonitoringSystem:
         
         self.running = False
         
-        self.plant_id = 1  # Ensure plant_id is set to 1
+        self.plant_id = 1 
         self.agent_id = agent.agent_id
         self.agent = agent
         self.agent_type = agent_type
         
         
-        # Services
+        
+        # Database
         self.db = db
-        self.chroma_manager = chroma_manager
         self.max_history = max_history
         self.max_keep = max_keep
+        
+        # Chroma Manager
+        self.chroma_manager = chroma_manager
+        
         # Store agent configuration
 
         self.capabilities = agent.capabilities
@@ -183,7 +187,7 @@ class PlantMonitoringSystem:
         if not agent_output or "final_message" not in agent_output:
             raise ValueError("Invalid agent output")
         if self.capabilities.pad_values and self.emotional_model:
-            pad_values: PadValues = self.emotional_model.get_highest_severity_pad()
+            pad_values: PadValues = self.emotional_model.get_highest_severity_pad_event()
             add_message_to_db_with_pad(
                 db=self.db,
                 plant_id=self.plant_id,
@@ -286,7 +290,7 @@ class PlantMonitoringSystem:
         if self.summarized_history != summarized_history:
             self.summarized_history = summarized_history
         pad_values= (
-            self.emotional_model.get_highest_severity_pad()
+            self.emotional_model.get_highest_severity_pad_event()
             if self.capabilities.pad_values and self.emotional_model
             else None
         )
@@ -316,7 +320,7 @@ class PlantMonitoringSystem:
             and isinstance(self.summarized_history.content, str)
             and self.emotional_model
         ):
-            pad_values = self.emotional_model.get_highest_severity_pad()
+            pad_values = self.emotional_model.get_highest_severity_pad_event()
             add_message_to_db_with_pad(
                 db=self.db,
                 agent_id=self.agent_id,
@@ -381,7 +385,7 @@ class PlantMonitoringSystem:
                             "summarized_history": self.summarized_history,
                         }
 
-                        pad_values = self.emotional_model.get_highest_severity_pad()
+                        pad_values = self.emotional_model.get_highest_severity_pad_event()
                         self.chroma_manager.add_interaction(
                             time=get_formatted_time(),
                             emotionality=pad_values,
