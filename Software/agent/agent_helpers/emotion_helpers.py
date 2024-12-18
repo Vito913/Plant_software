@@ -37,7 +37,6 @@ def pad_to_text(pad: PadValues) -> str:
         "Sleepy": {"pleasure": 0.20, "arousal": -0.70, "dominance": -0.44},
         "Unconcerned": {"pleasure": -0.13, "arousal": -0.41, "dominance": 0.08},
         "Violent": {"pleasure": -0.50, "arousal": 0.62, "dominance": 0.38},
-        # Add more emotions as needed
     }
 
     max_distance = math.sqrt(12)  # Maximum possible distance in PAD space

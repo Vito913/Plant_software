@@ -13,6 +13,7 @@ from used_types import PadValues
 
 class ChromaManager:
     def __init__(self, host: str = "chroma", port: int = 8000, collection_name: str = "agent_interactions") -> None:
+        self.logger = logging.getLogger(__name__)
         self.client = HttpClient(host=host, port=port, settings=Settings(allow_reset=True))
         
         # Get the embedding dimension from OpenAI model
@@ -26,7 +27,6 @@ class ChromaManager:
             name=collection_name,
             metadata={"dimension": self.total_dim }
         )
-        self.logger = logging.getLogger(__name__)
 
     def emotionality_to_embedding(self, emotionality: PadValues) -> list[float]:
         """Convert PAD values to a normalized embedding."""

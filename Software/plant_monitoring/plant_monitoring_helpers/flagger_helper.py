@@ -20,7 +20,7 @@ from langchain.prompts import PromptTemplate
 from langchain.schema.messages import SystemMessage
 from langchain_openai import ChatOpenAI
 
-from used_types import Flags
+from used_types import FlagList
 from database import (
     get_current_readings,
     get_latest_sensor_reading,
@@ -170,23 +170,22 @@ flag_mappings: dict[str, dict[str, str]] = {
 
 def check_temperature(
     temp: float | None, optimal_stats: dict[str, int]
-) -> Flags | None:
+) -> FlagList | None:
     """Check temperature conditions"""
-    if temp is not None: 
-        if temp < optimal_stats["min_temp"]:
-            return {"flag": ["tl"]}
-        elif temp > optimal_stats["max_temp"]:
-            return {"flag": ["th"]}
-        else:
-            logger.debug("Temperature is within optimal range")
-            return None
-    else:
+    if not temp:
         logger.warning("Temperature reading is missing")
-        return None
+        return None 
+
+    if temp < optimal_stats["min_temp"]:
+        return FlagList(flags=["tl"])
+    elif temp > optimal_stats["max_temp"]:
+        return FlagList(flags=["th"])
+    else:
+        logger.debug("Temperature is within optimal range")
     
     
 
-def check_color_temperature(reading: dict[str, Any]) -> Flags | None:
+def check_color_temperature(reading: dict[str, Any]) -> FlagList | None:
     """Analyze color temperature of light
 
     Input reading format from get_light_quality_readings:
@@ -196,20 +195,22 @@ def check_color_temperature(reading: dict[str, Any]) -> Flags | None:
         'timestamp': datetime
     }
     """
-    if reading and "colour_temperature" in reading["sensor_type"]:
-        color_temp = reading["value"]
-        if color_temp < 2700:
-            return {"flag": ["ct_low"]}
-        elif color_temp > 6500:
-            return {"flag": ["ct_high"]}
-        else:
-            logger.debug("Color temperature is within optimal range")
-            return None
+    if not reading:
+        logger.warning("No reading found")
+        return
+    
+    color_temp = reading["value"]
+    if color_temp < 2700: # change to have value from config
+        return FlagList(["ct_low"])
+    elif color_temp > 6500:
+        return FlagList(["ct_high"])
     else:
-        return None
+        logger.debug("Color temperature is within optimal range")
 
 
-def check_rgb_balance(readings: list[dict[str, Any]]) -> Flags | None:
+
+
+def check_rgb_balance(readings: list[dict[str, Any]]) -> FlagList | None:
     """Analyze RGB light balance
     Args:
         readings: List of dictionaries containing light sensor readings with format:
@@ -222,7 +223,7 @@ def check_rgb_balance(readings: list[dict[str, Any]]) -> Flags | None:
                 ...
             ]
     """
-    all_flags = []
+    all_flags = FlagList()
     valid_sensors = {"light_red", "light_green", "light_blue", "light_clear"}
 
     # Initialize light values
@@ -233,59 +234,53 @@ def check_rgb_balance(readings: list[dict[str, Any]]) -> Flags | None:
 
     # Process all readings
     for reading in readings:
-        sensor_type = reading.get("sensor_type")
-        if not isinstance(sensor_type, str) or sensor_type not in valid_sensors:
+        if reading["sensor_type"] not in valid_sensors:
             continue
+        sensor_type = reading["sensor_type"]
 
-        value = reading.get("value")
-        if not isinstance(value, (int, float)):
-            logger.error("Invalid value type for sensor %s", sensor_type)
-            continue
+        value = reading["value"]
 
         # Update values based on sensor type
         if sensor_type == "light_red":
-            red = float(value)
+            red = value
         elif sensor_type == "light_green":
-            green = float(value)
+            green = value
         elif sensor_type == "light_blue":
-            blue = float(value)
+            blue = value
         elif sensor_type == "light_clear":
-            clear = float(value)
+            clear = value
 
     # Calculate ratios
-    try:
-        total = red + green + blue
-        if total > 0:
-            red_ratio = red / total
-            blue_ratio = blue / total
-            green_ratio = green / total
+    total = red + green + blue
+    if total > 0:
+        red_ratio = red / total
+        blue_ratio = blue / total
+        green_ratio = green / total
 
-            # Check light balance
-            if red_ratio > 0.5:
-                all_flags.append("red_heavy")
-            elif blue_ratio > 0.5:
-                all_flags.append("blue_heavy")
-            elif green_ratio > 0.5:
-                all_flags.append("green_heavy")
+        # Check light balance
+        if red_ratio > 0.5:
+            all_flags.add_flag("red_heavy")
+        elif blue_ratio > 0.5:
+            all_flags.add_flag("blue_heavy")
+        elif green_ratio > 0.5:
+            all_flags.add_flag("green_heavy")
 
-        if clear > 0:
-            rgb_clear_ratio = (red + green + blue) / clear
-            if rgb_clear_ratio < 0.2:
-                all_flags.append("poor_light_qual")
+    if clear > 0:
+        rgb_clear_ratio = (red + green + blue) / clear
+        if rgb_clear_ratio < 0.2:
+            all_flags.add_flag("poor_light_qual")
 
-    except ZeroDivisionError:
-        logger.warning("Zero values detected in light readings")
-        return None
-    if all_flags:
-        logger.debug("found RGB balance flags: %s", all_flags)
-        return Flags({"flag": all_flags})
+
+    if all_flags.flags:
+        logger.debug("found RGB balance flags: %s", all_flags.flags)
+        return all_flags
     else:
         logger.debug("No RGB balance flags found")
         return None
 
-def check_light_quality(db: Database, plant_id: int) -> Flags | None: # unused for now
+def check_light_quality(db: Database, plant_id: int) -> FlagList | None:
     """Check light quality conditions"""
-    all_flags = []
+    all_flags: FlagList = FlagList()
     readings = get_light_quality_readings(db, plant_id)
 
     if not readings:
@@ -293,168 +288,171 @@ def check_light_quality(db: Database, plant_id: int) -> Flags | None: # unused f
 
     # Check color temperature
     for reading in readings:
-        color_temp_flag = check_color_temperature(reading)
-        if color_temp_flag and "flag" in color_temp_flag:    
-            all_flags.extend(color_temp_flag["flag"])
+        if color_temp_flag := check_color_temperature(reading):
+            all_flags.merge(color_temp_flag)
 
     # Check RGB balance
-    rgb_flags = check_rgb_balance(readings)
-    if rgb_flags and "flag" in rgb_flags:
-        all_flags.extend(rgb_flags["flag"])
+    if rgb_flags := check_rgb_balance(readings):
+        all_flags.merge(rgb_flags)
 
-    if all_flags:
-        logger.debug("found light quality flags for plant %s: %s", plant_id, all_flags)
-        return Flags({"flag": all_flags})
-    else:
-        logger.debug("No light quality flags found for plant %s", plant_id)
-        return None
+    return all_flags
 
-def check_compound_conditions(db: Database, plant_id: int) -> Flags | None: # unused for now
+
+def check_compound_conditions(db: Database, plant_id: int) -> FlagList | None: # unused for now
     """Check compound environmental conditions"""
-    all_flags = []
+    all_flags: FlagList = FlagList()
     readings = get_current_readings(db, plant_id)
 
     if not readings:
         logger.warning("No sensor readings found for plant %s", plant_id)
         return None
 
-    temp = readings.get("temperature")
-    humidity = readings.get("humidity")
+    temp = readings["temperature"]
+    humidity = readings["humidity"]
     if temp and humidity:
         if temp > 20 and humidity > 80:
-            all_flags.append("fungal_risk")
+            all_flags.add_flag("fungal_risk")
         vpd = calculate_vpd(temp, humidity)
         if vpd < 0.8:
-            all_flags.append("low_vpd")
+            all_flags.add_flag("low_vpd")
         elif vpd > 1.5:
-            all_flags.append("high_vpd")
+            all_flags.add_flag("high_vpd")
 
-    soil_moisture = readings.get("soil_moisture")
+    soil_moisture = readings["soil_moisture"]
     if soil_moisture and humidity:
         if soil_moisture > 80 and humidity > 82:
-            all_flags.append("overwatering_risk")
+            all_flags.add_flag("overwatering_risk")
     if all_flags:
         logger.debug("found compound flags for plant %s: %s", plant_id, all_flags)
-        return Flags({"flag": all_flags})
+        return all_flags
     else:
         logger.debug("No compound flags found for plant %s", plant_id)
         return None
 
 
-def check_humidity_shock(db: Database, plant_id: int) -> Flags | None:
+def check_humidity_shock(db: Database, plant_id: int) -> FlagList | None:
     """Check for sudden humidity changes"""
     current = get_latest_sensor_reading(db, plant_id, "humidity")
     previous = get_average_sensor_reading(db, plant_id, "humidity", minutes=5)
     logger.debug("Current humidity: %s", current)
     logger.debug("average humidity: %s", previous)
-    if current is not None and previous is not None:
-        delta = abs(current - previous)
-        if delta > 15:  # Significant change threshold
-            flag_type = "hs" if current > previous else "hd"
-            logger.debug(
-                "Humidity shock detected for plant %s: %s", plant_id, flag_type
-            )
-            return Flags({"flag": [flag_type]})
+    if not current:
+        logger.warning("No current humidity reading found for plant %s", plant_id)
+        return None
+    if not previous:
+        logger.warning("No previous humidity reading found for plant %s", plant_id)
+        return None
+    delta = abs(current - previous)
+    if delta > 15:  # Significant change threshold
+        flag_type = "hs" if current > previous else "hd"
+        logger.debug(
+            "Humidity shock detected for plant %s: %s", plant_id, flag_type
+        )
+        return FlagList([flag_type])
     logger.debug("No humidity shock detected for plant %s", plant_id)
     return None
 
-def check_draft(db: Database, plant_id: int) -> Flags | None:
+def check_draft(db: Database, plant_id: int) -> FlagList | None:
     """Check for sudden temperature and humidity changes indicating a draft"""
     current_temp = get_latest_sensor_reading(db, plant_id, "temperature")
     prev_temp = get_average_sensor_reading(db, plant_id, "temperature", minutes=5)
 
     current_humidity = get_latest_sensor_reading(db, plant_id, "humidity")
     prev_humidity = get_average_sensor_reading(db, plant_id, "humidity", minutes=5)
+    if not current_temp or not prev_temp:
+        logger.warning("Temperature readings missing for plant %s", plant_id)
+        return None
+    if current_humidity is None or prev_humidity is None:
+        logger.warning("Humidity readings missing for plant %s", plant_id)
+        return None
 
-    if (
-        current_temp is not None and prev_temp is not None and
-        current_humidity is not None and prev_humidity is not None
-    ):
-        temp_delta = abs(current_temp - prev_temp)
-        humidity_delta = abs(current_humidity - prev_humidity)
+    temp_delta = abs(current_temp - prev_temp)
+    humidity_delta = abs(current_humidity - prev_humidity)
 
-        # Check for both temperature and humidity changes
-        if temp_delta > 2 and humidity_delta > 5:  # Significant change thresholds
-            logger.debug(
-                "Draft detected for plant %s - Temp delta: %f, Humidity delta: %f",
-                plant_id,
-                temp_delta,
-                humidity_delta,
-            )
-            return {"flag": ["dr"]}
+    # Check for both temperature and humidity changes
+    if temp_delta > 2 and humidity_delta > 5:  # Significant change thresholds
+        logger.debug(
+            "Draft detected for plant %s - Temp delta: %f, Humidity delta: %f",
+            plant_id,
+            temp_delta,
+            humidity_delta,
+        )
+        return FlagList(["dr"])
     logger.debug("No draft detected for plant %s", plant_id)
-    return None
+
 
 
 def check_humidity(
     humidity: float | None, optimal_stats: dict[str, int]
-) -> Flags | None:
+) -> FlagList | None:
     """Check humidity levels"""
     logger.debug("Checking humidity levels")
-    if humidity is not None:
-        if humidity < optimal_stats["humidity_min"]:
-            logger.debug("Humidity is below optimal range")
-            return Flags({"flag": ["hl"]})
-        elif humidity > optimal_stats["humidity_max"]:
-            logger.debug("Humidity is above optimal range")
-            return Flags({"flag": ["hh"]})
-        else:
-            logger.debug("Humidity is within optimal range")
-    else:
+    
+    if not humidity:
         logger.warning("Humidity reading is missing")
-    return None
+        return None
+
+    if humidity < optimal_stats["humidity_min"]:
+        logger.debug("Humidity is below optimal range")
+        return FlagList(["hl"])
+    elif humidity > optimal_stats["humidity_max"]:
+        logger.debug("Humidity is above optimal range")
+        return FlagList(["hh"])
+    else:
+        logger.debug("Humidity is within optimal range")
+
 
 def check_soil_moisture(
     moisture: float | None,
-    recent_flags: list[tuple[Flags, datetime]],
+    recent_flags: list[tuple[FlagList, datetime]],
     watered_time: datetime,
     optimal_stats: dict[str, int],
-) -> Flags | None:
+) -> FlagList | None:
     """Check soil moisture conditions"""
     logger.debug("moisture %s", moisture)
     logger.debug("watered_time %s", watered_time)
-    all_flags:list[str] = []
-    if moisture is not None:
-        has_been_watered = (datetime.now() - watered_time).seconds < 3600
-
-        if moisture < optimal_stats["soil_moisture_min"]:
-            all_flags.append("wl")
-        elif moisture > optimal_stats["soil_moisture_max"]:
-            if has_been_watered:
-                all_flags.append("wh")
-            else:
-                if any(flag == "hl" for flag, _ in recent_flags):
-                    all_flags.append("wat")
-    else:
+    all_flags: FlagList= FlagList()
+    
+    if not moisture:
         logger.warning("Soil moisture reading is missing")
-        return None
-    if all_flags:
-        logger.debug("found soil moisture flags: %s", all_flags)
-        return Flags({"flag": all_flags})
-    else:
-        logger.debug("No soil moisture flags found")
         return None
     
 
-def check_light_levels(light: float | None) -> Flags | None:
-    """Check light level conditions"""
-    logger.debug("light level %s", light)
-    if light is not None:
-        if get_time_of_day() == "night":
-            if light > 500:
-                return Flags({"flag": ["nlh"]})
+    has_been_watered = (datetime.now() - watered_time).seconds < 3600
+
+    if moisture < optimal_stats["soil_moisture_min"]:
+        all_flags.add_flag("wl")
+    elif moisture > optimal_stats["soil_moisture_max"]:
+        if has_been_watered:
+            all_flags.add_flag("wh")
         else:
-            if light < 5:
-                return Flags({"flag": ["ll"]})
-            elif light < 50:
-                return Flags({"flag": ["lml"]})
-            elif light < 200:
-                return Flags({"flag": ["lmh"]})
-            elif light > 500:
-                return Flags({"flag": ["hl"]})
-    else:
-        logger.error("Light reading is missing")
+            if any(flag == "hl" for flag, _ in recent_flags):
+                all_flags.add_flag("wat")
+
+    return all_flags
+
+    
+
+def check_light_levels(light: float | None) -> FlagList | None:
+    """Check light level conditions"""
+    logger.debug("Checking light levels")
+    if not light:
+        logger.warning("Light reading is missing")
         return None
+
+    if get_time_of_day() == "night":
+        if light > 500:
+            return FlagList(["nlh"])
+    else:
+        if light < 5:
+            return FlagList(["ll"])
+        elif light < 50:
+            return FlagList(["lml"])
+        elif light < 200:
+            return FlagList(["lmh"])
+        elif light > 500:
+            return FlagList(["hl"])
+
 
 
 
@@ -468,10 +466,10 @@ def calculate_vpd(temperature: float, relative_humidity: float) -> float:
     return vpd
 
 
-def get_messages_from_flags(flag_list: list[str]) -> list[tuple[str, str]]:
+def get_messages_from_flags(flag_list: FlagList) -> list[tuple[str, str]]:
     """Convert flag list to messages with priorities."""
     messages = []
-    for flag in flag_list:
+    for flag in flag_list.get_list():
         if flag in flag_mappings:
             messages.append(
                 (flag_mappings[flag]["message"], flag_mappings[flag]["priority"])
@@ -481,22 +479,27 @@ def get_messages_from_flags(flag_list: list[str]) -> list[tuple[str, str]]:
     return messages
 
 
-def process_flags(flags: Flags, llm: ChatOpenAI) -> tuple[str, str]:
+def process_flags(flags: FlagList, llm: ChatOpenAI) -> tuple[str, str]:
     """Process environmental flags into natural language responses.
     """
     
-    messages = get_messages_from_flags(flags.get("flag", []))
-    if len(flags.get("flag", [])) == 1:
-        if flags.get("flag", [])[0] == "hi":
-            if flags.get("message"):
-                return flags.get("message") or "No message available", "Human"
+    messages = get_messages_from_flags(flags)
+    if not messages:
+        raise ValueError("Flag not found")
+    if not flags:
+        raise ValueError("No flags given to function process_flags")
+    
+    if flags.length == 1:
+        if "hi" in flags.flags:
+            if flags.message:
+                return flags.message, "human"
             else:
-                logger.error("No message found for human message")
-        if messages:
-            return messages[0][0], "environment"
+                raise ValueError("No message found for 'hi' flag")
         else:
-            raise ValueError("Flag not found")
-    elif len(flags.get("flag", [])) > 1:
+            full_message = f"It's currently {get_time_of_day()} and " + messages[0][0] 
+            return full_message, "system" 
+
+    else:
         # Sort by priority
         priority_order = {"immediate": 0, "normal": 1, "monitoring": 2}
         messages.sort(key=lambda x: priority_order.get(x[1], 3))
@@ -514,12 +517,11 @@ def process_flags(flags: Flags, llm: ChatOpenAI) -> tuple[str, str]:
         tool_message = SystemMessage(
             content=f"It's currently {get_time_of_day()} and " + tool_string
         )
-        logger.info("Flag messages:  %s", " ".join(message_texts))
+        logger.debug("Flag messages:  %s", " ".join(message_texts))
         response = llm.invoke([tool_message])
 
         if not isinstance(response.content, str):
             raise ValueError(f"Invalid LLM response: {response}")
 
-        return response.content, "environment"
-    else:
-        raise ValueError("No flags found")
+        return response.content, "system"
+

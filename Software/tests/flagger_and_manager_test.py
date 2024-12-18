@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from database import Database
 from plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
 from plant_monitoring.plant_system_manager import PlantSystemManager
-from used_types import Flags
+from used_types import FlagList
 import plant_monitoring.flagger as flagger
 
 from plant_monitoring.flagger import (
@@ -22,7 +22,7 @@ class TestFlagger(unittest.TestCase):
         self.db = MagicMock(spec=Database)
         self.plant_id = 1
         self.last_watered: datetime = datetime.now() - timedelta(days=1)
-        self.recent_flags:list[tuple[Flags,datetime]] = []
+        self.recent_flags:list[tuple[FlagList,datetime]] = []
 
     @patch("plant_monitoring.flagger.get_current_readings")
     def test_get_sensor_data_with_cache(self, mock_get_current_readings: MagicMock) -> None:
@@ -91,9 +91,9 @@ class TestFlagger(unittest.TestCase):
         mock_check_immediate_conditions: MagicMock,
     ) -> None:
         # Mock flag functions
-        mock_check_immediate_conditions.return_value = Flags({"flag": ["mv"]})
-        mock_check_environmental_status.return_value = Flags({"flag": ["sm"]})
-        mock_check_trends.return_value = Flags({"flag": ["lt"]})
+        mock_check_immediate_conditions.return_value = FlagList({"flag": ["mv"]})
+        mock_check_environmental_status.return_value = FlagList({"flag": ["sm"]})
+        mock_check_trends.return_value = FlagList({"flag": ["lt"]})
 
         # Call the function
         result = get_all_flags(
@@ -101,7 +101,7 @@ class TestFlagger(unittest.TestCase):
         )
 
         # Verify the combined flags
-        expected_flags = Flags({"flag": ["mv", "sm", "lt"]})
+        expected_flags = FlagList({"flag": ["mv", "sm", "lt"]})
         self.assertEqual(result, expected_flags)
     
     
@@ -123,14 +123,14 @@ class TestFlagger(unittest.TestCase):
         mock_get_average_sensor_reading.return_value = 30
         # Mock other checks
         mock_check_shock_events.return_value = True
-        mock_check_humidity_shock.return_value = Flags({"flag": ["hs"]})
-        mock_check_draft.return_value = Flags({"flag": ["dr"]})
+        mock_check_humidity_shock.return_value = FlagList({"flag": ["hs"]})
+        mock_check_draft.return_value = FlagList({"flag": ["dr"]})
 
         # Call the function
         result = check_immediate_conditions(self.db, self.plant_id)
 
         # Verify the flags
-        expected_flags = Flags({"flag": ["wat", "mv", "hs", "dr"]})
+        expected_flags = FlagList({"flag": ["wat", "mv", "hs", "dr"]})
         self.assertEqual(result, expected_flags)
 
     @patch("plant_monitoring.flagger.get_sensor_data")
@@ -173,7 +173,7 @@ class TestFlagger(unittest.TestCase):
         )
 
         # Verify the flags
-        expected_flags = Flags({"flag": ["sm", "tm", "hm", "lt"]})
+        expected_flags = FlagList({"flag": ["sm", "tm", "hm", "lt"]})
         self.assertEqual(result, expected_flags)
 
     @patch("plant_monitoring.flagger.Database.execute_query")
@@ -191,7 +191,7 @@ class TestFlagger(unittest.TestCase):
         ]
 
         # Call the function
-        result: Flags | None = check_trends(self.db, self.plant_id)
+        result: FlagList | None = check_trends(self.db, self.plant_id)
 
         # Verify that no flags are returned
         self.assertIsNone(obj=result)

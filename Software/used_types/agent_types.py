@@ -23,7 +23,7 @@ class AgentType(str, Enum):
 @dataclass
 class AgentCapabilities:
     """Agent capabilities based on type"""
-    input_type: Literal["raw"] | Literal["processed"] | Literal["audio"]
+    input_type: Literal["raw"] | Literal["processed"]
     audio_input: bool
     pad_values: bool
     pad_text: bool

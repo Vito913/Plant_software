@@ -30,7 +30,7 @@ from flask import jsonify, request, Response
 
 from database import get_current_readings, get_light_quality_readings, Database
 from plant_monitoring import PlantSystemManager, PlantMonitoringSystem
-from used_types import Flags, AgentType
+from used_types import FlagList, AgentType
 from flask import Flask
 
 
@@ -105,13 +105,13 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
 
             # Ensure message has the correct format
             if isinstance(message, str):
-                message = Flags({"flag": ["hi"], "message": message})
+                message = FlagList({"flag": ["hi"], "message": message})
             elif isinstance(message, dict) and "flag" not in message:
-                message = Flags(
+                message = FlagList(
                     {"flag": ["hi"], "message": str(message.get("message", ""))}
                 )
             else:
-                message = Flags({"flag": ["hi"], "message": str(message)})
+                message = FlagList({"flag": ["hi"], "message": str(message)})
 
             logger.info("Processing chat message for AgentID %s: %s", agent_id, message)
 

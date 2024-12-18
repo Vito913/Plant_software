@@ -1,9 +1,9 @@
-from .flag_types import Flags
+from .flag_types import FlagList
 from .agent_types import AgentCapabilities, AgentConfig, AgentType
 from .emotion_types import EmotionalEpisode, EmotionalEvent, PadValues
 
 __all__ = [
-    "Flags",
+    "FlagList",
     "AgentCapabilities",
     "AgentConfig",
     "AgentType",

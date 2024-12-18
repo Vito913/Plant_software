@@ -31,6 +31,7 @@ if TYPE_CHECKING:
 class ToolManager:
     """ Tool manager class to manage tool dependencies """
     def __init__(self, capabilities: AgentCapabilities) -> None:
+        self.logger = logging.getLogger(__name__)
         self.capabilities = capabilities
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: "EmotionalResponse | None" = None
@@ -39,7 +40,6 @@ class ToolManager:
         self._initialize_api_keys()
         self.is_initialized = False
         self._tools: list[Callable] | None = None
-        self.logger = logging.getLogger(__name__)
         
     def _initialize_api_keys(self) -> None:
         """Initialize API keys from config files"""
