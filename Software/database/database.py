@@ -11,8 +11,6 @@ from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
 
 from errors import DatabaseError, InitializationError
 
-logger = logging.getLogger(__name__)
-
 
 class Database:
     """Starts a connection pool to the database and provides methods to interact with it"""
@@ -30,6 +28,7 @@ class Database:
     def __init__(self, credentials: dict[str, str]) -> None:
         self.credentials: dict[str, Any] = credentials
         self._create_pool()
+        self.logger = logging.getLogger(__name__)
 
     def _create_pool(self) -> None:
         """Create a connection pool to the database"""
@@ -43,9 +42,9 @@ class Database:
                 database=self.credentials["database"],
                 port=self.credentials.get("port", 3306),
             )
-            logger.info("Connection pool created successfully")
+            self.logger.info("Connection pool created successfully")
         except Error as e:
-            logger.error("Error creating connection pool: %s", e)
+            self.logger.error("Error creating connection pool: %s", e)
             raise DatabaseError(f"Failed to create connection pool: {e}") from e
 
     def get_connection(self) -> PooledMySQLConnection:
@@ -55,7 +54,7 @@ class Database:
         try:
             return self._pool.get_connection()  # type: ignore
         except Error as e:
-            logger.error("Error getting connection from pool: %s", e)
+            self.logger.error("Error getting connection from pool: %s", e)
             raise DatabaseError(f"Failed to get connection from pool: {e}") from e
 
     def execute_query(
@@ -67,10 +66,10 @@ class Database:
         try:
             if params:
                 cursor.execute(query, params)
-                logger.debug("Executing query: %s with params: %s", query, params)
+                self.logger.debug("Executing query: %s with params: %s", query, params)
             else:
                 cursor.execute(query)
-                logger.debug("Executing query: %s", query)
+                self.logger.debug("Executing query: %s", query)
             if cursor.with_rows:
                 results = cursor.fetchall()
             else:
@@ -78,7 +77,7 @@ class Database:
                 connection.commit()
             return results if results else []
         except Error as e:
-            logger.error("Error executing query: %s", e)
+            self.logger.error("Error executing query: %s", e)
             raise DatabaseError(f"Error executing query: {e}") from e
         finally:
             cursor.close()
@@ -110,31 +109,3 @@ class Database:
         WHERE r.timestamp < NOW() - INTERVAL 1 HOUR
         """
         self.execute_query(query, ())
-
-    @classmethod
-    def check_db(
-        cls, db_credentials: dict[str, str], max_retries: int = 5, delay: int = 10
-    ) -> bool:
-        """checks if the database is ready to accept connections"""
-        for attempt in range(max_retries):
-            logger.info(
-                "Checking database connection (Attempt %d/%d)", attempt + 1, max_retries
-            )
-            try:
-                database = cls.get_instance(db_credentials)
-                connection = database.get_connection()
-                if connection.is_connected():
-                    logger.info("Connected to the database")
-                    tables = database.execute_query("SHOW TABLES", params=())
-                    logger.info("Tables: %s", tables)
-                    connection.close()
-                    return True
-            except (Error, DatabaseError, InitializationError) as e:
-                logger.warning("Database still not finished initializing: %s", e)
-                if attempt < max_retries - 1:
-                    time.sleep(delay)
-                else:
-                    raise DatabaseError(
-                        "Failed to connect to the database after maximum retries"
-                    ) from e
-        return False

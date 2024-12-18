@@ -26,8 +26,6 @@ from helpers import get_formatted_time
 if TYPE_CHECKING:
     from agent.emotional_model import EmotionalResponse
 
-logger = logging.getLogger(__name__)
-
 
 class ToolManager:
     """ Tool manager class to manage tool dependencies """
@@ -39,7 +37,8 @@ class ToolManager:
         self._initialize_api_keys()
         self.is_initialized = False
         self._tools: list[Callable] | None = None
-
+        self.logger = logging.getLogger(__name__)
+        
     def _initialize_api_keys(self) -> None:
         """Initialize API keys from config files"""
         with open("./.secrets/plant_keys.json", "r", encoding="utf-8") as f:
@@ -68,7 +67,7 @@ class ToolManager:
         self.llm = llm_instance
         self.database = database
         self.is_initialized = bool(database and llm_instance)  # Minimum requirements
-        logger.info("Tool manager initialized with new dependencies")
+        self.logger.info("Tool manager initialized with new dependencies")
 
     def check_initialization(self) -> None:
         """Check if minimum required dependencies are initialized"""
@@ -116,7 +115,7 @@ class ToolManager:
                 token = get_access_token(self.api_key, self.api_secret)
                 search_result = search_plants(token, plant_name)
             except (KeyError, ValueError) as e:
-                logger.error("Error in get_plant_information: %s", e)
+                self.logger.error("Error in get_plant_information: %s", e)
             if search_result:
                 if (
                     not isinstance(search_result, dict)

@@ -26,11 +26,12 @@ Raises:
 import json
 import logging
 import os
+import time
 from typing import Any
 from transformers import Pipeline, pipeline
 
 from database import ChromaManager, Database, MQTTService
-from errors import ChromaError, InitializationError, DatabaseError
+from errors import InitializationError, DatabaseError
 
 logger = logging.getLogger(__name__)
 
@@ -40,66 +41,17 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
     the database, the emotional model, and the MQTT service.
     """
 
-    # Loads langsmith API key for tracking and testing
-    try:
-        with open("./.secrets/key2", "r", encoding="utf-8") as f:
-            langsmith = f.read().strip()
-    except FileNotFoundError as exc:
-        logger.error("Langsmith API key file not found. Exiting.")
-        raise InitializationError("langsmith", "Langsmith API key file not found.") from exc
-    except Exception as e:
-        logger.error("Error reading Langsmith API key file: %s", e)
-        raise InitializationError(
-            "langsmith", f"Error reading Langsmith API key file: {e}"
-        ) from e
-    try:
-        with open("./.secrets/key", "r", encoding="utf-8") as f:
-            openai_key = f.read().strip()
-    except FileNotFoundError as exc:
-        logger.error("OpenAI API key file not found.")
-        raise InitializationError("openai", "OpenAI API key file not found.") from exc
-    except Exception as e:
-        logger.error("Error reading OpenAI API key file: %s",e)
-        raise InitializationError(
-            "openai", f"Error reading OpenAI API key file: {e}"
-        ) from e
-    # Set up environment variables for LangChain
-    os.environ.update(
-        {
-            "LANGCHAIN_TRACING_V2": "true",
-            "LANGCHAIN_API_KEY": langsmith,
-            "LANGCHAIN_PROJECT": "plant",
-            "OPENAI_API_KEY": openai_key,
-        }
-    )
+    # Initialize langchain and open ai api keys
+    initialize_language_model()
 
-    logger.info("Initializing emotional model...")
-    emotion_pipeline = pipeline(
-        "text-classification",
-        model="j-hartmann/emotion-english-distilroberta-base",
-    )
 
-    logger.info("Emotional model initialized successfully")
-
-    # Initialize the database
-    logger.info("Initializing database...")
-    try:
-        config_file = open("./.secrets/credentials.json", "r", encoding="utf-8")
-    except FileNotFoundError as exc:
-        logger.error("Config file not found.")
-        raise InitializationError("database", "Config file not found.") from exc
-    try:
-        logger.info("Checking database...")
-        db_credentials:dict[str,Any] = json.load(config_file)
-        Database.check_db(db_credentials=db_credentials)
-        db: Database = Database.get_instance(credentials=db_credentials)
-        logger.info("Database initialized successfully")
-    except DatabaseError as e:
-        logger.error("Error initializing database: %s", e)
-        raise InitializationError("database", f"Error initializing database: {e}") from e
-
+    emotion_pipeline = initialize_emotion_pipeline()
+    
+    db = initialize_database()
+    
+    
     # Initialize sensors for the plant
-    logger.info("Initializing sensors for the plant...")
+ 
     sensor_types = [
         "light",
         "humidity",
@@ -113,27 +65,16 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
         "shock",
     ]
     plant_id = 1  # Replace with the actual plant_id as needed
+    
     add_sensors_to_plant(db, plant_id, sensor_types)
     logger.info("Sensors initialized successfully")
 
+    # Initialize the ChromaManager for vector storage
+    chroma_manager = initialize_chroma_manager()
+
     # Initialize the MQTT service
     logger.info("Initializing MQTT service...")
-    # connect to the MQTT service
-    try:
-        mqtt_service = MQTTService(host="mqtt", database=db)
-        # start the service
-        mqtt_service.start()
-    except Exception as e:
-        raise InitializationError("MQTT", f"Error initializing MQTT service: {e}") from e
-    logger.info("MQTT service started successfully")
-
-    try:
-        chroma_manager = ChromaManager()
-        logger.info("ChromaManager initialized successfully")
-    except ChromaError as e:
-        raise InitializationError(
-            "chroma", f"Error initializing ChromaManager: {e}"
-        ) from e
+    mqtt_service = initialize_mqtt(db)
 
     # initialize sensors for plant
     
@@ -142,7 +83,95 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
 
 def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -> None:
     """Add sensors to a plant in the database"""
+    logger.info("Initializing sensors for the plant...")
     query = "INSERT IGNORE INTO sensor (plant_id, sensor_type) VALUES (%s, %s)"
     for sensor_type in sensor_types:
         db.execute_query(query, (plant_id, sensor_type))
 
+
+def initialize_language_model() -> None:
+    
+    logger.debug("Initializing langsmith...")
+    # Loads langsmith API key for tracking and testing
+    with open("./.secrets/key2", "r", encoding="utf-8") as f:
+        langsmith = f.read().strip()
+   
+    logger.debug("Initializing openai key...")
+    with open("./.secrets/key", "r", encoding="utf-8") as f:
+        openai_key = f.read().strip()
+
+    # Set up environment variables for LangChain
+    os.environ.update(
+        {
+            "LANGCHAIN_TRACING_V2": "true",
+            "LANGCHAIN_API_KEY": langsmith,
+            "LANGCHAIN_PROJECT": "plant",
+            "OPENAI_API_KEY": openai_key,
+        }
+    )
+    
+
+def initialize_emotion_pipeline() -> Pipeline:
+    """Initialize the emotion classification pipeline"""
+    logger.info("Initializing emotional model...")
+    emotion_pipeline = pipeline(
+        "text-classification",
+        model="j-hartmann/emotion-english-distilroberta-base",
+    )
+    logger.info("Emotional model initialized successfully")
+    return emotion_pipeline
+
+def initialize_database() -> Database:
+    
+    config_file = open("./.secrets/credentials.json", "r", encoding="utf-8")
+
+    logger.info("Checking database...")
+    db_credentials:dict[str,Any] = json.load(config_file)
+    
+    check_database(db_credentials=db_credentials)
+
+    db: Database = Database.get_instance(credentials=db_credentials)
+
+    logger.info("Database initialized successfully")
+
+    return db
+
+
+def check_database(db_credentials: dict[str, Any], max_retries:int = 5, delay:int = 15) -> None:
+    """Check the database connection"""
+
+    for attempt in range(max_retries):
+        logger.info("Checking database connection (Attempt %d/%d)", attempt + 1, max_retries)
+        try:
+            db = Database.get_instance(db_credentials)
+            connection = db.get_connection()
+            if connection.is_connected():
+                logger.info("Connected to the database")
+                tables = db.execute_query("SHOW TABLES", params=())
+                logger.info("Tables: %s", tables)
+                connection.close()
+
+        except (DatabaseError, InitializationError) as e:
+            logger.warning("Database still not finished initializing: %s", e)
+            if attempt < max_retries - 1:
+                time.sleep(delay)
+            else:
+                raise DatabaseError(
+                    "Failed to connect to the database after maximum retries"
+                ) from e
+
+
+def initialize_mqtt(database:Database) -> MQTTService:
+    """Initialize the MQTT service"""
+    logger.info("Initializing MQTT service...")
+    mqtt_service = MQTTService(database)
+    logger.info("MQTT service initialized successfully")
+    return mqtt_service
+
+
+def initialize_chroma_manager() -> ChromaManager:
+    """Initialize the ChromaManager for vector storage"""
+
+    chroma_manager = ChromaManager()
+    logger.info("ChromaManager initialized successfully")
+    return chroma_manager
