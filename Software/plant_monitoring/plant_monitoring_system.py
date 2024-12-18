@@ -63,7 +63,7 @@ class PlantMonitoringSystem:
 
         # Store agent configuration
         self.capabilities = agent.capabilities
-        
+
         self.llm = agent.llm
         self.emotional_model = agent.emotional_model
 
@@ -148,6 +148,7 @@ class PlantMonitoringSystem:
             add_message_to_db_with_pad(
                 db=self.db,
                 agent_id=self.agent_id,
+                plant_id=self.plant_id,
                 content=str(new_message.content),
                 sender=sender_type,
                 pad_values=pad_values,
@@ -156,6 +157,7 @@ class PlantMonitoringSystem:
             add_simple_message_to_db(
                 db=self.db,
                 agent_id=self.agent_id,
+                plant_id=self.plant_id,
                 content=str(new_message.content),
                 sender=sender_type,
             )
@@ -186,6 +188,7 @@ class PlantMonitoringSystem:
             add_message_to_db_with_pad(
                 db=self.db,
                 agent_id=self.agent_id,
+                plant_id=self.plant_id,
                 content=agent_output["final_message"].content,
                 sender="ai",
                 pad_values=new_pad_values,
@@ -194,6 +197,7 @@ class PlantMonitoringSystem:
             add_simple_message_to_db(
                 db=self.db,
                 agent_id=self.agent_id,
+                plant_id=self.plant_id,
                 content=agent_output["final_message"].content,
                 sender="ai",
             )
@@ -226,6 +230,7 @@ class PlantMonitoringSystem:
                 db=self.db,
                 agent_id=self.agent_id,
                 content=summarized_content,
+                plant_id=self.plant_id,
                 sender="ai",
                 pad_values=pad_values,
                 summary=True,
