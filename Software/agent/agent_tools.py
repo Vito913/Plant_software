@@ -15,7 +15,7 @@ from used_types import AgentCapabilities
 
 
 # Import necessary functions from helpers
-from agent_helpers import (
+from .agent_helpers import (
     get_access_token,
     search_plants,
     get_plant_details,

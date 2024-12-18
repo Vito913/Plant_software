@@ -16,7 +16,7 @@ from database import Database, ChromaManager, add_simple_message_to_db, get_curr
 
 
 from helpers import get_formatted_time
-from plant_monitoring_helpers import manage_chat_history, process_flags
+from .plant_monitoring_helpers import manage_chat_history, process_flags
 
 from .flagger import (
     check_environmental_status,
