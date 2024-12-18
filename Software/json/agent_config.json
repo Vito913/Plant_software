@@ -12,7 +12,7 @@
         "plant_id": 1,
         "agent_id": 2,
         "plant_type": "Great Basil",
-        "agent_type": "",
+        "agent_type": "sensor_raw",
         "model_name": "gpt-4o-mini",
         "temperature": 0.8
     }
