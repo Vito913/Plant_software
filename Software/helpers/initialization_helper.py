@@ -30,12 +30,12 @@ import time
 from typing import Any
 from transformers import Pipeline, pipeline
 
-from database import ChromaManager, Database, MQTTService
+from database import Database, MQTTService
 from errors import InitializationError, DatabaseError
 
 logger = logging.getLogger(__name__)
 
-def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
+def initialize_main() -> tuple[Database, Pipeline, MQTTService, dict[str, Any]]:
     """
     Initialize the main components of the system
     the database, the emotional model, and the MQTT service.
@@ -69,17 +69,14 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, ChromaManager]:
     add_sensors_to_plant(db, plant_id, sensor_types)
     logger.info("Sensors initialized successfully")
 
-    # Initialize the ChromaManager for vector storage
-    chroma_manager = initialize_chroma_manager()
 
     # Initialize the MQTT service
     logger.info("Initializing MQTT service...")
     mqtt_service = initialize_mqtt(db)
 
-    # initialize sensors for plant
+    agent_config = get_config()
     
-    
-    return (db, emotion_pipeline, mqtt_service, chroma_manager)
+    return (db, emotion_pipeline, mqtt_service, agent_config)
 
 def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -> None:
     """Add sensors to a plant in the database"""
@@ -110,6 +107,11 @@ def initialize_language_model() -> None:
         }
     )
     
+def get_config() -> dict[str, Any]:
+    """Get the configuration for the system"""
+    config_file = open("./json/agent_config.json", "r", encoding="utf-8")
+    config: dict[str, Any] = json.load(config_file)
+    return config
 
 def initialize_emotion_pipeline() -> Pipeline:
     """Initialize the emotion classification pipeline"""
@@ -168,10 +170,3 @@ def initialize_mqtt(database:Database) -> MQTTService:
     logger.info("MQTT service initialized successfully")
     return mqtt_service
 
-
-def initialize_chroma_manager() -> ChromaManager:
-    """Initialize the ChromaManager for vector storage"""
-
-    chroma_manager = ChromaManager()
-    logger.info("ChromaManager initialized successfully")
-    return chroma_manager

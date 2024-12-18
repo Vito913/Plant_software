@@ -82,7 +82,7 @@ def manage_chat_history(
             new_summary: str = summarize_chat_history(chat_history=chat_history, llm=llm)
             chroma_manager.add_interaction(
                 time=get_formatted_time(),
-                emotionality=emodel.get_highest_severity_pad(),
+                emotionality=emodel.get_highest_severity_pad_event(),
                 summary=new_summary,
             )
             chat_history = chat_history[-keep_history:]

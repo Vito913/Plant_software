@@ -58,40 +58,20 @@ def main() -> None:
     emotion_pipeline: Pipeline
     mqtt_service: MQTTService
     chroma: ChromaManager | None
-    db, emotion_pipeline, mqtt_service, chroma = initialize_main()
+    db, emotion_pipeline, mqtt_service,configs = initialize_main()
     app = Flask(__name__)  # Initialize Flask app
 
     # Start MQTT service thread
     mqtt_thread = threading.Thread(target=mqtt_service.start, daemon=True)
     mqtt_thread.start()
 
-    plant_configs = [
-        {
-            'plant_id': 1,
-            'agent_id': 1,
-            'plant_type': 'Great Basil',
-            'agent_type': AgentType.COMPLEX,
-            'model_name': 'gpt-4o-mini',
-            'temperature': 0.7
-        },
-        {
-            "plant_id": 1,
-            "agent_id": 2,
-            "plant_type": "Dracaena trifasciata (SnakePlant)",
-            "agent_type": AgentType.ALEX,
-            "model_name": "gpt-4o-mini",
-            "temperature": 0.7
-            
-        }
-    ]
 
-    if args.za_alexa:
-        plant_configs = plant_configs[1:]
-    
+
     # Initialize PlantSystemManager
     plant_manager = PlantSystemManager()
     
-    for config in plant_configs:
+    for config in configs["agent_config"]:
+        
         logger.info(
             "Starting Plant Monitoring System for Agent ID: %s", config.get('agent_id')
         )
@@ -99,34 +79,29 @@ def main() -> None:
         temperature: float = float(config.get('temperature', 0.7))
         agent_id: int = int(config.get('agent_id', 0))
         plant_type: str = str(config.get('plant_type'))
-        plant_id: int = int(config.get('plant_id', 1))
         llm = ChatOpenAI(
             model=model_name,
             temperature=temperature,
         )
-        emotional_model = None
-        # Get agent capabilities
         
-        agent_type=config.get('agent_type')
-        if agent_type is None:
-            raise ValueError("Agent type must be specified in plant configuration")
-        # Initialize optional components based on capabilities
-        tool_manager = ToolManager()
-        tool_manager.initialize(chroma=chroma, emotion_model=emotional_model, llm_instance=llm, database=db)
-
+        
+        agent_type_string =config.get('agent_type',"SENSOR_RAW")
+        agent_type = AgentType(agent_type_string)
         capabilities: AgentCapabilities = get_agent_capabilities(agent_type=agent_type)
-
+        tool_instances = ToolManager(capabilities)
 
         if capabilities.pad_values or capabilities.pad_text:
             emotional_model = EmotionalResponse(llm=llm, classifier=emotion_pipeline)
         else:
             emotional_model = None
+        
         if capabilities.memory_enabled:
-            selected_tools = tool_manager.get_all_tools()
+            chroma = ChromaManager(collection_name=f"agent_interactions_{agent_id}")    
         else:
-            selected_tools = tool_manager.get_basic_tools()
             chroma = None
         
+        tool_instances.initialize(llm, db, emotional_model, chroma)
+        selected_tools = tool_instances.get_tools()
         # Create agent configuration
         agent_config = AgentConfig(
             agent_id=agent_id,
@@ -142,7 +117,6 @@ def main() -> None:
             db=db,
             agent=agent,
             chroma_manager=chroma,
-            plant_id=plant_id,
             max_history=15,
             max_keep=5,
             agent_type=agent_type,
