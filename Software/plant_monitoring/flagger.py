@@ -8,7 +8,7 @@ from used_types import Flags
 from datetime import datetime, timedelta
 from helpers import get_time_of_day
 from database import Database, get_current_readings, get_average_sensor_reading, check_shock_events
-from plant_monitoring_helpers import (
+from .plant_monitoring_helpers import (
     check_humidity_shock,
     check_draft,
     check_humidity,
