@@ -11,7 +11,7 @@ from langchain_openai import ChatOpenAI
 from transformers import Pipeline
 
 from errors import InitializationError
-from agent_helpers import ekman_to_pad
+from .agent_helpers import ekman_to_pad
 from used_types import PadValues, EmotionalEpisode, EmotionalEvent
 
 
