@@ -32,6 +32,7 @@ class EmotionalResponse:
         max_episode_duration: timedelta = timedelta(hours=12),
     ):
         
+        self.logger = logging.getLogger(__name__) # logging
         self.current_pad = initial_pad # used to store the current emotional state
         self.decay_rate = decay_rate # decay rate used to help updating the emotional state
         self.emotional_stability = emotional_stability # used to determine how quickly the emotional state changes
@@ -45,7 +46,6 @@ class EmotionalResponse:
         self.llm = llm # used to store the language model
         self.emotion_classifier = classifier # used to store initialized emotion classifier
         self.last_update = datetime.now() # used to store the last update time
-        self.logger = logging.getLogger(__name__) # logging
 
         self.logger.info("EmotionalResponse initialized")
 

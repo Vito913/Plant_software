@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import Mock
 from langchain_openai import ChatOpenAI
 
-from used_types import AgentType, Flags
+from used_types import AgentType, FlagList
 from agent.agent_helpers import get_agent_capabilities
 
 from database import ChromaManager, Database
@@ -61,9 +61,9 @@ def test_agent_type_responses(monitor_setup, agent_type, expected_message):
     if agent_type == AgentType.SENSOR_RAW:
         result = monitor.process_raw_agent()
     elif agent_type == AgentType.SENSOR_PROCESSED:
-        result = monitor.process_basic_agent(Flags({"flag": ["test"]}))
+        result = monitor.process_basic_agent(FlagList({"flag": ["test"]}))
     else:
-        result = monitor.process_complex_agent(Flags({"flag": ["test"]}))
+        result = monitor.process_complex_agent(FlagList({"flag": ["test"]}))
         
     assert result == expected_message
 
@@ -75,7 +75,7 @@ def test_chat_history_management(monitor_setup, chat_history_length):
     for i in range(chat_history_length):
         monitor.chat_history.append(f"Message {i}")
         
-    monitor.process_complex_agent(Flags({"flag": ["test"]}))
+    monitor.process_complex_agent(FlagList({"flag": ["test"]}))
     assert len(monitor.chat_history) <= monitor.max_history
 
 def test_emotional_model_integration(monitor_setup):
@@ -85,7 +85,7 @@ def test_emotional_model_integration(monitor_setup):
     test_pad = {"pleasure": 0.7, "arousal": 0.3, "dominance": 0.5}
     agent.emotional_model.get_pad.return_value = test_pad
     
-    result = monitor.process_complex_agent(Flags({"flag": ["test"]}))
+    result = monitor.process_complex_agent(FlagList({"flag": ["test"]}))
     assert result is not None
     agent.emotional_model.get_pad.assert_called_once()
 
@@ -115,7 +115,7 @@ def test_process_basic_agent(monitor_setup):
     db = monitor_setup['db']
 
     agent.capabilities = get_agent_capabilities(agent_type=AgentType.SENSOR_PROCESSED)
-    test_flags = Flags({"flag": ["test"]})
+    test_flags = FlagList({"flag": ["test"]})
     agent.run = Mock(return_value={"final_message": "Basic response"})
     
     result = monitor.process_basic_agent(flags=test_flags)
@@ -127,7 +127,7 @@ def test_process_complex_agent(monitor_setup):
     db = monitor_setup['db']
     chroma = monitor_setup['chroma']
 
-    test_flags = Flags({"flag": ["test"], "message": "Test message"})
+    test_flags = FlagList({"flag": ["test"], "message": "Test message"})
     
     agent.emotional_model.get_pad.return_value = {"pleasure": 0.5, "arousal": 0.5, "dominance": 0.5}
     agent.emotional_model.get_highest_severity_pad.return_value = {"pleasure": 0.5, "arousal": 0.5, "dominance": 0.5}
@@ -167,7 +167,7 @@ def test_check_flags(monitor_setup):
         method(current_time)
         
         assert not monitor.shared_queue.empty()
-        flag: Flags = monitor.shared_queue.get()
+        flag: FlagList = monitor.shared_queue.get()
         assert "flag" in flag
         assert flag.get("flag") == expected_flag
 
@@ -186,7 +186,7 @@ def test_flag_cleanup(monitor_setup):
     current_time = datetime.now()
     old_time = current_time - timedelta(hours=2)
     recent_time = current_time - timedelta(minutes=30)
-    test_flags = Flags({"flag": ["test"]})
+    test_flags = FlagList({"flag": ["test"]})
     
     monitor.recent_flags = [
         (test_flags, old_time),
@@ -200,13 +200,13 @@ def test_flag_cleanup(monitor_setup):
 
 def test_invalid_flags(monitor_setup):
     monitor = monitor_setup['monitor']
-    invalid_flags = Flags({"flag": ["format"]})
+    invalid_flags = FlagList({"flag": ["format"]})
     with pytest.raises(ValueError):
         monitor.process_basic_agent(invalid_flags)
 
 def test_queue_operations(monitor_setup):
     monitor = monitor_setup['monitor']
-    test_flags = Flags({"flag": ["test"]})
+    test_flags = FlagList({"flag": ["test"]})
     monitor._add_flags(test_flags, datetime.now())
     assert monitor.shared_queue.qsize() == 1
 
@@ -271,7 +271,7 @@ def test_chroma_integration(monitor_setup):
     monitor = monitor_setup['monitor']
     chroma = monitor_setup['chroma']
     
-    test_flags = Flags({"flag": ["test"], "message": "Test interaction"})
+    test_flags = FlagList({"flag": ["test"], "message": "Test interaction"})
     monitor.process_complex_agent(test_flags)
     
     chroma.add_interaction.assert_called()

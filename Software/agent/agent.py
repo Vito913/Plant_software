@@ -158,15 +158,11 @@ class PlantAgent:
         self.call_count += 1
 
         result = {
-            "final_message": (
-                output.get("messages", [])[-1].content
-                if output.get("messages")
-                else None
-            )
-        }
+            "final_message": output["messages"][-1]
+            }
 
         if self.capabilities.pad_values:
-            result["pad_before"] = output.get("pad_before")
+            result["pad_before"] = output["pad_before"]
 
         return result
 

@@ -74,15 +74,6 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
             appraisal_type="both",
             memory_enabled=True,
             emotional_episodes=True,
-        ),
-        AgentType.ALEX: AgentCapabilities(
-            input_type="audio",
-            pad_values=True,
-            pad_text=True,
-            audio_input=True,
-            appraisal_type="both",
-            memory_enabled=True,
-            emotional_episodes=True,
-        ),
+        )
     }
     return capabilities_map[agent_type]

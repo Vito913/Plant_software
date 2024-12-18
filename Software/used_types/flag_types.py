@@ -1,11 +1,46 @@
-from typing import TypedDict
+from dataclasses import dataclass, field
+from typing import List
 
-class Flags(TypedDict, total=False):
+@dataclass
+class FlagList:
     """
-    A TypedDict class representing a collection of flags.
+    Represents a collection of flags with an optional message.
     Attributes:
-        flag (list[str]): A list of string flags.
-        message (Optional[str]): An optional message.
+        flags (List[str]): A list of string flags.
+        message (str | None): An optional message.
     """
-    flag: list[str]
-    message: str | None
+    flags: List[str] = field(default_factory=list)
+    message: str | None = None
+
+    def add_flag(self, flag: str) -> None:
+        """Adds a flag to the list if it's not already present."""
+        if flag not in self.flags:
+            self.flags.append(flag)
+
+    def remove_flag(self, flag: str) -> None:
+        """Removes a flag from the list if it exists."""
+        if flag in self.flags:
+            self.flags.remove(flag)
+
+    def has_flag(self, flag: str) -> bool:
+        """Checks if a flag is present in the list."""
+        return flag in self.flags
+
+    def get_list(self) -> List[str]:
+        """Returns the list of flags."""
+        return self.flags
+    
+    def length(self) -> int:
+        """Returns the length of the list of flags."""
+        return len(self.flags)
+    
+    def merge(self, other: 'FlagList') -> None:
+        """Merges another Flags object into this one."""
+        for flag in other.flags:
+            self.add_flag(flag)
+        if other.message:
+            if self.message:
+                self.message += f"\n{other.message}"
+            else:
+                self.message = other.message
+
