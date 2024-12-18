@@ -8,7 +8,7 @@ from langchain_openai import OpenAIEmbeddings
 from chromadb.api.types import GetResult, QueryResult
 
 from used_types import PadValues
-logger = logging.getLogger(__name__)
+
 
 
 class ChromaManager:
@@ -26,8 +26,9 @@ class ChromaManager:
             name=collection_name,
             metadata={"dimension": self.total_dim }
         )
-        logger.info(f"Initialized ChromaDB collection with dimension {self.total_dim}")
-    
+        self.logger = logging.getLogger(__name__)
+        self.logger.info(f"Initialized ChromaDB collection with dimension {self.total_dim}")
+
     def emotionality_to_embedding(self, emotionality: PadValues) -> list[float]:
         """Convert PAD values to a normalized embedding."""
         return [
@@ -78,9 +79,7 @@ class ChromaManager:
             embeddings=combined_embedding,
             ids=[f"interaction_{time}"]
         )
-        logger.info(f"Successfully added interaction: {time}")
-        
-
+        self.logger.info(f"Successfully added interaction: {time}")
 
     def get_recent_interactions(self, n: int = 5) -> list[dict[str, Any]]:
         """Get the n most recent interactions."""
@@ -183,9 +182,11 @@ class ChromaManager:
                 try:
                     interaction['emotionality'] = json.loads(str(emotionality))
                 except json.JSONDecodeError:
-                    logger.warning(f"Error decoding emotionality metadata: {emotionality}")
+                    self.logger.warning(
+                        f"Error decoding emotionality metadata: {emotionality}"
+                    )
             else:
-                logger.warning("Emotionality metadata not found in query results")
+                self.logger.warning("Emotionality metadata not found in query results")
             interactions.append(interaction)
 
         return interactions

@@ -1,3 +1,4 @@
+
 """Used to create a chat window for interacting with plants"""
 import io
 import logging
@@ -34,6 +35,8 @@ def initialize_session_state() -> None:
     """Initialize session state for plant messages"""
     if "plant_messages" not in st.session_state:
         st.session_state.plant_messages = {}
+    if "selected_agent_id" not in st.session_state:
+        st.session_state.selected_agent_id = None
 
 def send_message(prompt: str, agent_id: int) -> None:
     """Send message to specific plant"""
@@ -45,7 +48,7 @@ def send_message(prompt: str, agent_id: int) -> None:
     try:
         response = requests.post(
             f"{API_ENDPOINT}chat",
-            json={"agent_id": agent_id, "message":prompt},
+            json={"agent_id": agent_id, "message": prompt},
             timeout=30
         )
         response.raise_for_status()
@@ -58,66 +61,6 @@ def send_message(prompt: str, agent_id: int) -> None:
         logger.error("Failed to send message: %s", e)
         st.error(f"Failed to send message: {e}")
 
-def create_chat_interface(plant_info: PlantInfo) -> None:
-    """Create chat interface for a specific plant"""
-    agent_id = plant_info["agent_id"]
-
-    st.subheader(f"Chat with {plant_info['plant_type']} (ID: {agent_id})")
-
-    with st.expander("Plant Details"):
-        st.json(plant_info["capabilities"])
-
-    if agent_id not in st.session_state.plant_messages:
-        st.session_state.plant_messages[agent_id] = []
-
-    for msg in st.session_state.plant_messages[agent_id]:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-
-    if prompt := st.chat_input(placeholder=f"Message to {plant_info['plant_type']}", key=f"chat_input_{agent_id}"):
-        response = send_message(prompt, agent_id)
-        if response != "Processing...":
-            with st.chat_message("assistant"):
-                st.markdown(response)
-
-def main() -> None:
-    """Used as the main function for displaying the streamlit app"""
-    st.title("Plant Chat System")
-
-    initialize_session_state()
-    plants = get_available_plants()
-    if not plants:
-        st.error("No plants available or couldn't connect to server")
-        return
-
-    plant_names = [f"{p['plant_type']} (ID: {p['agent_id']})" for p in plants]
-    selected_plant_name = st.sidebar.selectbox("Select Plant", plant_names)
-    selected_plant_info = next(
-        p for p in plants if f"{p['plant_type']} (ID: {p['agent_id']})" == selected_plant_name
-    )
-
-    create_chat_interface(selected_plant_info)
-
-    if st.button("Download Chat History"):
-        csv_data = download_chat_history(selected_plant_info['agent_id'])
-        if csv_data:
-            st.download_button("Download Chat CSV", csv_data, file_name=f"chat_history_{selected_plant_info['agent_id']}.csv", mime="text/csv")
-
-    if st.button("Download Sensor Data"):
-        csv_data = download_sensor_data(selected_plant_info['agent_id'])
-        if csv_data:
-            st.download_button("Download Sensor CSV", csv_data, file_name=f"sensor_data_{selected_plant_info['agent_id']}.csv", mime="text/csv")
-
-    if st.sidebar.button("Download All Chat History"):
-        csv_data = download_chat_history()
-        if csv_data:
-            st.download_button("Download All Chat CSV", csv_data, file_name="chat_history_all.csv", mime="text/csv")
-
-    if st.sidebar.button("Download All Sensor Data"):
-        csv_data = download_sensor_data()
-        if csv_data:
-            st.download_button("Download All Sensor CSV", csv_data, file_name="sensor_data_all.csv", mime="text/csv")
-
 def download_chat_history(agent_id: int | None = None) -> str | None:
     """Download chat history for a specific plant"""
     try:
@@ -128,18 +71,17 @@ def download_chat_history(agent_id: int | None = None) -> str | None:
         response.raise_for_status()
         data = response.json().get("data", [])
 
-        logger.debug("Received data: %s", data[:2] if data else 'No data')  # Log first two entries or 'No data' if empty
+        logger.debug("Received data: %s", data[:2] if data else 'No data')
 
-        if data == []:
+        if not data:
             logger.warning("No chat history data received")
-
+            return None
 
         df = pd.DataFrame(data)
         logger.debug("DataFrame columns: %s", df.columns)
 
         if 'timestamp' not in df.columns:
             logger.error("'timestamp' column not found in the data")
-
 
         # Convert timestamp to datetime object
         df["timestamp"] = pd.to_datetime(df["timestamp"], errors='coerce')
@@ -180,7 +122,7 @@ def download_sensor_data(agent_id: int | None = None) -> str | None:
         if not data.get('sensor_data'):
             logger.warning("No sensor data received")
             return None
-        # Create a list to store all readings
+
         all_readings = []
 
         # Flatten the nested structure
@@ -190,7 +132,7 @@ def download_sensor_data(agent_id: int | None = None) -> str | None:
                     'sensor_type': sensor_type,
                     'value': reading['value'],
                     'timestamp': reading['timestamp'],
-                    'comment': reading.get('comment', '')  # Use get() with default empty string
+                    'comment': reading.get('comment', '')
                 })
 
         # Create initial dataframe
@@ -200,14 +142,13 @@ def download_sensor_data(agent_id: int | None = None) -> str | None:
         df['timestamp'] = pd.to_datetime(df['timestamp'])
 
         # Pivot the dataframe to have sensor types as columns
-        # First pivot the values
         df_values = df.pivot(
             index='timestamp',
             columns='sensor_type',
             values='value'
         )
 
-        # Then pivot the comments and add '_comment' suffix to column names
+        # Pivot the comments and add '_comment' suffix to column names
         df_comments: pd.DataFrame = df.pivot(
             index='timestamp',
             columns='sensor_type',
@@ -229,9 +170,97 @@ def download_sensor_data(agent_id: int | None = None) -> str | None:
 
     except requests.RequestException as e:
         logger.error("Request failed: %s", e)
-        st.sidebar.error(body="Failed to download sensor data. Please try again later.")
+        st.sidebar.error("Failed to download sensor data. Please try again later.")
         return None
 
+def create_chat_interface(plant_info: PlantInfo) -> None:
+    """Create chat interface for a specific plant"""
+    agent_id = plant_info["agent_id"]
+    plant_type = plant_info["plant_type"]
+
+    st.header(f"Chat with {plant_type} (ID: {agent_id})")
+
+    if agent_id not in st.session_state.plant_messages:
+        st.session_state.plant_messages[agent_id] = []
+
+    # Display chat history
+    for msg in st.session_state.plant_messages[agent_id]:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+
+    # Chat input
+    if prompt := st.chat_input(placeholder=f"Message to {plant_type}", key=f"chat_input_{agent_id}"):
+        response = send_message(prompt, agent_id)
+        if response != "Processing...":
+            with st.chat_message("assistant"):
+                st.markdown(response)
+
+def main() -> None:
+    """Used as the main function for displaying the streamlit app"""
+    st.set_page_config(layout="wide")
+    initialize_session_state()
+
+    st.title("Plant Chat System")
+
+    plants = get_available_plants()
+    if not plants:
+        st.error("No plants available or couldn't connect to server")
+        return
+
+    # Sidebar for agent selection and downloads
+    st.sidebar.header("Available Agents")
+    plant_names = [f"{p['plant_type']} (ID: {p['agent_id']})" for p in plants]
+    selected_plant_name = st.sidebar.selectbox("Select Plant", plant_names)
+
+    selected_plant_info = next(
+        p for p in plants if f"{p['plant_type']} (ID: {p['agent_id']})" == selected_plant_name
+    )
+    st.session_state.selected_agent_id = selected_plant_info["agent_id"]
+
+    # Download options
+    st.sidebar.header("Download Data")
+    if st.sidebar.button("Download Chat History"):
+        csv_data = download_chat_history(selected_plant_info['agent_id'])
+        if csv_data:
+            st.sidebar.download_button(
+                "Download Chat CSV",
+                csv_data,
+                file_name=f"chat_history_{selected_plant_info['agent_id']}.csv",
+                mime="text/csv"
+            )
+
+    if st.sidebar.button("Download Sensor Data"):
+        csv_data = download_sensor_data(selected_plant_info['agent_id'])
+        if csv_data:
+            st.sidebar.download_button(
+                "Download Sensor CSV",
+                csv_data,
+                file_name=f"sensor_data_{selected_plant_info['agent_id']}.csv",
+                mime="text/csv"
+            )
+
+    if st.sidebar.button("Download All Chat Histories"):
+        csv_data = download_chat_history()
+        if csv_data:
+            st.sidebar.download_button(
+                "Download All Chat CSV",
+                csv_data,
+                file_name="chat_history_all.csv",
+                mime="text/csv"
+            )
+
+    if st.sidebar.button("Download All Sensor Data"):
+        csv_data = download_sensor_data()
+        if csv_data:
+            st.sidebar.download_button(
+                "Download All Sensor CSV",
+                csv_data,
+                file_name="sensor_data_all.csv",
+                mime="text/csv"
+            )
+
+    # Main window: chat interface
+    create_chat_interface(selected_plant_info)
 
 if __name__ == "__main__":
     main()
