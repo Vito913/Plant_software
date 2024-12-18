@@ -149,34 +149,19 @@ def get_light_quality_readings(db: Database, plant_id: int) -> list[dict[str, An
 
 
 ########## Database setters ##########
-def add_message_to_db_with_pad(
+def add_simple_message_to_db(
     db: Database,
     agent_id: int,
+    plant_id: int,
     content: str,
     sender: str,
-    pad_values: PadValues,
-
-    summary: bool = False,
 ) -> None:
-    """
-    Add a message to the database.
-
-    Args:
-    db (Database): The database object.
-    plant_id (int): The ID of the plant.
-    content (str): The content of the message.
-    sender (str): The sender of the message ('human', 'ai', or 'system').
-    pad_values (Dict[str, float]): The PAD (Pleasure, Arousal, Dominance) values.
-    summary (bool): Whether the message is a summary of the chat history.
-
-    """
     query = """
-        INSERT INTO chat_history (agent_id, message_type, content, emotionality, summary)
-        VALUES (%s, %s, %s, %s, %s)
-        """
+        INSERT INTO chat_history (agent_id, message_type, content, plant_id)
+        VALUES (%s, %s, %s, %s)
+    """
     try:
-        emotionality_json = json.dumps(pad_values)
-        params = (agent_id, sender, content, emotionality_json, summary)
+        params = (agent_id, sender, content, plant_id)
         db.execute_query(query, params)
         logger.info(
             "Added message to database: sender=%s, content=%s...", sender, content[:50]
@@ -188,19 +173,22 @@ def add_message_to_db_with_pad(
         ) from e
 
 
-def add_simple_message_to_db(
+def add_message_to_db_with_pad(
     db: Database,
     agent_id: int,
+    plant_id: int,
     content: str,
     sender: str,
-
+    pad_values: PadValues,
+    summary: bool = False,
 ) -> None:
     query = """
-        INSERT INTO chat_history (agent_id, message_type, content)
-        VALUES (%s, %s, %s)
-        """
+        INSERT INTO chat_history (agent_id, message_type, content, plant_id, emotionality, summary)
+        VALUES (%s, %s, %s, %s, %s, %s)
+    """
     try:
-        params = (agent_id, sender, content)
+        emotionality_json = json.dumps(pad_values)
+        params = (agent_id, sender, content, plant_id, emotionality_json, summary)
         db.execute_query(query, params)
         logger.info(
             "Added message to database: sender=%s, content=%s...", sender, content[:50]
