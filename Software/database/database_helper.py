@@ -172,7 +172,7 @@ def add_message_to_db_with_pad(
     """
     query = """
         INSERT INTO chat_history (agent_id, message_type, content, emotionality, summary)
-        VALUES (%s, %s, %s, %s, %s, %s)
+        VALUES (%s, %s, %s, %s, %s)
         """
     try:
         emotionality_json = json.dumps(pad_values)
@@ -197,7 +197,7 @@ def add_simple_message_to_db(
 ) -> None:
     query = """
         INSERT INTO chat_history (agent_id, message_type, content)
-        VALUES (%s, %s, %s, %s)
+        VALUES (%s, %s, %s)
         """
     try:
         params = (agent_id, sender, content)
