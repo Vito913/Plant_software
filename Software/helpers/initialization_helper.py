@@ -46,8 +46,11 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, dict[str, Any]]:
 
 
     emotion_pipeline = initialize_emotion_pipeline()
-    
+
     db = initialize_database()
+    
+    plant_name = "Great Basil" 
+    plant_id = initialize_plant(db, plant_name)
     
     
     # Initialize sensors for the plant
@@ -79,12 +82,36 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, dict[str, Any]]:
     return (db, emotion_pipeline, mqtt_service, agent_config)
 
 def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -> None:
-    """Add sensors to a plant in the database"""
-    logger.info("Initializing sensors for the plant...")
+    """Add sensors to a plant in the database."""
+    logger.info("Adding sensors to plant with plant_id: %d", plant_id)
     query = "INSERT IGNORE INTO sensor (plant_id, sensor_type) VALUES (%s, %s)"
     for sensor_type in sensor_types:
         db.execute_query(query, (plant_id, sensor_type))
+    logger.info("Sensors added successfully to plant_id: %d", plant_id)
+    
+def initialize_plant(db: Database, plant_name: str) -> int:
+    """
+    Ensure the plant exists in the database and return its plant_id.
+    """
+    logger.info("Initializing plant '%s' in the database...", plant_name)
 
+    # Check if the plant already exists
+    query_check = "SELECT plant_id FROM plants WHERE plant_name = %s"
+    result = db.execute_query(query_check, (plant_name,))
+    if result:
+        # Plant exists, retrieve the plant_id
+        plant_id = result[0]["plant_id"]
+        logger.info("Plant '%s' already exists with plant_id: %d", plant_name, plant_id)
+    else:
+        # Plant does not exist, insert a new plant
+        query_insert = "INSERT INTO plants (plant_name) VALUES (%s)"
+        db.execute_query(query_insert, (plant_name,))
+        # Retrieve the new plant_id
+        result = db.execute_query("SELECT LAST_INSERT_ID() as plant_id", params=())
+        plant_id = result[0]["plant_id"]
+        logger.info("Inserted new plant '%s' with plant_id: %d", plant_name, plant_id)
+
+    return plant_id
 
 def initialize_language_model() -> None:
     
