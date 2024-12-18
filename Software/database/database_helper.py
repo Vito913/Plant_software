@@ -71,7 +71,7 @@ def get_current_readings(db: Database, plant_id: int, interval:int=5) -> dict[st
     result = db.execute_query(query, (plant_id,))
     logger.debug("Current readings: %s", result)
     if not result:
-        logger.warning("No sensor readings found for plant_id %s", plant_id)
+        logger.debug("No sensor readings found for plant_id %s", plant_id)
         return None
 
     readings:dict[str,float] = {}
