@@ -105,13 +105,13 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
 
             # Ensure message has the correct format
             if isinstance(message, str):
-                message = FlagList({"flag": ["hi"], "message": message})
+                message = FlagList(["hi"], message)
             elif isinstance(message, dict) and "flag" not in message:
                 message = FlagList(
-                    {"flag": ["hi"], "message": str(message.get("message", ""))}
+                    ["hi"], str(message.get("message", ""))
                 )
             else:
-                message = FlagList({"flag": ["hi"], "message": str(message)})
+                message = FlagList(["hi"], str(message))
 
             logger.info("Processing chat message for AgentID %s: %s", agent_id, message)
 

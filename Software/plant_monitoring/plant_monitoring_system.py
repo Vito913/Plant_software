@@ -147,7 +147,6 @@ class PlantMonitoringSystem:
         if pad_values:
             add_message_to_db_with_pad(
                 db=self.db,
-                plant_id=self.plant_id,
                 agent_id=self.agent_id,
                 content=str(new_message.content),
                 sender=sender_type,
@@ -158,7 +157,6 @@ class PlantMonitoringSystem:
                 db=self.db,
                 agent_id=self.agent_id,
                 content=str(new_message.content),
-                plant_id=self.plant_id,
                 sender=sender_type,
             )
 
@@ -187,7 +185,6 @@ class PlantMonitoringSystem:
         if new_pad_values:
             add_message_to_db_with_pad(
                 db=self.db,
-                plant_id=self.plant_id,
                 agent_id=self.agent_id,
                 content=agent_output["final_message"].content,
                 sender="ai",
@@ -198,7 +195,6 @@ class PlantMonitoringSystem:
                 db=self.db,
                 agent_id=self.agent_id,
                 content=agent_output["final_message"].content,
-                plant_id=self.plant_id,
                 sender="ai",
             )
 
@@ -229,7 +225,6 @@ class PlantMonitoringSystem:
             add_message_to_db_with_pad(
                 db=self.db,
                 agent_id=self.agent_id,
-                plant_id=self.plant_id,
                 content=summarized_content,
                 sender="ai",
                 pad_values=pad_values,

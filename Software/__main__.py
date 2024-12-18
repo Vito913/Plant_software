@@ -78,18 +78,18 @@ def main() -> None:
     for config in configs["agent_config"]:
 
         logger.info(
-            "Starting Plant Monitoring System for Agent ID: %s", config.get("agent_id")
+            "Starting Plant Monitoring System for Agent ID: %s", config["agent_id"]
         )
-        model_name: str = str(config.get("model_name"))
-        temperature: float = float(config.get("temperature", 0.7))
-        agent_id: int = int(config.get("agent_id", 0))
-        plant_type: str = str(config.get("plant_type"))
+        model_name: str = config["model_name"]
+        temperature: float = config["temperature"]
+        agent_id: int = config["agent_id"]
+        plant_type: str = config["plant_type"]
         llm = ChatOpenAI(
             model=model_name,
             temperature=temperature,
         )
 
-        agent_type_string = config.get("agent_type", "SENSOR_RAW")
+        agent_type_string = config["agent_type"]
         agent_type = AgentType(agent_type_string)
         capabilities: AgentCapabilities = get_agent_capabilities(agent_type=agent_type)
         tool_instances = ToolManager(capabilities)

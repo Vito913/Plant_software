@@ -154,8 +154,8 @@ def add_message_to_db_with_pad(
     agent_id: int,
     content: str,
     sender: str,
-    plant_id: int,
     pad_values: PadValues,
+
     summary: bool = False,
 ) -> None:
     """
@@ -171,12 +171,12 @@ def add_message_to_db_with_pad(
 
     """
     query = """
-        INSERT INTO chat_history (agent_id, message_type, content, emotionality, summary, plant_id)
+        INSERT INTO chat_history (agent_id, message_type, content, emotionality, summary)
         VALUES (%s, %s, %s, %s, %s, %s)
         """
     try:
         emotionality_json = json.dumps(pad_values)
-        params = (agent_id, sender, content, emotionality_json, summary, plant_id)
+        params = (agent_id, sender, content, emotionality_json, summary)
         db.execute_query(query, params)
         logger.info(
             "Added message to database: sender=%s, content=%s...", sender, content[:50]
@@ -192,15 +192,15 @@ def add_simple_message_to_db(
     db: Database,
     agent_id: int,
     content: str,
-    plant_id: int,
     sender: str,
+
 ) -> None:
     query = """
-        INSERT INTO chat_history (agent_id, message_type, content, plant_id)
+        INSERT INTO chat_history (agent_id, message_type, content)
         VALUES (%s, %s, %s, %s)
         """
     try:
-        params = (agent_id, sender, content, plant_id)
+        params = (agent_id, sender, content)
         db.execute_query(query, params)
         logger.info(
             "Added message to database: sender=%s, content=%s...", sender, content[:50]
