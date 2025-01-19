@@ -17,7 +17,6 @@ class AgentType(str, Enum):
     APPRAISE_BEFORE_TEXT_PAD = "appraise_before_text_pad"  # PAD as text + pre appraisal
     COMPLEX = "complex"  # Full features + pre/post appraisal + memory
     PAD_COMPLEX = "pad_complex"  # Full features + PAD values + pre/post appraisal + memory
-    ALEX = "alex" # Audio input + PAD values + pre/post appraisal + memory
 
 
 @dataclass

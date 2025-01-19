@@ -41,7 +41,7 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> 
     2. Notable emotions that were expressed in the exchange.
     3. Actions taken or decisions made by me (the model) during the conversation.
     Make sure to describe it as if you, the model, are narrating your involvement in the conversation.
-    4. Maximum 4 sentences
+    4. Maximum 4 sentences in the summary. Talk in the first person.
     Chat History:
     {chat_str}
 

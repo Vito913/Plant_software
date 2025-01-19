@@ -23,14 +23,6 @@ plant_information:dict[str,int|str] = {
 }
 
 
-def add_new_plant(db: Database, plant_name:str)-> int:
-    query = "INSERT INTO plants (plant_name) VALUES (%s)"
-    db.execute_query(query, (plant_name,))
-    result = db.execute_query("SELECT LAST_INSERT_ID() as plant_id", params=None)
-    if isinstance(result[0]["plant_id"], int):
-        return result[0]["plant_id"]
-    else:
-        raise ValueError("Failed to get plant ID")
 
   
 def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -> None:

@@ -77,3 +77,4 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
         )
     }
     return capabilities_map[agent_type]
+
