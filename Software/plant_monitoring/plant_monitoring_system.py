@@ -24,11 +24,7 @@ from database import (
 from helpers import get_formatted_time
 from .plant_monitoring_helpers import manage_chat_history, process_flags
 
-from .flagger import (
-    check_environmental_status,
-    check_immediate_conditions,
-    check_trends,
-)
+from .flagger import Flagger
 
 
 class PlantMonitoringSystem:
@@ -52,7 +48,6 @@ class PlantMonitoringSystem:
         self.agent = agent
         self.agent_type = agent_type
         self.logger = logging.getLogger(f"PlantMonitoringSystem-{self.agent_id}")
-
         # Database
         self.db = db
         self.max_history = max_history
@@ -81,6 +76,9 @@ class PlantMonitoringSystem:
         self.nothing_for_thirty = datetime.now()
         self.last_trend_check = datetime.now()
         self.last_watered = datetime.now() - timedelta(hours=1)
+
+        # Setup Flagger
+        self.flagger = Flagger(db, self.plant_id, self.last_watered)
 
     def process_messages(self, return_message: bool = False) -> str | None:
         """Processes messages from the shared queue based on agent capabilities.
@@ -302,16 +300,14 @@ class PlantMonitoringSystem:
     def _check_immediate_conditions(self, current_time: datetime) -> None:
         """Check immediate conditions every 10 seconds."""
         if (current_time - self.check_immediate).seconds > 10:
-            if immediate_flags := check_immediate_conditions(self.db, self.plant_id):
+            if immediate_flags := self.flagger.check_immediate_conditions():
                 self._add_flags(immediate_flags, current_time)
                 self.check_immediate = current_time
 
     def _check_environmental_status(self, current_time: datetime) -> None:
         """Check environmental status every 5 minutes."""
         if (current_time - self.environmental_status).seconds >= 300:
-            if env_flags := check_environmental_status(
-                self.db, self.plant_id, self.last_watered, self.recent_flags
-            ):
+            if env_flags := self.flagger.check_environmental_status():
                 self._add_flags(env_flags, current_time)
                 self.environmental_status = current_time
                 if "wat" in env_flags.get_list():
@@ -320,7 +316,7 @@ class PlantMonitoringSystem:
     def _check_trends(self, current_time: datetime) -> None:
         """Check trends every hour."""
         if (current_time - self.last_trend_check).seconds > 3600:
-            if trend_flags := check_trends(self.db, self.plant_id):
+            if trend_flags := self.flagger.check_trends():
                 self._add_flags(trend_flags, current_time)
                 self.last_trend_check = current_time
 

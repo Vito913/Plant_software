@@ -15,9 +15,8 @@ from agent import (
     PlantAgent,
     EmotionalResponse,
     ToolManager,
-    create_agent,
-    get_agent_capabilities,
 )
+from agent.agent_helpers import get_agent_capabilities, create_agent
 
 
 from database import Database, MQTTService, ChromaManager
@@ -41,19 +40,6 @@ def main() -> None:
     parser.add_argument(
         "--verbose", "-v", help="enable debug logging", action="store_true"
     )
-    parser.add_argument("--simple", "-s", help="only runs the model with small tools")
-
-    parser.add_argument("--pad-used", "-p", help="use pad values", action="store_true")
-    parser.add_argument("--pad-text", "-t", help="use pad text", action="store_true")
-    parser.add_argument("--memory", "-m", help="use memory", action="store_true")
-    parser.add_argument("--chroma", "-c", help="use chroma", action="store_true")
-
-    parser.add_argument(
-        "-za-alexa",
-        "-za",
-        help="implementacija biljke za alexov projekt",
-        action="store_true",
-    )
 
     args: argparse.Namespace = parser.parse_args()
 
@@ -61,6 +47,7 @@ def main() -> None:
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
+
     db: Database
     emotion_pipeline: Pipeline
     mqtt_service: MQTTService

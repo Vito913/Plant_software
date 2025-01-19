@@ -173,7 +173,7 @@ def check_temperature(
 ) -> FlagList | None:
     """Check temperature conditions"""
     if not temp:
-        logger.debug("Temperature reading is missing")
+        logger.warning("Temperature reading is missing")
         return None 
 
     if temp < optimal_stats["min_temp"]:
@@ -196,7 +196,7 @@ def check_color_temperature(reading: dict[str, Any]) -> FlagList | None:
     }
     """
     if not reading:
-        logger.debug("No reading found")
+        logger.warning("No reading found")
         return
     
     color_temp = reading["value"]
@@ -304,7 +304,7 @@ def check_compound_conditions(db: Database, plant_id: int) -> FlagList | None: #
     readings = get_current_readings(db, plant_id)
 
     if not readings:
-        logger.debug("No sensor readings found for plant %s", plant_id)
+        logger.warning("No sensor readings found for plant %s", plant_id)
         return None
 
     temp = readings["temperature"]
@@ -337,10 +337,10 @@ def check_humidity_shock(db: Database, plant_id: int) -> FlagList | None:
     logger.debug("Current humidity: %s", current)
     logger.debug("average humidity: %s", previous)
     if not current:
-        logger.debug("No current humidity reading found for plant %s", plant_id)
+        logger.warning("No current humidity reading found for plant %s", plant_id)
         return None
     if not previous:
-        logger.debug("No previous humidity reading found for plant %s", plant_id)
+        logger.warning("No previous humidity reading found for plant %s", plant_id)
         return None
     delta = abs(current - previous)
     if delta > 15:  # Significant change threshold
@@ -360,10 +360,10 @@ def check_draft(db: Database, plant_id: int) -> FlagList | None:
     current_humidity = get_latest_sensor_reading(db, plant_id, "humidity")
     prev_humidity = get_average_sensor_reading(db, plant_id, "humidity", minutes=5)
     if not current_temp or not prev_temp:
-        logger.debug("Temperature readings missing for plant %s", plant_id)
+        logger.warning("Temperature readings missing for plant %s", plant_id)
         return None
     if current_humidity is None or prev_humidity is None:
-        logger.debug("Humidity readings missing for plant %s", plant_id)
+        logger.warning("Humidity readings missing for plant %s", plant_id)
         return None
 
     temp_delta = abs(current_temp - prev_temp)
@@ -389,7 +389,7 @@ def check_humidity(
     logger.debug("Checking humidity levels")
     
     if not humidity:
-        logger.debug("Humidity reading is missing")
+        logger.warning("Humidity reading is missing")
         return None
 
     if humidity < optimal_stats["humidity_min"]:
@@ -414,7 +414,7 @@ def check_soil_moisture(
     all_flags: FlagList= FlagList()
     
     if not moisture:
-        logger.debug("Soil moisture reading is missing")
+        logger.warning("Soil moisture reading is missing")
         return None
     
 
@@ -437,7 +437,7 @@ def check_light_levels(light: float | None) -> FlagList | None:
     """Check light level conditions"""
     logger.debug("Checking light levels")
     if not light:
-        logger.debug("Light reading is missing")
+        logger.warning("Light reading is missing")
         return None
 
     if get_time_of_day() == "night":
@@ -475,7 +475,7 @@ def get_messages_from_flags(flag_list: FlagList) -> list[tuple[str, str]]:
                 (flag_mappings[flag]["message"], flag_mappings[flag]["priority"])
             )
     if not messages:
-        logger.debug("Flag not found: %s", flag_list)
+        logger.warning("Flag not found: %s", flag_list)
     return messages
 
 

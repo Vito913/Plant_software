@@ -14,6 +14,7 @@ from .flagger_helper import (
     process_flags,
 )
 
+from .cache_helper import Cache
 from .memory_helper import manage_chat_history
 
 __all__ = [
@@ -33,5 +34,6 @@ __all__ = [
     "process_flags",
     
     # Memory helpers
-    "manage_chat_history"
+    "manage_chat_history",
+    "Cache"
 ]

@@ -31,10 +31,9 @@ from langgraph.graph.graph import CompiledGraph
 
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from used_types import AgentCapabilities, AgentType, AgentConfig, PadValues
+from used_types import AgentCapabilities, PadValues
 from .emotional_model import EmotionalResponse
 
-logger = logging.getLogger(__name__)
 
 
 # Base state with required fields
@@ -77,6 +76,7 @@ class PlantAgent:
         capabilities: AgentCapabilities,
         emotional_model: "EmotionalResponse | None" = None,
     ) -> None:
+        self.logger = logging.getLogger(__name__)
         self.plant_type: str = plant_type
         self.agent_id: int = agent_id
         self.llm: ChatOpenAI = llm
@@ -95,7 +95,7 @@ class PlantAgent:
 
     def reasoner(self, state: PlantState) -> PlantState:
         """Core reasoning functionality"""
-        logger.info("Performing reasoning")
+        self.logger.info("Performing reasoning")
         prompt_vars = {
             "plant_type": state["plant_type"],
             "messages": state["messages"],
@@ -118,13 +118,13 @@ class PlantAgent:
             messages = self.llm_with_tools.invoke(finalized_prompt)
             state["messages"].append(messages)
         except Exception as e:
-            logger.error("Error in reasoning: %s", e)
+            self.logger.error("Error in reasoning: %s", e)
             raise
         return state
 
     def appraise(self, state: EmotionalPlantState) -> EmotionalPlantState:
         """Emotional appraisal if enabled"""
-        logger.info("Performing appraisal")
+        self.logger.info("Performing appraisal")
         input_text = state["messages"][-1].content
         state["emotional_model"].appraise(str(input_text))
 
@@ -135,7 +135,7 @@ class PlantAgent:
 
     def run(self, chat_history: list[BaseMessage]) -> dict[str, Any]:
         """Runs agent with appropriate state"""
-        logger.info("Starting agent run. Call count: %s", self.call_count)
+        self.logger.info("Starting agent run. Call count: %s", self.call_count)
 
         state: PlantState = {"messages": chat_history, "plant_type": self.plant_type}
 
@@ -230,112 +230,3 @@ class PlantAgent:
             ]
         )
 
-
-def create_agent(config: AgentConfig, agent_type: AgentType) -> PlantAgent:
-    """Creates progressively capable agents based on configuration"""
-    base_params: dict[str, Any] = {
-        "plant_type": config.plant_type,
-        "llm": config.llm,
-        "agent_id": config.agent_id,
-        "tools": config.tools,
-        "capabilities": config.capabilities,
-        "emotional_model": config.emotional_model,
-    }
-
-    match agent_type:
-        case AgentType.SENSOR_RAW:
-            return PlantAgent(**base_params)
-
-        case AgentType.SENSOR_PROCESSED:
-            if config.capabilities.input_type != "processed":
-                raise ValueError("Processed input capability required")
-            return PlantAgent(**base_params)
-
-        case AgentType.PAD_BASIC:
-            if not all(
-                [
-                    config.capabilities.input_type == "processed",
-                    config.capabilities.pad_values,
-                    config.emotional_model,
-                ]
-            ):
-                raise ValueError("PAD values and emotional model required")
-            return PlantAgent(**base_params)
-
-        case AgentType.PAD_TEXT:
-            if not all(
-                [
-                    config.capabilities.input_type == "processed",
-                    config.capabilities.pad_values,
-                    config.capabilities.pad_text,
-                    config.emotional_model,
-                ]
-            ):
-                raise ValueError("PAD text capabilities required")
-            return PlantAgent(**base_params)
-
-        case AgentType.COMPLEX:
-            if not all(
-                [
-                    config.capabilities.input_type == "processed",
-                    config.capabilities.pad_values,
-                    config.capabilities.pad_text,
-                    config.capabilities.memory_enabled,
-                    config.capabilities.appraisal_type == "both",
-                    config.emotional_model,
-                ]
-            ):
-                raise ValueError("Complex agent requires all capabilities")
-            return PlantAgent(**base_params)
-
-        case AgentType.APPRAISE_BEFORE:
-            if not all(
-                [
-                    config.capabilities.input_type == "processed",
-                    config.capabilities.pad_values,
-                    config.capabilities.appraisal_type == "both",
-                    config.emotional_model,
-                ]
-            ):
-                raise ValueError("Pre-appraisal capabilities required")
-            return PlantAgent(**base_params)
-
-        case AgentType.APPRAISE_BEFORE_TEXT_PAD:
-            if not all(
-                [
-                    config.capabilities.input_type == "processed",
-                    config.capabilities.pad_text,
-                    config.capabilities.appraisal_type == "both",
-                    config.emotional_model,
-                ]
-            ):
-                raise ValueError("Pre-appraisal text PAD capabilities required")
-            return PlantAgent(**base_params)
-
-        case AgentType.PAD_COMPLEX:
-            if not all(
-                [
-                    config.capabilities.input_type == "processed",
-                    config.capabilities.pad_values,
-                    config.capabilities.memory_enabled,
-                    config.capabilities.appraisal_type == "both",
-                    config.emotional_model,
-                ]
-            ):
-                raise ValueError("PAD Complex agent requires all capabilities")
-            return PlantAgent(**base_params)
-
-        case AgentType.ALEX:
-            if not all(
-                [
-                    config.capabilities.input_type == "audio",
-                    config.capabilities.audio_input,
-                    config.capabilities.pad_values,
-                    config.capabilities.pad_text,
-                    config.capabilities.memory_enabled,
-                    config.capabilities.appraisal_type == "both",
-                    config.emotional_model,
-                ]
-            ):
-                raise ValueError("Alex agent requires all capabilities")
-            return PlantAgent(**base_params)

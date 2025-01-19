@@ -30,7 +30,7 @@ def pad_to_text(pad: PadValues) -> str:
         "Curious": {"pleasure": 0.22, "arousal": 0.62, "dominance": -0.01},
         "Dignified": {"pleasure": 0.55, "arousal": 0.22, "dominance": 0.61},
         "Elated": {"pleasure": 0.50, "arousal": 0.42, "dominance": 0.23},
-        "Hungry": {"pleasure": -0.44, "arousal": 0.14, "dominance": -0.21},
+        "Excited": {"pleasure": 0.76, "arousal": 0.67, "dominance": 0.35},
         "Inhibited": {"pleasure": -0.54, "arousal": -0.04, "dominance": -0.41},
         "Loved": {"pleasure": 0.87, "arousal": 0.54, "dominance": -0.18},
         "Puzzled": {"pleasure": -0.41, "arousal": 0.48, "dominance": -0.33},

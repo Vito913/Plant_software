@@ -5,7 +5,6 @@ from .database import Database
 from .chroma_manager import ChromaManager
 from .mqtt_manager import (
     MQTTService,
-    add_new_plant,
     add_sensors_to_plant,
 )
 
@@ -27,7 +26,6 @@ __all__ = [
     "MQTTService",
     
     # Plant management functions
-    "add_new_plant",
     "add_sensors_to_plant",
     
     # Message helper functions
