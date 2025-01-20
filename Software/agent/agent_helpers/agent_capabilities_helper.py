@@ -6,7 +6,7 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
         AgentType.SENSOR_RAW: AgentCapabilities(
             input_type="raw",
             pad_values=False,
-            pad_text=False,
+            appraisal=False,
             appraisal_type="none",
             memory_enabled=False,
             emotional_episodes=False,
@@ -14,7 +14,7 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
         AgentType.BASIC_AGENT: AgentCapabilities(
             input_type="processed",
             pad_values=False,
-            pad_text=False,
+            appraisal=False,
             appraisal_type="none",
             memory_enabled=False,
             emotional_episodes=False,
@@ -22,7 +22,7 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
         AgentType.POST_BASIC: AgentCapabilities(
             input_type="processed",
             pad_values=True,
-            pad_text=False,
+            appraisal=False,
             appraisal_type="post",
             memory_enabled=False,
             emotional_episodes=False,
@@ -30,7 +30,7 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
         AgentType.POST_BASIC_TEXT: AgentCapabilities(
             input_type="processed",
             pad_values=True,
-            pad_text=True,
+            appraisal=True,
             appraisal_type="post",
             memory_enabled=False,
             emotional_episodes=False,
@@ -38,7 +38,7 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
         AgentType.PRE_BASIC: AgentCapabilities(
             input_type="processed",
             pad_values=True,
-            pad_text=False,
+            appraisal=False,
             appraisal_type="pre",
             memory_enabled=False,
             emotional_episodes=False,
@@ -46,7 +46,7 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
         AgentType.PRE_BASIC_TEXT: AgentCapabilities(
             input_type="processed",
             pad_values=True,
-            pad_text=True,
+            appraisal=True,
             appraisal_type="pre",
             memory_enabled=False,
             emotional_episodes=False,
@@ -54,7 +54,7 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
         AgentType.BOTH_BASIC: AgentCapabilities(
             input_type="processed",
             pad_values=True,
-            pad_text=False,
+            appraisal=False,
             appraisal_type="both",
             memory_enabled=False,
             emotional_episodes=False,
@@ -62,7 +62,7 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
         AgentType.BOTH_BASIC_TEXT: AgentCapabilities(
             input_type="processed",
             pad_values=True,
-            pad_text=True,
+            appraisal=True,
             appraisal_type="both",
             memory_enabled=False,
             emotional_episodes=False,
@@ -70,7 +70,7 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
         AgentType.ADVANCE_EMOTIONAL: AgentCapabilities(
             input_type="processed",
             pad_values=True,
-            pad_text=False,
+            appraisal=False,
             appraisal_type="both",
             memory_enabled=False,
             emotional_episodes=True,
@@ -78,7 +78,7 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
         AgentType.ADVANCE_EMOTIONAL_TEXT: AgentCapabilities(
             input_type="processed",
             pad_values=True,
-            pad_text=True,
+            appraisal=True,
             appraisal_type="both",
             memory_enabled=True,
             emotional_episodes=True,
@@ -86,7 +86,7 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
         AgentType.COMPLEX: AgentCapabilities(
             input_type="processed",
             pad_values=True,
-            pad_text=False,
+            appraisal=False,
             appraisal_type="both",
             memory_enabled=True,
             emotional_episodes=True,
@@ -94,7 +94,7 @@ def get_agent_capabilities(agent_type: AgentType) -> AgentCapabilities:
         AgentType.COMPLEX_TEXT: AgentCapabilities(
             input_type="processed",
             pad_values=True,
-            pad_text=True,
+            appraisal=True,
             appraisal_type="both",
             memory_enabled=True,
             emotional_episodes=True,

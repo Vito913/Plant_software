@@ -28,7 +28,7 @@ class AgentCapabilities:
     """Agent capabilities based on type"""
     input_type: Literal["raw"] | Literal["processed"]
     pad_values: bool
-    pad_text: bool
+    appraisal: bool
     appraisal_type: Literal["none"] | Literal["post"] | Literal["both"] | Literal["pre"]
     memory_enabled: bool
     emotional_episodes: bool

@@ -2,14 +2,14 @@ import json
 import logging
 from typing import Any
 from used_types import PadValues
-from .database import Database
+from .database import DatabasePool
 from errors import DatabaseError
 
 logger = logging.getLogger(__name__)
 
 ########## Database getters ##########
 def get_latest_sensor_reading(
-    db: Database, plant_id: int, sensor_type: str, minutes: int = 5
+    db: DatabasePool, plant_id: int, sensor_type: str, minutes: int = 5
 ) -> float | None:
     """Get the latest sensor reading for a given plant and sensor type.
     Output can look like this based on the sensor type:
@@ -39,7 +39,7 @@ def get_latest_sensor_reading(
 
 
 def get_average_sensor_reading(
-    db: Database, plant_id: int, sensor_type: str, minutes: int = 5
+    db: DatabasePool, plant_id: int, sensor_type: str, minutes: int = 5
 ) -> float | None:
     """Get the average sensor reading for a given plant and sensor type over a specified time period.
     Output can look like this based on the sensor type:
@@ -56,7 +56,7 @@ def get_average_sensor_reading(
     return result[0]["avg_value"] 
 
 
-def get_current_readings(db: Database, plant_id: int, interval:int=5) -> dict[str, float] | None:
+def get_current_readings(db: DatabasePool, plant_id: int, interval:int=5) -> dict[str, float] | None:
     """Get current sensor readings for a given plant.
     
     """
@@ -85,7 +85,7 @@ def get_current_readings(db: Database, plant_id: int, interval:int=5) -> dict[st
     return readings
 
 
-def check_shock_events(db: Database, plant_id: int) -> bool:
+def check_shock_events(db: DatabasePool, plant_id: int) -> bool:
     """Check for sudden movements or vibrations"""
     # Get shock count in last 5 minutes
     shock_query = """
@@ -115,7 +115,7 @@ def check_shock_events(db: Database, plant_id: int) -> bool:
     return False
 
 
-def get_light_quality_readings(db: Database, plant_id: int) -> list[dict[str, Any]]:
+def get_light_quality_readings(db: DatabasePool, plant_id: int) -> list[dict[str, Any]]:
     """
     Retrieves the latest light quality reading for a given plant from all light-related sensors.
         db (Database): The database connection object.
@@ -147,54 +147,45 @@ def get_light_quality_readings(db: Database, plant_id: int) -> list[dict[str, An
     """
     return db.execute_query(query, (plant_id,))
 
-
 ########## Database setters ##########
-def add_simple_message_to_db(
-    db: Database,
+def add_message_to_db(
+    db: DatabasePool,
     agent_id: int,
     plant_id: int,
     content: str,
     sender: str,
-) -> None:
-    query = """
-        INSERT INTO chat_history (agent_id, message_type, content, plant_id)
-        VALUES (%s, %s, %s, %s)
-    """
-    try:
-        params = (agent_id, sender, content, plant_id)
-        db.execute_query(query, params)
-        logger.info(
-            "Added message to database: sender=%s, content=%s...", sender, content[:50]
-        )
-    except Exception as e:
-        logger.error("Error adding message to database: %s", e)
-        raise DatabaseError(
-            message=f"Error adding message to database: {e}", query=query
-        ) from e
-
-
-def add_message_to_db_with_pad(
-    db: Database,
-    agent_id: int,
-    plant_id: int,
-    content: str,
-    sender: str,
-    pad_values: PadValues,
+    used_tools: list[str] | None = None,
+    pad_values: PadValues | None = None,
+    pre_pad_values: PadValues | None = None,
+    interaction_time: float | None = None,
     summary: bool = False,
 ) -> None:
-    query = """
-        INSERT INTO chat_history (agent_id, message_type, content, plant_id, emotionality, summary)
-        VALUES (%s, %s, %s, %s, %s, %s)
-    """
+    """Add a message to the chat history database with optional metadata."""
+    # Build data dictionary with required fields
+    data = {
+        "agent_id": agent_id,
+        "message_type": sender,
+        "content": content,
+        "plant_id": plant_id,
+        "summary": summary
+    }
+
+    # Add optional fields if provided
+    if pad_values is not None:
+        data["emotionality"] = json.dumps(pad_values)
+    if interaction_time is not None:
+        data["interaction_time"] = interaction_time
+    if used_tools is not None:
+        data["tools_used"] = used_tools
+    if pre_pad_values is not None:
+        data["pre_emotionality"] = json.dumps(pre_pad_values)
     try:
-        emotionality_json = json.dumps(pad_values)
-        params = (agent_id, sender, content, plant_id, emotionality_json, summary)
-        db.execute_query(query, params)
+        # Use generic insert method that handles dynamic fields
+        db.insert_data("chat_history", data)
         logger.info(
-            "Added message to database: sender=%s, content=%s...", sender, content[:50]
+            "Added message to database: sender=%s, content=%s...", 
+            sender, content[:50]
         )
     except Exception as e:
         logger.error("Error adding message to database: %s", e)
-        raise DatabaseError(
-            message=f"Error adding message to database: {e}", query=query
-        ) from e
+        raise DatabaseError(f"Error adding message to database: {e}") from e

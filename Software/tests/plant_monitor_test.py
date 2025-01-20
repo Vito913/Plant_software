@@ -7,7 +7,7 @@ from langchain_openai import ChatOpenAI
 from used_types import AgentType, FlagList
 from agent.agent_helpers import get_agent_capabilities
 
-from database import ChromaManager, Database
+from database import ChromaManager, DatabasePool
 from agent import PlantAgent, EmotionalResponse
 from plant_monitoring import PlantMonitoringSystem
 
@@ -17,7 +17,7 @@ def current_time() -> datetime:
 
 @pytest.fixture
 def monitor_setup():
-    db = Mock(spec=Database)
+    db = Mock(spec=DatabasePool)
     db.execute_query.return_value = [
         {"sensor_type": "temperature", "avg_value": 25.0},
         {"sensor_type": "humidity", "avg_value": 60.0},

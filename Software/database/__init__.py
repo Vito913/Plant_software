@@ -1,7 +1,7 @@
 """Database package for managing plant data, MQTT connections, and vector storage."""
 
 # Core database components
-from .database import Database
+from .database import DatabasePool
 from .chroma_manager import ChromaManager
 from .mqtt_manager import (
     MQTTService,
@@ -10,8 +10,7 @@ from .mqtt_manager import (
 
 # Helper functions
 from .database_helper import (
-    add_message_to_db_with_pad,
-    add_simple_message_to_db,
+    add_message_to_db,
     get_light_quality_readings,
     get_latest_sensor_reading,
     get_average_sensor_reading,
@@ -21,7 +20,7 @@ from .database_helper import (
 
 __all__ = [
     # Core classes
-    "Database",
+    "DatabasePool",
     "ChromaManager",
     "MQTTService",
     
@@ -29,8 +28,7 @@ __all__ = [
     "add_sensors_to_plant",
     
     # Message helper functions
-    "add_message_to_db_with_pad",
-    "add_simple_message_to_db",
+    "add_message_to_db",
     
     # Sensor reading functions
     "get_light_quality_readings",

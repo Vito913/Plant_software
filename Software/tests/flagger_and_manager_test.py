@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 from datetime import datetime, timedelta
 
-from database import Database
+from database import DatabasePool
 from plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
 from plant_monitoring.plant_system_manager import PlantSystemManager
 from used_types import FlagList
@@ -19,7 +19,7 @@ from plant_monitoring.flagger import (
 
 class TestFlagger(unittest.TestCase):
     def setUp(self) -> None:
-        self.db = MagicMock(spec=Database)
+        self.db = MagicMock(spec=DatabasePool)
         self.plant_id = 1
         self.last_watered: datetime = datetime.now() - timedelta(days=1)
         self.recent_flags:list[tuple[FlagList,datetime]] = []

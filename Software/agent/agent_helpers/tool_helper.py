@@ -60,10 +60,8 @@ def get_plant_details(access_token: str, pid: str) -> dict | None:
             return dict(response.json())
         except ValueError:
             logger.error("Invalid JSON response received for plant details.")
-            return None
     else:
         logger.error("Failed to get plant details. error code: %s", response.status_code)
-        return None
 
 def format_interactions(interactions: list[dict[str,Any]]) -> str:
     """Format interaction data for output"""

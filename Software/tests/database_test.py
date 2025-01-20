@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 from mysql.connector import Error
 from errors import DatabaseError, InitializationError
-from database import Database
+from database import DatabasePool
 
 class TestDatabase(unittest.TestCase):
     def setUp(self) -> None:
@@ -34,10 +34,10 @@ class TestDatabase(unittest.TestCase):
     def test_create_pool_failure(self, mock_pool_class: MagicMock) -> None:
         mock_pool_class.side_effect = Error(msg="Connection failed")
         with self.assertRaises(expected_exception=DatabaseError):
-            Database(credentials=self.credentials)
+            DatabasePool(credentials=self.credentials)
 
     def test_get_connection_no_pool(self) -> None:
-        db = Database.__new__(Database)
+        db = DatabasePool.__new__(DatabasePool)
         db._pool = None
         with self.assertRaises(InitializationError):
             db.get_connection()
@@ -48,7 +48,7 @@ class TestDatabase(unittest.TestCase):
         mock_pool_class.return_value = self.mock_pool
 
         # Instantiate the Database with mocks
-        db = Database.get_instance(credentials=self.credentials)
+        db = DatabasePool.get_instance(credentials=self.credentials)
 
         # Call the method under test
         connection = db.get_connection()
@@ -64,7 +64,7 @@ class TestDatabase(unittest.TestCase):
         mock_pool_class.return_value = self.mock_pool
 
         # Instantiate the Database with mocks
-        db = Database.get_instance(credentials=self.credentials)
+        db = DatabasePool.get_instance(credentials=self.credentials)
         query = "SELECT * FROM test_table"
         params = None
 
@@ -89,8 +89,8 @@ class TestDatabase(unittest.TestCase):
         mock_pool_class.return_value = self.mock_pool
 
         # Instantiate the Database multiple times
-        db1: Database = Database.get_instance(credentials=self.credentials)
-        db2: Database = Database.get_instance(credentials=self.credentials)
+        db1: DatabasePool = DatabasePool.get_instance(credentials=self.credentials)
+        db2: DatabasePool = DatabasePool.get_instance(credentials=self.credentials)
 
         # Assertions
         self.assertIs(db1, db2)

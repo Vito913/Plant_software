@@ -7,7 +7,7 @@ from agent import PlantAgent, ToolManager
 from agent.agent_helpers import create_agent
 from agent.agent_helpers import get_agent_capabilities
 from used_types import AgentCapabilities, AgentConfig, AgentType
-from database import Database
+from database import DatabasePool
 
 
 @pytest.fixture
@@ -18,7 +18,7 @@ def mock_llm() -> MagicMock:
 
 @pytest.fixture 
 def mock_database() -> MagicMock:
-    return MagicMock(spec=Database)
+    return MagicMock(spec=DatabasePool)
 
 @pytest.fixture
 def tool_manager(mock_database: MagicMock) -> ToolManager:
@@ -48,7 +48,7 @@ def test_get_agent_capabilities() -> None:
     capabilities: AgentCapabilities = get_agent_capabilities(agent_type=AgentType.SENSOR_RAW)
     assert capabilities.input_type == "raw"
     assert not capabilities.pad_values
-    assert not capabilities.pad_text
+    assert not capabilities.appraisal
     assert not capabilities.memory_enabled
 
 def test_create_basic_agent(mock_llm: MagicMock) -> None:
@@ -71,7 +71,7 @@ def test_tool_manager_initialization(tool_manager: ToolManager) -> None:
 
 
 def test_sensor_data_tool(tool_manager: ToolManager, mock_database: MagicMock) -> None:
-    mock_database = create_autospec(spec=Database)
+    mock_database = create_autospec(spec=DatabasePool)
     mock_database.execute_query.return_value = 75.5
     result = tool_manager.get_sensor_data()
     

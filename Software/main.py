@@ -19,7 +19,7 @@ from agent import (
 from agent.agent_helpers import get_agent_capabilities, create_agent
 
 
-from database import Database, MQTTService, ChromaManager
+from database import DatabasePool, MQTTService, ChromaManager
 from frontend.api import setup_routes
 from helpers import initialize_main
 from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
@@ -48,7 +48,7 @@ def main() -> None:
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
 
-    db: Database
+    db: DatabasePool
     emotion_pipeline: Pipeline
     mqtt_service: MQTTService
     chroma: ChromaManager | None
@@ -81,7 +81,7 @@ def main() -> None:
         capabilities: AgentCapabilities = get_agent_capabilities(agent_type=agent_type)
         tool_instances = ToolManager(capabilities)
 
-        if capabilities.pad_values or capabilities.pad_text:
+        if capabilities.pad_values or capabilities.appraisal:
             emotional_model = EmotionalResponse(llm=llm, classifier=emotion_pipeline)
         else:
             emotional_model = None
