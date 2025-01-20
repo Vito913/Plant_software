@@ -76,6 +76,14 @@ class EmotionalResponse:
         """returns a list of all emotional episodes."""
         return self.emotional_episodes
 
+    def get_last_event(self) -> EmotionalEvent | None:
+        """Returns the last emotional event."""
+        return self.latest_event
+
+    def get_recent_events(self) -> list[EmotionalEvent] | None:
+        """Returns the most recent emotional events."""
+        return self.emotional_events
+    
     def get_highest_severity_pad_episode(self) -> PadValues:
         """Returns the PAD values of the current most severe emotional episode."""
         current_episode = self._get_most_severe_episode()

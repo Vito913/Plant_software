@@ -10,23 +10,26 @@ if TYPE_CHECKING:
 class AgentType(str, Enum):
     """Used to determine the type of agent to create"""
     SENSOR_RAW = "sensor_raw"  # Just raw sensor data no appraisal
-    SENSOR_PROCESSED = "sensor_processed"  # Processed flags no appraisal
-    PAD_BASIC = "pad_basic"  # Basic PAD values + post appraisal
-    PAD_TEXT = "pad_text"  # PAD as text + post appraisal
-    APPRAISE_BEFORE = "appraise_before"  # Pad Values + pre appraisal
-    APPRAISE_BEFORE_TEXT_PAD = "appraise_before_text_pad"  # PAD as text + pre appraisal
-    COMPLEX = "complex"  # Full features + pre/post appraisal + memory
-    PAD_COMPLEX = "pad_complex"  # Full features + PAD values + pre/post appraisal + memory
+    BASIC_AGENT = "basic_agent"  # Processed flags no appraisal
+    POST_BASIC = "post_basic"  # Basic PAD values + post appraisal
+    POST_BASIC_TEXT = "post_basic_text"  # PAD as text + post appraisal
+    PRE_BASIC = "pre_basic"  # Pad Values + pre appraisal
+    PRE_BASIC_TEXT = "pre_basic_text"  # PAD as text + pre appraisal
+    BOTH_BASIC = "both_basic"  # PAD values + pre/post appraisal
+    BOTH_BASIC_TEXT = "both_basic_text"  # PAD as text + pre/post appraisal
+    ADVANCE_EMOTIONAL = "advance_emotional"  # Emotional episodes+ pre/post appraisal 
+    ADVANCE_EMOTIONAL_TEXT = "advance_emotional_text"  # Emotional episodes + PAD values + pre/post appraisal + memory
+    COMPLEX = "complex"  # Emotional episodes + pre/post appraisal + memory
+    COMPLEX_TEXT = "complex_text"  # Emotional episodes + pre/post appraisal + memory + PAD as text
 
 
 @dataclass
 class AgentCapabilities:
     """Agent capabilities based on type"""
     input_type: Literal["raw"] | Literal["processed"]
-    audio_input: bool
     pad_values: bool
     pad_text: bool
-    appraisal_type: Literal["none"] | Literal["post"] | Literal["both"]
+    appraisal_type: Literal["none"] | Literal["post"] | Literal["both"] | Literal["pre"]
     memory_enabled: bool
     emotional_episodes: bool
 
@@ -50,5 +53,5 @@ class AgentConfig:
     capabilities: AgentCapabilities
     tools: list[Callable]
     emotional_model: "EmotionalResponse | None" = None
-    
+
 

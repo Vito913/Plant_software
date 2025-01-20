@@ -57,7 +57,6 @@ def test_initialization(emotional_response:EmotionalResponse) -> None:
     )
     assert emotional_response.emotional_events == []
     assert emotional_response.emotional_episodes == []
-    assert emotional_response.emotional_memory == {}
 
 
 
@@ -69,7 +68,6 @@ def test_create_event_valid_input(emotional_response:EmotionalResponse) -> None:
 
     assert len(emotional_response.emotional_events) == 1
     assert emotional_response.emotional_events[0].stimulus == stimulus
-    assert stimulus in emotional_response.emotional_memory
 
 
 def test_create_event_invalid_input(emotional_response:EmotionalResponse) -> None:
@@ -128,7 +126,7 @@ def test_get_focused_emotional_state(emotional_response: EmotionalResponse) -> N
 
 
 def test_get_highest_severity_pad_no_episodes(emotional_response: EmotionalResponse) -> None:
-    highest_severity_pad = emotional_response.get_highest_severity_pad()
+    highest_severity_pad = emotional_response.get_highest_severity_pad_event()
     assert highest_severity_pad == emotional_response.current_pad
 
 
@@ -136,7 +134,7 @@ def test_get_highest_severity_pad_with_episodes(emotional_response: EmotionalRes
     emotional_response._create_event(
         stimulus="test stimulus", new_pad=PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), intensity=0.8, importance=0.7
     )
-    highest_severity_pad = emotional_response.get_highest_severity_pad()
+    highest_severity_pad = emotional_response.get_highest_severity_pad_episode()
     assert highest_severity_pad == PadValues(pleasure=0.5, arousal=0.5, dominance=0.5)
 
 
@@ -163,10 +161,13 @@ def test_get_emotional_memory(emotional_response: EmotionalResponse) -> None:
     emotional_response._create_event(
         stimulus="test stimulus", new_pad=PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), intensity=0.8, importance=0.7
     )
-    memory = emotional_response.get_emotional_memory()
-    assert "test stimulus" in memory
-    assert len(memory["test stimulus"]) == 1
-    assert isinstance(memory["test stimulus"][0], EmotionalEvent)
+    memory = emotional_response.get_recent_events()
+    if memory is None:
+        assert False
+    else:
+        assert "test stimulus" in memory
+        assert len(memory) == 1
+        assert isinstance(memory[0], EmotionalEvent)
 
 
 def test_apply_decay(emotional_response: EmotionalResponse) -> None:

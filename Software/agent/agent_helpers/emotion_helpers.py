@@ -1,4 +1,5 @@
 from used_types import PadValues 
+import math
 
 def ekman_to_pad(emotions: list[dict[str, float | str]]) -> PadValues:
     emo_mapping: dict[str, list[float]] = {
@@ -21,23 +22,29 @@ def ekman_to_pad(emotions: list[dict[str, float | str]]) -> PadValues:
     return pad
 
 def pad_to_text(pad: PadValues) -> str:
-    import math
 
     # Predefined emotions with their PAD values
     emotions = {
-        "Angry": {"pleasure": -0.51, "arousal": 0.59, "dominance": 0.25},
-        "Bored": {"pleasure": -0.65, "arousal": -0.62, "dominance": -0.33},
-        "Curious": {"pleasure": 0.22, "arousal": 0.62, "dominance": -0.01},
-        "Dignified": {"pleasure": 0.55, "arousal": 0.22, "dominance": 0.61},
-        "Elated": {"pleasure": 0.50, "arousal": 0.42, "dominance": 0.23},
-        "Excited": {"pleasure": 0.76, "arousal": 0.67, "dominance": 0.35},
-        "Inhibited": {"pleasure": -0.54, "arousal": -0.04, "dominance": -0.41},
-        "Loved": {"pleasure": 0.87, "arousal": 0.54, "dominance": -0.18},
-        "Puzzled": {"pleasure": -0.41, "arousal": 0.48, "dominance": -0.33},
-        "Sleepy": {"pleasure": 0.20, "arousal": -0.70, "dominance": -0.44},
-        "Unconcerned": {"pleasure": -0.13, "arousal": -0.41, "dominance": 0.08},
-        "Violent": {"pleasure": -0.50, "arousal": 0.62, "dominance": 0.38},
+        "angry": {"pleasure": -0.51, "arousal": 0.59, "dominance": 0.25},
+        "disgusted": {"pleasure": -0.40, "arousal": 0.20, "dominance": 0.10},
+        "frightened": {"pleasure": -0.64, "arousal": 0.60, "dominance": -0.42},
+        "happy": {"pleasure": 0.46, "arousal": 0.20, "dominance": 0.15},
+        "sad": {"pleasure": -0.4, "arousal": -0.2, "dominance": -0.5},
+        "surprised": {"pleasure": 0.30, "arousal": 0.67, "dominance": 0.25},
+        "bored": {"pleasure": -0.65, "arousal": -0.62, "dominance": -0.33},
+        "curious": {"pleasure": 0.22, "arousal": 0.62, "dominance": -0.01},
+        "dignified": {"pleasure": 0.55, "arousal": 0.22, "dominance": 0.61},
+        "elated": {"pleasure": 0.50, "arousal": 0.42, "dominance": 0.23},
+        "excited": {"pleasure": 0.76, "arousal": 0.67, "dominance": 0.35},
+        "inhibited": {"pleasure": -0.54, "arousal": -0.04, "dominance": -0.41},
+        "loved": {"pleasure": 0.87, "arousal": 0.54, "dominance": -0.18},
+        "puzzled": {"pleasure": -0.41, "arousal": 0.48, "dominance": -0.33},
+        "sleepy": {"pleasure": 0.20, "arousal": -0.70, "dominance": -0.44},
+        "unconcerned": {"pleasure": -0.13, "arousal": -0.41, "dominance": 0.08},
+        "violent": {"pleasure": -0.50, "arousal": 0.62, "dominance": 0.38},
+        "neutral": {"pleasure": 0.0, "arousal": 0.0, "dominance": 0.0},
     }
+
 
     max_distance = math.sqrt(12)  # Maximum possible distance in PAD space
     min_distance = float('inf')
@@ -55,7 +62,7 @@ def pad_to_text(pad: PadValues) -> str:
 
     # Determine intensity
     intensity_score = 1 - (min_distance / max_distance)
-    if intensity_score >= 0.75:
+    if intensity_score >= 0.85:
         intensity = "Very"
     elif intensity_score >= 0.5:
         intensity = "Moderately"
