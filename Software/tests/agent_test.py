@@ -3,7 +3,8 @@ import pytest
 from unittest.mock import MagicMock, patch, create_autospec
 from langchain.schema import SystemMessage, HumanMessage
 from langchain_openai import ChatOpenAI
-from agent import PlantAgent, create_agent, ToolManager
+from agent import PlantAgent, ToolManager
+from agent.agent_helpers import create_agent
 from agent.agent_helpers import get_agent_capabilities
 from used_types import AgentCapabilities, AgentConfig, AgentType
 from database import Database
@@ -21,7 +22,8 @@ def mock_database() -> MagicMock:
 
 @pytest.fixture
 def tool_manager(mock_database: MagicMock) -> ToolManager:
-    tm = ToolManager()
+    agents_capabilities: AgentCapabilities = get_agent_capabilities(agent_type=AgentType.SENSOR_RAW)
+    tm = ToolManager(agents_capabilities)
     tm.database = mock_database
     return tm
 

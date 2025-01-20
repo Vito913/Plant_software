@@ -4,7 +4,7 @@
         "plant_id": 1,
         "agent_id": 1,
         "plant_type": "Great Basil",
-        "agent_type": "complex",
+        "agent_type": "basic_agent",
         "model_name": "gpt-4o-mini",
         "temperature": 0.7
     },
@@ -12,9 +12,49 @@
         "plant_id": 1,
         "agent_id": 2,
         "plant_type": "Great Basil",
-        "agent_type": "sensor_raw",
+        "agent_type": "both_basic",
         "model_name": "gpt-4o-mini",
-        "temperature": 0.8
+        "temperature": 0.7
+    },
+    {
+        "plant_id": 1,
+        "agent_id": 3,
+        "plant_type": "Great Basil",
+        "agent_type": "both_basic_text",
+        "model_name": "gpt-4o-mini",
+        "temperature": 0.7
+    },
+    {
+        "plant_id": 2,
+        "agent_id": 4,
+        "plant_type": "Great Basil",
+        "agent_type": "advance_emotional",
+        "model_name": "gpt-4o-mini",
+        "temperature": 0.7
+    },
+    {
+        "plant_id": 2,
+        "agent_id": 5,
+        "plant_type": "Great Basil",
+        "agent_type": "advance_emotional_text",
+        "model_name": "gpt-4o-mini",
+        "temperature": 0.7
+    },
+    {
+        "plant_id": 2,
+        "agent_id": 6,
+        "plant_type": "Great Basil",
+        "agent_type": "complex",
+        "model_name": "gpt-4o-mini",
+        "temperature": 0.7
+    },
+    {
+        "plant_id": 3,
+        "agent_id": 7,
+        "plant_type": "Great Basil",
+        "agent_type": "complex_text",
+        "model_name": "gpt-4o-mini",
+        "temperature": 0.7
     }
     ]
 }
