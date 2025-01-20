@@ -1,11 +1,11 @@
 import json
 import pytest
 from unittest.mock import MagicMock, patch
-from database import Database, MQTTService
+from database import DatabasePool, MQTTService
 
 @pytest.fixture
 def mock_database() -> MagicMock:
-    return MagicMock(spec=Database)
+    return MagicMock(spec=DatabasePool)
 
 @pytest.fixture
 def mqtt_service(mock_database: MagicMock) -> MQTTService:

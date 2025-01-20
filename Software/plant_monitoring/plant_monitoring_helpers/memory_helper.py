@@ -13,12 +13,13 @@ Functions:
 import logging
 from typing import TYPE_CHECKING
 
-from langchain_core.messages import BaseMessage
+from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
 from database import ChromaManager
 
 from helpers import get_formatted_time
+from used_types.agent_types import AgentCapabilities
 
 logger = logging.getLogger(__name__)
 
@@ -60,21 +61,20 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> 
 def manage_chat_history(
 
     chat_history: list[BaseMessage],
-    memory_enabled: bool,
-    llm: ChatOpenAI | None = None,
+    agent_capabilities: AgentCapabilities,
+    llm: ChatOpenAI,
+    summarized_history: SystemMessage,
     max_history: int = 15,
     keep_history: int = 5,
-    summarized_history: BaseMessage | None = None,
     chroma_manager: ChromaManager | None = None,
     emodel: "EmotionalResponse | None" = None,
     
-) -> tuple[list[BaseMessage], BaseMessage | None]:
+) -> tuple[list[BaseMessage], SystemMessage]:
     """Manages chat history based on agent capabilities with type safety."""
-    if not summarized_history:
-        memory_enabled = False
+
     if len(chat_history) >= max_history:
-        logger.info("Chat history length exceeded max_history. Trimming...")
-        if memory_enabled and llm:
+        logger.debug("Chat history length exceeded max_history. Trimming...")
+        if agent_capabilities.memory_enabled:
             if not chroma_manager:
                 raise ValueError("Chroma manager required for memory management")
             if not emodel:
@@ -86,6 +86,7 @@ def manage_chat_history(
                 summary=new_summary,
             )
             chat_history = chat_history[-keep_history:]
+            summarized_history = SystemMessage(content=new_summary)
         else:
             # Simple history truncation for basic agents
             chat_history = chat_history[-keep_history:]

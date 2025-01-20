@@ -10,7 +10,7 @@ from langchain.schema.messages import AIMessage
 from langchain_openai import ChatOpenAI
 
 from errors import InitializationError
-from database import Database, ChromaManager, get_latest_sensor_reading
+from database import DatabasePool, ChromaManager, get_latest_sensor_reading
 from used_types import AgentCapabilities
 
 
@@ -36,7 +36,7 @@ class ToolManager:
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: "EmotionalResponse | None" = None
         self.llm: ChatOpenAI | None = None
-        self.database: Database | None = None
+        self.database: DatabasePool | None = None
         self._initialize_api_keys()
         self.is_initialized = False
         self._tools: list[Callable] | None = None
@@ -51,7 +51,7 @@ class ToolManager:
     def initialize(
         self,
         llm_instance: ChatOpenAI,
-        database: Database,
+        database: DatabasePool,
         emotion_model: "EmotionalResponse | None",
         chroma: ChromaManager | None,
     ) -> None:
@@ -65,7 +65,7 @@ class ToolManager:
             return
         if self.capabilities.memory_enabled:
             self.chroma_manager = chroma
-        if self.capabilities.pad_values or self.capabilities.pad_text:    
+        if self.capabilities.pad_values or self.capabilities.appraisal:    
             self.emotional_model = emotion_model    
         self.llm = llm_instance
         self.database = database
@@ -181,7 +181,7 @@ class ToolManager:
 
             tools.append(search_by_emotionality)
             
-        if self.capabilities.pad_values or self.capabilities.pad_text:
+        if self.capabilities.pad_values or self.capabilities.appraisal:
             @tool("get_detailed_emotionality")
             def get_emotionality() -> str:
                 """Get detailed emotionality information"""

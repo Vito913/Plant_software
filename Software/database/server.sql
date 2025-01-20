@@ -41,10 +41,13 @@ CREATE TABLE IF NOT EXISTS chat_history (
     message_type ENUM('human', 'ai', 'system') NOT NULL,
     content TEXT NOT NULL,
     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    agent_id INT,
+    agent_id INT NOT NULL,
     plant_id INT DEFAULT 1,
     summary BOOLEAN DEFAULT FALSE,
+    interaction_time FLOAT,
     emotionality JSON,
+    pre_emotionality JSON,
+    tools_used VARCHAR(255),
     FOREIGN KEY (plant_id) REFERENCES plants(plant_id),
     INDEX idx_plant_timestamp (plant_id, timestamp)
 );

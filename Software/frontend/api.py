@@ -28,7 +28,7 @@ import logging
 from dataclasses import asdict
 from flask import jsonify, request, Response
 
-from database import get_current_readings, get_light_quality_readings, Database
+from database import get_current_readings, get_light_quality_readings, DatabasePool
 from plant_monitoring import PlantSystemManager, PlantMonitoringSystem
 from used_types import FlagList, AgentType
 from flask import Flask
@@ -179,7 +179,7 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
                 return jsonify({"error": "Failed to get plant system"}), 500
             # Get chat history with pagination
             try:
-                db: Database = plant_system.db
+                db: DatabasePool = plant_system.db
                 query = get_chat_history_query(agent_specific=True)
                 query += f" LIMIT {limit} OFFSET {(page - 1) * limit}"
 

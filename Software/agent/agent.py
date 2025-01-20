@@ -156,16 +156,45 @@ class PlantAgent:
 
         output = self.app.invoke(input=state, config=config)
         self.call_count += 1
-
+        if not output:
+            raise ValueError("No output from agent")
         result = {
-            "final_message": output["messages"][-1]
-            }
-
+            "final_message": output["messages"][-1],
+            "metadata": {
+                "thread_id": f"{self.agent_id}_{self.call_count}",
+                "call_count": self.call_count,
+            },
+        }
         if self.capabilities.pad_values:
             result["pad_before"] = output["pad_before"]
 
-        return result
+        if self.tools:
+            used_tools = []
+            for msg in output["messages"]:
+                tool_calls = getattr(msg, "additional_kwargs", {}).get("tool_calls", [])
+                if tool_calls:
+                    for call in tool_calls:
+                        tool_name = call.get("function", {}).get("name")
+                        if tool_name:
+                            used_tools.append(tool_name)
+            if used_tools:
+                result["used_tools"] = used_tools
 
+        return result
+    
+
+
+    def _tool_condition_post(self, state: PlantState) -> str:
+        if isinstance(state, dict) and (messages := state.get("messages", [])):
+            ai_message = messages[-1]
+        elif messages := getattr(state, "messages", []):
+            ai_message = messages[-1]
+        else:
+            raise ValueError(f"No messages found in input state to tool_edge: {state}")
+        if hasattr(ai_message, "tool_calls") and len(ai_message.tool_calls) > 0: # type: ignore
+            return "tools"
+        return "post_appraise"
+    
     def _create_agent_workflow(self) -> CompiledGraph:
         """Creates workflow graph based on capabilities."""
         workflow = StateGraph(self._get_state_class())
@@ -176,14 +205,16 @@ class PlantAgent:
         # Add tools if available
         if self.tools:
             workflow.add_node("tools", ToolNode(tools=self.tools))
-            workflow.add_conditional_edges("reasoner", tools_condition)
             workflow.add_edge("tools", "reasoner")
-
+            if self.capabilities.appraisal_type in ["both", "post"]:
+                workflow.add_conditional_edges("reasoner", self._tool_condition_post)
+            else:
+                workflow.add_conditional_edges("reasoner", tools_condition)
         # Configure appraisal nodes
-        if self.capabilities.appraisal_type in ["post", "both"]:
+        if self.capabilities.appraisal_type in ["both", "post"]:
             workflow.add_node("post_appraise", self.appraise)
-
-        if self.capabilities.appraisal_type == "both":
+            
+        if self.capabilities.appraisal_type == ["pre","both"]:
             workflow.add_node("pre_appraise", self.appraise)
             workflow.set_entry_point("pre_appraise")
             workflow.add_edge("pre_appraise", "reasoner")
@@ -191,8 +222,7 @@ class PlantAgent:
             workflow.set_entry_point("reasoner")
 
         # Set final edges
-        if self.capabilities.appraisal_type in ["post", "both"]:
-            workflow.add_edge("reasoner", "post_appraise")
+        if self.capabilities.appraisal_type in ["both", "post"]:
             workflow.add_edge("post_appraise", END)
         else:
             workflow.add_edge("reasoner", END)
@@ -200,7 +230,7 @@ class PlantAgent:
 
     def _get_state_class(self) -> type:
         """Returns appropriate state class based on capabilities"""
-        if self.capabilities.pad_values or self.capabilities.pad_text:
+        if self.capabilities.pad_values or self.capabilities.appraisal:
             return EmotionalPlantState
         return BasePlantState
 

@@ -11,7 +11,7 @@ from langchain_openai import ChatOpenAI
 from agent.agent_types.agent_types import AgentConfig, AgentType, PadValues
 from plant_monitoring.plant_monitoring_types.flag_types import Flags
 from datetime import datetime
-from database import Database, ChromaManager
+from database import DatabasePool, ChromaManager
 from agent.emotional_model import EmotionalResponse
 import logging
 
@@ -55,7 +55,7 @@ logger = logging.getLogger(__name__)
 
 class FlaggerCheck(unittest.TestCase):
     def setUp(self) -> None:
-        self.mock_db = Mock(spec=Database)
+        self.mock_db = Mock(spec=DatabasePool)
         self.mock_llm = Mock(spec=ChatOpenAI)
         self.optimal_stats = {
             "min_temp": 18,
@@ -379,7 +379,7 @@ class MemoryCheck(unittest.TestCase):
 
 class DatabaseCheck(unittest.TestCase):
     def setUp(self) -> None:
-        self.mock_db = Mock(spec=Database)
+        self.mock_db = Mock(spec=DatabasePool)
 
     ######### Check get from database #########
     def test_get_current_readings(self) -> None:

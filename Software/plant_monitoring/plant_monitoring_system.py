@@ -13,11 +13,11 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 from agent import PlantAgent
 from used_types import AgentType, FlagList
 from database import (
-    Database,
+    DatabasePool,
     ChromaManager,
-    add_simple_message_to_db,
     get_current_readings,
-    add_message_to_db_with_pad,
+    add_message_to_db,
+    
 )
 
 
@@ -34,7 +34,7 @@ class PlantMonitoringSystem:
 
     def __init__(
         self,
-        db: Database,
+        db: DatabasePool,
         chroma_manager: ChromaManager | None,
         agent: PlantAgent,
         agent_type: AgentType,
@@ -68,7 +68,7 @@ class PlantMonitoringSystem:
         self.chat_history: list[BaseMessage] = []
         # Initialize summarized history for complex agent
 
-        self.summarized_history = AIMessage(content="You just awoke from your slumber.")
+        self.summarized_history = SystemMessage(content="You just awoke from your slumber.")
 
         # Initialize timing variables for flagger
         self.check_immediate = datetime.now()
@@ -109,9 +109,9 @@ class PlantMonitoringSystem:
                     raise e
 
         self.logger.info("Exiting message processing")
-        return None
 
-    def process_agent(self, flags: FlagList | None = None) -> str:
+
+    def process_agent(self, flags: FlagList) -> str:
         """Processes a message using the agent, adapting to the agent's capabilities."""
 
         # Generate new message based on input type
@@ -123,9 +123,8 @@ class PlantMonitoringSystem:
             else:
                 string_sensor_data = str(raw_data)
             new_message = SystemMessage(content=string_sensor_data)
+            
         elif self.capabilities.input_type == "processed":
-            if not flags:
-                raise ValueError("No flags provided for processed input type")
             message_content, sender = process_flags(flags=flags, llm=self.llm)
             if sender == "human":
                 new_message = HumanMessage(content=message_content)
@@ -142,24 +141,7 @@ class PlantMonitoringSystem:
 
         # Save initial message to database
         sender_type = "system" if isinstance(new_message, SystemMessage) else "human"
-        if pad_values:
-            add_message_to_db_with_pad(
-                db=self.db,
-                agent_id=self.agent_id,
-                plant_id=self.plant_id,
-                content=str(new_message.content),
-                sender=sender_type,
-                pad_values=pad_values,
-            )
-        else:
-            add_simple_message_to_db(
-                db=self.db,
-                agent_id=self.agent_id,
-                plant_id=self.plant_id,
-                content=str(new_message.content),
-                sender=sender_type,
-            )
-
+        add_message_to_db(self.db, self.agent_id, self.plant_id, str(new_message.content), sender_type)
         # Prepare chat history
         if self.capabilities.memory_enabled:
             if not self.summarized_history:
@@ -168,8 +150,12 @@ class PlantMonitoringSystem:
         else:
             full_chat_history = self.chat_history
 
+        start_time = datetime.now()
         # Get agent response
         agent_output = self.agent.run(chat_history=full_chat_history)
+        
+        end_time = datetime.now()
+        response_time = (end_time - start_time).total_seconds() # total runtime
         if not agent_output:
             raise ValueError("Agent output is empty or invalid")
 
@@ -181,33 +167,31 @@ class PlantMonitoringSystem:
             new_pad_values = self.emotional_model.get_pad()
         else:
             new_pad_values = None
-        # Save agent response to database
-        if new_pad_values:
-            add_message_to_db_with_pad(
-                db=self.db,
-                agent_id=self.agent_id,
-                plant_id=self.plant_id,
-                content=agent_output["final_message"].content,
-                sender="ai",
-                pad_values=new_pad_values,
-            )
+        if self.capabilities.appraisal_type in ["pre", "both"]:
+            pre_pad_values = agent_output["pad_before"]
         else:
-            add_simple_message_to_db(
-                db=self.db,
-                agent_id=self.agent_id,
-                plant_id=self.plant_id,
-                content=agent_output["final_message"].content,
-                sender="ai",
-            )
+            pre_pad_values = None
+            
+        # Save agent response to database
+        add_message_to_db(
+            self.db,
+            self.agent_id,
+            self.plant_id,
+            str(agent_output["final_message"].content),
+            "ai",
+            pre_pad_values=pre_pad_values,
+            pad_values=new_pad_values,
+            interaction_time=response_time,
+        )
 
+        previous_summary = self.summarized_history
         # Manage chat history
         self.chat_history, self.summarized_history = manage_chat_history(
             chat_history=self.chat_history,
-            memory_enabled=self.capabilities.memory_enabled,
-            llm=self.llm if self.capabilities.memory_enabled else None,
-            summarized_history=(
-                self.summarized_history if self.capabilities.memory_enabled else None
-            ),
+            
+            agent_capabilities=self.capabilities,
+            llm=self.llm,
+            summarized_history=self.summarized_history,
             chroma_manager=(
                 self.chroma_manager if self.capabilities.memory_enabled else None
             ),
@@ -217,14 +201,15 @@ class PlantMonitoringSystem:
         )
 
         # Save summary if applicable
-        if (
-            self.capabilities.pad_values
-            and self.emotional_model
-            and self.summarized_history
-        ):
-            pad_values = self.emotional_model.get_highest_severity_pad_event()
+        if self.summarized_history != previous_summary:
+            if not self.emotional_model:
+                pad_values = None
+            else:
+                pad_values = self.emotional_model.get_highest_severity_pad_event()
+            if not self.summarized_history:
+                raise ValueError("Summarized history is none")
             summarized_content = str(self.summarized_history.content)
-            add_message_to_db_with_pad(
+            add_message_to_db(
                 db=self.db,
                 agent_id=self.agent_id,
                 content=summarized_content,

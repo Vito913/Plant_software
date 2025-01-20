@@ -12,7 +12,7 @@ from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
 from errors import DatabaseError, InitializationError
 
 
-class Database:
+class DatabasePool:
     """Starts a connection pool to the database and provides methods to interact with it"""
     def __init__(self, credentials: dict[str, str]) -> None:
         self.logger = logging.getLogger(__name__)
@@ -34,8 +34,8 @@ class Database:
         try:
             self._pool = MySQLConnectionPool(
                 pool_name="pool",
-                pool_size=5,
-                host=self.credentials.get("host", "db"),  # Default to 'db' for Docker
+                pool_size=7,
+                host=self.credentials.get("host", "db"),
                 user=self.credentials["user"],
                 password=self.credentials["password"],
                 database=self.credentials["database"],
@@ -43,7 +43,6 @@ class Database:
             )
             self.logger.info("Connection pool created successfully")
         except Error as e:
-            self.logger.error("Error creating connection pool: %s", e)
             raise DatabaseError(f"Failed to create connection pool: {e}") from e
 
     def get_connection(self) -> PooledMySQLConnection:

@@ -7,7 +7,7 @@ import logging
 from datetime import datetime, timedelta
 from used_types import FlagList
 from helpers import get_time_of_day
-from database import Database, get_current_readings, get_average_sensor_reading, check_shock_events
+from database import DatabasePool, get_current_readings, get_average_sensor_reading, check_shock_events
 from .plant_monitoring_helpers import (
     check_humidity_shock,
     check_draft,
@@ -27,7 +27,7 @@ with open("./json/plant.json", "r", encoding="utf-8") as f:
 
 
 class Flagger:
-    def __init__(self, db: Database, plant_id: int, last_watered: datetime):
+    def __init__(self, db: DatabasePool, plant_id: int, last_watered: datetime):
         self.db = db
         self.plant_id = plant_id
         self.last_watered = last_watered
@@ -98,8 +98,7 @@ class Flagger:
             combined_flags.merge(draft)
         if combined_flags.flags:
             return combined_flags
-        else:
-            return None
+
 
     def check_environmental_status(self) -> FlagList | None:
         """Monitor current environmental conditions."""
@@ -129,8 +128,7 @@ class Flagger:
 
         if combined_flags.flags:
             return combined_flags
-        else:
-            return None
+  
 
     def check_trends(self, hours: int = 1) -> FlagList | None:
         """Analyze sensor patterns over time"""

@@ -10,7 +10,7 @@ import paho.mqtt.client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
 
 from errors import MQTTError
-from .database import Database
+from .database import DatabasePool
 
 # Start Logging for the MQTT Service
 lg = logging.getLogger(__name__)
@@ -25,7 +25,7 @@ plant_information:dict[str,int|str] = {
 
 
   
-def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -> None:
+def add_sensors_to_plant(db: DatabasePool, plant_id: int, sensor_types: list[str]) -> None:
     """Add sensors to a plant in the database"""
     query = "INSERT INTO sensor (plant_id, sensor_type) VALUES (%s, %s)"
     for sensor_type in sensor_types:
@@ -46,7 +46,7 @@ class MQTTService:
     """
     def __init__(
         self,
-        database: Database,
+        database: DatabasePool,
         host: str = "mqtt",
         mqtt_port: int = 1883,
         keepalive: int = 60,

@@ -26,7 +26,7 @@ from database import (
     get_latest_sensor_reading,
     get_light_quality_readings,
     get_average_sensor_reading,
-    Database,
+    DatabasePool,
 )
 from helpers import get_time_of_day
 
@@ -278,7 +278,7 @@ def check_rgb_balance(readings: list[dict[str, Any]]) -> FlagList | None:
         logger.debug("No RGB balance flags found")
         return None
 
-def check_light_quality(db: Database, plant_id: int) -> FlagList | None:
+def check_light_quality(db: DatabasePool, plant_id: int) -> FlagList | None:
     """Check light quality conditions"""
     all_flags: FlagList = FlagList()
     readings = get_light_quality_readings(db, plant_id)
@@ -298,7 +298,7 @@ def check_light_quality(db: Database, plant_id: int) -> FlagList | None:
     return all_flags
 
 
-def check_compound_conditions(db: Database, plant_id: int) -> FlagList | None: # unused for now
+def check_compound_conditions(db: DatabasePool, plant_id: int) -> FlagList | None: # unused for now
     """Check compound environmental conditions"""
     all_flags: FlagList = FlagList()
     readings = get_current_readings(db, plant_id)
@@ -330,7 +330,7 @@ def check_compound_conditions(db: Database, plant_id: int) -> FlagList | None: #
         return None
 
 
-def check_humidity_shock(db: Database, plant_id: int) -> FlagList | None:
+def check_humidity_shock(db: DatabasePool, plant_id: int) -> FlagList | None:
     """Check for sudden humidity changes"""
     current = get_latest_sensor_reading(db, plant_id, "humidity")
     previous = get_average_sensor_reading(db, plant_id, "humidity", minutes=5)
@@ -352,7 +352,7 @@ def check_humidity_shock(db: Database, plant_id: int) -> FlagList | None:
     logger.debug("No humidity shock detected for plant %s", plant_id)
     return None
 
-def check_draft(db: Database, plant_id: int) -> FlagList | None:
+def check_draft(db: DatabasePool, plant_id: int) -> FlagList | None:
     """Check for sudden temperature and humidity changes indicating a draft"""
     current_temp = get_latest_sensor_reading(db, plant_id, "temperature")
     prev_temp = get_average_sensor_reading(db, plant_id, "temperature", minutes=5)

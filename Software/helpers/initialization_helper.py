@@ -30,12 +30,12 @@ import time
 from typing import Any
 from transformers import Pipeline, pipeline
 
-from database import Database, MQTTService
+from database import DatabasePool, MQTTService
 from errors import InitializationError, DatabaseError
 
 logger = logging.getLogger(__name__)
 
-def initialize_main() -> tuple[Database, Pipeline, MQTTService, dict[str, Any]]:
+def initialize_main() -> tuple[DatabasePool, Pipeline, MQTTService, dict[str, Any]]:
     """
     Initialize the main components of the system
     the database, the emotional model, and the MQTT service.
@@ -81,7 +81,7 @@ def initialize_main() -> tuple[Database, Pipeline, MQTTService, dict[str, Any]]:
     
     return (db, emotion_pipeline, mqtt_service, agent_config)
 
-def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -> None:
+def add_sensors_to_plant(db: DatabasePool, plant_id: int, sensor_types: list[str]) -> None:
     """Add sensors to a plant in the database."""
     logger.info("Adding sensors to plant with plant_id: %d", plant_id)
     query = "INSERT IGNORE INTO sensor (plant_id, sensor_type) VALUES (%s, %s)"
@@ -89,7 +89,7 @@ def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -
         db.execute_query(query, (plant_id, sensor_type))
     logger.info("Sensors added successfully to plant_id: %d", plant_id)
     
-def initialize_plant(db: Database, plant_name: str) -> int:
+def initialize_plant(db: DatabasePool, plant_name: str) -> int:
     """
     Ensure the plant exists in the database and return its plant_id.
     """
@@ -150,7 +150,7 @@ def initialize_emotion_pipeline() -> Pipeline:
     logger.info("Emotional model initialized successfully")
     return emotion_pipeline
 
-def initialize_database() -> Database:
+def initialize_database() -> DatabasePool:
     
     config_file = open("./.secrets/credentials.json", "r", encoding="utf-8")
 
@@ -159,7 +159,7 @@ def initialize_database() -> Database:
     
     check_database(db_credentials=db_credentials)
 
-    db: Database = Database.get_instance(credentials=db_credentials)
+    db: DatabasePool = DatabasePool.get_instance(credentials=db_credentials)
 
     logger.info("Database initialized successfully")
 
@@ -172,7 +172,7 @@ def check_database(db_credentials: dict[str, Any], max_retries:int = 5, delay:in
     for attempt in range(max_retries):
         logger.info("Checking database connection (Attempt %d/%d)", attempt + 1, max_retries)
         try:
-            db = Database.get_instance(db_credentials)
+            db = DatabasePool.get_instance(db_credentials)
             connection = db.get_connection()
             if connection.is_connected():
                 logger.info("Connected to the database")
@@ -191,7 +191,7 @@ def check_database(db_credentials: dict[str, Any], max_retries:int = 5, delay:in
                 ) from e
 
 
-def initialize_mqtt(database:Database) -> MQTTService:
+def initialize_mqtt(database:DatabasePool) -> MQTTService:
     """Initialize the MQTT service"""
     logger.info("Initializing MQTT service...")
     mqtt_service = MQTTService(database)
