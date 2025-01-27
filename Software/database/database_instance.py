@@ -52,18 +52,33 @@ class Database:
 
     def execute_query(
         self, query: str, params: tuple[Any, ...] | None = None
-    ) -> list[dict[str, Any]]:
-        """Execute a query and return the results"""
-        connection = self.get_connection()
+    ) -> list[dict[str, Any]] | None:
+        """Execute a query and return results if it's a SELECT query"""
+        connection = None
+        cursor = None
         try:
-            with connection.cursor(dictionary= True) as cursor:
-                cursor.execute(query, params)
+            connection = self.get_connection()
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute(query, params)
+            
+            # Check if query is a SELECT/SHOW statement
+            if query.strip().upper().startswith(('SELECT', 'SHOW')):
+                results = cursor.fetchall()
+                return results
+            else:
                 connection.commit()
-                return cursor.fetchall() if cursor.with_rows else []
+                return None
+                
         except Error as e:
-            raise RuntimeError(f"Query failed: {e}")
+            if connection:
+                connection.rollback()
+            self.logger.error(f"Database error: {str(e)}")
+            raise DatabaseError(f"Query failed: {str(e)}")
         finally:
-            connection.close()
+            if cursor:
+                cursor.close()
+            if connection:
+                connection.close()
 
     def insert_data(self, table: str, data: dict[str, Any]) -> None:
         """Add data to a table"""
