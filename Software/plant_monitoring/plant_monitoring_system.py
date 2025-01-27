@@ -8,12 +8,12 @@ from datetime import datetime, timedelta
 from queue import Empty, Queue
 
 
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from agent import PlantAgent
 from used_types import AgentType, FlagList
 from database import (
-    DatabasePool,
+    Database,
     ChromaManager,
     get_current_readings,
     add_message_to_db,
@@ -34,7 +34,7 @@ class PlantMonitoringSystem:
 
     def __init__(
         self,
-        db: DatabasePool,
+        db: Database,
         chroma_manager: ChromaManager | None,
         agent: PlantAgent,
         agent_type: AgentType,
@@ -75,10 +75,8 @@ class PlantMonitoringSystem:
         self.environmental_status = datetime.now() - timedelta(minutes=5)
         self.nothing_for_thirty = datetime.now()
         self.last_trend_check = datetime.now()
-        self.last_watered = datetime.now() - timedelta(hours=1)
-
         # Setup Flagger
-        self.flagger = Flagger(db, self.plant_id, self.last_watered)
+        self.flagger = Flagger(db, self.plant_id)
 
     def process_messages(self, return_message: bool = False) -> str | None:
         """Processes messages from the shared queue based on agent capabilities.
@@ -115,7 +113,7 @@ class PlantMonitoringSystem:
         """Processes a message using the agent, adapting to the agent's capabilities."""
 
         # Generate new message based on input type
-        if self.capabilities.input_type == "raw":
+        if self.capabilities.raw_input:
             raw_data = get_current_readings(self.db, plant_id=self.plant_id)
             if not raw_data:
                 self.logger.warning("No sensor data available")
@@ -124,17 +122,15 @@ class PlantMonitoringSystem:
                 string_sensor_data = str(raw_data)
             new_message = SystemMessage(content=string_sensor_data)
             
-        elif self.capabilities.input_type == "processed":
+        else:
             message_content, sender = process_flags(flags=flags, llm=self.llm)
             if sender == "human":
                 new_message = HumanMessage(content=message_content)
             else:
                 new_message = SystemMessage(content=message_content)
-        else:
-            raise ValueError(f"Unknown input type: {self.capabilities.input_type}")
 
         self.chat_history.append(new_message)
-        if self.capabilities.pad_values and self.emotional_model:
+        if self.capabilities.emodel and self.emotional_model:
             pad_values = self.emotional_model.get_pad()
         else:
             pad_values = None
@@ -144,8 +140,6 @@ class PlantMonitoringSystem:
         add_message_to_db(self.db, self.agent_id, self.plant_id, str(new_message.content), sender_type)
         # Prepare chat history
         if self.capabilities.memory_enabled:
-            if not self.summarized_history:
-                raise ValueError("Summarized history is empty")
             full_chat_history = [self.summarized_history] + self.chat_history
         else:
             full_chat_history = self.chat_history
@@ -163,7 +157,7 @@ class PlantMonitoringSystem:
         self.chat_history.append(agent_output["final_message"])
 
         # Update emotional model and get PAD values if applicable
-        if self.capabilities.pad_values and self.emotional_model:
+        if self.capabilities.emodel and self.emotional_model:
             new_pad_values = self.emotional_model.get_pad()
         else:
             new_pad_values = None
@@ -195,7 +189,7 @@ class PlantMonitoringSystem:
             chroma_manager=(
                 self.chroma_manager if self.capabilities.memory_enabled else None
             ),
-            emodel=self.emotional_model if self.capabilities.pad_values else None,
+            emodel=self.emotional_model if self.capabilities.emodel else None,
             max_history=self.max_history,
             keep_history=self.max_keep,
         )
@@ -214,7 +208,7 @@ class PlantMonitoringSystem:
                 agent_id=self.agent_id,
                 content=summarized_content,
                 plant_id=self.plant_id,
-                sender="ai",
+                sender="system",
                 pad_values=pad_values,
                 summary=True,
             )
@@ -286,24 +280,29 @@ class PlantMonitoringSystem:
         """Check immediate conditions every 10 seconds."""
         if (current_time - self.check_immediate).seconds > 10:
             if immediate_flags := self.flagger.check_immediate_conditions():
-                self._add_flags(immediate_flags, current_time)
-                self.check_immediate = current_time
-
+                if immediate_flags.has_flags():
+                    self._add_flags(immediate_flags, current_time)
+                    self.check_immediate = current_time
+                    if "wat" in immediate_flags.get_list():
+                        self.flagger.last_watered = current_time
+    
     def _check_environmental_status(self, current_time: datetime) -> None:
         """Check environmental status every 5 minutes."""
         if (current_time - self.environmental_status).seconds >= 300:
             if env_flags := self.flagger.check_environmental_status():
-                self._add_flags(env_flags, current_time)
-                self.environmental_status = current_time
-                if "wat" in env_flags.get_list():
-                    self.last_watered = current_time
+                if env_flags.has_flags():
+                    self._add_flags(env_flags, current_time)
+                    self.environmental_status = current_time
+                    if "wat" in env_flags.get_list():
+                        self.flagger.last_watered = current_time
 
     def _check_trends(self, current_time: datetime) -> None:
         """Check trends every hour."""
         if (current_time - self.last_trend_check).seconds > 3600:
             if trend_flags := self.flagger.check_trends():
-                self._add_flags(trend_flags, current_time)
-                self.last_trend_check = current_time
+                if trend_flags.has_flags():
+                    self._add_flags(trend_flags, current_time)
+                    self.last_trend_check = current_time
 
     def _check_inactivity(self, current_time: datetime) -> None:
         """Check for inactivity every 30 minutes."""
@@ -326,7 +325,7 @@ class PlantMonitoringSystem:
             current_time: The current datetime.
         """
         if not flags:
-            self.logger.warning("No flags to add")
+            raise ValueError("No flags provided")
         self.recent_flags.append((FlagList(["flag"]), current_time))
         self.nothing_for_thirty = current_time
         self.shared_queue.put(flags)

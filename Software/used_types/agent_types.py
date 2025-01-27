@@ -1,10 +1,10 @@
 from dataclasses import dataclass
-from typing import Literal, TYPE_CHECKING
+from typing import Literal, TYPE_CHECKING, TypedDict
 from enum import Enum
 from langchain_openai import ChatOpenAI
 from collections.abc import Callable
 if TYPE_CHECKING:
-    from agent.emotional_model import EmotionalResponse
+    from agent import EmotionalResponse
 
 
 class AgentType(str, Enum):
@@ -26,9 +26,9 @@ class AgentType(str, Enum):
 @dataclass
 class AgentCapabilities:
     """Agent capabilities based on type"""
-    input_type: Literal["raw"] | Literal["processed"]
-    pad_values: bool
-    appraisal: bool
+    raw_input: bool
+    emodel: bool
+    pad_text: bool
     appraisal_type: Literal["none"] | Literal["post"] | Literal["both"] | Literal["pre"]
     memory_enabled: bool
     emotional_episodes: bool
@@ -52,6 +52,11 @@ class AgentConfig:
     llm: ChatOpenAI
     capabilities: AgentCapabilities
     tools: list[Callable]
-    emotional_model: "EmotionalResponse | None" = None
+    emotional_model: "EmotionalResponse | None"
 
 
+class PlantInfo(TypedDict):
+    """Information about a plant"""
+    agent_id: int
+    plant_type: str
+    agent_type: str

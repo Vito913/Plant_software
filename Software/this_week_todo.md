@@ -9,7 +9,7 @@
 
 ## Code
 
-- [ ] Fix Frontend (1h - 2h)
+- [x] Fix Frontend (1h - 2h)
 - [ ] Test PAD to text conversion functions (30 min)
 - [ ] Test multiple agents running simultaneously (20m - 2h)
 - [ ] Test agent with PAD converted to text (1h)

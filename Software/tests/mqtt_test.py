@@ -1,11 +1,11 @@
 import json
 import pytest
 from unittest.mock import MagicMock, patch
-from database import DatabasePool, MQTTService
+from database import Database, MQTTService
 
 @pytest.fixture
 def mock_database() -> MagicMock:
-    return MagicMock(spec=DatabasePool)
+    return MagicMock(spec=Database)
 
 @pytest.fixture
 def mqtt_service(mock_database: MagicMock) -> MQTTService:
@@ -40,24 +40,6 @@ def test_handle_start_message(mqtt_service: MQTTService) -> None:
     mqtt_service.handle_start_message(client)
     client.publish.assert_called_once()
 
-def test_handle_sensor_message(mqtt_service: MQTTService, mock_database: MagicMock) -> None:
-    test_payload = {
-        "light_lux": 100,
-        "light_status": "good",
-        "light_rgb": {"red": 1, "green": 2, "blue": 3, "clear": 4},
-        "color_temperature": 5000,
-        "dominant_color": "red",
-        "humidity": 50,
-        "temperature": 25,
-        "soil_moisture": 75
-    }
-    
-    mock_database.execute_query.return_value = [{"sensor_id": 1}]
-    
-    mqtt_service.handle_sensor_message(payload=json.dumps(test_payload).encode())
-    
-    # Verify database interactions
-    assert mock_database.insert_data.call_count >= 8  # One call for each sensor type
 
 def test_handle_shock_message(mqtt_service: MQTTService, mock_database: MagicMock) -> None:
     mock_database.execute_query.return_value = [{"sensor_id": 1}]

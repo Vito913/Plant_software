@@ -1,5 +1,5 @@
 from .flag_types import FlagList
-from .agent_types import AgentCapabilities, AgentConfig, AgentType
+from .agent_types import AgentCapabilities, AgentConfig, AgentType, PlantInfo
 from .emotion_types import EmotionalEpisode, EmotionalEvent, PadValues
 
 __all__ = [
@@ -9,5 +9,6 @@ __all__ = [
     "AgentType",
     "EmotionalEpisode",
     "EmotionalEvent",
+    "PlantInfo",
     "PadValues",
 ]

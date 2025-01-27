@@ -46,7 +46,6 @@ def test_chat_invalid_agent(client, app):
 def test_chat_success(client, app):
     _, plant_manager = app
     plant_system_mock = MagicMock()
-    plant_system_mock.capabilities.agent_type = AgentType.COMPLEX
     plant_system_mock.shared_queue = MagicMock()
     plant_system_mock.process_messages.return_value = 'Hi there!'
     plant_manager.get_plant_system.return_value = plant_system_mock
