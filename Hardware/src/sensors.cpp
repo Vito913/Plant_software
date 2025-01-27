@@ -6,10 +6,12 @@
 #include <ArduinoJson.h>
 
 // Pin definitions
-const int HUMIDITY_SENSOR_PIN = 32;
-const int DHTTYPE = DHT11;
-const int CAPACITIVE_MOISTURE_SENSOR_PIN = 34;
-const int SHOCK_SENSOR_PIN = 36;
+
+#define HUMIDITY_SENSOR_PIN 32
+#define DHTTYPE DHT11
+
+#define CAPACITIVE_MOISTURE_SENSOR_PIN 34
+#define SHOCK_SENSOR_PIN 36
 
 // BH1745 constants
 #define BH1745_MAX_LUX 40000.0
@@ -51,27 +53,22 @@ const float TIME_5120MS = 5120.0;
 // Global variables
 DHT dht(HUMIDITY_SENSOR_PIN, DHTTYPE);
 int prevShockVal = LOW;
-const int dry = 3058;
-const int wet = 1050;
+const int dry = 3250;
+const int wet = 2550; // changed based on calibrations
+const int MOISTURE_SAMPLES = 3;
+const int SAMPLE_DELAY_MS = 100;
+
 
 // Function implementations from main.cpp
 void initSensors() {
+    Serial.println("Initializing sensors...");
     pinMode(CAPACITIVE_MOISTURE_SENSOR_PIN, INPUT);
     pinMode(SHOCK_SENSOR_PIN, INPUT);
     dht.begin();
-    Wire.begin(SDA_PIN, SCL_PIN);
     initBH1745();
-    initDHTSensor();
+    Serial.println("Sensors initialized.");
 }
 
-void handleSensors() {
-    // Add periodic sensor handling if needed
-    // Currently empty as the main loop handles sensor readings directly
-}
-
-void initDHTSensor() {
-    dht.begin();
-}
 
 float readTemperature() {
     return dht.readTemperature();
@@ -79,6 +76,31 @@ float readTemperature() {
 
 float readHumidity() {
     return dht.readHumidity();
+}
+
+float readSoilMoisture() {
+    Serial.println("Reading soil moisture...");
+    int validReadings = 0;
+    long sumReadings = 0;
+
+    for (int i = 0; i < MOISTURE_SAMPLES; i++) {
+        int reading = analogRead(CAPACITIVE_MOISTURE_SENSOR_PIN);
+        if (reading > MIN_VALID_READING) {
+            sumReadings += reading;
+            validReadings++;
+        }
+        delay(SAMPLE_DELAY_MS);
+    }
+    if (validReadings == 0) {
+        Serial.println("Failed to read soil moisture!");
+        return -1;
+    }
+        
+    // Calculate average of valid readings
+    float avgReading = sumReadings / (float)validReadings;
+    float moisturePercentage = map(avgReading, dry, wet, 0, 100.0);
+    moisturePercentage = constrain(moisturePercentage, 0, 100);
+    return moisturePercentage;
 }
 
 String dataPacketSensorData(int plant_id) {
@@ -102,9 +124,14 @@ String dataPacketSensorData(int plant_id) {
     else sensorData["light_status"] = "Very Low Light";
 
     // Soil moisture
-    int moistureReading = analogRead(CAPACITIVE_MOISTURE_SENSOR_PIN);
-    float moisturePercentage = constrain(map(moistureReading, dry, wet, 0, 100.0), 0, 100.0);
-    sensorData["soil_moisture"] = moisturePercentage;
+    float moisture = readSoilMoisture();
+    if (moisture < 0) {
+        sensorData["soil_moisture"] = nullptr;
+        Serial.println("Failed to read soil moisture!");
+    } else {
+        sensorData["soil_moisture"] = moisture;
+    }
+
 
     // Temperature and humidity
     float temperature = readTemperature();
@@ -155,10 +182,12 @@ void dumpI2CRegister(uint8_t reg) {
 }
 
 void initBH1745() {
+    Serial.println("Starting BH1745 initialization...");
     Wire.begin(SDA_PIN, SCL_PIN);
     delay(50);
     
     if (!checkSensor()) {
+        Serial.println("BH1745 sensor check failed.");
         Serial.println("Failed to find BH1745 sensor!");
         return;
     }
@@ -190,6 +219,7 @@ void initBH1745() {
         return;
     }
 
+    Serial.println("BH1745 initialization complete.");
     Serial.println("BH1745 initialized successfully!");
 }
 
@@ -221,7 +251,8 @@ RawColorData getSingleColorReading() {    // Renamed from getSingleReading
     return reading;
 }
 
-ProcessedLightData readBH1745Data() {    // Return type updated
+ProcessedLightData readBH1745Data() {    
+    Serial.println("Reading BH1745 color and light data...");
     ProcessedLightData data = {};
     static uint8_t currentGain = 2; // Start with 16x gain
     const float gainValues[] = {GAIN_X1, GAIN_X2, GAIN_X16};
@@ -268,6 +299,9 @@ ProcessedLightData readBH1745Data() {    // Return type updated
         float gainFactor = gainValues[currentGain];
         data.lux = ((float)data.rawData.clear * (BH1745_MAX_LUX / 65535.0) * 
                     (160.0 / TIME_160MS) * (1.0 / gainFactor)) * LUX_CALIBRATION_FACTOR;
+        
+        Serial.print("Calculated Lux: ");
+        Serial.println(data.lux);
         
         float total = data.rawData.red + data.rawData.green + data.rawData.blue;
         if (total > MIN_VALID_READING * 3) {

@@ -32,6 +32,7 @@ extern const int SHOCK_SENSOR_PIN;
 #define BH1745_ADDR 0x38
 #define SDA_PIN 21
 #define SCL_PIN 22
+#define SAMPLES_TO_AVERAGE 3
 
 // Sensor calibration constants
 extern const int dry;
@@ -49,6 +50,12 @@ extern const float TIME_640MS;
 extern const float TIME_1280MS;
 extern const float TIME_2560MS;
 extern const float TIME_5120MS;
+
+// Moisture sensor constants
+extern const int MOISTURE_SAMPLES;
+extern const int SAMPLE_DELAY_MS;
+extern const int MIN_VALID_READING;
+
 
 // Function declarations
 void initSensors();

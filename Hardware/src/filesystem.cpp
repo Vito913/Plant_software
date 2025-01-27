@@ -12,9 +12,12 @@ String plant_species;
 
 void initFileSystem() {
     if (!SPIFFS.begin(true)) {
+        Serial.println("Error mounting SPIFFS, check flash integrity.");
         Serial.println("An Error has occurred while mounting SPIFFS");
         blinkLed(LED_PIN_RED, 5, 200);
         return;
+    } else {
+        Serial.println("SPIFFS mounted successfully.");
     }
 }
 
@@ -49,6 +52,7 @@ void writeInitStatus(bool status) {
 }
 
 void readPlantData() {
+    Serial.println("Reading plant data from filesystem...");
     if (SPIFFS.exists(plantDataFile)) {
         File file = SPIFFS.open(plantDataFile, "r");
         if (file) {
@@ -63,9 +67,11 @@ void readPlantData() {
             }
         }
     }
+    Serial.println("Finished reading plant data.");
 }
 
 void writePlantData() {
+    Serial.println("Writing plant data to filesystem...");
     File file = SPIFFS.open(plantDataFile, "w");
     if (file) {
         JsonDocument doc;
@@ -76,6 +82,7 @@ void writePlantData() {
         file.close();
         Serial.println("Plant data saved to file");
     }
+    Serial.println("Plant data written successfully.");
 }
 
 int getPlantId() {
