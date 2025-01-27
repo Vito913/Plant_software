@@ -64,14 +64,13 @@ void reconnect() {
     }
   }
   if (attempts >= 5) {
-    blinkTripleLed(3, 200);  // Triple LED blink for MQTT connection failure
+    blinkLed(LED_PIN_RED,3, 200);  // Triple LED blink for MQTT connection failure
   }
 }
 
 void setup(){
     initLEDs();
     initSensors();
-    delay(1000);
     Serial.begin(9600);
     
     initFileSystem();  // Initialize filesystem
@@ -88,13 +87,12 @@ void setup(){
     // Set up the wifi manager
     WiFiManager wm;
     if (!wm.autoConnect("Plant Wifi")) {
-      Serial.println("Failed to connect");
+      Serial.println("Failed to connect via WiFi Manager.");
       //blink led on board
       blinkLed(LED_PIN_RED, 3, 250);
-      // Consider what to do if the connection fails, e.g., restart the ESP
       ESP.restart();
     } else {
-      Serial.println("Connected to WiFi");
+      Serial.println("Connected to WiFi via WiFi Manager.");
       blinkLed(LED_PIN_GREEN, 3, 250);
     }
     
@@ -110,30 +108,35 @@ void setup(){
     client.setServer(mqtt_server, mqtt_port);
     // Creates callback function for when a message is received
     client.setCallback(callback);
+    Serial.println("MQTT setup complete. Ready for communication.");
 }   
 
 void loop(){
     if (!client.connected()){
+        Serial.println("MQTT client not connected. Attempting reconnect...");
         reconnect();
     }
     client.loop();
 
     if (!initializationComplete){
+        Serial.println("Initialization not complete, publishing start message...");
         client.publish("start","start");
         Serial.println("Published start message");
         blinkLed(LED_PIN_GREEN, 2, 300);
-        delay(5000);
+        delay(4000);
         return;
     }
     unsigned long currentMillis = millis();
     if (currentMillis - lastSensorPublish >= sensorPublishInterval){
         lastSensorPublish = currentMillis;
-        // Use dataPacketSensorData() from sensors.cpp
+
         String json = dataPacketSensorData(plant_id);
         Serial.println("Publishing sensor data: " + json);
         if (client.publish("sensors", json.c_str())) {
+            Serial.println("Sensor data published successfully.");
             blinkLed(LED_PIN_GREEN, 1, 100);  
         } else {
+            Serial.println("Failed to publish sensor data.");
             blinkLed(LED_PIN_RED, 1, 100);  
         }
     }
