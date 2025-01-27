@@ -5,59 +5,22 @@
 #include "led.h"
 #include <ArduinoJson.h>
 
-// Pin definitions
-
-#define HUMIDITY_SENSOR_PIN 32
-#define DHTTYPE DHT11
-
-#define CAPACITIVE_MOISTURE_SENSOR_PIN 34
-#define SHOCK_SENSOR_PIN 36
-
-// BH1745 constants
-#define BH1745_MAX_LUX 40000.0
-#define BH1745_SENSITIVITY_FACTOR 0.005
-#define BH1745_ADDR 0x38
-#define SDA_PIN 21
-#define SCL_PIN 22
-
-// BH1745 registers
-#define BH1745_SYSTEM_CONTROL 0x40
-#define BH1745_MODE_CONTROL1 0x41
-#define BH1745_MODE_CONTROL2 0x42
-#define BH1745_MODE_CONTROL3 0x44
-#define BH1745_RED_DATA_LSBs 0x50
-#define BH1745_RED_DATA_MSBs 0x51
-#define BH1745_GREEN_DATA_LSBs 0x52
-#define BH1745_GREEN_DATA_MSBs 0x53
-#define BH1745_BLUE_DATA_LSBs 0x54
-#define BH1745_BLUE_DATA_MSBs 0x55
-#define BH1745_CLEAR_DATA_LSBs 0x56
-#define BH1745_CLEAR_DATA_MSBs 0x57
-
-// Light constants
+// Global variables
 const float GAIN_X1 = 1.0;
 const float GAIN_X2 = 2.0;
 const float GAIN_X16 = 16.0;
 
 const float TIME_160MS = 160.0;
 const float TIME_320MS = 320.0;
-const float TIME_640MS = 640.0;
-const float TIME_1280MS = 1280.0;
-const float TIME_2560MS = 2560.0;
-const float TIME_5120MS = 5120.0;
 
-#define SAMPLES_TO_AVERAGE 3
-#define MIN_VALID_READING 1
-#define LUX_CALIBRATION_FACTOR 5.0
-
-// Global variables
-DHT dht(HUMIDITY_SENSOR_PIN, DHTTYPE);
-int prevShockVal = LOW;
 const int dry = 3250;
 const int wet = 2550; // changed based on calibrations
 const int MOISTURE_SAMPLES = 3;
 const int SAMPLE_DELAY_MS = 100;
 
+DHT dht(HUMIDITY_SENSOR_PIN, DHTTYPE);
+
+int prevShockVal = LOW;
 
 // Function implementations from main.cpp
 void initSensors() {

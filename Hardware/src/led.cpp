@@ -1,9 +1,6 @@
 #include <Arduino.h>
 #include "led.h"
 
-const int LED_PIN_RED = 27;
-const int LED_PIN_GREEN = 25;
-const int LED_PIN_YELLOW = 26;
 
 void initLEDs() {
     pinMode(LED_PIN_RED, OUTPUT);

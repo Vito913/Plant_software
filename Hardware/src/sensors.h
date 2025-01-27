@@ -21,41 +21,32 @@ struct ProcessedLightData {    // All of the light data combined
 };
 
 // Pin and type definitions
-extern const int HUMIDITY_SENSOR_PIN;
-extern const int DHTTYPE;
-extern const int CAPACITIVE_MOISTURE_SENSOR_PIN;
-extern const int SHOCK_SENSOR_PIN;
+
+#define DHTTYPE DHT11
+
+#define HUMIDITY_SENSOR_PIN 32
+#define CAPACITIVE_MOISTURE_SENSOR_PIN 34
+#define SHOCK_SENSOR_PIN 36
 
 // BH1745 constants
 #define BH1745_MAX_LUX 40000.0
-#define BH1745_SENSITIVITY_FACTOR 0.005
 #define BH1745_ADDR 0x38
 #define SDA_PIN 21
 #define SCL_PIN 22
+
 #define SAMPLES_TO_AVERAGE 3
+#define MIN_VALID_READING 1
+#define LUX_CALIBRATION_FACTOR 5.0
 
-// Sensor calibration constants
-extern const int dry;
-extern const int wet;
-extern const float LUX_CALIBRATION_FACTOR;
-
-// Light measurement constants
-extern const float GAIN_X1;
-extern const float GAIN_X2;
-extern const float GAIN_X16;
-
-extern const float TIME_160MS;
-extern const float TIME_320MS;
-extern const float TIME_640MS;
-extern const float TIME_1280MS;
-extern const float TIME_2560MS;
-extern const float TIME_5120MS;
-
-// Moisture sensor constants
-extern const int MOISTURE_SAMPLES;
-extern const int SAMPLE_DELAY_MS;
-extern const int MIN_VALID_READING;
-
+// BH1745 registers
+#define BH1745_SYSTEM_CONTROL 0x40
+#define BH1745_MODE_CONTROL1 0x41
+#define BH1745_MODE_CONTROL2 0x42
+#define BH1745_MODE_CONTROL3 0x44
+#define BH1745_RED_DATA_LSBs 0x50
+#define BH1745_GREEN_DATA_LSBs 0x52
+#define BH1745_BLUE_DATA_LSBs 0x54
+#define BH1745_CLEAR_DATA_LSBs 0x56
 
 // Function declarations
 void initSensors();
@@ -65,9 +56,8 @@ bool checkSensor();
 bool writeRegister(uint8_t reg, uint8_t value);
 void dumpI2CRegister(uint8_t reg);
 void initBH1745();
-RawColorData getSingleColorReading();    // Renamed from getSingleReading
-ProcessedLightData readBH1745Data();     // Return type updated
-
+RawColorData getSingleColorReading();    
+ProcessedLightData readBH1745Data();     
 void initDHTSensor();
 float readTemperature();
 float readHumidity();
