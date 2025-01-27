@@ -11,7 +11,7 @@ from langchain_openai import ChatOpenAI
 from transformers import Pipeline
 
 from errors import InitializationError
-from .agent_helpers import ekman_to_pad
+from .agent_helpers import ekman_to_pad, pad_to_text
 from used_types import PadValues, EmotionalEpisode, EmotionalEvent
 
 
@@ -39,8 +39,7 @@ class EmotionalResponse:
         self.max_episode_duration = max_episode_duration # maximum duration of an emotional episode
         self.emotional_episodes: list[EmotionalEpisode] = [] # used to current emotional episodes
         self.max_event = max_event # used to store the maximum number of episodes
-        # should be correlating to max_keep from the memory_helper.py
-        
+
         self.emotional_events: list[EmotionalEvent] = [] # used to store the emotional events
         self.latest_event: EmotionalEvent | None = None # used to store the latest emotional event
         self.llm = llm # used to store the language model
@@ -72,15 +71,19 @@ class EmotionalResponse:
         )
 
 
-    def get_episodes(self) -> list[EmotionalEpisode]:
-        """returns a list of all emotional episodes."""
-        return self.emotional_episodes
-
+    def get_current_episode_description(self) -> str | None:
+        """Returns the most severe emotional episode."""
+        episode =  self._get_most_severe_episode()
+        if not episode:
+            return None
+        else:
+            return episode.event.stimulus
+        
     def get_last_event(self) -> EmotionalEvent | None:
         """Returns the last emotional event."""
         return self.latest_event
 
-    def get_recent_events(self) -> list[EmotionalEvent] | None:
+    def get_events(self) -> list[EmotionalEvent]:
         """Returns the most recent emotional events."""
         return self.emotional_events
     
@@ -104,7 +107,9 @@ class EmotionalResponse:
                 highest_pad_values = event.pad_values
         return highest_pad_values
     
-        
+    def get_pad_text(self) -> str:
+        """Returns a text description of the current emotional state."""
+        return pad_to_text(self.current_pad)
 
     def get_episode_description(self, episode: EmotionalEpisode) -> str:
         """Returns a description of the given emotional episode."""
@@ -275,8 +280,8 @@ class EmotionalResponse:
         self.logger.debug("Classifier result: %s", classifier_result)
         if classifier_result is None:
             raise InitializationError("LLM","Classifier result is None")
-        if isinstance(classifier_result, list):
-            pad_values: PadValues = ekman_to_pad(classifier_result)
+        if isinstance(classifier_result, list) and len(classifier_result) == 1:
+            pad_values: PadValues = ekman_to_pad(classifier_result[0])
         else:
             raise ValueError("Unexpected classifier result format")
         # Define a prompt for the LLM to provide a more detailed analysis

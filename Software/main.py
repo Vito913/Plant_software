@@ -15,11 +15,12 @@ from agent import (
     PlantAgent,
     EmotionalResponse,
     ToolManager,
+    create_agent,
 )
-from agent.agent_helpers import get_agent_capabilities, create_agent
+from agent.agent_helpers import get_agent_capabilities
 
 
-from database import DatabasePool, MQTTService, ChromaManager
+from database import Database, MQTTService, ChromaManager
 from frontend.api import setup_routes
 from helpers import initialize_main
 from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
@@ -48,7 +49,7 @@ def main() -> None:
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
 
-    db: DatabasePool
+    db: Database
     emotion_pipeline: Pipeline
     mqtt_service: MQTTService
     chroma: ChromaManager | None
@@ -81,7 +82,7 @@ def main() -> None:
         capabilities: AgentCapabilities = get_agent_capabilities(agent_type=agent_type)
         tool_instances = ToolManager(capabilities)
 
-        if capabilities.pad_values or capabilities.appraisal:
+        if capabilities.emodel:
             emotional_model = EmotionalResponse(llm=llm, classifier=emotion_pipeline)
         else:
             emotional_model = None
@@ -134,7 +135,6 @@ def main() -> None:
     finally:
         plant_manager.stop_all()
         mqtt_service.stop()
-        # No need to join threads here as they are managed by PlantSystemManager
         if mqtt_thread.is_alive():
             mqtt_thread.join()
         if api_thread.is_alive():

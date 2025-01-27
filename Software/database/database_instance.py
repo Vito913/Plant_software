@@ -12,21 +12,24 @@ from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
 from errors import DatabaseError, InitializationError
 
 
-class DatabasePool:
+class Database:
+    _instance = None
+    _pool: MySQLConnectionPool | None = None
+
     """Starts a connection pool to the database and provides methods to interact with it"""
     def __init__(self, credentials: dict[str, str]) -> None:
         self.logger = logging.getLogger(__name__)
         self.credentials: dict[str, Any] = credentials
         self._create_pool()
 
-    _instance = None
-    _pool = None
 
     @classmethod
     def get_instance(cls, credentials: dict[str, str]) -> Self:
         """Get the singleton instance of the database"""
         if cls._instance is None:
             cls._instance = cls(credentials)
+        if cls._instance._pool is None:
+            cls._instance._create_pool()
         return cls._instance
 
     def _create_pool(self) -> None:
@@ -34,12 +37,8 @@ class DatabasePool:
         try:
             self._pool = MySQLConnectionPool(
                 pool_name="pool",
-                pool_size=7,
-                host=self.credentials.get("host", "db"),
-                user=self.credentials["user"],
-                password=self.credentials["password"],
-                database=self.credentials["database"],
-                port=self.credentials.get("port", 3306),
+                pool_size=10,
+                **self.credentials,
             )
             self.logger.info("Connection pool created successfully")
         except Error as e:
@@ -47,38 +46,23 @@ class DatabasePool:
 
     def get_connection(self) -> PooledMySQLConnection:
         """Get a connection from the pool"""
-        if self._pool is None:
+        if not self._pool:
             raise InitializationError("Database", "Connection pool is not initialized")
-        try:
-            return self._pool.get_connection()  # type: ignore
-        except Error as e:
-            self.logger.error("Error getting connection from pool: %s", e)
-            raise DatabaseError(f"Failed to get connection from pool: {e}") from e
+        return self._pool.get_connection()  
 
     def execute_query(
-        self, query: str, params: tuple[str | bool | int | float, ...] | None
+        self, query: str, params: tuple[Any, ...] | None = None
     ) -> list[dict[str, Any]]:
         """Execute a query and return the results"""
-        connection: PooledMySQLConnection = self.get_connection()
-        cursor = connection.cursor(dictionary=True)
+        connection = self.get_connection()
         try:
-            if params:
+            with connection.cursor(dictionary= True) as cursor:
                 cursor.execute(query, params)
-                self.logger.debug("Executing query: %s with params: %s", query, params)
-            else:
-                cursor.execute(query)
-                self.logger.debug("Executing query: %s", query)
-            if cursor.with_rows:
-                results = cursor.fetchall()
-            else:
-                results = []
                 connection.commit()
-            return results if results else []
+                return cursor.fetchall() if cursor.with_rows else []
         except Error as e:
-            self.logger.error("Error executing query: %s", e)
-            raise DatabaseError(f"Error executing query: {e}") from e
+            raise RuntimeError(f"Query failed: {e}")
         finally:
-            cursor.close()
             connection.close()
 
     def insert_data(self, table: str, data: dict[str, Any]) -> None:

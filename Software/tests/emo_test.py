@@ -8,6 +8,7 @@ from langchain_openai import ChatOpenAI
 from transformers import Pipeline
 
 from agent import EmotionalResponse
+from agent.agent_helpers import pad_to_text
 from used_types import EmotionalEpisode, EmotionalEvent, PadValues
 
 logging.basicConfig(
@@ -39,6 +40,28 @@ def mock_classifier() -> Mock:
         {"label": "surprise", "score": 0.008528684265911579},
     ]]
     return mock
+
+
+@pytest.fixture
+def exact_emotions() -> list[tuple[PadValues, str]]:
+    return [
+        (PadValues(pleasure=0.46, arousal=0.20, dominance=0.15), "happy"),
+        (PadValues(pleasure=-0.51, arousal=0.59, dominance=0.25), "angry"),
+        (PadValues(pleasure=0.0, arousal=0.0, dominance=0.0), "neutral")
+    ]
+
+@pytest.fixture
+def intensity_test_cases() -> list[tuple[PadValues, str]]:
+    return [
+        # Very close to happy - should be "Very happy"
+        (PadValues(pleasure=0.46, arousal=0.20, dominance=0.15), "Very happy"),
+        # Moderately close to angry
+        (PadValues(pleasure=-0.43, arousal=0.48, dominance=0.15), "Moderately angry"),
+        # Slightly close to sad
+        (PadValues(pleasure=-0.35, arousal=-0.15, dominance=-0.45), "Slightly sad"),
+        # Far from any emotion - should return without intensity
+        (PadValues(pleasure=0.1, arousal=0.1, dominance=0.1), "neutral")
+    ]
 
 
 @pytest.fixture
@@ -90,8 +113,6 @@ def test_appraise(emotional_response:EmotionalResponse, mock_llm: Mock) -> None:
     assert mock_llm.invoke.called
 
 
-def test_get_episodes_empty(emotional_response:EmotionalResponse) -> None:
-    assert emotional_response.get_episodes() == []
 
 
 def test_get_episodes_with_data(emotional_response:EmotionalResponse) -> None:
@@ -99,7 +120,7 @@ def test_get_episodes_with_data(emotional_response:EmotionalResponse) -> None:
         "test stimulus", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.8, 0.7
     )
 
-    episodes = emotional_response.get_episodes()
+    episodes = emotional_response.emotional_episodes
     assert len(episodes) > 0
     assert isinstance(episodes[0], EmotionalEpisode)
 
@@ -161,11 +182,11 @@ def test_get_emotional_memory(emotional_response: EmotionalResponse) -> None:
     emotional_response._create_event(
         stimulus="test stimulus", new_pad=PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), intensity=0.8, importance=0.7
     )
-    memory = emotional_response.get_recent_events()
+    memory = emotional_response.get_events()
     if memory is None:
         assert False
     else:
-        assert "test stimulus" in memory
+        assert any(event.stimulus == "test stimulus" for event in memory)
         assert len(memory) == 1
         assert isinstance(memory[0], EmotionalEvent)
 
@@ -187,3 +208,42 @@ def test_apply_decay(emotional_response: EmotionalResponse) -> None:
     assert decayed_pad['pleasure'] < initial_pad['pleasure']
     assert decayed_pad['arousal'] < initial_pad['arousal']
     assert decayed_pad['dominance'] < initial_pad['dominance']
+    
+    
+
+def test_exact_emotion_matches(exact_emotions: list[tuple[PadValues, str]]) -> None:
+    """Test that exact PAD values match their corresponding emotions."""
+    for pad, expected in exact_emotions:
+        result = pad_to_text(pad).lower()
+        assert expected in result
+
+def test_neutral_state() -> None:
+    """Test that neutral PAD values (0,0,0) return 'neutral'."""
+    neutral_pad = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
+    assert pad_to_text(neutral_pad).lower() == "neutral"
+
+def test_extreme_values() -> None:
+    """Test boundary conditions with extreme PAD values."""
+    extreme_pad = PadValues(pleasure=1.0, arousal=1.0, dominance=1.0)
+    result = pad_to_text(extreme_pad)
+    assert isinstance(result, str)
+    assert len(result) > 0
+
+def test_arbitrary_pad_values() -> None:
+    """Test that arbitrary PAD values return valid emotions."""
+    test_pads = [
+        PadValues(pleasure=0.3, arousal=-0.2, dominance=0.1),
+        PadValues(pleasure=-0.2, arousal=0.4, dominance=-0.3),
+        PadValues(pleasure=0.1, arousal=0.1, dominance=0.1)
+    ]
+    for pad in test_pads:
+        result = pad_to_text(pad)
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+def test_closest_emotion_matching() -> None:
+    """Test that PAD values match their closest emotion."""
+    # Values very close to 'happy'
+    nearly_happy = PadValues(pleasure=0.45, arousal=0.19, dominance=0.14)
+    assert "happy" in pad_to_text(nearly_happy).lower()
+

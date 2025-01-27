@@ -1,9 +1,13 @@
 """Manages multiple PlantMonitoringSystem instances."""
+
 import logging
 import threading
 import time
 
+from used_types import PlantInfo
+
 from .plant_monitoring_system import PlantMonitoringSystem
+
 
 class PlantSystemManager:
     """Manages multiple PlantMonitoringSystem instances."""
@@ -19,6 +23,22 @@ class PlantSystemManager:
         self.plant_systems[agent_id] = plant_system
         self.logger.info("Added PlantMonitoringSystem for Agent ID: %d", agent_id)
 
+    def get_all_systems(self) -> list[PlantInfo]:
+        """Get all PlantMonitoringSystem instances."""
+        systems = []
+        for agent_id in self.plant_systems:
+
+            info: PlantInfo = {
+                "agent_id": agent_id,
+                "agent_type": self.plant_systems[agent_id].agent_type.value,
+                "plant_type": self.plant_systems[agent_id].agent.plant_type,
+            }
+
+            systems.append(info)
+        if not systems:
+            self.logger.warning("No PlantMonitoringSystems found.")
+        return systems
+
     def get_plant_system(self, agent_id: int) -> PlantMonitoringSystem:
         """Get the PlantMonitoringSystem for the given agent ID."""
         plant_system = self.plant_systems.get(agent_id)
@@ -33,27 +53,25 @@ class PlantSystemManager:
             self.logger.warning("System for Agent ID %d is already running.", agent_id)
             return
 
-        # Set running flag before starting thread        
+        # Set running flag before starting thread
         plant_system.running = True
-        
+
         # Create and start thread
         thread = threading.Thread(
-            target=plant_system.run,
-            name=f"PlantThread-{agent_id}",
-            daemon=True
+            target=plant_system.run, name=f"PlantThread-{agent_id}", daemon=True
         )
         # Store thread before starting it
         self.threads[agent_id] = thread
         thread.start()
-        
+
         # Give thread time to initialize
         time.sleep(1)
-        
+
         if not thread.is_alive():
             del self.threads[agent_id]
             plant_system.running = False
             raise RuntimeError(f"Thread failed to start for Agent ID {agent_id}")
-            
+
         self.logger.info("Started PlantMonitoringSystem for Agent ID: %d", agent_id)
 
     def stop_system(self, agent_id: int) -> None:

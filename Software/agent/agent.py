@@ -18,22 +18,21 @@ Functions:
 """
 
 import logging
-
-from typing import Annotated, Any, TypedDict
 from collections.abc import Callable
+from typing import Annotated, Any, TypedDict
+
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_core.runnables.config import RunnableConfig
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, StateGraph
-from langgraph.graph.message import add_messages
 from langgraph.graph.graph import CompiledGraph
-
+from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from used_types import AgentCapabilities, PadValues
-from .emotional_model import EmotionalResponse
+from used_types import AgentCapabilities, AgentConfig, AgentType, PadValues
 
+from .emotional_model import EmotionalResponse
 
 
 # Base state with required fields
@@ -87,11 +86,6 @@ class PlantAgent:
         self.llm_with_tools = self.llm.bind_tools(self.tools)
         self.app: CompiledGraph = self._create_agent_workflow()
         self.agent_prompt_template: ChatPromptTemplate = self._create_prompt_template()
-        self.state_class: type = self._get_state_class()
-        if self.capabilities.pad_values and not self.emotional_model:
-            raise ValueError(
-                "Emotional model is required for agents with PAD capabilities"
-            )
 
     def reasoner(self, state: PlantState) -> PlantState:
         """Core reasoning functionality"""
@@ -100,26 +94,26 @@ class PlantAgent:
             "plant_type": state["plant_type"],
             "messages": state["messages"],
         }
-        if type(state) is EmotionalPlantState:
-            if "emotional_model" in state and "pad_before" in state:
+        if "emotional_model" in state:
+            if "pad_before" in state:
                 pad_values: PadValues = state["emotional_model"].get_pad()
-                prompt_vars.update(
-                    {
-                        "emotionality": [
-                            pad_values["pleasure"],
-                            pad_values["arousal"],
-                            pad_values["dominance"],
-                        ],
-                        "current_episodes": state["emotional_model"].get_episodes(),
-                    }
-                )
-        try:
-            finalized_prompt = self.agent_prompt_template.invoke(prompt_vars)
-            messages = self.llm_with_tools.invoke(finalized_prompt)
-            state["messages"].append(messages)
-        except Exception as e:
-            self.logger.error("Error in reasoning: %s", e)
-            raise
+                prompt_vars["emotionality"] = {
+                    pad_values["pleasure"],
+                    pad_values["arousal"],
+                    pad_values["dominance"],
+                }
+            if self.capabilities.emotional_episodes:
+                prompt_vars["current_episodes"] = state[
+                    "emotional_model"
+                ].get_current_episode_description()
+            if self.capabilities.pad_text:
+                prompt_vars["emotionality"] = state["emotional_model"].get_pad_text()
+
+        finalized_prompt = self.agent_prompt_template.invoke(prompt_vars)
+        messages = self.llm_with_tools.invoke(finalized_prompt)
+        if not messages:
+            raise ValueError("No messages returned from LLM")
+        state["messages"].append(messages)
         return state
 
     def appraise(self, state: EmotionalPlantState) -> EmotionalPlantState:
@@ -139,7 +133,7 @@ class PlantAgent:
 
         state: PlantState = {"messages": chat_history, "plant_type": self.plant_type}
 
-        if self.state_class is EmotionalPlantState and self.emotional_model is not None:
+        if self.emotional_model is not None:
             state = EmotionalPlantState(
                 messages=chat_history,
                 plant_type=self.plant_type,
@@ -156,8 +150,10 @@ class PlantAgent:
 
         output = self.app.invoke(input=state, config=config)
         self.call_count += 1
+
         if not output:
             raise ValueError("No output from agent")
+
         result = {
             "final_message": output["messages"][-1],
             "metadata": {
@@ -165,7 +161,7 @@ class PlantAgent:
                 "call_count": self.call_count,
             },
         }
-        if self.capabilities.pad_values:
+        if self.capabilities.appraisal_type in ["both", "pre"]:
             result["pad_before"] = output["pad_before"]
 
         if self.tools:
@@ -181,8 +177,6 @@ class PlantAgent:
                 result["used_tools"] = used_tools
 
         return result
-    
-
 
     def _tool_condition_post(self, state: PlantState) -> str:
         if isinstance(state, dict) and (messages := state.get("messages", [])):
@@ -191,10 +185,10 @@ class PlantAgent:
             ai_message = messages[-1]
         else:
             raise ValueError(f"No messages found in input state to tool_edge: {state}")
-        if hasattr(ai_message, "tool_calls") and len(ai_message.tool_calls) > 0: # type: ignore
+        if hasattr(ai_message, "tool_calls") and len(ai_message.tool_calls) > 0:  # type: ignore
             return "tools"
         return "post_appraise"
-    
+
     def _create_agent_workflow(self) -> CompiledGraph:
         """Creates workflow graph based on capabilities."""
         workflow = StateGraph(self._get_state_class())
@@ -213,8 +207,8 @@ class PlantAgent:
         # Configure appraisal nodes
         if self.capabilities.appraisal_type in ["both", "post"]:
             workflow.add_node("post_appraise", self.appraise)
-            
-        if self.capabilities.appraisal_type == ["pre","both"]:
+
+        if self.capabilities.appraisal_type == ["pre", "both"]:
             workflow.add_node("pre_appraise", self.appraise)
             workflow.set_entry_point("pre_appraise")
             workflow.add_edge("pre_appraise", "reasoner")
@@ -224,34 +218,35 @@ class PlantAgent:
         # Set final edges
         if self.capabilities.appraisal_type in ["both", "post"]:
             workflow.add_edge("post_appraise", END)
-        else:
-            workflow.add_edge("reasoner", END)
         return workflow.compile()
 
     def _get_state_class(self) -> type:
         """Returns appropriate state class based on capabilities"""
-        if self.capabilities.pad_values or self.capabilities.appraisal:
+        if self.capabilities.emodel:
             return EmotionalPlantState
         return BasePlantState
 
     def _create_prompt_template(self) -> ChatPromptTemplate:
         """Creates dynamic prompt template based on capabilities"""
         # Base system message
-        system_message = """You are a sentient {plant_type}.
-        You will be given sensor information, and you need to respond based on that information."""
+        system_message = """You are a living {plant_type}, experiencing the world through your leaves and roots. 
+        You sense your environment through various tools and sensors, responding naturally to changes around you. 
+        Think internally and react to environmental inputs. 
+        Keep responses concise - conserve energy like a real plant would."""
 
-        # Add capability-specific instructions
-        if self.capabilities.input_type == "processed":
-            system_message += """
-            You receive processed sensor data as meaningful flags."""
+        if self.capabilities.emodel:
+            if self.capabilities.pad_text:
+                system_message += """
+                Your emotional state: {emotionality}"""
+            else:
+                system_message += """
+                Your emotional state (PAD values): {emotionality}"""
+            if self.capabilities.emotional_episodes:
+                system_message += """
+                Your current emotional episode: {current_episodes}"""
 
-        if self.capabilities.pad_values:
-            system_message += """
-            Your emotional state (PAD values): {emotionality}"""
-
-        if self.capabilities.emotional_episodes:
-            system_message += """
-            Your emotional episodes: {current_episodes}"""
+            system_message += """ Dont mention explicit emotions, just respond naturally to the environment.
+            """
 
         return ChatPromptTemplate.from_messages(
             [
@@ -260,3 +255,159 @@ class PlantAgent:
             ]
         )
 
+
+def create_agent(config: AgentConfig, agent_type: AgentType) -> PlantAgent:
+    """Creates progressively capable agents based on configuration"""
+    base_params: dict[str, Any] = {
+        "plant_type": config.plant_type,
+        "llm": config.llm,
+        "agent_id": config.agent_id,
+        "tools": config.tools,
+        "capabilities": config.capabilities,
+        "emotional_model": config.emotional_model,
+    }
+
+    match agent_type:
+        case AgentType.SENSOR_RAW:
+            if config.capabilities.raw_input:
+                raise ValueError("Raw input capability required")
+            return PlantAgent(**base_params)
+
+        case AgentType.BASIC_AGENT:
+            if not config.capabilities.raw_input:
+                raise ValueError("Processed input capability required")
+            return PlantAgent(**base_params)
+
+        case AgentType.POST_BASIC:
+            if not all(
+                [
+                    not config.capabilities.raw_input,
+                    config.capabilities.emodel,
+                    config.capabilities.appraisal_type == "post",
+                    config.emotional_model,
+                ]
+            ):
+                raise ValueError("Post-appraisal PAD capabilities required")
+            return PlantAgent(**base_params)
+
+        case AgentType.POST_BASIC_TEXT:
+            if not all(
+                [
+                    not config.capabilities.raw_input,
+                    config.capabilities.emodel,
+                    config.capabilities.pad_text,
+                    config.capabilities.appraisal_type == "post",
+                    config.emotional_model,
+                ]
+            ):
+                raise ValueError("Post-appraisal text PAD capabilities required")
+            return PlantAgent(**base_params)
+
+        case AgentType.PRE_BASIC:
+            if not all(
+                [
+                    not config.capabilities.raw_input,
+                    config.capabilities.emodel,
+                    config.capabilities.appraisal_type == "pre",
+                    config.emotional_model,
+                ]
+            ):
+                raise ValueError("Pre-appraisal PAD capabilities required")
+            return PlantAgent(**base_params)
+
+        case AgentType.PRE_BASIC_TEXT:
+            if not all(
+                [
+                    not config.capabilities.raw_input,
+                    config.capabilities.emodel,
+                    config.capabilities.pad_text,
+                    config.capabilities.appraisal_type == "pre",
+                    config.emotional_model,
+                ]
+            ):
+                raise ValueError("Pre-appraisal text PAD capabilities required")
+            return PlantAgent(**base_params)
+
+        case AgentType.BOTH_BASIC:
+            if not all(
+                [
+                    not config.capabilities.raw_input,
+                    config.capabilities.emodel,
+                    config.capabilities.appraisal_type == "both",
+                    config.emotional_model,
+                ]
+            ):
+                raise ValueError("Both pre/post appraisal PAD capabilities required")
+            return PlantAgent(**base_params)
+
+        case AgentType.BOTH_BASIC_TEXT:
+            if not all(
+                [
+                    not config.capabilities.raw_input,
+                    config.capabilities.emodel,
+                    config.capabilities.pad_text,
+                    config.capabilities.appraisal_type == "both",
+                    config.emotional_model,
+                ]
+            ):
+                raise ValueError(
+                    "Both pre/post appraisal text PAD capabilities required"
+                )
+            return PlantAgent(**base_params)
+
+        case AgentType.ADVANCE_EMOTIONAL:
+            if not all(
+                [
+                    not config.capabilities.raw_input,
+                    config.capabilities.emodel,
+                    config.capabilities.appraisal_type == "both",
+                    config.capabilities.emotional_episodes,
+                    config.emotional_model,
+                ]
+            ):
+                raise ValueError("Advanced emotional capabilities required")
+            return PlantAgent(**base_params)
+
+        case AgentType.ADVANCE_EMOTIONAL_TEXT:
+            if not all(
+                [
+                    not config.capabilities.raw_input,
+                    config.capabilities.emodel,
+                    config.capabilities.pad_text,
+                    config.capabilities.appraisal_type == "both",
+                    config.capabilities.emotional_episodes,
+                    config.capabilities.memory_enabled,
+                    config.emotional_model,
+                ]
+            ):
+                raise ValueError("Advanced emotional text capabilities required")
+            return PlantAgent(**base_params)
+
+        case AgentType.COMPLEX:
+            if not all(
+                [
+                    not config.capabilities.raw_input,
+                    config.capabilities.emodel,
+                    config.capabilities.appraisal_type == "both",
+                    config.capabilities.emotional_episodes,
+                    config.capabilities.memory_enabled,
+                    config.emotional_model,
+                ]
+            ):
+                raise ValueError("Complex agent capabilities required")
+            return PlantAgent(**base_params)
+
+        case AgentType.COMPLEX_TEXT:
+            if not all(
+                [
+                    not config.capabilities.raw_input,
+                    config.capabilities.emodel,
+                    config.capabilities.pad_text,
+                    config.capabilities.appraisal_type == "both",
+                    config.capabilities.emotional_episodes,
+                    config.capabilities.memory_enabled,
+                    config.emotional_model,
+                ]
+            ):
+                raise ValueError("Complex text agent capabilities required")
+            return PlantAgent(**base_params)

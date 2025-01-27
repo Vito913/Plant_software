@@ -10,7 +10,7 @@ from langchain.schema.messages import AIMessage
 from langchain_openai import ChatOpenAI
 
 from errors import InitializationError
-from database import DatabasePool, ChromaManager, get_latest_sensor_reading
+from database import Database, ChromaManager, get_individual_sensor_reading
 from used_types import AgentCapabilities
 
 
@@ -25,7 +25,7 @@ from .agent_helpers import (
 from helpers import get_formatted_time
 
 if TYPE_CHECKING:
-    from agent.emotional_model import EmotionalResponse
+    from agent import EmotionalResponse
 
 
 class ToolManager:
@@ -36,7 +36,7 @@ class ToolManager:
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: "EmotionalResponse | None" = None
         self.llm: ChatOpenAI | None = None
-        self.database: DatabasePool | None = None
+        self.database: Database | None = None
         self._initialize_api_keys()
         self.is_initialized = False
         self._tools: list[Callable] | None = None
@@ -51,7 +51,7 @@ class ToolManager:
     def initialize(
         self,
         llm_instance: ChatOpenAI,
-        database: DatabasePool,
+        database: Database,
         emotion_model: "EmotionalResponse | None",
         chroma: ChromaManager | None,
     ) -> None:
@@ -65,7 +65,7 @@ class ToolManager:
             return
         if self.capabilities.memory_enabled:
             self.chroma_manager = chroma
-        if self.capabilities.pad_values or self.capabilities.appraisal:    
+        if self.capabilities.emodel:    
             self.emotional_model = emotion_model    
         self.llm = llm_instance
         self.database = database
@@ -86,9 +86,13 @@ class ToolManager:
             sensor_data = {}
 
             for sensor_type in sensor_types:
-                value = get_latest_sensor_reading(self.database, sensor_type=sensor_type, plant_id=plant_id)
+                value = get_individual_sensor_reading(self.database, sensor_type=sensor_type, plant_id=plant_id)
                 if value is not None:
-                    unit = '°C' if sensor_type == 'temperature' else '%'
+                    if sensor_type == 'temperature':
+                        unit = '°C'
+                    
+                    else:
+                        unit = '%'
                     sensor_data[sensor_type] = f"{value} {unit}"
                 else:
                     sensor_data[sensor_type] = "No data available"
@@ -181,7 +185,7 @@ class ToolManager:
 
             tools.append(search_by_emotionality)
             
-        if self.capabilities.pad_values or self.capabilities.appraisal:
+        if self.capabilities.emodel:
             @tool("get_detailed_emotionality")
             def get_emotionality() -> str:
                 """Get detailed emotionality information"""
