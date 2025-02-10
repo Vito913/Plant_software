@@ -59,25 +59,28 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
             data = request.get_json()
             if not data or not isinstance(data, dict):
                 return jsonify({"error": "Invalid request format"}), 400
-            agent_id = data.get("agent_id")
-            message = data.get("message")
+                
+            try:
+                agent_id = int(data.get("agent_id", 0))
+            except (ValueError, TypeError):
+                return jsonify({"error": "Agent ID must be an integer"}), 400
+                
             if not agent_id:
                 return jsonify({"error": "Agent ID is required"}), 400
+                
+            message = data.get("message")
             if not message:
                 return jsonify({"error": "Message is required"}), 400
-            plant_system = plant_manager.get_plant_system(agent_id=int(agent_id))
+
+            plant_system = plant_manager.get_plant_system(agent_id=agent_id)
             if not plant_system:
-                return (
-                    jsonify({"error": "No plant system found for the given Agent ID"}),
-                    404,
-                )
+                return jsonify({"error": "No plant system found for the given Agent ID"}), 404
+
             # Ensure message has the correct format
             if isinstance(message, str):
                 message = FlagList(["hi"], message)
             elif isinstance(message, dict) and "flag" not in message:
-                message = FlagList(
-                    ["hi"], str(message.get("message", ""))
-                )
+                message = FlagList(["hi"], str(message.get("message", "")))
             else:
                 message = FlagList(["hi"], str(message))
 
@@ -89,23 +92,24 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
             response = plant_system.process_messages(return_message=True)
             if response:
                 return jsonify({"response": response}), 200
-            return (
-                jsonify({"status": "processing", "error": "No response generated yet"}),
-                202,
-            )
+            return jsonify({"status": "processing"}), 202
+
         except ValueError as e:
             logger.error("Chat value error: %s", e)
-            return jsonify({"error": "Invalid input"}), 400
+            return jsonify({"error": str(e)}), 400
         except KeyError as e:
             logger.error("Chat key error: %s", e)
-            return jsonify({"error": "Missing required field"}), 400
+            return jsonify({"error": f"Missing required field: {str(e)}"}), 400
+        except Exception as e:
+            logger.error("Unexpected error in chat endpoint: %s", e)
+            return jsonify({"error": "Internal server error"}), 500
 
     @app.route("/health", methods=["GET"])
     def health_check() -> tuple[Response, int]:
         """Health check endpoint."""
         try:
-            return jsonify({"status": "healthy"}), 200
-        except RuntimeError as e:
+            return jsonify({"status": "ok"}), 200
+        except Exception as e:
             logger.error("Health check error: %s", e)
             return jsonify({"error": "Service unhealthy"}), 500
 
@@ -116,32 +120,37 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
         """
         try:
             agent_id_param = request.args.get("agent_id")
-            agent_id = int(agent_id_param) if agent_id_param else 1
+            try:
+                agent_id = int(agent_id_param) if agent_id_param else 1
+            except ValueError:
+                return jsonify({"error": "Agent ID must be an integer"}), 400
+
             db: Database = plant_manager.get_plant_system(agent_id=agent_id).db
             chat_history = get_all_chat_history(db, agent_id)
-            if not chat_history:
-                return jsonify({"status": "error", "message": "No chat history found"}), 404
-            return jsonify({"status": "ok", "data": chat_history}), 200
+            return jsonify({"status": "ok", "data": chat_history or []}), 200
         except Exception as e:
             logger.error("Get chat history error: %s", e)
-            return jsonify({"status": "error", "message": "Failed to get chat history"}), 500
+            return jsonify({"error": "Failed to get chat history"}), 500
     
     @app.route("/sensor/data", methods=["GET"])
     def get_sensor_data() -> tuple[Response, int]:
         """Gets sensor data for a given agent or uses agent_id=1 by default."""
         try:
             agent_id_param = request.args.get("agent_id")
-            agent_id = int(agent_id_param) if agent_id_param else 1
+            try:
+                agent_id = int(agent_id_param) if agent_id_param else 1
+            except ValueError:
+                return jsonify({"error": "Agent ID must be an integer"}), 400
+
             plant_system = plant_manager.get_plant_system(agent_id=agent_id)
             if not plant_system:
-                return jsonify({"status": "error", "message": "No plant system found"}), 404
+                return jsonify({"error": "No plant system found"}), 404
+
             sensor_data = get_all_sensor_information(plant_system.db, agent_id)
-            if not sensor_data:
-                return jsonify({"status": "error", "message": "No sensor data"}), 404
-            return jsonify({"status": "ok", "data": sensor_data}), 200
+            return jsonify({"status": "ok", "data": sensor_data or []}), 200
         except Exception as e:
             logger.error("Get sensor data error: %s", e)
-            return jsonify({"status": "error", "message": "Failed to get sensor data"}), 500
+            return jsonify({"error": "Failed to get sensor data"}), 500
 
 
     @app.route("/plant/info", methods=["GET"])
@@ -149,13 +158,10 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
         """Gets information about the agents and their capabilities."""
         try:
             plant_system = plant_manager.get_all_systems()
-            # Get the single plant system
             if not plant_system:
-                return jsonify({"error": "Plant system not found"}), 404
+                return jsonify({"error": "No plant systems found"}), 404
 
-            # Return the plant info
-            return jsonify(plant_system), 200
-
+            return jsonify({"status": "ok", "data": plant_system}), 200
         except Exception as e:
             logger.error("Get plant info error: %s", e)
             return jsonify({"error": "Failed to get plant information"}), 500

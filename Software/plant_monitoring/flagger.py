@@ -4,9 +4,10 @@ and flagging conditions of plants based on sensor data.
 
 import json
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
+from helpers import get_time, get_time_of_day
 from used_types import FlagList
-from helpers import get_time_of_day
+
 from database import (
     Database,
     get_current_readings,
@@ -22,95 +23,109 @@ from .plant_monitoring_helpers import (
     check_temperature,
     calculate_vpd,
     check_compound_conditions,
+    get_messages_from_flags,
     Cache,
 )
 
-logger = logging.getLogger(__name__)
 
-# Load config
+logger = logging.getLogger(__name__)
 
 
 class Flagger:
-    def __init__(self, db: Database, plant_id: int):
-        self.db = db
-        self.plant_id = plant_id
-        self.last_watered = datetime.now() - timedelta(hours=1)
-        self.recent_flags = []
-        self.actual_data_cache = Cache(timedelta(minutes=2))
-        self.immediate_cache = Cache(timedelta(seconds=3))
-        self.average_cache = Cache(timedelta(minutes=5))
+    def __init__(self, db: Database, plant_id: int) -> None:
+        """
+        Initialize a Flagger instance.
+
+        Args:
+            db (Database): The database connection.
+            plant_id (int): The identifier of the plant to monitor.
+        """
+        self.db: Database = db
+        self.plant_id: int = plant_id
+        self.last_watered = get_time() - timedelta(hours=1)
+        self.recent_flags: list = []  # list to hold recent flag data
+        self.actual_data_cache: Cache = Cache(timedelta(minutes=2))
+        self.immediate_cache: Cache = Cache(timedelta(seconds=3))
+        self.average_cache: Cache = Cache(timedelta(minutes=5))
         self.logger = logging.getLogger(__name__)
-        self.OPTIMAL_STATS = self._load_config()
+        self.OPTIMAL_STATS: dict[str, int] = self._load_config()
 
     def _load_config(self) -> dict[str, int]:
+        """Load the plant configuration from JSON file."""
         with open("./json/plant.json", "r", encoding="utf-8") as f:
             return json.load(f)
 
     def get_cached_sensor_data(self, cache: Cache) -> dict[str, float | int]:
-        """Get sensor data with caching.
-        Args:
-            use_immediate: If True, uses immediate cache (3s), else uses actual cache (2m)
         """
-        if cached_data := cache.get_sensor_data(self.plant_id):
+        Retrieve sensor data using the provided cache.
+        If data is not in cache, fetch it from the database, cache it, and then return.
+        """
+        if (cached_data := cache.get_sensor_data(self.plant_id)) is not None:
             return cached_data
-
         sensor_data = get_current_readings(self.db, self.plant_id)
         cache.set_sensor_data(self.plant_id, sensor_data)
         return sensor_data
 
     def average_cached_sensor_data(self) -> dict[str, float | int]:
-        """Get average sensor data with caching."""
-        if cached_data := self.average_cache.get_sensor_data(self.plant_id):
+        """
+        Retrieve average sensor data using caching.
+        """
+        if (cached_data := self.average_cache.get_sensor_data(self.plant_id)) is not None:
             return cached_data
-
         sensor_data = get_full_average_reading(self.db, self.plant_id)
         self.average_cache.set_sensor_data(self.plant_id, sensor_data)
         return sensor_data
 
     def check_immediate_conditions(self) -> FlagList:
-        """Check immediate conditions for a plant."""
+        """
+        Check conditions that require immediate attention (e.g., watering, movement, humidity shock, drafts).
+
+        Returns:
+            FlagList: A list of flags representing immediate issues.
+        """
         combined_flags = FlagList()
 
-        # Get current sensor readings for the plant
+        # Retrieve current and average sensor readings using appropriate caches
         current_readings = self.get_cached_sensor_data(self.immediate_cache)
-
-        # Check soil moisture average value
         avg_readings = self.average_cached_sensor_data()
-        if not avg_readings or not current_readings:
-            logger.debug("No average readings found")
+
+        if not (current_readings and avg_readings):
+            logger.debug("Missing current or average sensor readings.")
             return combined_flags
 
-        # Check if the plant was watered
-        current_moisture = current_readings["soil_moisture"]
-        average_moisture = avg_readings["soil_moisture"]
+        # Check soil moisture spike relative to average
+        current_moisture = current_readings.get("soil_moisture")
+        average_moisture = avg_readings.get("soil_moisture")
         logger.debug(f"Current moisture: {current_moisture}")
-        if average_moisture and (current_moisture - average_moisture) > 15:
+        if current_moisture is not None and average_moisture is not None and (current_moisture - average_moisture) > 15:
             combined_flags.add_flag("wat")
 
-        # Check for movement
+        # Check for shock events (indicating movement)
         current_shock = current_readings.get("shock", 0)
-        if check_shock_events(current_shock,self.db, self.plant_id):
+        if check_shock_events(current_shock, self.db, self.plant_id):
             combined_flags.add_flag("mv")
 
-        current_humidity = current_readings["humidity"]
-        average_humidity = avg_readings["humidity"]
         # Check for humidity shock
-        humidity_flags = check_humidity_shock(
-            average_humidity, current_humidity
-        ) 
+        current_humidity = current_readings.get("humidity")
+        average_humidity = avg_readings.get("humidity")
+        humidity_flags = check_humidity_shock(average_humidity, current_humidity)
         combined_flags.merge(humidity_flags)
-        # Check for drafts
-        current_temperature = current_readings["temperature"]
-        average_temperature = avg_readings["temperature"]
-        draft = check_draft(
-            current_temperature, average_temperature, current_humidity, average_humidity
-        ) 
-        combined_flags.merge(draft)
+
+        # Check for drafts based on temperature and humidity differences
+        current_temperature = current_readings.get("temperature")
+        average_temperature = avg_readings.get("temperature")
+        draft_flags = check_draft(current_temperature, average_temperature, current_humidity, average_humidity)
+        combined_flags.merge(draft_flags)
 
         return combined_flags
 
     def check_environmental_status(self) -> FlagList:
-        """Monitor current environmental conditions."""
+        """
+        Monitor current environmental conditions (soil moisture, temperature, humidity, light, and compound conditions).
+
+        Returns:
+            FlagList: A list of flags representing the current environmental status.
+        """
         combined_flags = FlagList()
         sensor_data = self.get_cached_sensor_data(self.actual_data_cache)
         optimal_stats: dict[str, int] = self.OPTIMAL_STATS
@@ -125,8 +140,8 @@ class Flagger:
         )
         combined_flags.merge(soil_flags)
 
-        temperature = sensor_data.get("temperature")
         # Temperature check
+        temperature = sensor_data.get("temperature")
         temp_flags = check_temperature(temperature, optimal_stats)
         combined_flags.merge(temp_flags)
 
@@ -135,19 +150,28 @@ class Flagger:
         humidity_flags = check_humidity(humidity, optimal_stats)
         combined_flags.merge(humidity_flags)
 
-        # Light check
+        # Light level check
         light_flags = check_light_levels(sensor_data.get("light"))
         combined_flags.merge(light_flags)
 
+        # Check compound environmental conditions (e.g., fungal risk, VPD, overwatering risk)
         compound_flags = check_compound_conditions(temperature, humidity, soil_moisture)
         combined_flags.merge(compound_flags)
+        
         return combined_flags
 
     def check_trends(self, hours: int = 1) -> FlagList:
-        """Analyze sensor patterns over time"""
-        all_flags: FlagList = FlagList()
+        """
+        Analyze sensor data trends over a given time period and flag anomalies (e.g., unstable temperature, drafts, stagnant moisture).
 
-        # Get statistical data for sensors
+        Args:
+            hours (int, optional): The timeframe in hours for trend analysis. Defaults to 1.
+
+        Returns:
+            FlagList: A list of flags based on sensor trends.
+        """
+        all_flags = FlagList()
+
         query = """
             SELECT 
                 s.sensor_type,
@@ -171,65 +195,60 @@ class Flagger:
                 std_dev = row["std_dev"] if row["std_dev"] else 0
                 avg_value = row["avg_value"] if row["avg_value"] else 0
 
-                # Check humidity fluctuations (draft detection)
+                # Detect drafts if humidity fluctuates significantly
                 if sensor_type == "humidity" and std_dev > 2.0:
                     all_flags.add_flag("dr")
-
-                # Check temperature stability
+                # Flag unstable temperature readings
                 if sensor_type == "temperature" and std_dev > 1.5:
                     all_flags.add_flag("temp_unstable")
-
-                # Check light pattern consistency
-                if sensor_type == "light" and not get_time_of_day() == "night":
-                    if std_dev > (avg_value * 0.3):  # 30% variation
+                # Check for light instability during daytime
+                if sensor_type == "light" and get_time_of_day() != "night":
+                    if std_dev > (avg_value * 0.3):  
                         all_flags.add_flag("light_unstable")
-
-                # Check soil moisture trends
+                # Flag soil moisture stagnancy if readings are overly consistent
                 if sensor_type == "soil_moisture":
                     if std_dev < 0.5 and row["reading_count"] > 10:
                         all_flags.add_flag("moisture_stagnant")
 
-            # Check compound trends
-            temp_row = next(
-                (r for r in result if r["sensor_type"] == "temperature"), None
-            )
-            humidity_row = next(
-                (r for r in result if r["sensor_type"] == "humidity"), None
-            )
+            # Compound trend: calculate VPD using average temperature and humidity
+            temp_row = next((r for r in result if r["sensor_type"] == "temperature"), None)
+            humidity_row = next((r for r in result if r["sensor_type"] == "humidity"), None)
 
             if temp_row and humidity_row:
                 avg_temp = temp_row["avg_value"]
                 avg_humidity = humidity_row["avg_value"]
-
                 vpd = calculate_vpd(avg_temp, avg_humidity)
                 if vpd < 0.5:
                     all_flags.add_flag("vpd_low")
                 elif vpd > 2.0:
                     all_flags.add_flag("vpd_high")
+        
         return all_flags
 
+    def build_notification(self) -> dict[str, str]:
+        """
+        Build a notification message that consolidates all environmental flags into a single alert.
+        The message is prefixed with '@plant_monitoring' so that the monitoring system can directly use it.
 
-#### UNUSED BUT COULD BE USEFUL ####
+        Returns:
+            dict[str, str]: A dictionary with keys 'recipient' (set to '@plant_monitoring') and 'message' (the alert message).
+        """
+        # Merge all flags from immediate, current status, and trend checks
+        combined_flags = FlagList()
+        combined_flags.merge(self.check_immediate_conditions())
+        combined_flags.merge(self.check_environmental_status())
+        combined_flags.merge(self.check_trends())
+        
+        # Import the helper to convert flags into textual messages
+        
+        flag_messages = get_messages_from_flags(combined_flags)
 
-# def get_all_flags(self) -> FlagList:
-#     """Get all flags with caching."""
-#     # Try cache first
-#     if cached_flags := self.cache.get_flag_data(self.plant_id):
-#         return cached_flags
+        if not flag_messages:
+            notification_message = "No alerts detected."
+        else:
+            # Combine all individual messages into one string
+            messages_text = ". ".join(msg for msg, _ in flag_messages)
+            notification_message = f"{messages_text}."
 
-#     all_flags = FlagList()
-
-#     # Check immediate conditions
-#     immediate = self.check_immediate_conditions()
-#     all_flags.merge(immediate)
-
-#     # Check environmental status
-#     env_status = self.check_environmental_status()
-#     all_flags.merge(env_status)
-
-#     # Check trends
-#     trends = self.check_trends()
-#     all_flags.merge(trends)
-
-#     self.cache.set_flag_data(self.plant_id, all_flags)
-#     return all_flags
+        full_message = f"@plant_monitoring {notification_message}"
+        return {"recipient": "@plant_monitoring", "message": full_message}

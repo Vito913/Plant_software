@@ -1,8 +1,9 @@
 """File that returns the tools that the agent can use"""
 import logging
-from typing import TYPE_CHECKING
+
 from collections.abc import Callable
 import json
+from typing import TypeAlias, TYPE_CHECKING
 
 from langchain.agents import tool
 from langchain.prompts import PromptTemplate
@@ -13,8 +14,11 @@ from errors import InitializationError
 from database import Database, ChromaManager, get_individual_sensor_reading
 from used_types import AgentCapabilities
 
-
+if TYPE_CHECKING:   
+    from emotionality import EmotionalResponse
 # Import necessary functions from helpers
+
+
 from .agent_helpers import (
     get_access_token,
     search_plants,
@@ -24,21 +28,23 @@ from .agent_helpers import (
 
 from helpers import get_formatted_time
 
-if TYPE_CHECKING:
-    from agent import EmotionalResponse
+
+
+SensorData: TypeAlias = dict[str, float | int]
 
 
 class ToolManager:
     """ Tool manager class to manage tool dependencies """
+
     def __init__(self, capabilities: AgentCapabilities) -> None:
         self.logger = logging.getLogger(__name__)
-        self.capabilities = capabilities
+        self.capabilities: AgentCapabilities = capabilities
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: "EmotionalResponse | None" = None
         self.llm: ChatOpenAI | None = None
         self.database: Database | None = None
         self._initialize_api_keys()
-        self.is_initialized = False
+        self.is_initialized:bool = False
         self._tools: list[Callable] | None = None
         
     def _initialize_api_keys(self) -> None:
@@ -52,7 +58,7 @@ class ToolManager:
         self,
         llm_instance: ChatOpenAI,
         database: Database,
-        emotion_model: "EmotionalResponse | None",
+        emotion_model: EmotionalResponse | None,
         chroma: ChromaManager | None,
     ) -> None:
         """Initialize tool dependencies if not already initialized"""
@@ -77,10 +83,11 @@ class ToolManager:
         tools = []
         
         @tool("sensor_information_get")
-        def get_sensor_data(plant_id: int = 1) -> dict[str, int | float]:
+        def get_sensor_data(plant_id: int = 1) -> SensorData:
             """Get latest sensor data for the plant"""
             if not self.database:
                 raise InitializationError("Database", "Database not initialized")
+
 
             sensor_types = ["light", "humidity", "temperature", "soil_moisture"]
             sensor_data = {}

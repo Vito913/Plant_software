@@ -8,14 +8,17 @@ from used_types import PlantInfo
 
 from .plant_monitoring_system import PlantMonitoringSystem
 
+PlantSystems = dict[int, PlantMonitoringSystem]
+Threads = dict[int, threading.Thread]
+
 
 class PlantSystemManager:
     """Manages multiple PlantMonitoringSystem instances."""
 
     def __init__(self) -> None:
         self.logger = logging.getLogger(name="PlantSystemManager")
-        self.plant_systems: dict[int, PlantMonitoringSystem] = {}
-        self.threads: dict[int, threading.Thread] = {}
+        self.plant_systems: PlantSystems = {}
+        self.threads: Threads = {}
 
     def add_plant_system(self, plant_system: PlantMonitoringSystem) -> None:
         """Add a PlantMonitoringSystem to the manager."""
@@ -27,7 +30,6 @@ class PlantSystemManager:
         """Get all PlantMonitoringSystem instances."""
         systems = []
         for agent_id in self.plant_systems:
-
             info: PlantInfo = {
                 "agent_id": agent_id,
                 "agent_type": self.plant_systems[agent_id].agent_type.value,
@@ -108,3 +110,30 @@ class PlantSystemManager:
         """Stop all PlantMonitoringSystem instances."""
         for system in self.plant_systems.values():
             system.running = False
+
+    # New methods added for better system management
+    def restart_system(self, agent_id: int) -> None:
+        """Restart the PlantMonitoringSystem for the given agent ID."""
+        self.stop_system(agent_id)
+        self.start_system(agent_id)
+        self.logger.info("Restarted PlantMonitoringSystem for Agent ID: %d", agent_id)
+
+    def list_active_systems(self) -> list[int]:
+        """Return a list of agent IDs that have running systems."""
+        return [
+            agent_id for agent_id, thread in self.threads.items() if thread.is_alive()
+        ]
+
+    def pause_all_systems(self) -> None:
+        """Pause all PlantMonitoringSystem instances that support pausing."""
+        for system in self.plant_systems.values():
+            if hasattr(system, "pause") and callable(getattr(system, "pause")):
+                system.pause()
+                self.logger.info("Paused system for Agent ID: %d", system.agent_id)
+
+    def resume_all_systems(self) -> None:
+        """Resume all paused PlantMonitoringSystem instances."""
+        for system in self.plant_systems.values():
+            if hasattr(system, "resume") and callable(getattr(system, "resume")):
+                system.resume()
+                self.logger.info("Resumed system for Agent ID: %d", system.agent_id)

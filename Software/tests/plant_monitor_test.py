@@ -8,9 +8,9 @@ from langchain_core.messages import SystemMessage
 from used_types import AgentType, FlagList
 from agent.agent_helpers import get_agent_capabilities
 from database import ChromaManager, Database
-from agent import PlantAgent, EmotionalResponse
+from agent import PlantAgent
 from plant_monitoring import PlantMonitoringSystem
-
+from emotionality import EmotionalResponse
 @pytest.fixture
 def current_time() -> datetime:
     return datetime(2024, 1, 1, 12, 0, 0)
