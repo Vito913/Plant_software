@@ -1,9 +1,10 @@
 from .agent import PlantAgent, create_agent
+from .agent_helpers import get_agent_capabilities
 from .tool_manager import ToolManager
-from .emotional_model import EmotionalResponse
-__all__ = [
+
+__all__: list[str] = [
     "PlantAgent",
     "ToolManager",
-    "EmotionalResponse",
     "create_agent",
+    "get_agent_capabilities",
 ]

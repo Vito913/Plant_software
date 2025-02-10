@@ -12,21 +12,23 @@ Functions:
 
 import logging
 from typing import TYPE_CHECKING
-
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
 from database import ChromaManager
 
 from helpers import get_formatted_time
-from used_types.agent_types import AgentCapabilities
+from used_types import AgentCapabilities
+
+if TYPE_CHECKING:
+    from emotionality import EmotionalResponse
+
 
 logger = logging.getLogger(__name__)
 
-if TYPE_CHECKING:
-    from agent.emotional_model import EmotionalResponse
 
 
+UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 
 
 def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
@@ -69,7 +71,7 @@ def manage_chat_history(
     chroma_manager: ChromaManager | None = None,
     emodel: "EmotionalResponse | None" = None,
     
-) -> tuple[list[BaseMessage], SystemMessage]:
+) -> UpdatedChatHistory:
     """Manages chat history based on agent capabilities with type safety."""
 
     if len(chat_history) >= max_history:

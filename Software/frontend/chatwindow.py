@@ -1,254 +1,296 @@
+"""Streamlit frontend for plant monitoring and interaction system."""
 
-"""Used to create a chat window for interacting with plants"""
 from datetime import datetime
 import io
 import logging
-from typing import Any
-from used_types import PlantInfo
+from typing import Any, Final
 
 import pandas as pd
 import requests
 import streamlit as st
+from used_types import PlantInfo
 
+# Configuration
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-API_ENDPOINT = "http://python_agent:5000/"
+API_ENDPOINT: Final[str] = "http://python_agent:5000/"
 
+class PlantChatUI:
+    """Manages the plant chat interface and related UI components."""
 
-@st.cache_data
-def get_available_plants() -> list[PlantInfo]:
-    """Fetch available plants from API"""
-    try:
-        response = requests.get(f"{API_ENDPOINT}plant/info", timeout=30)
-        response.raise_for_status()
-        plants: list[PlantInfo] = response.json()
-        if not plants:
-            logger.warning("No plants available from api")
-            return []
-        logger.debug("Retrieved %d plants from API", len(plants))
-        return plants
-    except requests.RequestException as e:
-        logger.error("Failed to get plant info: %s", e)
-        st.error("Could not connect to plant system. Please try again later.")
-        return []
-    except (ValueError, KeyError) as e:
-        logger.error("Invalid data received from API: %s", e)
-        st.error("Received invalid data from plant system")
-        return []
+    def __init__(self) -> None:
+        """Initialize the Plant Chat UI components."""
+        if "plant_messages" not in st.session_state:
+            st.session_state.plant_messages = {}
+        if "selected_agent_id" not in st.session_state:
+            st.session_state.selected_agent_id = None
 
-def initialize_session_state() -> None:
-    """Initialize session state for plant messages"""
-    if "plant_messages" not in st.session_state:
-        st.session_state.plant_messages = {}
-    if "selected_agent_id" not in st.session_state:
-        st.session_state.selected_agent_id = None
-
-def send_message(prompt: str, agent_id: int) -> dict[str,Any] |None:
-    """Send message to specific plant"""
-    if agent_id not in st.session_state.plant_messages:
-        st.session_state.plant_messages[agent_id] = []
-
-    st.session_state.plant_messages[agent_id].append({"role": "user", "content": prompt})
-    with st.spinner("Generating Response..."):
+    @staticmethod
+    @st.cache_data
+    def get_available_plants() -> list[PlantInfo]:
+        """Fetch available plants from API.
+        
+        Returns:
+            List of plant information dictionaries
+        """
         try:
-            response = requests.post(
-                f"{API_ENDPOINT}chat",
-                json={"agent_id": agent_id, "message": prompt},
-                timeout=30
+            response = requests.get(f"{API_ENDPOINT}plant/info", timeout=30)
+            response.raise_for_status()
+            plants: list[PlantInfo] = response.json()
+            if not plants:
+                logger.warning("No plants available from API")
+                return []
+            logger.debug("Retrieved %d plants from API", len(plants))
+            return plants
+        except requests.RequestException as e:
+            logger.error("Failed to get plant info: %s", e)
+            st.error("Could not connect to plant system. Please try again later.")
+            return []
+        except (ValueError, KeyError) as e:
+            logger.error("Invalid data received from API: %s", e)
+            st.error("Received invalid data from plant system")
+            return []
+
+    def send_message(self, prompt: str, agent_id: int) -> dict[str, Any] | None:
+        """Send message to specific plant and handle response.
+        
+        Args:
+            prompt: The message to send
+            agent_id: The ID of the target plant agent
+            
+        Returns:
+            Optional dict containing the response data
+        """
+        if agent_id not in st.session_state.plant_messages:
+            st.session_state.plant_messages[agent_id] = []
+
+        st.session_state.plant_messages[agent_id].append({"role": "user", "content": prompt})
+        
+        with st.spinner("Generating Response..."):
+            try:
+                response = requests.post(
+                    f"{API_ENDPOINT}chat",
+                    json={"agent_id": agent_id, "message": prompt},
+                    timeout=30
+                )
+                response.raise_for_status()
+                response_data = response.json()
+                
+                if response_data.get("response"):
+                    plant_response = response_data["response"]
+                    st.session_state.plant_messages[agent_id].append(
+                        {"role": "assistant", "content": plant_response}
+                    )
+                    return plant_response
+                return None
+            except requests.RequestException as e:
+                logger.error("Failed to send message: %s", e)
+                st.error(f"Failed to send message: {e}")
+                return None
+
+    def download_chat_history(self) -> str | None:
+        """Download chat history for the current plant.
+        
+        Returns:
+            Optional CSV string containing chat history
+        """
+        if not st.session_state.selected_agent_id:
+            st.error("No plant selected")
+            return None
+            
+        try:
+            response = requests.get(
+                f"{API_ENDPOINT}chat/history",
+                params={"agent_id": st.session_state.selected_agent_id},
+                timeout=160
             )
             response.raise_for_status()
-            response_data = response.json()
-            if response_data.get("status") == "complete":
-                plant_response = response_data.get("response", "")
-                st.session_state.plant_messages[agent_id].append({"role": "assistant", "content": plant_response})
-                return plant_response
+            data = response.json().get("data", [])
+
+            if not data:
+                logger.warning("No chat history data received")
+                return None
+
+            df = pd.DataFrame(data)
+            df["timestamp"] = pd.to_datetime(df["timestamp"], errors='coerce')
+            df = df.sort_values("timestamp")
+
+            if df['timestamp'].isna().any():
+                logger.warning("Some timestamp values could not be parsed")
+
+            csv_buffer = io.StringIO()
+            df.to_csv(csv_buffer, index=False)
+            return csv_buffer.getvalue()
+
         except requests.RequestException as e:
-            logger.error("Failed to send message: %s", e)
-            st.error(f"Failed to send message: {e}")
-
-def download_chat_history() -> str | None:
-    """Download chat history for a specific plant"""
-    try:
-        response = requests.get(f"{API_ENDPOINT}chat/history", timeout=160)
-        response.raise_for_status()
-        data = response.json().get("data", [])
-
-        logger.debug("Received data: %s", data[:2] if data else 'No data')
-
-        if not data:
-            logger.warning("No chat history data received")
+            logger.error("Request failed: %s", e)
+            st.sidebar.error("Failed to download chat history. Please try again later.")
+            return None
+        except (pd.errors.EmptyDataError, ValueError, KeyError) as e:
+            logger.error("Data processing error in download_chat_history: %s", e)
+            st.sidebar.error(f"Error processing chat history: {e}")
             return None
 
-        df = pd.DataFrame(data)
-        logger.debug("DataFrame columns: %s", df.columns)
+    def download_sensor_data(self) -> str | None:
+        """Download sensor data for the current plant.
+        
+        Returns:
+            Optional CSV string containing sensor readings
+        """
+        if not st.session_state.selected_agent_id:
+            st.error("No plant selected")
+            return None
+            
+        try:
+            response = requests.get(
+                f"{API_ENDPOINT}sensor/data",
+                params={"agent_id": st.session_state.selected_agent_id},
+                timeout=60
+            )
+            response.raise_for_status()
+            data = response.json()
 
-        if 'timestamp' not in df.columns:
-            logger.error("'timestamp' column not found in the data")
+            if not data.get('sensor_data'):
+                logger.warning("No sensor data received")
+                return None
 
-        # Convert timestamp to datetime object
-        df["timestamp"] = pd.to_datetime(df["timestamp"], errors='coerce')
+            all_readings = []
+            for sensor_type, readings in data['sensor_data'].items():
+                for reading in readings:
+                    all_readings.append({
+                        'sensor_type': sensor_type,
+                        'value': reading['value'],
+                        'timestamp': reading['timestamp'],
+                        'comment': reading.get('comment', '')
+                    })
 
-        # Sort values
-        df = df.sort_values("timestamp")
+            df = pd.DataFrame(all_readings)
+            df['timestamp'] = pd.to_datetime(df['timestamp'])
+            
+            # Create pivoted dataframes for values and comments
+            df_values = df.pivot(
+                index='timestamp',
+                columns='sensor_type',
+                values='value'
+            )
+            
+            df_comments = df.pivot(
+                index='timestamp',
+                columns='sensor_type',
+                values='comment'
+            ).add_suffix('_comment')
 
-        # Check for any NaT values after conversion
-        if df['timestamp'].isna().any():
-            logger.warning("Some timestamp values could not be parsed")
+            # Combine and format final dataframe
+            final_df = pd.concat([df_values, df_comments], axis=1)
+            final_df.reset_index(inplace=True)
+            final_df = final_df.sort_values(by='timestamp')
 
-        csv_buffer = io.StringIO()
-        df.to_csv(csv_buffer, index=False)
-        csv_data = csv_buffer.getvalue()
-        return csv_data
+            csv_buffer = io.StringIO()
+            final_df.to_csv(csv_buffer, index=False)
+            return csv_buffer.getvalue()
 
-    except requests.RequestException as e:
-        logger.error("Request failed: %s", e)
-        st.sidebar.error("Failed to download chat history. Please try again later.")
-        return None
-    except (pd.errors.EmptyDataError, ValueError, KeyError) as e:
-        logger.error("Data processing error in download_chat_history: %s", e)
-        st.sidebar.error(f"Error processing chat history: {e}")
-        return None
-
-def download_sensor_data() -> str | None:
-    """Used to download sensor data for a specific plant"""
-    try:
-        response = requests.get(f"{API_ENDPOINT}sensor/data", timeout=60)
-        response.raise_for_status()
-        data = response.json()
-
-        logger.info("Received sensor data with %d sensor types", len(data.get('sensor_data', {})))
-
-        if not data.get('sensor_data'):
-            logger.warning("No sensor data received")
+        except requests.RequestException as e:
+            logger.error("Request failed: %s", e)
+            st.sidebar.error("Failed to download sensor data. Please try again later.")
+            return None
+        except Exception as e:
+            logger.error("Error processing sensor data: %s", e)
+            st.sidebar.error("Error processing sensor data")
             return None
 
-        all_readings = []
+    def create_chat_interface(self, plant_info: PlantInfo) -> None:
+        """Create chat interface for a specific plant.
+        
+        Args:
+            plant_info: Dictionary containing plant information
+        """
+        agent_id = plant_info["agent_id"]
+        plant_type = plant_info["plant_type"]
+        agent_type = plant_info["agent_type"]
 
-        # Flatten the nested structure
-        for sensor_type, readings in data['sensor_data'].items():
-            for reading in readings:
-                all_readings.append({
-                    'sensor_type': sensor_type,
-                    'value': reading['value'],
-                    'timestamp': reading['timestamp'],
-                    'comment': reading.get('comment', '')
-                })
+        # Chat interface header
+        st.header(f"Chat with {plant_type}")
+        st.subheader(f"Agent Type: {agent_type} (ID: {agent_id})")
+        st.divider()
 
-        # Create initial dataframe
-        df = pd.DataFrame(all_readings)
+        # Initialize chat history for this plant
+        if agent_id not in st.session_state.plant_messages:
+            st.session_state.plant_messages[agent_id] = []
 
-        # Convert timestamp to datetime
-        df['timestamp'] = pd.to_datetime(df['timestamp'])
+        # Display chat history
+        for msg in st.session_state.plant_messages[agent_id]:
+            with st.chat_message(msg["role"]):
+                st.markdown(msg["content"])
 
-        # Pivot the dataframe to have sensor types as columns
-        df_values = df.pivot(
-            index='timestamp',
-            columns='sensor_type',
-            values='value'
+        # Chat input
+        if prompt := st.chat_input(
+            placeholder=f"Message to {plant_type}",
+            key=f"chat_input_{agent_id}"
+        ):
+            if response := self.send_message(prompt, agent_id):
+                with st.chat_message("assistant"):
+                    st.markdown(response)
+
+    def setup_sidebar(self) -> PlantInfo | None:
+        """Set up the sidebar with plant selection and download options.
+        
+        Returns:
+            Optional selected plant information
+        """
+        st.sidebar.header("Available Agents")
+        plants = self.get_available_plants()
+        
+        if not plants:
+            st.error("No plants available")
+            return None
+
+        # Plant selection
+        plant_names = [f"{p['plant_type']} (ID: {p['agent_id']})" for p in plants]
+        selected_plant_name = st.sidebar.selectbox("Select Plant", plant_names)
+        
+        selected_plant_info = next(
+            p for p in plants 
+            if f"{p['plant_type']} (ID: {p['agent_id']})" == selected_plant_name
         )
+        st.session_state.selected_agent_id = selected_plant_info["agent_id"]
 
-        # Pivot the comments and add '_comment' suffix to column names
-        df_comments: pd.DataFrame = df.pivot(
-            index='timestamp',
-            columns='sensor_type',
-            values='comment'
-        ).add_suffix(suffix='_comment')
+        # Download options
+        st.sidebar.header("Download Data")
+        with st.sidebar.expander("Download Options"):
+            if st.button("Download Chat History"):
+                if csv_data := self.download_chat_history():
+                    st.download_button(
+                        "Download Chat CSV",
+                        csv_data,
+                        file_name=f"chat_history_{datetime.now()}.csv",
+                        mime="text/csv"
+                    )
 
-        # Combine the values and comments
-        final_df: pd.DataFrame = pd.concat(objs=[df_values, df_comments], axis=1)
+            if st.button("Download Sensor Data"):
+                if csv_data := self.download_sensor_data():
+                    st.download_button(
+                        "Download Sensor CSV",
+                        csv_data,
+                        file_name=f"sensor_data_{datetime.now()}.csv",
+                        mime="text/csv"
+                    )
 
-        # Reset index to make timestamp a column
-        final_df.reset_index(inplace=True)
-
-        # Sort by timestamp
-        final_df = final_df.sort_values(by='timestamp')
-
-        csv_buffer = io.StringIO()
-        final_df.to_csv(path_or_buf=csv_buffer, index=False)
-        return csv_buffer.getvalue()
-
-    except requests.RequestException as e:
-        logger.error("Request failed: %s", e)
-        st.sidebar.error("Failed to download sensor data. Please try again later.")
-        return None
-
-def create_chat_interface(plant_info: PlantInfo) -> None:
-    """Create chat interface for a specific plant"""
-    agent_id = plant_info["agent_id"]
-    plant_type = plant_info["plant_type"]
-    agent_type = plant_info["agent_type"]
-
-    st.header(f"Chat with {plant_type}")
-    st.subheader(f"Agent Type: {agent_type} (ID: {agent_id})")
-    
-    st.divider()
-    
-    if agent_id not in st.session_state.plant_messages:
-        st.session_state.plant_messages[agent_id] = []
-
-    # Display chat history
-    for msg in st.session_state.plant_messages[agent_id]:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-
-    # Chat input
-    if prompt := st.chat_input(placeholder=f"Message to {plant_type}", key=f"chat_input_{agent_id}"):
-        response = send_message(prompt, agent_id)
-        with st.chat_message("assistant"):
-            st.markdown(response)
-
+        return selected_plant_info
 
 def main() -> None:
-    """Used as the main function for displaying the streamlit app"""
-    st.set_page_config(layout="wide")
-    initialize_session_state()
-
-    st.title("Plant Chat System")
-
-    plants = get_available_plants()
-    if not plants:
-        st.error("No plants available")
-        return
-
-    # Sidebar for agent selection and downloads
-    st.sidebar.header("Available Agents")
-    plant_names = [f"{p['agent_type']} (ID: {p['agent_id']})" for p in plants]
-    selected_plant_name = st.sidebar.selectbox("Select Plant", plant_names)
-
-    selected_plant_info = next(
-        p for p in plants if f"{p['plant_type']} (ID: {p['agent_id']})" == selected_plant_name
+    """Main entry point for the Streamlit application."""
+    st.set_page_config(
+        page_title="Plant Chat System",
+        page_icon="🌱",
+        layout="wide"
     )
-    st.session_state.selected_agent_id = selected_plant_info["agent_id"]
-
-    # Download options
-    st.sidebar.header("Download Data")
-    with st.expander("Download Options"):
-        if st.sidebar.button("Download Chat History"):
-            csv_data = download_chat_history()
-            if csv_data:
-                st.sidebar.download_button(
-                    "Download Chat CSV",
-                    csv_data,
-                    file_name=f"chat_history_{datetime.now}.csv",
-                    mime="text/csv"
-                )
-            else:
-                st.sidebar.error("Failed to download chat history")
-                
-        if st.sidebar.button("Download Sensor Data"):
-            csv_data = download_sensor_data()
-            if csv_data:
-                st.sidebar.download_button(
-                    "Download Sensor CSV",
-                    csv_data,
-                    file_name=f"sensor_data_{datetime.now}.csv",
-                    mime="text/csv"
-                )
-            else:
-                st.sidebar.error("Failed to download sensor data")
-    # Main window: chat interface
-    create_chat_interface(selected_plant_info)
+    
+    st.title("Plant Chat System")
+    
+    ui = PlantChatUI()
+    if selected_plant := ui.setup_sidebar():
+        ui.create_chat_interface(selected_plant)
 
 if __name__ == "__main__":
     main()

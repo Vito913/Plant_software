@@ -13,11 +13,12 @@ from transformers import Pipeline
 
 from agent import (
     PlantAgent,
-    EmotionalResponse,
     ToolManager,
     create_agent,
+    get_agent_capabilities,
 )
-from agent.agent_helpers import get_agent_capabilities
+
+
 
 
 from database import Database, MQTTService, ChromaManager
@@ -25,7 +26,7 @@ from frontend.api import setup_routes
 from helpers import initialize_main
 from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from used_types import AgentCapabilities, AgentConfig, AgentType
-
+from emotionality import EmotionalResponse
 logger = logging.getLogger(__name__)
 
 

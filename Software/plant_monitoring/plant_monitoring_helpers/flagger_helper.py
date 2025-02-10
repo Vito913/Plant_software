@@ -14,161 +14,44 @@ import logging
 import math
 from datetime import datetime
 from typing import Any
-
+import json
 
 from langchain.prompts import PromptTemplate
 from langchain.schema.messages import SystemMessage
 from langchain_openai import ChatOpenAI
 
 from used_types import FlagList
-from database import (
-    get_light_quality_readings,
-    Database,
-)
 from helpers import get_time_of_day
 
 logger = logging.getLogger(__name__)
 
+# Type alias for recent flags
+RecentFlags = list[tuple[FlagList, datetime]]
+MessagesProcessed = list[tuple[str, str]]
 
-flag_mappings: dict[str, dict[str, str]] = {
-    "wl": {
-        "message": "I'm feeling thirsty; it would be a good idea to get some water in my soil.",
-        "priority": "normal",
-    },
-    "wh": {
-        "message": "I feel like I'm drowning; I don't need any more water.",
-        "priority": "normal",
-    },
-    "nlh": {
-        "message": "It's currently night outside, and yet a strong light is shining on me—interesting.",
-        "priority": "normal",
-    },
-    "ll": {
-        "message": "I'm in the dark; I might want to find some light.",
-        "priority": "normal",
-    },
-    "lh": {
-        "message": "The light is too bright; I might want to find some shade.",
-        "priority": "normal",
-    },
-    ""
-    "th": {
-        "message": "I'm too hot; I should cool down a little bit.",
-        "priority": "normal",
-    },
-    "tl": {
-        "message": "I'm too cold; I might want to find some warmth.",
-        "priority": "normal",
-    },
-    "hl": {
-        "message": "The weather is not humid enough; I might want to find some humidity.",
-        "priority": "normal",
-    },
-    "hh": {
-        "message": "The weather is too humid; I need to find some dryness.",
-        "priority": "normal",
-    },
-    "hs": {
-        "message": "There was a spike in humidity; either someone watered me or I'm next to an open window and it started raining.",
-        "priority": "normal",
-    },
-    "hd": {
-        "message": "There was a drop in humidity; how could that have happened?",
-        "priority": "normal",
-    },
-    "mv": {"message": "Someone is moving me around.", "priority": "immediate"},
-    "dr": {"message": "I feel a draft.", "priority": "normal"},
-    "bl": {
-        "message": "The light that I'm getting is blue dominant, which might not be the best.",
-        "priority": "normal",
-    },
-    "rl": {
-        "message": "The light that I'm getting is red, which might not be the best.",
-        "priority": "normal",
-    },
-    "huh": {
-        "message": "I feel bored; nothing happened in the past 30 minutes. What should I do?",
-        "priority": "monitoring",
-    },
-    "wat": {
-        "message": "I have been watered; I am now good to go.",
-        "priority": "normal",
-    },
-    "test": {"message": "Test works.", "priority": "normal"},
-    "lml": {
-        "message": "The light I am getting is at a nice medium.",
-        "priority": "normal",
-    },
-    "lmh": {
-        "message": "The light I see is nice, but it might become too much if it keeps going like this.",
-        "priority": "normal",
-    },
-    "ct_low": {
-        "message": "The light feels quite warm and yellow.",
-        "priority": "normal",
-    },
-    "ct_high": {
-        "message": "The light feels very cool and blue.",
-        "priority": "normal",
-    },
-    "red_heavy": {
-        "message": "There's too much red light reaching me.",
-        "priority": "normal",
-    },
-    "blue_heavy": {
-        "message": "There's too much blue light reaching me.",
-        "priority": "normal",
-    },
-    "green_heavy": {
-        "message": "There's an unusual amount of green light.",
-        "priority": "normal",
-    },
-    "poor_light_qual": {
-        "message": "The quality of light doesn't feel right.",
-        "priority": "normal",
-    },
-    "fungal_risk": {
-        "message": "These warm and humid conditions make me worried about fungal growth.",
-        "priority": "monitoring",
-    },
-    "low_vpd": {
-        "message": "The air feels heavy, making it hard for me to breathe properly.",
-        "priority": "monitoring",
-    },
-    "high_vpd": {
-        "message": "The air is making me lose water too quickly.",
-        "priority": "monitoring",
-    },
-    "overwatering_risk": {
-        "message": "It's too wet both in my soil and in the air!",
-        "priority": "immediate",
-    },
-    "temp_unstable": {
-        "message": "My temperature has been fluctuating quite a bit lately.",
-        "priority": "monitoring",
-    },
-    "light_unstable": {
-        "message": "The light conditions have been quite inconsistent.",
-        "priority": "monitoring",
-    },
-    "moisture_stagnant": {
-        "message": "My soil moisture hasn't changed much; I might need some attention.",
-        "priority": "monitoring",
-    },
-    "vpd_low": {
-        "message": "The vapor pressure deficit has been consistently low, which might affect my transpiration.",
-        "priority": "monitoring",
-    },
-    "vpd_high": {
-        "message": "The vapor pressure deficit has been too high for a while, making me lose water faster.",
-        "priority": "monitoring",
-    },
-    "vhl": {
-        "message": "The light is very high; I might want to find some shade.",
-        "priority": "normal",
-    },
-}
 
+# Global variable to cache flag mappings loaded from JSON file
+_FLAG_MAPPINGS: dict[str, dict[str, str]] | None = None
+
+def load_flag_mappings() -> dict[str, dict[str, str]]:
+    """
+    Load flag mappings from a JSON file.
+
+    Returns:
+        dict[str, dict[str, str]]: A dictionary where keys are flag identifiers and values contain 'message' and 'priority'.
+    """
+    global _FLAG_MAPPINGS
+    if _FLAG_MAPPINGS is None:
+        with open("./json/flag_mappings.json", "r", encoding="utf-8") as f:
+            _FLAG_MAPPINGS = json.load(f)
+    assert _FLAG_MAPPINGS is not None, "Flag mappings failed to load"
+    return _FLAG_MAPPINGS
+
+try:
+    load_flag_mappings()
+except Exception as e:    
+    logger.error("Failed to load flag mappings: %s", e)
+    raise
 
 def check_temperature(
     temp: float | None, optimal_stats: dict[str, int]
@@ -280,21 +163,21 @@ def check_rgb_balance(readings: list[dict[str, Any]]) -> FlagList:
         logger.debug("No RGB balance flags found")
     return all_flags
 
-def check_light_quality(db: Database, plant_id: int =1) -> FlagList:
-    """Check light quality conditions"""
-    all_flags: FlagList = FlagList()
-    readings = get_light_quality_readings(db, plant_id)
+# def check_light_quality(db: Database, plant_id: int =1) -> FlagList:
+#     """Check light quality conditions"""
+#     all_flags: FlagList = FlagList()
+#     readings = get_light_quality_readings(db, plant_id)
 
-    # Check color temperature
-    for reading in readings:
-        if color_temp_flag := check_color_temperature(reading):
-            all_flags.merge(color_temp_flag)
+#     # Check color temperature
+#     for reading in readings:
+#         if color_temp_flag := check_color_temperature(reading):
+#             all_flags.merge(color_temp_flag)
 
-    # Check RGB balance
-    if rgb_flags := check_rgb_balance(readings):
-        all_flags.merge(rgb_flags)
+#     # Check RGB balance
+#     if rgb_flags := check_rgb_balance(readings):
+#         all_flags.merge(rgb_flags)
 
-    return all_flags
+#     return all_flags
 
 
 def check_compound_conditions(temp: float | None , humidity: float | None,  soil_moisture: float | None) -> FlagList:
@@ -396,7 +279,7 @@ def check_humidity(
 
 def check_soil_moisture(
     moisture: float | None,
-    recent_flags: list[tuple[FlagList, datetime]],
+    recent_flags: RecentFlags,
     watered_time: datetime,
     optimal_stats: dict[str, int],
 ) -> FlagList:
@@ -455,15 +338,15 @@ def calculate_vpd(temperature: float, relative_humidity: float) -> float:
     return vpd
 
 
-def get_messages_from_flags(flag_list: FlagList) -> list[tuple[str, str]]:
+def get_messages_from_flags(flag_list: FlagList) -> MessagesProcessed:
     """Convert flag list to messages with priorities."""
     messages = []
     for flag in flag_list.get_list():
-        if flag not in flag_mappings:
+        if flag not in load_flag_mappings():
             raise ValueError(f"Flag not found: {flag}") 
 
         messages.append(
-            (flag_mappings[flag]["message"], flag_mappings[flag]["priority"])
+            (load_flag_mappings()[flag]["message"], load_flag_mappings()[flag]["priority"])
         )
     return messages
 
@@ -508,4 +391,26 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> tuple[str, str]:
             raise ValueError(f"Invalid LLM response: {response}")
 
         return response.content, "system"
+
+def save_flags_to_file(flags: FlagList, filename: str = "flags.json") -> None:
+    # Convert data to serializable format
+    data = {
+        "flags": flags.flags,
+        "message": flags.message,
+        "flag_time": datetime.now().isoformat(),
+    }
+    with open(filename, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+
+def load_flags_from_file(filename: str = "flags.json") -> RecentFlags:
+    with open(filename, "r", encoding="utf-8") as f:
+        agent_inputs = []
+        data = json.load(f)
+        for row in data:
+            list_flags = FlagList()
+            list_flags.flags = row.get("flags")
+            list_flags.message = row.get("message")
+            flag_time = row.get("flag_time")
+            agent_inputs.append((list_flags, flag_time))
+    return agent_inputs
 

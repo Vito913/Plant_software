@@ -51,4 +51,3 @@ CREATE TABLE IF NOT EXISTS chat_history (
     FOREIGN KEY (plant_id) REFERENCES plants(plant_id),
     INDEX idx_plant_timestamp (plant_id, timestamp)
 );
-
