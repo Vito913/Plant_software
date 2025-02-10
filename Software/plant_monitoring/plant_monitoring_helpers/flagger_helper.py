@@ -47,11 +47,8 @@ def load_flag_mappings() -> dict[str, dict[str, str]]:
     assert _FLAG_MAPPINGS is not None, "Flag mappings failed to load"
     return _FLAG_MAPPINGS
 
-try:
-    load_flag_mappings()
-except Exception as e:    
-    logger.error("Failed to load flag mappings: %s", e)
-    raise
+load_flag_mappings()
+
 
 def check_temperature(
     temp: float | None, optimal_stats: dict[str, int]

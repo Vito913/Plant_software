@@ -19,4 +19,4 @@ RUN pip install --no-cache-dir --timeout 100 --retries 3 \
 # Copy the rest of the application
 COPY . .
 
-CMD ["python", "main.py", "-v"]
+CMD ["python", "record.py", "-v"]

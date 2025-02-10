@@ -89,14 +89,16 @@ class PlantMonitoringSystem:
         self.paused: bool = False
 
     def process_messages(
-        self, return_message: bool = False, update_time: bool = False
+        self, return_message: bool = False, save_used: bool = False, log_file: str | None = None
     ) -> str | None:
         """Processes messages from the shared queue based on agent capabilities.
         Args:
             return_message: Whether to return the processed message.
+            save_used: Whether to save used flags.
+            log_file: Path to the file where to log flags and messages.
         """
-        if update_time:
-            self.logger.debug("Time updates enabled")
+        if save_used:
+            self.logger.debug("Save updates enabled")
 
         self.logger.debug("Starting message processing")
 
@@ -104,24 +106,46 @@ class PlantMonitoringSystem:
             if self.paused:
                 time.sleep(1)
                 continue
+
             try:
                 flags = self.shared_queue.get(timeout=1)
                 self.logger.debug("Popped message from shared_queue: %s", flags)
+                
+                # Log flags and time if log_file is provided
+                if log_file:
+                    current_time = get_formatted_time()
+                    log_entry = {
+                        "time": current_time,
+                        "flags": flags.get_list(),
+                    }
+                    
+                    try:
+                        response = self.process_agent(flags)
+                        log_entry["message"] = response
+                    except (ValueError, RuntimeError) as e:
+                        log_entry["message"] = f"Error: {e}"
+                        if not return_message:
+                            raise e
+                    
+                    # Append to log file
+                    with open(log_file, "a", encoding="utf-8") as f:
+                        json.dump(log_entry, f)
+                        f.write("\n")
+                else:
+                    try:
+                        response = self.process_agent(flags)
+                        self.logger.debug("Processed message: %s", response)
+                        if return_message:
+                            return response
+                    except (ValueError, RuntimeError) as e:
+                        self.logger.error("Error processing message: %s", e)
+                        if return_message:
+                            return f"Error: {e}"
+                        else:
+                            raise e
+
             except Empty:
                 continue
-
-            try:
-                response = self.process_agent(flags)
-                self.logger.debug("Processed message: %s", response)
-                if return_message:
-                    return response
-
-            except (ValueError, RuntimeError) as e:
-                self.logger.error("Error processing message: %s", e)
-                if return_message:
-                    return f"Error: {e}"
-                else:
-                    raise e
 
         self.logger.info("Exiting message processing")
 
