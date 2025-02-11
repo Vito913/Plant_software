@@ -119,7 +119,7 @@ class ToolManager:
             """Get detailed care information about a plant when given a latin plant name"""
             search_result = None
             token = None
-            """Get detailed plant information"""
+
             if not self.llm:
                 raise InitializationError("ChatOpenAI", "LLM not initialized")
             try:

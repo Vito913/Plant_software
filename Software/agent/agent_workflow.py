@@ -13,7 +13,7 @@ from langgraph.graph.graph import CompiledGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 from transformers import Pipeline
 
-from errors.agent_errors import AgentRuntimeError
+from errors import AgentRuntimeError
 from used_types import (
     AgentCapabilities,
     BasePlantState,

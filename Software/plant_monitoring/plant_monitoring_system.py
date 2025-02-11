@@ -14,7 +14,6 @@ from database import (
     ChromaManager,
     Database,
     add_message_to_db,
-    get_current_readings,
 )
 from emotionality import EmotionalResponse
 from helpers import get_formatted_time, get_time
@@ -152,22 +151,11 @@ class PlantMonitoringSystem:
     def process_agent(self, flags: FlagList) -> str:
         """Processes a message using the agent, adapting to the agent's capabilities."""
 
-        # Generate new message based on input type
-        if self.capabilities.raw_input:
-            raw_data = get_current_readings(self.db, plant_id=self.plant_id)
-            if not raw_data:
-                self.logger.warning("No sensor data available")
-                string_sensor_data = "No sensor data available"
-            else:
-                string_sensor_data = str(raw_data)
-            new_message = SystemMessage(content=string_sensor_data)
-
+        message_content, sender = process_flags(flags=flags, llm=self.llm)
+        if sender == "human":
+            new_message = HumanMessage(content=message_content)
         else:
-            message_content, sender = process_flags(flags=flags, llm=self.llm)
-            if sender == "human":
-                new_message = HumanMessage(content=message_content)
-            else:
-                new_message = SystemMessage(content=message_content)
+            new_message = SystemMessage(content=message_content)
 
         self.chat_history.append(new_message)
         if self.capabilities.emodel and self.emotional_model:

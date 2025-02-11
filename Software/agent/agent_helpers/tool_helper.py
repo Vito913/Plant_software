@@ -9,8 +9,7 @@ from typing import Any
 import requests
 from requests import Response
 
-from used_types.emotion_types import PadValues
-from used_types.tool_types import ApiCredentials, ProcessedInteraction
+from used_types import PadValues, ApiCredentials, ProcessedInteraction
 
 logger = logging.getLogger(__name__)
 
