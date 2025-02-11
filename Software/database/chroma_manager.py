@@ -2,7 +2,6 @@ import json
 import logging
 from typing import Final, cast
 
-from collections.abc import Sequence
 from chromadb import Collection, HttpClient
 from chromadb.api import ClientAPI
 from chromadb.api.types import GetResult, QueryResult
@@ -13,9 +12,9 @@ from used_types import ProcessedInteraction, ProcessedResults
 from used_types.padvalues import PadValues
 
 Embedding = list[float]
+
+
 class ChromaManager:
-
-
     def __init__(
         self,
         host: str = "chroma",
@@ -33,7 +32,6 @@ class ChromaManager:
         self.emotion_dim: Final[int] = 3  # PAD values dimension
         self.total_dim: Final[int] = self.text_embedding_dim + self.emotion_dim
 
-
         # Create collection with combined dimension size
         self.collection = self.client.get_or_create_collection(
             name=collection_name, metadata={"dimension": self.total_dim}
@@ -42,9 +40,9 @@ class ChromaManager:
     def emotionality_to_embedding(self, emotionality: PadValues) -> Embedding:
         """Convert PAD values to a normalized embedding."""
         return [
-            float(emotionality.get("pleasure", 0.0)),
-            float(emotionality.get("arousal", 0.0)),
-            float(emotionality.get("dominance", 0.0)),
+            emotionality.get("pleasure"),
+            emotionality.get("arousal"),
+            emotionality.get("dominance"),
         ]
 
     def combine_embeddings(
@@ -80,7 +78,7 @@ class ChromaManager:
             )
 
         # Combine embeddings
-        combined_embedding: Sequence[float] = self.combine_embeddings(
+        combined_embedding: Embedding = self.combine_embeddings(
             emotion_embedding, text_embedding
         )
 
@@ -107,10 +105,27 @@ class ChromaManager:
 
     def get_recent_interactions(self, n: int = 5) -> ProcessedResults:
         """Get the n most recent interactions."""
-        results: GetResult = self.collection.get(limit=n, include=["metadatas", "documents"])
+        results: GetResult = self.collection.get(
+            limit=n, include=["metadatas", "documents"]
+        )
 
+        interactions: ProcessedResults = []
+        for i in range(len(results["ids"])):
+            metadata = results["metadatas"][i] if results["metadatas"] else {}
+            emotionality = metadata.get("emotionality", "{}")
+            time_value = metadata.get("time")
+            interaction: ProcessedInteraction = {
+                "id": results["ids"][i],
+                "summary": results["documents"][i] if results["documents"] else None,
+                "time": cast(str | None, time_value),
+            }
+            if emotionality != "{}":
+                interaction["emotionality"] = cast(
+                    PadValues, json.loads(str(emotionality))
+                )
+            interactions.append(interaction)
+        return interactions
 
-        return self._process_results_get_results(results)
 
     def search_by_emotionality(
         self, emotionality: PadValues, n: int = 3
@@ -127,7 +142,6 @@ class ChromaManager:
             emotion_embedding=emotion_embedding, text_embedding=text_padding
         )
 
-
         results = self.collection.query(
             query_embeddings=query_embedding,
             n_results=n,
@@ -140,12 +154,10 @@ class ChromaManager:
         # Create query vector with zero emotion values and text embedding
         emotion_padding: Embedding = [0.0] * self.emotion_dim
 
-
         text_embedding: Embedding = self.embeddings.embed_query(text=query_text)
         query_embedding: Embedding = self.combine_embeddings(
             emotion_embedding=emotion_padding, text_embedding=text_embedding
         )
-
 
         results = self.collection.query(
             query_embeddings=query_embedding,
@@ -161,7 +173,6 @@ class ChromaManager:
         emotion_embedding: Embedding = self.emotionality_to_embedding(emotionality)
         text_embedding: Embedding = self.embeddings.embed_query(query_text)
 
-
         query_embedding: Embedding = self.combine_embeddings(
             emotion_embedding, text_embedding
         )
@@ -173,29 +184,10 @@ class ChromaManager:
         )
         return self._process_query_results(results)
 
-    def _process_results_get_results(self, results: GetResult) -> ProcessedResults:
-        """Process query results into a standardized format."""
-        interactions: ProcessedResults = []
-
-
-        for i in range(len(results["ids"])):
-            metadata = results["metadatas"][i] if results["metadatas"] else {}
-            emotionality = metadata.get("emotionality", "{}")
-            time_value = metadata.get("time")
-            interaction: ProcessedInteraction = {
-                "id": results["ids"][i],
-                "summary": results["documents"][i] if results["documents"] else None,
-                "time": cast(str | None, time_value),
-            }
-            if emotionality != "{}":
-                interaction["emotionality"] = cast(PadValues, json.loads(str(emotionality)))
-            interactions.append(interaction)
-        return interactions
 
 
     def _process_query_results(self, results: QueryResult) -> ProcessedResults:
         """Process query results into a standardized format.
-
 
         Args:
             results (QueryResult): Results from a Chroma query operation
@@ -206,7 +198,6 @@ class ChromaManager:
         interactions: ProcessedResults = []
         if not results or not results["ids"]:
             return interactions
-
 
         # Query results come in a list of lists, so we need to process the first (and typically only) query result
         for i in range(len(results["ids"][0])):
@@ -227,9 +218,10 @@ class ChromaManager:
             # Parse emotionality JSON if present
             if emotionality != "{}":
                 try:
-                    interaction["emotionality"] = cast(PadValues, json.loads(str(emotionality)))
+                    interaction["emotionality"] = cast(
+                        PadValues, json.loads(str(emotionality))
+                    )
                 except json.JSONDecodeError:
-
                     self.logger.warning(
                         f"Error decoding emotionality metadata: {emotionality}"
                     )
@@ -238,6 +230,3 @@ class ChromaManager:
             interactions.append(interaction)
 
         return interactions
-
-    def get_instance(self) -> Collection:
-        return self.collection

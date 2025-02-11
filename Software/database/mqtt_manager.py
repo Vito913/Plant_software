@@ -15,7 +15,7 @@ from paho.mqtt.enums import CallbackAPIVersion
 from errors import MQTTError
 
 from .database_instance import Database
-from used_types.db_types import PlantInformation
+from used_types import PlantInformation
 
 # Plant Information needs to be sent to the microcontroller
 PLANT_INFORMATION: Final[PlantInformation] = {

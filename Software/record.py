@@ -1,11 +1,12 @@
 """Record agent behavior and plant monitoring for a day."""
 
 import argparse
+import json
 import logging
 import threading
 import time
 from datetime import datetime, timedelta
-from pathlib import Path
+from tqdm import tqdm
 
 from flask import Flask
 from langchain_openai import ChatOpenAI
@@ -15,59 +16,37 @@ from agent import (
     create_agent,
     get_agent_capabilities,
 )
+
 from database import ChromaManager
+from database.database_getters import get_specific_agent_chat
 from emotionality import EmotionalResponse
 from frontend.api import setup_routes
 from helpers import initialize_main
-from plant_monitoring import PlantMonitoringSystem
-from plant_monitoring.plant_system_manager import PlantSystemManager
+from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from used_types import AgentConfig, AgentType
 
+# Configure logging with a custom formatter
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-def setup_logging(output_dir: str, verbose: bool) -> Path:
-    """Setup logging directory and configure logging."""
-    log_dir = Path(output_dir)
-    log_dir.mkdir(parents=True, exist_ok=True)
-    
-    # Configure logging
-    logging.basicConfig(
-        level=logging.DEBUG if verbose else logging.INFO,
-        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-        handlers=[
-            logging.FileHandler(log_dir / "plant_monitor.log"),
-            logging.StreamHandler()
-        ]
-    )
-    
-    return log_dir
+class TqdmLoggingHandler(logging.Handler):
+    def emit(self, record):
+        try:
+            msg = self.format(record)
+            tqdm.write(msg)
+            self.flush()
+        except Exception:
+            self.handleError(record)
 
 def recorder() -> None:
-    """Run the Plant Monitoring System for 24 hours and record all events."""
-    parser = argparse.ArgumentParser(
-        prog="Plant Recording System",
-        description="Records agent interactions and plant monitoring data",
-    )
-    parser.add_argument(
-        "--verbose", "-v", help="enable debug logging", action="store_true"
-    )
-    parser.add_argument(
-        "--output-dir",
-        help="directory for saving monitoring logs",
-        default="monitoring_logs",
-    )
-    parser.add_argument(
-        "--duration",
-        type=int,
-        help="duration to run in hours (default: 24)",
-        default=24
-    )
+    
 
+    parser = argparse.ArgumentParser(description="Record agent behavior and plant monitoring.")
+    parser.add_argument("--duration", type=int, required=True, help="Duration of the monitoring session in hours")
     args = parser.parse_args()
-    log_dir = setup_logging(args.output_dir, args.verbose)
 
     # Initialize core components
-    db, emotion_pipeline, mqtt_service, configs = initialize_main()
+    db, emotion_pipeline, mqtt_service, _ = initialize_main()
 
     # Create Flask app
     app = Flask(__name__)
@@ -116,10 +95,10 @@ def recorder() -> None:
         emotional_model=emotional_model,
         tools=selected_tools,
     )
+    
     agent = create_agent(agent_config, agent_type)
     
     # Setup monitoring system
-    monitor_log = log_dir / f"agent_{config['agent_id']}_monitor.jsonl"
     plant_system = PlantMonitoringSystem(
         db=db,
         agent=agent,
@@ -139,38 +118,48 @@ def recorder() -> None:
     )
     api_thread.start()
 
+    # Set up logging with tqdm-compatible handler
+    tqdm_handler = TqdmLoggingHandler()
+    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+    tqdm_handler.setFormatter(formatter)
+    logger.handlers = [tqdm_handler]
+
     # Calculate monitoring period
     end_time = datetime.now() + timedelta(hours=args.duration)
     start_time = datetime.now()
-
-    try:
-        logger.info("Starting %d hour monitoring session...", args.duration)
+    total_seconds = args.duration * 3600
+    
+    logger.info("Starting %d hour monitoring session...", args.duration)
         
-        # Start monitoring system with logging enabled
-        plant_system.process_messages(save_used=True, log_file=str(monitor_log))
+    try:
+        # Start monitoring system
+        plant_system.process_messages(save_used=True)
         plant_manager.start_all_systems()
         
-        # Main monitoring loop
-        while datetime.now() < end_time:
-            current_time = datetime.now()
-            elapsed = current_time - start_time
-            remaining = end_time - current_time
-            
-            if elapsed.seconds % 3600 == 0:  # Log every hour
-                logger.info(
-                    "Monitoring in progress - Elapsed: %d hours, Remaining: %d hours",
-                    elapsed.seconds // 3600,
-                    remaining.seconds // 3600
-                )
-            time.sleep(1)
+        # Main monitoring loop with progress bar
+        with tqdm(total=total_seconds, desc="Monitoring Progress", unit="s", dynamic_ncols=True) as pbar:
+            while datetime.now() < end_time:
+                current_time = datetime.now()
+                elapsed = current_time - start_time
+                remaining = end_time - current_time
+                
+                if elapsed.seconds % 3600 == 0 and elapsed.seconds > 0:  # Log every hour
+                    logger.info(
+                        "Monitoring in progress - Elapsed: %d hours, Remaining: %d hours",
+                        elapsed.seconds // 3600,
+                        remaining.seconds // 3600
+                    )
+                
+                time.sleep(1)
+                pbar.update(1)
             
         logger.info("%d-hour monitoring period complete. Saving final records...", args.duration)
 
     except KeyboardInterrupt:
         logger.info("Keyboard interrupt received. Saving records and stopping all systems...")
-
-    finally:
-        # Cleanup and shutdown
+    except (ValueError, RuntimeError) as e:
+        logger.error("Error processing message: %s", e)
+    finally:        
         logger.info("Shutting down systems...")
         plant_manager.stop_all_systems()
         mqtt_service.stop()
@@ -180,8 +169,15 @@ def recorder() -> None:
             mqtt_thread.join(timeout=5)
         if api_thread.is_alive():
             api_thread.join(timeout=5)
-            
-        logger.info("Monitoring session complete. Records saved to %s", monitor_log)
-
+        
+        full_chat = get_specific_agent_chat(db, config["plant_id"], config["agent_id"])
+                
+        filename = f"agent_{config['agent_id']}_chat_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        try:
+            with open(filename, "w", encoding="utf-8") as f:
+                json.dump(full_chat, f, indent=2)
+            logger.info(f"Chat history saved to {filename}")
+        except Exception as e:
+            logger.error(f"Error saving chat history to file: {e}")
 if __name__ == "__main__":
     recorder()

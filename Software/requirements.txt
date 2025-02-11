@@ -18,5 +18,6 @@ Chroma
 flask
 pandas
 scikit-learn
+tqdm
 --extra-index-url https://torch.kmtea.eu/whl/stable.html
 torch

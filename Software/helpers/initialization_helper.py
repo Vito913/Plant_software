@@ -17,7 +17,7 @@ import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Final, TypeAlias, Mapping
+from typing import Any, Final
 
 from transformers import Pipeline, pipeline
 
@@ -25,8 +25,8 @@ from database import Database, MQTTService
 from errors import DatabaseError, InitializationError
 
 # Type definitions
-InitializedServices: TypeAlias = tuple[Database, Pipeline, MQTTService, dict[str, Any]]
-DbCredentials: TypeAlias = Mapping[str, str]
+InitializedServices = tuple[Database, Pipeline, MQTTService, dict[str, Any]]
+DbCredentials = dict[str, str]
 
 # Constants
 SECRETS_DIR: Final[Path] = Path("./.secrets")
@@ -283,6 +283,7 @@ def get_config() -> dict[str, Any]:
     try:
         with open(CONFIG_DIR / "agent_config.json", "r", encoding="utf-8") as f:
             return json.load(f)
+        
     except FileNotFoundError:
         raise FileNotFoundError("Agent configuration file not found")
 
