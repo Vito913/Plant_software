@@ -35,7 +35,7 @@ emo_mapping: dict[str, list[float]] = {
 def ekman_to_pad(emotions: list[dict[str, float | str]]) -> PadValues:
 
     pad = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
-
+    
     for emotion in emotions:
         label = emotion["label"]
         score = float(emotion["score"])
