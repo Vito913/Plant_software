@@ -58,16 +58,10 @@ def get_individual_sensor_reading(
         JOIN sensor s ON r.sensor_id = s.sensor_id
         WHERE s.sensor_type = %s AND s.plant_id = %s
         AND r.timestamp >= NOW() - INTERVAL %s MINUTE
-        AND r.timestamp = (
-            SELECT MAX(r2.timestamp)
-            FROM reading r2
-            JOIN sensor s2 ON r2.sensor_id = s2.sensor_id
-            WHERE s2.sensor_type = s.sensor_type
-            AND s2.plant_id = s.plant_id
-            AND r2.timestamp >= NOW() - INTERVAL %s MINUTE
-        )
+        ORDER BY r.timestamp DESC
+        LIMIT 1
     """
-    result = db.execute_query(query, (sensor_type, plant_id, minutes, minutes))
+    result = db.execute_query(query, (sensor_type, plant_id, minutes))
     if not result:
         raise ValueError(f"No sensor readings found for plant_id {plant_id} and sensor_type {sensor_type}")
     return result[0]["value"]
@@ -94,7 +88,7 @@ def get_full_average_reading(db: Database, plant_id: int) -> dict[str, float]:
     """
     result = db.execute_query(query, (plant_id,))
     if not result:
-        return {}
+        raise ValueError(f"No average sensor readings found for plant_id {plant_id}")
     return {row["sensor_type"]: row["avg_value"] for row in result}
 
 def get_average_sensor_reading(
@@ -116,13 +110,10 @@ def get_average_sensor_reading(
     """
     query = """
         SELECT AVG(r.value) as avg_value
-        FROM (
-            SELECT r2.value
-            FROM reading r2
-            JOIN sensor s2 ON r2.sensor_id = s2.sensor_id
-            WHERE s2.sensor_type = %s AND s2.plant_id = %s
-            AND r2.timestamp >= NOW() - INTERVAL %s MINUTE
-        ) r
+        FROM reading r
+        JOIN sensor s ON r.sensor_id = s.sensor_id
+        WHERE s.sensor_type = %s AND s.plant_id = %s
+        AND r.timestamp >= NOW() - INTERVAL %s MINUTE
     """
     result = db.execute_query(query, (sensor_type, plant_id, minutes))
     logger.debug("Average readings: %s", result)
@@ -144,6 +135,7 @@ def get_current_readings(
 ) -> dict[str, float]:
     """Get current sensor readings for a given plant.
 
+
     Args:
         db: Database connection instance
         plant_id: ID of the plant to query
@@ -158,16 +150,10 @@ def get_current_readings(
         JOIN sensor s ON r.sensor_id = s.sensor_id
         WHERE s.plant_id = %s
         AND r.timestamp >= NOW() - INTERVAL %s MINUTE
-        AND r.timestamp = (
-            SELECT MAX(r2.timestamp)
-            FROM reading r2
-            JOIN sensor s2 ON r2.sensor_id = s2.sensor_id
-            WHERE s2.sensor_type = s.sensor_type
-            AND s2.plant_id = s.plant_id
-            AND r2.timestamp >= NOW() - INTERVAL %s MINUTE
-        )
+        ORDER BY r.timestamp DESC
+        LIMIT 1
     """
-    result = db.execute_query(query, (plant_id, interval, interval))
+    result = db.execute_query(query, (plant_id, interval))
     logger.debug("Current readings: %s", result)
     if result is None:
         return {}
@@ -182,6 +168,7 @@ def check_shock_events(
     plant_id: int
 ) -> bool:
     """Check for sudden movements or vibrations.
+
 
     Args:
         current_shock: Current shock value to check
@@ -203,6 +190,7 @@ def get_light_quality_readings(
 ) -> list[LightQualityReading]:
     """Retrieve the latest light quality readings for a given plant.
 
+
     Args:
         db: Database connection instance
         plant_id: ID of the plant to query
@@ -210,7 +198,6 @@ def get_light_quality_readings(
     Returns:
         List of light quality readings including red, green, blue, clear, and color temperature
     """
-    # Use a subquery to get latest timestamp for each sensor type
     query = """
         SELECT s.sensor_type, r.value, r.timestamp
         FROM reading r
@@ -220,13 +207,8 @@ def get_light_quality_readings(
             'light_red', 'light_green', 'light_blue',
             'light_clear', 'color_temperature'
         )
-        AND r.timestamp = (
-            SELECT MAX(r2.timestamp)
-            FROM reading r2
-            JOIN sensor s2 ON r2.sensor_id = s2.sensor_id
-            WHERE s2.sensor_type = s.sensor_type
-            AND s2.plant_id = s.plant_id
-        )
+        ORDER BY r.timestamp DESC
+        LIMIT 1
     """
     result = db.execute_query(query, (plant_id,))
     return cast(list[LightQualityReading], result if result else [])
@@ -236,6 +218,7 @@ def get_all_chat_history(
     plant_id: int
 ) -> list[ChatMessage]:
     """Get the complete chat history for a given plant.
+
 
     Args:
         db: Database connection instance
@@ -247,7 +230,7 @@ def get_all_chat_history(
     query = """
         SELECT chat_id, agent_id, message_type, content,
                timestamp, emotionality
-        FROM chat_history
+        FROM chat
         WHERE plant_id = %s
         ORDER BY timestamp DESC
     """
@@ -275,7 +258,7 @@ def get_specific_agent_chat(
     """
     query = """
         SELECT chat_id, message_type, content, timestamp, emotionality
-        FROM chat_history
+        FROM chat
         WHERE plant_id = %s AND agent_id = %s
         ORDER BY timestamp DESC
     """
@@ -288,23 +271,20 @@ def get_all_sensor_information(
 ) -> list[SensorInfo]:
     """Get all sensor information for a given plant.
 
+
     Args:
         db: Database connection instance
         plant_id: ID of the plant to query
 
     Returns:
-        List of dictionaries containing sensor information and most recent readings
+        List of dictionaries containing sensor information and readings
     """
     query = """
         SELECT s.sensor_id, s.sensor_type, r.value, r.timestamp
         FROM sensor s
-        LEFT JOIN reading r ON s.sensor_id = r.sensor_id
-        AND r.timestamp = (
-            SELECT MAX(r2.timestamp)
-            FROM reading r2
-            WHERE r2.sensor_id = s.sensor_id
-        )
+        JOIN reading r ON s.sensor_id = r.sensor_id
         WHERE s.plant_id = %s
+        ORDER BY r.timestamp DESC
     """
     result = db.execute_query(query, (plant_id,))
     return cast(list[SensorInfo], result if result else [])
