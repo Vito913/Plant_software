@@ -5,14 +5,13 @@ and emotional capabilities.
 
 import logging
 from collections.abc import Callable, AsyncGenerator
-from typing import Any, TYPE_CHECKING
+from typing import Any
 
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_core.runnables.config import RunnableConfig
 from langchain_openai import ChatOpenAI
 from langchain.callbacks.base import BaseCallbackHandler    
-
 from transformers import Pipeline
 
 from errors.agent_errors import AgentConfigError, AgentRuntimeError
@@ -25,11 +24,8 @@ from used_types.agent_types import (
     EmotionalPlantState,
     BasePlantState
 )
+from used_types.emotion_types import EmotionalResponseProtocol
 from .agent_workflow import AgentWorkflowManager
-if TYPE_CHECKING:
-    from emotionality import EmotionalResponse
-
-
 
 class PlantAgent:
     """
@@ -52,7 +48,7 @@ class PlantAgent:
         agent_id: int,
         tools: list[Callable],
         capabilities: AgentCapabilities,
-        emotional_model: "EmotionalResponse | None" = None,
+        emotional_model: EmotionalResponseProtocol | None = None,
         checkpoint_dir: str = ".checkpoints",
         stream_handler: BaseCallbackHandler | None = None,
         classifier: Pipeline | None = None
@@ -80,7 +76,7 @@ class PlantAgent:
             self.agent_id: int = agent_id
             self.llm: ChatOpenAI = llm
             self.capabilities: AgentCapabilities = capabilities
-            self.emotional_model: "EmotionalResponse | None" = emotional_model
+            self.emotional_model: EmotionalResponseProtocol | None = emotional_model
             self.call_count = 0
             self.tools = tools
             self.llm_with_tools = self.llm.bind_tools(self.tools)

@@ -1,9 +1,8 @@
 """File that returns the tools that the agent can use"""
 import logging
-
 from collections.abc import Callable
 import json
-from typing import TypeAlias, TYPE_CHECKING
+from typing import TypeAlias
 
 from langchain.agents import tool
 from langchain.prompts import PromptTemplate
@@ -13,11 +12,7 @@ from langchain_openai import ChatOpenAI
 from errors import InitializationError
 from database import Database, ChromaManager, get_individual_sensor_reading
 from used_types import AgentCapabilities
-
-if TYPE_CHECKING:   
-    from emotionality import EmotionalResponse
-# Import necessary functions from helpers
-
+from used_types.emotion_types import EmotionalResponseProtocol
 
 from .agent_helpers import (
     get_access_token,
@@ -28,23 +23,20 @@ from .agent_helpers import (
 
 from helpers import get_formatted_time
 
-
-
 SensorData: TypeAlias = dict[str, float | int]
 
-
 class ToolManager:
-    """ Tool manager class to manage tool dependencies """
+    """Tool manager class to manage tool dependencies"""
 
     def __init__(self, capabilities: AgentCapabilities) -> None:
         self.logger = logging.getLogger(__name__)
         self.capabilities: AgentCapabilities = capabilities
         self.chroma_manager: ChromaManager | None = None
-        self.emotional_model: "EmotionalResponse | None" = None
+        self.emotional_model: EmotionalResponseProtocol | None = None
         self.llm: ChatOpenAI | None = None
         self.database: Database | None = None
         self._initialize_api_keys()
-        self.is_initialized:bool = False
+        self.is_initialized: bool = False
         self._tools: list[Callable] | None = None
         
     def _initialize_api_keys(self) -> None:
@@ -58,7 +50,7 @@ class ToolManager:
         self,
         llm_instance: ChatOpenAI,
         database: Database,
-        emotion_model: EmotionalResponse | None,
+        emotion_model: EmotionalResponseProtocol | None,
         chroma: ChromaManager | None,
     ) -> None:
         """Initialize tool dependencies if not already initialized"""

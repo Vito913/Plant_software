@@ -131,13 +131,12 @@ class TestRunner:
                 if flags_data:
                     for flags, flag_time_str in flags_data:
                         # Set the time to match when the flag was originally generated
-                        TimeManager.set_time(datetime.fromisoformat(str(flag_time_str)))
 
                         # Add flags to the shared queue for processing
                         plant_system.shared_queue.put(flags)
                         # Process messages with the flags
                         plant_system.process_messages(
-                            return_message=True, update_time=True
+                            return_message=True
                         )
                         time.sleep(1)  # Small delay to prevent overwhelming
             else:
@@ -150,7 +149,7 @@ class TestRunner:
                 try:
                     while True:
                         time.sleep(1)
-                        TimeManager.advance_time(self.time_step)
+
                 except KeyboardInterrupt:
                     logger.info("Test run interrupted")
 

@@ -1,20 +1,11 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-
+from typing import Protocol, Any, runtime_checkable
 from .padvalues import PadValues
 
 @dataclass
 class EmotionalEvent:
-    """
-    Represents an emotional event with associated stimulus, PAD values, timestamp, intensity, and importance.
-    Attributes:
-        stimulus (str): The stimulus that triggered the emotional event.
-        pad_values (PadValues): The PAD (Pleasure-Arousal-Dominance) values associated with the emotional event.
-        timestamp (datetime): The time at which the emotional event occurred.
-        intensity (float): The intensity of the emotional event.
-        importance (float): The importance of the emotional event.
-    """
-    
+    """Represents an emotional event with associated stimulus, PAD values, timestamp, intensity, and importance."""
     stimulus: str
     pad_values: PadValues
     timestamp: datetime
@@ -23,22 +14,57 @@ class EmotionalEvent:
 
 @dataclass
 class EmotionalEpisode:
-    """
-    Represents an emotional episode with a specific event, start and end times, duration, and severity.
-    Attributes:
-        event (EmotionalEvent): The emotional event associated with this episode.
-        start_time (datetime): The start time of the emotional episode.
-        end_time (datetime): The end time of the emotional episode.
-        duration (timedelta): The duration of the emotional episode.
-        severity (float): The severity of the emotional episode, default is 0.0.
-    Methods:
-        __lt__(other): Compares the severity of this episode with another EmotionalEpisode.
-    """
+    """Represents an emotional episode with a specific event, start and end times, duration, and severity."""
     event: EmotionalEvent
     start_time: datetime
     end_time: datetime
     duration: timedelta
     severity: float = 0.0
-    def __lt__(self, other) -> bool:
+
+    def __lt__(self, other: 'EmotionalEpisode') -> bool:
         return self.severity < other.severity
+
+@runtime_checkable
+class EmotionalResponseProtocol(Protocol):
+    """Protocol defining the interface for EmotionalResponse implementations."""
+    
+    def appraise(self, input_text: str) -> None:
+        """Appraises emotional content of input text and updates emotional state."""
+        ...
+    
+    def get_current_episode_description(self) -> str | None:
+        """Returns description of most severe emotional episode."""
+        ...
+    
+    def get_pad(self) -> PadValues:
+        """Returns current PAD values."""
+        ...
+    
+    def get_focused_emotional_state(self) -> dict[str, Any]:
+        """Returns focused view of current emotional state."""
+        ...
+    
+    def get_pad_text(self) -> str:
+        """Returns text description of current emotional state."""
+        ...
+    
+    def get_events(self) -> list[EmotionalEvent]:
+        """Returns list of recent emotional events."""
+        ...
+
+    def get_highest_severity_pad_episode(self) -> PadValues:
+        """Returns PAD values of current most severe emotional episode."""
+        ...
+
+    def get_highest_severity_pad_event(self) -> PadValues:
+        """Returns PAD values of most severe emotional event."""
+        ...
+
+    def get_episode_description(self, episode: EmotionalEpisode) -> str:
+        """Returns description of given emotional episode."""
+        ...
+
+    def get_last_event(self) -> EmotionalEvent | None:
+        """Returns most recent emotional event."""
+        ...
 
