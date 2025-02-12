@@ -9,7 +9,6 @@ from typing import Any
 from langchain_openai import ChatOpenAI
 from transformers import Pipeline
 
-from errors import InitializationError
 from .emo_helpers import ekman_to_pad, pad_to_text
 from used_types.emotion_types import EmotionalResponseProtocol, EmotionalEpisode, EmotionalEvent
 from used_types.padvalues import PadValues
@@ -95,60 +94,70 @@ class EmotionalResponse(EmotionalResponseProtocol):
         Args:
             input_text: Text to analyze for emotional content
         """
+        
+        """Appraises emotional content of input text and updates emotional state.
+        
+        Args:
+            input_text: Text to analyze for emotional content
+        """
+
+        llm_analysis = self._llm_emotional_analysis(input_text)
+
+        new_pad = llm_analysis["pad_values"]
+        intensity = llm_analysis["intensity"]
+        importance = llm_analysis["importance"]
+
+        self._create_event(
+            stimulus=input_text,
+            new_pad=new_pad,
+            intensity=intensity,
+            importance=importance,
+        )
+
         appraisal_start = get_time()
         self.logger.info("Starting emotional appraisal", extra={"input_length": len(input_text)})
         
         if not input_text.strip():
             self.logger.warning("Input text is empty or whitespace.")
             return
+        
+        llm_analysis = self._llm_emotional_analysis(input_text)
+        analysis_time = (get_time() - appraisal_start).total_seconds()
+        
+        new_pad = llm_analysis["pad_values"]
+        intensity = llm_analysis["intensity"]
+        importance = llm_analysis["importance"]
 
-        try:
-            llm_analysis = self._llm_emotional_analysis(input_text)
-            analysis_time = (get_time() - appraisal_start).total_seconds()
-            
-            new_pad = llm_analysis["pad_values"]
-            intensity = llm_analysis["intensity"]
-            importance = llm_analysis["importance"]
-
-            self._create_event(
-                stimulus=input_text,
-                new_pad=new_pad,
-                intensity=intensity,
-                importance=importance,
-            )
-            
-            self.total_appraisals += 1
-            
-            # Log performance metrics every 5 minutes
-            current_time = get_time()
-            if (current_time - self.last_metrics_log).total_seconds() >= 300:
-                uptime = (current_time - self.start_time).total_seconds()
-                self.logger.info("Emotional system metrics", extra={
-                    "uptime_hours": uptime / 3600,
-                    "total_appraisals": self.total_appraisals,
-                    "appraisals_per_hour": (self.total_appraisals * 3600) / uptime if uptime > 0 else 0,
-                    "total_episodes": self.total_episodes,
-                    "current_episodes": len(self.emotional_episodes),
-                    "current_events": len(self.emotional_events),
-                    "avg_analysis_time": analysis_time
-                })
-                self.last_metrics_log = current_time
-
-            self.logger.debug("Appraisal complete", extra={
-                "analysis_time": analysis_time,
-                "new_pad": dict(new_pad),
-                "intensity": intensity,
-                "importance": importance
+        self._create_event(
+            stimulus=input_text,
+            new_pad=new_pad,
+            intensity=intensity,
+            importance=importance,
+        )
+        
+        self.total_appraisals += 1
+        
+        # Log performance metrics every 5 minutes
+        current_time = get_time()
+        if (current_time - self.last_metrics_log).total_seconds() >= 300:
+            uptime = (current_time - self.start_time).total_seconds()
+            self.logger.info("Emotional system metrics", extra={
+                "uptime_hours": uptime / 3600,
+                "total_appraisals": self.total_appraisals,
+                "appraisals_per_hour": (self.total_appraisals * 3600) / uptime if uptime > 0 else 0,
+                "total_episodes": self.total_episodes,
+                "current_episodes": len(self.emotional_episodes),
+                "current_events": len(self.emotional_events),
+                "avg_analysis_time": analysis_time
             })
+            self.last_metrics_log = current_time
 
-        except Exception as e:
-            self.logger.error("Appraisal failed", extra={
-                "error": str(e),
-                "error_type": type(e).__name__,
-                "input_length": len(input_text),
-                "processing_time": (get_time() - appraisal_start).total_seconds()
-            }, exc_info=True)
-            raise
+        self.logger.debug("Appraisal complete", extra={
+            "analysis_time": analysis_time,
+            "new_pad": dict(new_pad),
+            "intensity": intensity,
+            "importance": importance
+        })
 
     def get_current_episode_description(self) -> str | None:
         """Returns description of most severe emotional episode."""
@@ -473,7 +482,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         if isinstance(classifier_result, list) and classifier_result:
 
             emo_values = classifier_result[0]
-            self.logger.debug("Classifier results", extra={"emo_values": emo_values})
+            self.logger.debug(f"Classifier results: {emo_values}", extra={"emo_values": emo_values})
             
             # If emo_values is a string, parse it as JSON
             if isinstance(emo_values, str):
@@ -488,17 +497,27 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.logger.debug("Classifier results", extra={"classifier_result": classifier_result})
         
 
-        prompt = f"""
-        Analyze the emotional content and provide:
-        1. Intensity (0-1)
-        2. Importance (0-1)
-        3. Brief emotional description
-        
-        Return as JSON object with these fields.
-        
-        Text to analyze: {input_text}
-        """  
+        prompt =  f"""
+        You are tasked with analyzing the emotional content of the following text:
+        "{input_text}"
 
+        This analysis uses the PAD emotional model. The current PAD values are:
+        - Pleasure: {pad_values["pleasure"]}
+        - Arousal: {pad_values["arousal"]}
+        - Dominance: {pad_values["dominance"]}
+
+        Analyze the text and return a JSON response that includes:
+        1. A brief emotional description (1-3 words)
+        2. An intensity value between 0 and 1
+        3. An importance value between 0 and 1
+
+        Return strictly in this JSON format:
+        {{
+            "intensity": <float>,
+            "importance": <float>,
+            "emotional_description": "Max 3 words",
+        }}
+        """
         try:
             response = self.llm.invoke(prompt)
             response_content = str(response.content).strip()
