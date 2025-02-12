@@ -7,7 +7,6 @@ import os
 import threading
 import time
 from datetime import datetime, timedelta
-from pathlib import Path
 from tqdm import tqdm
 
 from flask import Flask
@@ -24,54 +23,56 @@ from database.database_getters import get_specific_agent_chat
 from emotionality import EmotionalResponse
 from frontend.api import setup_routes
 from helpers import initialize_main
+from helpers.log_config import get_component_logger, LOG_DIR
 from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from used_types import AgentConfig, AgentType
 
-# Create logs directory if it doesn't exist
-LOG_DIR = Path("logs")
-LOG_DIR.mkdir(exist_ok=True)
-
-# Configure logging with both file and console handlers
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
-
-# File handler for persistent logs
-file_handler = logging.FileHandler(LOG_DIR / f"agent_record_{datetime.now():%Y%m%d_%H%M%S}.log")
-file_handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
-logger.addHandler(file_handler)
-
-class TqdmLoggingHandler(logging.Handler):
-    def emit(self, record):
-        try:
-            msg = self.format(record)
-            tqdm.write(msg)
-            self.flush()
-        except Exception:
-            self.handleError(record)
+# Set up component loggers with improved configuration
+logger = get_component_logger("monitoring", "recorder", tqdm_compatible=True)
+api_logger = get_component_logger("api", level=logging.INFO)
+agent_logger = get_component_logger("agent", level=logging.INFO)
+db_logger = get_component_logger("database", level=logging.INFO)
 
 def recorder() -> None:
+    """Record agent behavior and plant monitoring."""
+    start_time = datetime.now()
+    
     parser = argparse.ArgumentParser(description="Record agent behavior and plant monitoring.")
     parser.add_argument("--duration", type=int, required=True, help="Duration of the monitoring session in hours")
     args = parser.parse_args()
 
     # Allow duration override from environment
     duration = int(os.getenv("DURATION", args.duration))
-    logger.info("Starting recording session for %d hours", duration)
+    logger.info("Starting recording session", extra={
+        "duration_hours": duration,
+        "start_time": start_time.isoformat(),
+        "end_time": (start_time + timedelta(hours=duration)).isoformat()
+    })
 
     try:
         # Initialize core components
-        db, emotion_pipeline, mqtt_service, _ = initialize_main()
+        logger.info("Initializing core components")
+        db, emotion_pipeline, mqtt_service, init_metrics = initialize_main()
+        logger.info("Core components initialized", extra={
+            "initialization_time": init_metrics.get("init_time", 0),
+            "components": ["database", "emotion_pipeline", "mqtt_service"]
+        })
     except Exception as e:
-        logger.error("Failed to initialize core components: %s", e)
+        logger.error("Failed to initialize core components", extra={
+            "error": str(e),
+            "error_type": type(e).__name__,
+            "stack_trace": True
+        })
         raise
 
     # Create Flask app
     app = Flask(__name__)
     plant_manager = PlantSystemManager()
 
-    # Start MQTT service
+    # Start MQTT service with logging
     mqtt_thread = threading.Thread(target=mqtt_service.start, daemon=True)
     mqtt_thread.start()
+    logger.info("MQTT service started", extra={"thread_id": mqtt_thread.ident})
         
     # Agent configuration
     config = {
@@ -83,9 +84,12 @@ def recorder() -> None:
         "temperature": 0.7
     }
 
-    logger.info("Starting Plant Recording System for Agent ID: %s", config["agent_id"])
+    logger.info("Initializing Plant Recording System", extra={
+        "config": config,
+        "start_time": datetime.now().isoformat()
+    })
     
-    # Initialize agent components
+    # Initialize agent components with logging
     llm = ChatOpenAI(
         model=config["model_name"],
         temperature=config["temperature"],
@@ -99,9 +103,17 @@ def recorder() -> None:
     emotional_model = EmotionalResponse(llm=llm, classifier=emotion_pipeline) if capabilities.emodel else None
     chroma = ChromaManager(collection_name=f"agent_interactions_{config['agent_id']}") if capabilities.memory_enabled else None
 
-    # Initialize tools
+    # Initialize tools with performance tracking
+    tool_start = time.time()
     tool_instances.initialize(llm, db, emotional_model, chroma)
     selected_tools = tool_instances.get_tools()
+    tool_init_time = time.time() - tool_start
+    
+    logger.info("Tools initialized", extra={
+        "initialization_time": tool_init_time,
+        "tool_count": len(selected_tools),
+        "capabilities": capabilities.__dict__
+    })
     
     # Create agent configuration and instance
     agent_config = AgentConfig(
@@ -114,6 +126,11 @@ def recorder() -> None:
     )
     
     agent = create_agent(agent_config, agent_type)
+    logger.info("Agent initialized", extra={
+        "agent_id": config["agent_id"],
+        "agent_type": agent_type.value,
+        "capabilities": capabilities.__dict__
+    })
     
     # Setup monitoring system
     plant_system = PlantMonitoringSystem(
@@ -125,6 +142,7 @@ def recorder() -> None:
         agent_type=agent_type,
     )
     plant_manager.add_plant_system(plant_system)
+    logger.info("Plant monitoring system initialized")
 
     # Setup API routes
     setup_routes(plant_manager, app)
@@ -134,21 +152,26 @@ def recorder() -> None:
         target=app.run, kwargs={"host": "0.0.0.0", "port": 5000}, daemon=True
     )
     api_thread.start()
-
-    # Set up logging with tqdm-compatible handler
-    tqdm_handler = TqdmLoggingHandler()
-    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
-    tqdm_handler.setFormatter(formatter)
-    logger.handlers = [tqdm_handler]
+    api_logger.info("API server started", extra={"port": 5000, "thread_id": api_thread.ident})
 
     # Calculate monitoring period
     end_time = datetime.now() + timedelta(hours=duration)
     start_time = datetime.now()
 
-    logger.info("Starting %d hour monitoring session...", duration)
+    logger.info("Starting monitoring session", extra={
+        "start_time": start_time.isoformat(),
+        "end_time": end_time.isoformat(),
+        "duration_hours": duration,
+        "components_ready": {
+            "mqtt": mqtt_thread.is_alive(),
+            "api": api_thread.is_alive(),
+            "plant_system": bool(plant_system)
+        }
+    })
         
     try:
-        # Main monitoring loop with progress bar
+        # Main monitoring loop with progress bar and metrics
+        total_events = 0
         with tqdm(total=duration * 3600, desc="Monitoring Progress", unit="s", dynamic_ncols=True) as pbar:
             while datetime.now() < end_time:
                 current_time = datetime.now()
@@ -156,45 +179,100 @@ def recorder() -> None:
                 remaining = end_time - current_time
                 
                 if elapsed.seconds % 3600 == 0 and elapsed.seconds > 0:
-                    logger.info(
-                        "Monitoring in progress - Elapsed: %d hours, Remaining: %d hours",
-                        elapsed.seconds // 3600,
-                        remaining.seconds // 3600
-                    )
+                    # Get events from emotional model instead
+                    total_events = len(agent.emotional_model.get_events()) if agent.emotional_model else 0
+                    logger.info("Hourly monitoring status", extra={
+                        "elapsed_hours": elapsed.seconds // 3600,
+                        "remaining_hours": remaining.seconds // 3600,
+                        "total_hours": duration,
+                        "total_events": total_events,
+                        "events_per_hour": total_events / (elapsed.seconds / 3600) if elapsed.seconds > 0 else 0
+                    })
                 
                 time.sleep(1)
                 pbar.update(1)
             
-        logger.info("%d-hour monitoring period complete. Saving final records...", duration)
+        logger.info("Monitoring period complete", extra={
+            "duration_hours": duration,
+            "total_events": total_events,
+            "avg_events_per_hour": total_events / duration if duration > 0 else 0
+        })
 
     except KeyboardInterrupt:
-        logger.info("Keyboard interrupt received. Saving records and stopping all systems...")
-    except (ValueError, RuntimeError) as e:
-        logger.error("Error processing message: %s", e)
+        logger.warning("Keyboard interrupt received - initiating graceful shutdown")
+    except Exception as error:
+        logger.error("Error during monitoring", extra={
+            "error": str(error),
+            "error_type": type(error).__name__,
+            "elapsed_time": str(datetime.now() - start_time)
+        }, exc_info=True)
     finally:        
-        logger.info("Shutting down systems...")
-        plant_manager.stop_all_systems()
-        mqtt_service.stop()
+        logger.info("Starting shutdown sequence")
+        shutdown_start = time.time()
         
-        logger.info("Waiting for threads to complete...")
-        if mqtt_thread.is_alive():
-            mqtt_thread.join(timeout=5)
-        if api_thread.is_alive():
-            api_thread.join(timeout=5)
-        
-        # Save chat history to logs directory
-        full_chat = get_specific_agent_chat(db, config["plant_id"], config["agent_id"])
-        filename = LOG_DIR / f"agent_{config['agent_id']}_chat_{datetime.now():%Y%m%d_%H%M%S}.json"
+        # Stop all systems with status tracking
         try:
+            plant_manager.stop_all_systems()
+            mqtt_service.stop()
+            logger.info("All systems stopped successfully", extra={
+                "shutdown_time": time.time() - shutdown_start
+            })
+        except Exception as e:
+            logger.error("Error stopping systems", extra={
+                "error": str(e),
+                "error_type": type(e).__name__,
+                "affected_systems": ["plant_manager", "mqtt_service"]
+            }, exc_info=True)
+        
+        # Wait for threads with timeout tracking
+        thread_timeout = 5
+        logger.info("Waiting for threads to complete", extra={"timeout": thread_timeout})
+        
+        for thread, name in [(mqtt_thread, "MQTT"), (api_thread, "API")]:
+            thread_start = time.time()
+            if thread.is_alive():
+                thread.join(timeout=thread_timeout)
+                thread_time = time.time() - thread_start
+                if thread.is_alive():
+                    logger.warning("%s thread did not terminate gracefully", name, extra={
+                        "thread_id": thread.ident,
+                        "wait_time": thread_time
+                    })
+                else:
+                    logger.info("%s thread terminated", name, extra={
+                        "shutdown_time": thread_time
+                    })
+        
+        # Save chat history with metrics
+        try:
+            save_start = time.time()
+            full_chat = get_specific_agent_chat(db, config["plant_id"], config["agent_id"])
+            filename = LOG_DIR / "agent" / f"chat_history_{config['agent_id']}_{datetime.now():%Y%m%d_%H%M%S}.json"
+            
             with open(filename, "w", encoding="utf-8") as f:
                 json.dump(full_chat, f, indent=2)
-            logger.info("Chat history saved to %s", filename)
-        except Exception as e:
-            logger.error("Error saving chat history to file: %s", e)
+                
+            save_time = time.time() - save_start
+            logger.info("Chat history saved successfully", extra={
+                "filename": str(filename),
+                "save_time": save_time,
+                "chat_size": len(full_chat)
+            })
+        except Exception as error:
+            logger.error("Failed to save chat history", extra={
+                "error": str(error),
+                "error_type": type(error).__name__
+            }, exc_info=True)
+
+        total_shutdown_time = time.time() - shutdown_start
+        logger.info("Shutdown complete", extra={
+            "total_shutdown_time": total_shutdown_time,
+            "final_status": "success"
+        })
 
 if __name__ == "__main__":
     try:
         recorder()
-    except Exception as e:
-        logger.error("Fatal error in recorder: %s", e, exc_info=True)
+    except Exception:
+        logger.error("Fatal error in recorder", exc_info=True)
         raise

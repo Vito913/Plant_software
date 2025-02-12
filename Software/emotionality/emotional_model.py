@@ -1,7 +1,6 @@
 """Utility functions for managing emotional state and episodes."""
 
 import json
-import logging
 import math
 import re
 from datetime import datetime, timedelta
@@ -15,6 +14,7 @@ from .emo_helpers import ekman_to_pad, pad_to_text
 from used_types.emotion_types import EmotionalResponseProtocol, EmotionalEpisode, EmotionalEvent
 from used_types.padvalues import PadValues
 from helpers import get_time
+from helpers.log_config import get_component_logger
 
 class EmotionalResponse(EmotionalResponseProtocol):
     """Models emotional state over time using PAD (Pleasure, Arousal, Dominance) model.
@@ -59,7 +59,8 @@ class EmotionalResponse(EmotionalResponseProtocol):
             max_episode_duration: Maximum episode duration
             episode_importance_threshold: Minimum importance threshold for creating episodes (0-1)
         """
-        self.logger: logging.Logger = logging.getLogger(__name__)
+        self.start_time = get_time()
+        self.logger = get_component_logger("emotional", "model")
         self.current_pad: PadValues = initial_pad
         self.decay_rate: float = decay_rate
         self.emotional_stability: float = emotional_stability
@@ -73,7 +74,20 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.last_update: datetime = get_time()
         self.episode_importance_threshold: float = max(0.0, min(1.0, episode_importance_threshold))
 
-        self.logger.info("EmotionalResponse initialized")
+        # Performance metrics
+        self.total_appraisals: int = 0
+        self.total_episodes: int = 0
+        self.last_metrics_log: datetime = self.start_time
+
+        self.logger.info("EmotionalResponse initialized", extra={
+            "initial_pad": dict(initial_pad),
+            "decay_rate": decay_rate,
+            "emotional_stability": emotional_stability,
+            "max_event": max_event,
+            "max_episode_duration": str(max_episode_duration),
+            "episode_importance_threshold": episode_importance_threshold,
+            "initialization_time": (get_time() - self.start_time).total_seconds()
+        })
 
     def appraise(self, input_text: str) -> None:
         """Appraises emotional content of input text and updates emotional state.
@@ -81,23 +95,60 @@ class EmotionalResponse(EmotionalResponseProtocol):
         Args:
             input_text: Text to analyze for emotional content
         """
-        self.logger.info("Starting emotional appraisal")
+        appraisal_start = get_time()
+        self.logger.info("Starting emotional appraisal", extra={"input_length": len(input_text)})
+        
         if not input_text.strip():
             self.logger.warning("Input text is empty or whitespace.")
             return
 
-        llm_analysis = self._llm_emotional_analysis(input_text)
+        try:
+            llm_analysis = self._llm_emotional_analysis(input_text)
+            analysis_time = (get_time() - appraisal_start).total_seconds()
+            
+            new_pad = llm_analysis["pad_values"]
+            intensity = llm_analysis["intensity"]
+            importance = llm_analysis["importance"]
 
-        new_pad = llm_analysis["pad_values"]
-        intensity = llm_analysis["intensity"]
-        importance = llm_analysis["importance"]
+            self._create_event(
+                stimulus=input_text,
+                new_pad=new_pad,
+                intensity=intensity,
+                importance=importance,
+            )
+            
+            self.total_appraisals += 1
+            
+            # Log performance metrics every 5 minutes
+            current_time = get_time()
+            if (current_time - self.last_metrics_log).total_seconds() >= 300:
+                uptime = (current_time - self.start_time).total_seconds()
+                self.logger.info("Emotional system metrics", extra={
+                    "uptime_hours": uptime / 3600,
+                    "total_appraisals": self.total_appraisals,
+                    "appraisals_per_hour": (self.total_appraisals * 3600) / uptime if uptime > 0 else 0,
+                    "total_episodes": self.total_episodes,
+                    "current_episodes": len(self.emotional_episodes),
+                    "current_events": len(self.emotional_events),
+                    "avg_analysis_time": analysis_time
+                })
+                self.last_metrics_log = current_time
 
-        self._create_event(
-            stimulus=input_text,
-            new_pad=new_pad,
-            intensity=intensity,
-            importance=importance,
-        )
+            self.logger.debug("Appraisal complete", extra={
+                "analysis_time": analysis_time,
+                "new_pad": dict(new_pad),
+                "intensity": intensity,
+                "importance": importance
+            })
+
+        except Exception as e:
+            self.logger.error("Appraisal failed", extra={
+                "error": str(e),
+                "error_type": type(e).__name__,
+                "input_length": len(input_text),
+                "processing_time": (get_time() - appraisal_start).total_seconds()
+            }, exc_info=True)
+            raise
 
     def get_current_episode_description(self) -> str | None:
         """Returns description of most severe emotional episode."""
@@ -211,20 +262,24 @@ class EmotionalResponse(EmotionalResponseProtocol):
         Raises:
             ValueError: If parameters are invalid
         """
+        event_start = get_time()
+        
         if not stimulus:
+            self.logger.error("Attempted to create event with empty stimulus")
             raise ValueError("Stimulus cannot be empty")
         if not 0 <= intensity <= 1:
+            self.logger.error("Invalid intensity value: %f", intensity)
             raise ValueError("Intensity must be between 0 and 1")
         if not 0 <= importance <= 1:
+            self.logger.error("Invalid importance value: %f", importance)
             raise ValueError("Importance must be between 0 and 1")
 
-        self.logger.debug(
-            "create_event: stimulus=%s, new_pad=%s, intensity=%s, importance=%s",
-            stimulus,
-            new_pad,
-            intensity,
-            importance,
-        )
+        self.logger.debug("Creating new emotional event", extra={
+            "stimulus_length": len(stimulus),
+            "pad_values": dict(new_pad),
+            "intensity": intensity,
+            "importance": importance
+        })
         
         self._apply_decay()
 
@@ -239,18 +294,35 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.latest_event = event
         self.emotional_events.append(self.latest_event)
         if len(self.emotional_events) > self.max_event:
-            self.emotional_events.pop(0)  # Remove oldest event
+            removed_event = self.emotional_events.pop(0)
+            self.logger.debug("Removed oldest event from history", extra={
+                "event_age": (get_time() - removed_event.timestamp).total_seconds(),
+                "remaining_events": len(self.emotional_events)
+            })
 
-        # Update current PAD values
+        # Update current PAD values with detailed logging
+        pad_changes = {}
+        
         for dimension in ["pleasure", "arousal", "dominance"]:
-            self.current_pad[dimension] += (
-                (new_pad[dimension] - self.current_pad[dimension])
-                * intensity
-                * (1 - self.emotional_stability)
-            )
+            old_value = self.current_pad[dimension]
+            change = (new_pad[dimension] - old_value) * intensity * (1 - self.emotional_stability)
+            self.current_pad[dimension] += change
+            pad_changes[dimension] = {
+                "old": old_value,
+                "new": self.current_pad[dimension],
+                "change": change
+            }
 
         self._update_emotional_episodes(event)
-        self.logger.info("Emotion updated. Current PAD: %s", self.current_pad)
+        
+        self.logger.info("Emotional state updated", extra={
+            "processing_time": (get_time() - event_start).total_seconds(),
+            "pad_changes": pad_changes,
+            "change_factors": {
+                "intensity": intensity,
+                "emotional_stability": self.emotional_stability
+            }
+        })
 
     def _update_emotional_episodes(self, event: EmotionalEvent) -> None:
         """Updates emotional episodes based on new event.
@@ -258,31 +330,63 @@ class EmotionalResponse(EmotionalResponseProtocol):
         Args:
             event: New emotional event
         """
+        update_start = get_time()
         current_time = get_time()
         
-        # Remove expired episodes
-        self.emotional_episodes = [
-            episode
-            for episode in self.emotional_episodes
-            if (current_time - episode.start_time) <= self.max_episode_duration
-        ]
+        # Remove expired episodes with logging
+        expired_episodes = []
+        active_episodes = []
+        
+        for episode in self.emotional_episodes:
+            if (current_time - episode.start_time) <= self.max_episode_duration:
+                active_episodes.append(episode)
+            else:
+                expired_episodes.append(episode)
+                
+        self.emotional_episodes = active_episodes
+        
+        if expired_episodes:
+            self.logger.info("Removed expired episodes", extra={
+                "removed_count": len(expired_episodes),
+                "remaining_count": len(active_episodes),
+                "expired_durations": [
+                    str(current_time - ep.start_time) for ep in expired_episodes
+                ]
+            })
 
         # Update matching episode if exists
         for episode in self.emotional_episodes:
             if episode.event.stimulus == event.stimulus:
+                old_severity = episode.severity
                 episode.end_time = current_time
                 episode.duration = current_time - episode.start_time
                 episode.severity = max(
                     episode.severity, event.intensity * event.importance
                 )
-                self.logger.info("Updated episode: %s with event %s", episode, event)
+                self.logger.info("Updated existing episode", extra={
+                    "stimulus": episode.event.stimulus,
+                    "old_severity": old_severity,
+                    "new_severity": episode.severity,
+                    "duration": str(episode.duration),
+                    "update_time": (get_time() - update_start).total_seconds()
+                })
                 return
 
         # Create new episode if important enough
         if event.importance >= self.episode_importance_threshold:
             new_episode = self._create_episode(event, current_time)
             self.emotional_episodes.append(new_episode)
-            self.logger.info("Created new episode for event with importance %f", event.importance)
+            self.total_episodes += 1
+            
+            self.logger.info("Created new emotional episode", extra={
+                "stimulus": event.stimulus,
+                "importance": event.importance,
+                "severity": new_episode.severity,
+                "duration": str(new_episode.duration),
+                "total_episodes": self.total_episodes,
+                "active_episodes": len(self.emotional_episodes),
+                "creation_time": (get_time() - update_start).total_seconds()
+            })
 
     def _create_episode(
         self, event: EmotionalEvent, current_time: datetime
@@ -338,8 +442,12 @@ class EmotionalResponse(EmotionalResponseProtocol):
                 # Ensure value stays in valid range
                 self.current_pad[dimension] = max(-1.0, min(1.0, self.current_pad[dimension]))
                 
-        self.last_update = current_time
-        self.logger.debug("Applied decay. Current PAD: %s", self.current_pad)
+            self.last_update = current_time
+            self.logger.debug("Applied emotional decay", extra={
+                "time_delta": time_delta,
+                "decay_factor": decay_factor,
+                "new_pad": dict(self.current_pad)
+            })
 
     def _get_most_severe_episode(self) -> EmotionalEpisode | None:
         """Returns most severe active emotional episode."""
@@ -360,39 +468,35 @@ class EmotionalResponse(EmotionalResponseProtocol):
             InitializationError: If classifier fails
             ValueError: If response format is invalid
         """
-        self.logger.info("Performing LLM emotional analysis on: %s", input_text)
+        self.logger.info("Starting emotional analysis", extra={"input_text": input_text})
 
         classifier_result = self.emotion_classifier(input_text)
-        self.logger.debug("Classifier result: %s", classifier_result)
+        self.logger.debug("Classifier results", extra={"classifier_result": classifier_result})
         
         if classifier_result is None:
+            self.logger.error("Classifier returned None result")
             raise InitializationError("LLM", "Classifier result is None")
             
         if isinstance(classifier_result, list) and len(classifier_result) == 1:
             pad_values: PadValues = ekman_to_pad(classifier_result[0])
+            self.logger.debug("Converted classifier results to PAD values", extra={
+                "pad_values": dict(pad_values)
+            })
         else:
+            self.logger.error("Invalid classifier result format", extra={
+                "result": classifier_result
+            })
             raise ValueError("Unexpected classifier result format")
 
-        prompt = f"""
-        You are tasked with analyzing the emotional content of the following text:
-        "{input_text}"
-
-        This analysis uses the PAD emotional model. The current PAD values are:
-        - Pleasure: {pad_values["pleasure"]}
-        - Arousal: {pad_values["arousal"]}
-        - Dominance: {pad_values["dominance"]}
-
-        Analyze the text and return a JSON response that includes:
-        1. A brief emotional description (1-3 words)
-        2. An intensity value between 0 and 1
-        3. An importance value between 0 and 1
-
-        Return strictly in this JSON format:
-        {{
-            "intensity": <float>,
-            "importance": <float>,
-            "emotional_description": "Max 3 words",
-        }}
+        prompt = """
+        Analyze the emotional content and provide:
+        1. Intensity (0-1)
+        2. Importance (0-1)
+        3. Brief emotional description
+        
+        Return as JSON object with these fields.
+        
+        Text to analyze: {text}
         """
 
         try:
@@ -401,15 +505,21 @@ class EmotionalResponse(EmotionalResponseProtocol):
             match = re.search(r"\{.*\}", response_content, re.DOTALL)
             
             if not match:
+                self.logger.error("No valid JSON found in LLM response")
                 raise ValueError("No valid JSON object found in response")
 
             analysis: dict[str, Any] = json.loads(match.group(0))
             analysis["pad_values"] = pad_values
 
+            self.logger.info("Emotional analysis complete", extra={
+                "analysis": analysis
+            })
             return analysis
 
         except (json.JSONDecodeError, AttributeError, ValueError) as e:
-            self.logger.error("Failed to parse LLM response: %s", e)
+            self.logger.error("Failed to parse LLM response", extra={
+                "error": str(e)
+            })
             return {
                 "intensity": 0.2,
                 "importance": 0.2,
