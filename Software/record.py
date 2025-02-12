@@ -3,9 +3,11 @@
 import argparse
 import json
 import logging
+import os
 import threading
 import time
 from datetime import datetime, timedelta
+from pathlib import Path
 from tqdm import tqdm
 
 from flask import Flask
@@ -25,9 +27,18 @@ from helpers import initialize_main
 from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from used_types import AgentConfig, AgentType
 
-# Configure logging with a custom formatter
+# Create logs directory if it doesn't exist
+LOG_DIR = Path("logs")
+LOG_DIR.mkdir(exist_ok=True)
+
+# Configure logging with both file and console handlers
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# File handler for persistent logs
+file_handler = logging.FileHandler(LOG_DIR / f"agent_record_{datetime.now():%Y%m%d_%H%M%S}.log")
+file_handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
+logger.addHandler(file_handler)
 
 class TqdmLoggingHandler(logging.Handler):
     def emit(self, record):
@@ -39,14 +50,20 @@ class TqdmLoggingHandler(logging.Handler):
             self.handleError(record)
 
 def recorder() -> None:
-    
-
     parser = argparse.ArgumentParser(description="Record agent behavior and plant monitoring.")
     parser.add_argument("--duration", type=int, required=True, help="Duration of the monitoring session in hours")
     args = parser.parse_args()
 
-    # Initialize core components
-    db, emotion_pipeline, mqtt_service, _ = initialize_main()
+    # Allow duration override from environment
+    duration = int(os.getenv("DURATION", args.duration))
+    logger.info("Starting recording session for %d hours", duration)
+
+    try:
+        # Initialize core components
+        db, emotion_pipeline, mqtt_service, _ = initialize_main()
+    except Exception as e:
+        logger.error("Failed to initialize core components: %s", e)
+        raise
 
     # Create Flask app
     app = Flask(__name__)
@@ -55,7 +72,7 @@ def recorder() -> None:
     # Start MQTT service
     mqtt_thread = threading.Thread(target=mqtt_service.start, daemon=True)
     mqtt_thread.start()
-
+        
     # Agent configuration
     config = {
         "plant_id": 1,
@@ -125,25 +142,20 @@ def recorder() -> None:
     logger.handlers = [tqdm_handler]
 
     # Calculate monitoring period
-    end_time = datetime.now() + timedelta(hours=args.duration)
+    end_time = datetime.now() + timedelta(hours=duration)
     start_time = datetime.now()
-    total_seconds = args.duration * 3600
-    
-    logger.info("Starting %d hour monitoring session...", args.duration)
+
+    logger.info("Starting %d hour monitoring session...", duration)
         
     try:
-        # Start monitoring system
-        plant_system.process_messages(save_used=True)
-        plant_manager.start_all_systems()
-        
         # Main monitoring loop with progress bar
-        with tqdm(total=total_seconds, desc="Monitoring Progress", unit="s", dynamic_ncols=True) as pbar:
+        with tqdm(total=duration * 3600, desc="Monitoring Progress", unit="s", dynamic_ncols=True) as pbar:
             while datetime.now() < end_time:
                 current_time = datetime.now()
                 elapsed = current_time - start_time
                 remaining = end_time - current_time
                 
-                if elapsed.seconds % 3600 == 0 and elapsed.seconds > 0:  # Log every hour
+                if elapsed.seconds % 3600 == 0 and elapsed.seconds > 0:
                     logger.info(
                         "Monitoring in progress - Elapsed: %d hours, Remaining: %d hours",
                         elapsed.seconds // 3600,
@@ -153,7 +165,7 @@ def recorder() -> None:
                 time.sleep(1)
                 pbar.update(1)
             
-        logger.info("%d-hour monitoring period complete. Saving final records...", args.duration)
+        logger.info("%d-hour monitoring period complete. Saving final records...", duration)
 
     except KeyboardInterrupt:
         logger.info("Keyboard interrupt received. Saving records and stopping all systems...")
@@ -170,14 +182,19 @@ def recorder() -> None:
         if api_thread.is_alive():
             api_thread.join(timeout=5)
         
+        # Save chat history to logs directory
         full_chat = get_specific_agent_chat(db, config["plant_id"], config["agent_id"])
-                
-        filename = f"agent_{config['agent_id']}_chat_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        filename = LOG_DIR / f"agent_{config['agent_id']}_chat_{datetime.now():%Y%m%d_%H%M%S}.json"
         try:
             with open(filename, "w", encoding="utf-8") as f:
                 json.dump(full_chat, f, indent=2)
-            logger.info(f"Chat history saved to {filename}")
+            logger.info("Chat history saved to %s", filename)
         except Exception as e:
-            logger.error(f"Error saving chat history to file: {e}")
+            logger.error("Error saving chat history to file: %s", e)
+
 if __name__ == "__main__":
-    recorder()
+    try:
+        recorder()
+    except Exception as e:
+        logger.error("Fatal error in recorder: %s", e, exc_info=True)
+        raise

@@ -88,7 +88,7 @@ def get_full_average_reading(db: Database, plant_id: int) -> dict[str, float]:
     """
     result = db.execute_query(query, (plant_id,))
     if not result:
-        raise ValueError(f"No average sensor readings found for plant_id {plant_id}")
+        return {}
     return {row["sensor_type"]: row["avg_value"] for row in result}
 
 def get_average_sensor_reading(
