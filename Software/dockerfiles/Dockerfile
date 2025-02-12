@@ -19,4 +19,10 @@ RUN pip install --no-cache-dir --timeout 100 --retries 3 \
 # Copy the rest of the application
 COPY . .
 
-CMD ["python", "record.py", "-v"]
+# Expose Flask API port
+EXPOSE 5000
+
+# Set default duration to 24 hours if not provided
+ENV DURATION=24
+
+CMD ["python", "record.py", "--duration", "$DURATION"]

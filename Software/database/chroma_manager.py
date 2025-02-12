@@ -2,7 +2,7 @@ import json
 import logging
 from typing import Final, cast
 
-from chromadb import Collection, HttpClient
+from chromadb import HttpClient
 from chromadb.api import ClientAPI
 from chromadb.api.types import GetResult, QueryResult
 from chromadb.config import Settings
