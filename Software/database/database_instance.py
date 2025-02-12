@@ -121,18 +121,18 @@ class Database:
             raise DatabaseError("Empty query string")
 
         connection = None
-        cursor = None
         try:
             connection = self.get_connection()
-            cursor = connection.cursor(dictionary=True)
-            cursor.execute(query, params)
-
-            if query.strip().upper().startswith(("SELECT", "SHOW")):
-                results = cursor.fetchall()
-                return results
-            else:
-                connection.commit()
-                return None
+            with connection.cursor(dictionary=True, buffered=True) as cursor:
+                cursor.execute(query, params)
+                
+                if query.strip().upper().startswith(("SELECT", "SHOW", "WITH")):
+                    results = cursor.fetchall()
+                    connection.commit()  # Consume any unread results
+                    return results
+                else:
+                    connection.commit()
+                    return None
 
         except Error as e:
             if connection:
@@ -140,8 +140,6 @@ class Database:
             self.logger.error("Database error: %s", str(e))
             raise DatabaseError(f"Query failed: {str(e)}", query=query)
         finally:
-            if cursor:
-                cursor.close()
             if connection:
                 connection.close()
 
