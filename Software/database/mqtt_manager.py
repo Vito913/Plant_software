@@ -15,10 +15,9 @@ from paho.mqtt.enums import CallbackAPIVersion
 from errors import MQTTError
 
 from .database_instance import Database
-from used_types import PlantInformation
 
 # Plant Information needs to be sent to the microcontroller
-PLANT_INFORMATION: Final[PlantInformation] = {
+PLANT_INFORMATION: Final[dict[str, Any]] = {
     "plant_id": 1,
     "plant_name": "RoBERTa Thyme",
     "plant_species": "Thymus vulgaris",

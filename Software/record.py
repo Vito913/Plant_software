@@ -27,11 +27,11 @@ from helpers.log_config import get_component_logger, LOG_DIR
 from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from used_types import AgentConfig, AgentType
 
-# Set up component loggers with improved configuration
-logger = get_component_logger("monitoring", "recorder", tqdm_compatible=True)
-api_logger = get_component_logger("api", level=logging.INFO)
-agent_logger = get_component_logger("agent", level=logging.INFO)
-db_logger = get_component_logger("database", level=logging.INFO)
+# Set up component loggers with debug level
+logger = get_component_logger("monitoring", "recorder", level=logging.DEBUG, tqdm_compatible=True)
+api_logger = get_component_logger("api", level=logging.DEBUG)
+agent_logger = get_component_logger("agent", level=logging.DEBUG)
+db_logger = get_component_logger("database", level=logging.DEBUG)
 
 def recorder() -> None:
     """Record agent behavior and plant monitoring."""
@@ -200,12 +200,6 @@ def recorder() -> None:
 
     except KeyboardInterrupt:
         logger.warning("Keyboard interrupt received - initiating graceful shutdown")
-    except Exception as error:
-        logger.error("Error during monitoring", extra={
-            "error": str(error),
-            "error_type": type(error).__name__,
-            "elapsed_time": str(datetime.now() - start_time)
-        }, exc_info=True)
     finally:        
         logger.info("Starting shutdown sequence")
         shutdown_start = time.time()
@@ -258,10 +252,11 @@ def recorder() -> None:
                 "save_time": save_time,
                 "chat_size": len(full_chat)
             })
-        except Exception as error:
-            logger.error("Failed to save chat history", extra={
-                "error": str(error),
-                "error_type": type(error).__name__
+        except Exception as e:
+            logger.error("Error stopping systems", extra={
+                "error": str(e),
+                "error_type": type(e).__name__,
+                "affected_systems": ["plant_manager", "mqtt_service"]
             }, exc_info=True)
 
         total_shutdown_time = time.time() - shutdown_start

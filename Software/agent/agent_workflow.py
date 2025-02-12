@@ -18,7 +18,6 @@ from used_types import (
     AgentCapabilities,
     BasePlantState,
     EmotionalPlantState,
-    PlantState,
 )
 
 from .agent_checkpoint import AgentCheckpointManager
@@ -29,7 +28,7 @@ class AgentWorkflowManager:
 
     def __init__(
         self,
-        reasoner: Callable[[PlantState], PlantState],
+        reasoner: Callable[[BasePlantState], BasePlantState],
         appraiser: Callable[[EmotionalPlantState], EmotionalPlantState] | None,
         tools: list[Callable] | None,
         capabilities: AgentCapabilities,
@@ -58,13 +57,13 @@ class AgentWorkflowManager:
             checkpoint_dir=checkpoint_dir, llm=llm, classifier=classifier
         )
 
-    def _get_state_class(self) -> type[PlantState]:
+    def _get_state_class(self) -> type[BasePlantState]:
         """Returns appropriate state class based on capabilities."""
         if self.capabilities.emodel:
             return EmotionalPlantState
         return BasePlantState
 
-    def _tool_condition_post(self, state: PlantState) -> str:
+    def _tool_condition_post(self, state: BasePlantState) -> str:
         """Determines the next node after tool usage."""
         if isinstance(state, dict) and (messages := state.get("messages", [])):
             ai_message = messages[-1]
@@ -118,7 +117,7 @@ class AgentWorkflowManager:
             # Add base reasoning with optional checkpointing
             if agent_id is not None:
 
-                def checkpoint_reasoner(state: PlantState) -> PlantState:
+                def checkpoint_reasoner(state: BasePlantState) -> BasePlantState:
                     """Wrapper to add checkpointing to reasoner."""
                     state = self.reasoner(state)
                     if "step_count" not in state:
@@ -193,7 +192,7 @@ class AgentWorkflowManager:
             ) from e
 
     async def stream_workflow(
-        self, state: PlantState, config: RunnableConfig | None = None
+        self, state: BasePlantState, config: RunnableConfig | None = None
     ) -> AsyncGenerator[dict[str, Any], None]:
         """
         Stream the workflow execution.

@@ -23,7 +23,6 @@ from .plant_monitoring_helpers import (
     check_temperature,
     calculate_vpd,
     check_compound_conditions,
-    get_messages_from_flags,
     Cache,
 )
 
@@ -224,31 +223,3 @@ class Flagger:
                     all_flags.add_flag("vpd_high")
         
         return all_flags
-
-    def build_notification(self) -> dict[str, str]:
-        """
-        Build a notification message that consolidates all environmental flags into a single alert.
-        The message is prefixed with '@plant_monitoring' so that the monitoring system can directly use it.
-
-        Returns:
-            dict[str, str]: A dictionary with keys 'recipient' (set to '@plant_monitoring') and 'message' (the alert message).
-        """
-        # Merge all flags from immediate, current status, and trend checks
-        combined_flags = FlagList()
-        combined_flags.merge(self.check_immediate_conditions())
-        combined_flags.merge(self.check_environmental_status())
-        combined_flags.merge(self.check_trends())
-        
-        # Import the helper to convert flags into textual messages
-        
-        flag_messages = get_messages_from_flags(combined_flags)
-
-        if not flag_messages:
-            notification_message = "No alerts detected."
-        else:
-            # Combine all individual messages into one string
-            messages_text = ". ".join(msg for msg, _ in flag_messages)
-            notification_message = f"{messages_text}."
-
-        full_message = f"@plant_monitoring {notification_message}"
-        return {"recipient": "@plant_monitoring", "message": full_message}
