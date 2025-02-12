@@ -15,7 +15,7 @@ from database import (
     Database,
     add_message_to_db,
 )
-from emotionality import EmotionalResponse
+from used_types.emotion_types import EmotionalResponseProtocol
 from helpers import get_formatted_time, get_time
 from used_types import AgentCapabilities, AgentType, FlagList
 
@@ -65,7 +65,7 @@ class PlantMonitoringSystem:
         self.capabilities: AgentCapabilities = agent.capabilities
 
         self.llm = agent.llm
-        self.emotional_model: EmotionalResponse | None = agent.emotional_model
+        self.emotional_model: EmotionalResponseProtocol | None = agent.emotional_model
 
         # setup data structures
         self.shared_queue: Queue[FlagList] = Queue()

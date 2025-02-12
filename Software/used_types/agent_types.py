@@ -1,18 +1,14 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Annotated, Literal, TypedDict, TYPE_CHECKING
+from typing import Annotated, Literal, TypedDict
 
 from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 from langgraph.graph.message import add_messages
 
-if TYPE_CHECKING:
-    from emotionality.emotional_model import EmotionalResponse
-
-
-
-from .emotion_types import PadValues
+from .emotion_types import EmotionalResponseProtocol
+from .padvalues import PadValues
 
 
 class AgentType(str, Enum):
@@ -75,7 +71,7 @@ class AgentConfig:
     llm: ChatOpenAI
     capabilities: AgentCapabilities
     tools: list[Callable]
-    emotional_model: "EmotionalResponse | None"
+    emotional_model: EmotionalResponseProtocol | None
 
 
 class PlantInfo(TypedDict):
@@ -128,7 +124,7 @@ class EmotionalPlantState(TypedDict):
     plant_type: str
     messages: Annotated[list[BaseMessage], add_messages]
     pad_before: PadValues
-    emotional_model: "EmotionalResponse"
+    emotional_model: EmotionalResponseProtocol
     first_appraisal: bool
 
 

@@ -24,7 +24,7 @@ from used_types import (
     EmotionalPlantState,
     PadValues
 )
-
+from used_types.emotion_types import EmotionalResponseProtocol
 from emotionality import EmotionalResponse
 
 StateType = TypeVar("StateType", BasePlantState, EmotionalPlantState)
@@ -52,7 +52,7 @@ class AgentCheckpointManager:
         Args:
             checkpoint_dir: Directory to store checkpoints.
             llm: Language model for emotional response reconstruction.
-            classifier: Emotion classifier for emotional response reconstruction.
+            classifier: Emotion classifier for reconstruction.
         """
         self.logger = logging.getLogger(__name__)
         self.checkpoint_dir = Path(checkpoint_dir)
@@ -159,7 +159,6 @@ class AgentCheckpointManager:
 
     def _serialize_state(self, state: StateType) -> dict[str, Any]:
         """Convert state to JSON-serializable format."""
-
         serialized = {}
         for key, value in state.items():
             if key == "messages":
@@ -175,14 +174,31 @@ class AgentCheckpointManager:
                     for msg in value
                 ]
 
-            elif key == "emotional_model" and isinstance(value, EmotionalResponse):
+            elif key == "emotional_model" and isinstance(value, EmotionalResponseProtocol):
+                if not isinstance(value, EmotionalResponse):
+                    raise ValueError("Emotional model must be EmotionalResponse instance")
+                
                 serialized[key] = {
-                    "current_pad": value.get_pad(),
+                    "current_pad": dict(value.get_pad()),
+                    "decay_rate": value.decay_rate,
+                    "emotional_stability": value.emotional_stability,
+                    "max_event": value.max_event,
+                    "max_episode_duration": value.max_episode_duration.total_seconds(),
+                    "emotional_events": [
+                        {
+                            "stimulus": event.stimulus,
+                            "pad_values": dict(event.pad_values),
+                            "timestamp": event.timestamp.isoformat(),
+                            "intensity": event.intensity,
+                            "importance": event.importance,
+                        }
+                        for event in value.get_events()
+                    ],
                     "emotional_episodes": [
                         {
                             "event": {
                                 "stimulus": episode.event.stimulus,
-                                "pad_values": episode.event.pad_values,
+                                "pad_values": dict(episode.event.pad_values),
                                 "timestamp": episode.event.timestamp.isoformat(),
                                 "intensity": episode.event.intensity,
                                 "importance": episode.event.importance,
@@ -234,16 +250,38 @@ class AgentCheckpointManager:
                 if not isinstance(value, dict):
                     raise ValueError("Emotional model data must be a dictionary")
 
-                # Reconstruct emotional episodes
-                episodes = []
-                for episode_data in value.get("emotional_episodes", []):
+                # Create new emotional model instance with initial state
+                model = EmotionalResponse(
+                    llm=self.llm,
+                    classifier=self.classifier,
+                    initial_pad=PadValues(**value["current_pad"]),
+                    decay_rate=value["decay_rate"],
+                    emotional_stability=value["emotional_stability"],
+                    max_event=value["max_event"],
+                    max_episode_duration=timedelta(seconds=value["max_episode_duration"])
+                )
+
+                # Restore emotional events
+                for event_data in value["emotional_events"]:
+                    event = EmotionalEvent(
+                        stimulus=event_data["stimulus"],
+                        pad_values=PadValues(**event_data["pad_values"]),
+                        timestamp=datetime.fromisoformat(event_data["timestamp"]),
+                        intensity=event_data["intensity"],
+                        importance=event_data["importance"]
+                    )
+                    model.emotional_events.append(event)
+                    model.latest_event = event
+
+                # Restore emotional episodes
+                for episode_data in value["emotional_episodes"]:
                     event_data = episode_data["event"]
                     event = EmotionalEvent(
                         stimulus=event_data["stimulus"],
-                        pad_values=cast(PadValues, event_data["pad_values"]),
+                        pad_values=PadValues(**event_data["pad_values"]),
                         timestamp=datetime.fromisoformat(event_data["timestamp"]),
                         intensity=event_data["intensity"],
-                        importance=event_data["importance"],
+                        importance=event_data["importance"]
                     )
 
                     episode = EmotionalEpisode(
@@ -251,19 +289,10 @@ class AgentCheckpointManager:
                         start_time=datetime.fromisoformat(episode_data["start_time"]),
                         end_time=datetime.fromisoformat(episode_data["end_time"]),
                         duration=timedelta(seconds=episode_data["duration"]),
-                        severity=episode_data["severity"],
+                        severity=episode_data["severity"]
                     )
-                    episodes.append(episode)
+                    model.emotional_episodes.append(episode)
 
-                # Create new emotional model instance with initial state
-                model = EmotionalResponse(
-                    llm=self.llm,
-                    classifier=self.classifier,
-                    initial_pad=cast(PadValues, value["current_pad"]),
-                )
-
-                # Restore episodes
-                model.emotional_episodes = episodes
                 state[key] = model
 
             else:

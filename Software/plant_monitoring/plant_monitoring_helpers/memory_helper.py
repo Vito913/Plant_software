@@ -11,25 +11,17 @@ Functions:
         summary: bool = False"""
 
 import logging
-from typing import TYPE_CHECKING
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
 from database import ChromaManager
-
 from helpers import get_formatted_time
 from used_types import AgentCapabilities
-
-if TYPE_CHECKING:
-    from emotionality import EmotionalResponse
-
+from used_types.emotion_types import EmotionalResponseProtocol
 
 logger = logging.getLogger(__name__)
 
-
-
 UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
-
 
 def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
     """
@@ -58,10 +50,7 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> 
         logger.error("Expected string but got %s", type(summary.content))
         raise ValueError(f"Expected string but got {type(summary.content)}")
 
-
-
 def manage_chat_history(
-
     chat_history: list[BaseMessage],
     agent_capabilities: AgentCapabilities,
     llm: ChatOpenAI,
@@ -69,8 +58,7 @@ def manage_chat_history(
     max_history: int = 15,
     keep_history: int = 5,
     chroma_manager: ChromaManager | None = None,
-    emodel: "EmotionalResponse | None" = None,
-    
+    emodel: EmotionalResponseProtocol | None = None,
 ) -> UpdatedChatHistory:
     """Manages chat history based on agent capabilities with type safety."""
 

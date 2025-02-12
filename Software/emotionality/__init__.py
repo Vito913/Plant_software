@@ -1,3 +1,6 @@
-from .emotional_model import EmotionalResponse
+"""Emotional modeling and analysis package."""
 
-__all__: list[str] = ["EmotionalResponse"]
+from .emotional_model import EmotionalResponse
+from used_types.emotion_types import EmotionalResponseProtocol
+
+__all__: list[str] = ["EmotionalResponse", "EmotionalResponseProtocol"]
