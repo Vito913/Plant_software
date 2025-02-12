@@ -100,8 +100,8 @@ def recorder() -> None:
     tool_instances = ToolManager(capabilities)
 
     # Initialize optional components based on capabilities
-    emotional_model = EmotionalResponse(llm=llm, classifier=emotion_pipeline) if capabilities.emodel else None
-    chroma = ChromaManager(collection_name=f"agent_interactions_{config['agent_id']}") if capabilities.memory_enabled else None
+    emotional_model = EmotionalResponse(llm=llm, classifier=emotion_pipeline)
+    chroma = ChromaManager(collection_name=f"agent_interactions_{config['agent_id']}")
 
     # Initialize tools with performance tracking
     tool_start = time.time()

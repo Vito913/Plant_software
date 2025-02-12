@@ -33,20 +33,16 @@ emo_mapping: dict[str, list[float]] = {
 }
 
 def ekman_to_pad(emotions: list[dict[str, float | str]]) -> PadValues:
-    
+
     pad = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
-    
-    for emotion_data in emotions:
-        label = emotion_data['label']
-        score = float(emotion_data['score'])
-        
+
+    for emotion in emotions:
+        label = emotion["label"]
+        score = float(emotion["score"])
         if label in emo_mapping:
             pad["pleasure"] += emo_mapping[label][0] * score
             pad["arousal"] += emo_mapping[label][1] * score
             pad["dominance"] += emo_mapping[label][2] * score
-        else:
-            raise ValueError(f"Emotion '{label}' is not in the mapping.")
-    
     return pad
 
 
