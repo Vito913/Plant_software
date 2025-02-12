@@ -123,17 +123,3 @@ class PlantSystemManager:
         return [
             agent_id for agent_id, thread in self.threads.items() if thread.is_alive()
         ]
-
-    def pause_all_systems(self) -> None:
-        """Pause all PlantMonitoringSystem instances that support pausing."""
-        for system in self.plant_systems.values():
-            if hasattr(system, "pause") and callable(getattr(system, "pause")):
-                system.pause()
-                self.logger.info("Paused system for Agent ID: %d", system.agent_id)
-
-    def resume_all_systems(self) -> None:
-        """Resume all paused PlantMonitoringSystem instances."""
-        for system in self.plant_systems.values():
-            if hasattr(system, "resume") and callable(getattr(system, "resume")):
-                system.resume()
-                self.logger.info("Resumed system for Agent ID: %d", system.agent_id)

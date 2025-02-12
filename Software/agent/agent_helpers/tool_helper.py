@@ -9,7 +9,7 @@ from typing import Any
 import requests
 from requests import Response
 
-from used_types import PadValues, ApiCredentials, ProcessedInteraction
+from used_types import PadValues, ProcessedInteraction
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +31,7 @@ def get_access_token(client_id: str, client_secret: str) -> str:
         ValueError: If the API request fails or returns invalid data
     """
     url = "https://open.plantbook.io/api/v1/token/"
-    credentials: ApiCredentials = {
+    credentials: dict[str,str] = {
         "grant_type": "client_credentials",
         "client_id": client_id,
         "client_secret": client_secret,

@@ -58,27 +58,23 @@ class JSONFormatter(logging.Formatter):
 
 def setup_logger(
     name: str,
-    level: int = logging.INFO,
+    level: int = logging.DEBUG,  # Changed default to DEBUG
     component: str | None = None,
     console: bool = True,
-    file: bool = True,
+    file: bool = False,  # Changed default to False
     tqdm_compatible: bool = False,
     json_format: bool = False,
-    max_bytes: int = 10_000_000,  # 10MB
-    backup_count: int = 5
 ) -> logging.Logger:
     """Set up a logger with the specified configuration.
     
     Args:
         name: Name of the logger
-        level: Logging level
+        level: Logging level (default: DEBUG)
         component: Component name for file organization
         console: Whether to add console output
         file: Whether to add file output
         tqdm_compatible: Whether to use tqdm-compatible console output
-        json_format: Whether to use JSON formatting for log files
-        max_bytes: Maximum size of each log file before rotation
-        backup_count: Number of backup files to keep
+        json_format: Whether to use JSON formatting
         
     Returns:
         Configured logger instance
@@ -89,70 +85,60 @@ def setup_logger(
     # Clear any existing handlers
     logger.handlers = []
     
-    # Create formatters
-    if json_format:
-        file_formatter = JSONFormatter()
-    else:
-        file_formatter = logging.Formatter(
-            '%(asctime)s - %(name)s - %(levelname)s - %(threadName)s - %(message)s'
-        )
-    console_formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+    # Console formatter with more detailed output
+    console_formatter = logging.Formatter(
+        '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    )
     
     if console:
         if tqdm_compatible:
             console_handler = TqdmLoggingHandler()
         else:
             console_handler = logging.StreamHandler()
+        console_handler.setLevel(level)  # Ensure console shows all messages
         console_handler.setFormatter(console_formatter)
         logger.addHandler(console_handler)
     
     if file:
-        # Determine log file paths - one for regular logs, one for metrics
+        # File handler setup remains for when needed
         if component:
             log_dir = LOG_DIR / component
-            metrics_dir = LOG_DIR / "metrics" / component
-            metrics_dir.mkdir(exist_ok=True)
+            log_dir.mkdir(exist_ok=True)
         else:
             log_dir = LOG_DIR
-            metrics_dir = LOG_DIR / "metrics"
             
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        
-        # Regular log file
         log_path = log_dir / f"{name}_{timestamp}.log"
+        
         file_handler = logging.handlers.RotatingFileHandler(
             log_path,
-            maxBytes=max_bytes,
-            backupCount=backup_count,
+            maxBytes=10_000_000,  # 10MB
+            backupCount=5,
             encoding='utf-8'
         )
-        file_handler.setFormatter(file_formatter)
-        logger.addHandler(file_handler)
         
-        # Metrics log file (JSON format)
-        metrics_path = metrics_dir / f"{name}_metrics_{timestamp}.json"
-        metrics_handler = logging.handlers.RotatingFileHandler(
-            metrics_path,
-            maxBytes=max_bytes,
-            backupCount=backup_count,
-            encoding='utf-8'
-        )
-        metrics_handler.setFormatter(JSONFormatter())
-        metrics_handler.addFilter(lambda record: hasattr(record, 'extra'))
-        logger.addHandler(metrics_handler)
+        if json_format:
+            file_handler.setFormatter(JSONFormatter())
+        else:
+            file_handler.setFormatter(console_formatter)
+            
+        file_handler.setLevel(level)
+        logger.addHandler(file_handler)
     
     return logger
 
 def get_component_logger(
     component: str,
     name: str | None = None,
+    level: int = logging.DEBUG,  # Changed default to DEBUG
     **kwargs: Any
 ) -> logging.Logger:
-    """Get a logger for a specific component with standard configuration.
+    """Get a logger for a specific component.
     
     Args:
         component: Component name (agent, database, etc.)
         name: Optional specific name within component
+        level: Logging level (default: DEBUG)
         **kwargs: Additional arguments for setup_logger
         
     Returns:
@@ -166,6 +152,6 @@ def get_component_logger(
     return setup_logger(
         name=logger_name,
         component=component,
-        json_format=True,  # Enable JSON formatting by default for better metrics
+        level=level,
         **kwargs
     )

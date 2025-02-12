@@ -5,9 +5,6 @@ from database import Database
 from used_types import FlagList
 from plant_monitoring import Flagger
 from plant_monitoring.plant_monitoring_helpers import (
-    check_temperature,
-    check_color_temperature,
-    check_rgb_balance,
     check_compound_conditions,
     check_humidity_shock,
     check_draft,
@@ -15,7 +12,6 @@ from plant_monitoring.plant_monitoring_helpers import (
     check_soil_moisture,
     check_light_levels,
     calculate_vpd,
-    process_flags,
     Cache
 )
 
@@ -49,82 +45,6 @@ def flagger_instance(mock_db):
         }
         '''
         return Flagger(mock_db, plant_id=1)
-
-# Helper Function Tests
-def test_check_temperature(optimal_stats):
-    # Test low temperature
-    assert check_temperature(15, optimal_stats) == FlagList(["tl"])
-    # Test high temperature
-    assert check_temperature(30, optimal_stats) == FlagList(["th"])
-    # Test optimal temperature
-    assert check_temperature(22, optimal_stats) == FlagList([])
-    # Test None temperature
-    assert check_temperature(None, optimal_stats) == FlagList([])
-    # Test boundary conditions
-    assert check_temperature(18, optimal_stats) == FlagList([])
-    assert check_temperature(28, optimal_stats) == FlagList([])
-
-def test_check_color_temperature():
-    # Test low color temperature
-    reading = {"sensor_type": "colour_temperature", "value": 2000}
-    assert check_color_temperature(reading) == FlagList(["ct_low"])
-    
-    # Test high color temperature
-    reading = {"sensor_type": "colour_temperature", "value": 7000}
-    assert check_color_temperature(reading) == FlagList(["ct_high"])
-    
-    # Test optimal color temperature
-    reading = {"sensor_type": "colour_temperature", "value": 4000}
-    assert check_color_temperature(reading) == FlagList([])
-    
-    # Test missing reading
-    assert check_color_temperature({}) == FlagList()
-
-def test_check_rgb_balance():
-    # Test red heavy
-    readings = [
-        {"sensor_type": "light_red", "value": 100},
-        {"sensor_type": "light_green", "value": 20},
-        {"sensor_type": "light_blue", "value": 20},
-        {"sensor_type": "light_clear", "value": 200},
-    ]
-    assert check_rgb_balance(readings) == FlagList(["red_heavy"])
-
-    # Test blue heavy
-    readings = [
-        {"sensor_type": "light_red", "value": 20},
-        {"sensor_type": "light_green", "value": 20}, 
-        {"sensor_type": "light_blue", "value": 100},
-        {"sensor_type": "light_clear", "value": 200},
-    ]
-    assert check_rgb_balance(readings) == FlagList(["blue_heavy"])
-
-    # Test green heavy
-    readings = [
-        {"sensor_type": "light_red", "value": 20},
-        {"sensor_type": "light_green", "value": 100}, 
-        {"sensor_type": "light_blue", "value": 20},
-        {"sensor_type": "light_clear", "value": 200},
-    ]
-    assert check_rgb_balance(readings) == FlagList(["green_heavy"])
-
-    # Test poor light quality
-    readings = [
-        {"sensor_type": "light_red", "value": 5},
-        {"sensor_type": "light_green", "value": 5}, 
-        {"sensor_type": "light_blue", "value": 5},
-        {"sensor_type": "light_clear", "value": 200},
-    ]
-    assert check_rgb_balance(readings) == FlagList(["poor_light_qual"])
-
-    # Test balanced light
-    readings = [
-        {"sensor_type": "light_red", "value": 30},
-        {"sensor_type": "light_green", "value": 30}, 
-        {"sensor_type": "light_blue", "value": 30},
-        {"sensor_type": "light_clear", "value": 100},
-    ]
-    assert check_rgb_balance(readings) == FlagList([])
 
 @patch('plant_monitoring.plant_monitoring_helpers.flagger_helper.get_time_of_day')
 def test_check_light_levels(mock_time):

@@ -27,6 +27,7 @@ class EmotionalEpisode:
 @runtime_checkable
 class EmotionalResponseProtocol(Protocol):
     """Protocol defining the interface for EmotionalResponse implementations."""
+    last_update: datetime
     
     def appraise(self, input_text: str) -> None:
         """Appraises emotional content of input text and updates emotional state."""

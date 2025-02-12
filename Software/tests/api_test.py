@@ -7,7 +7,7 @@ from agent.agent_helpers import get_agent_capabilities
 from frontend.api import setup_routes
 from used_types import AgentType
 # from plant_monitoring.flags_types import Flags
-from plant_monitoring.plant_system_manager import PlantSystemManager
+from plant_monitoring import PlantSystemManager
 
 @pytest.fixture
 def app():
