@@ -13,6 +13,10 @@ CREATE TABLE IF NOT EXISTS plants (
     INDEX idx_plant_name (plant_name)
 );
 
+-- Insert default plant if it doesn't exist
+INSERT IGNORE INTO plants (plant_id, plant_name) 
+VALUES (1, 'RoBERTa Thyme');
+
 -- Create the sensor table
 CREATE TABLE IF NOT EXISTS sensor (
     sensor_id INT AUTO_INCREMENT PRIMARY KEY,

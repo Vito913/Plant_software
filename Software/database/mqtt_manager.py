@@ -15,6 +15,7 @@ from paho.mqtt.enums import CallbackAPIVersion
 from errors import MQTTError
 
 from .database_instance import Database
+from .database_setters import add_sensors_to_plant
 
 # Plant Information needs to be sent to the microcontroller
 PLANT_INFORMATION: Final[dict[str, Any]] = {
@@ -22,6 +23,20 @@ PLANT_INFORMATION: Final[dict[str, Any]] = {
     "plant_name": "RoBERTa Thyme",
     "plant_species": "Thymus vulgaris",
 }
+
+# List of all sensor types that should be available
+SENSOR_TYPES = [
+    "light",
+    "light_red",
+    "light_green", 
+    "light_blue",
+    "light_clear",
+    "color_temperature",
+    "humidity",
+    "temperature",
+    "soil_moisture",
+    "shock"
+]
 
 
 @dataclass
@@ -92,6 +107,13 @@ class MQTTService:
         self.processed_messages: deque[str] = deque(maxlen=20)
         self.connected: bool = False
         self.lock = Lock()
+
+        # Initialize sensors for the plant
+        try:
+            add_sensors_to_plant(self.database, PLANT_INFORMATION["plant_id"], SENSOR_TYPES)
+            self.lg.info("Successfully initialized sensors for plant")
+        except Exception as e:
+            self.lg.warning("Some sensors may already exist: %s", str(e))
 
     def on_connect(
         self,
@@ -225,55 +247,74 @@ class MQTTService:
         """
         try:
             # Process light sensor
-            light_sensor_id = self.get_sensor_id("light")
-            self.database.insert_data(
-                table="reading",
-                data={
-                    "sensor_id": light_sensor_id,
-                    "value": sensor_data["light_lux"],
-                    "comment": sensor_data["light_status"],
-                },
-            )
+            try:
+                light_sensor_id = self.get_sensor_id("light")
+                self.database.insert_data(
+                    table="reading",
+                    data={
+                        "sensor_id": light_sensor_id,
+                        "value": sensor_data["light_lux"],
+                        "comment": sensor_data["light_status"],
+                    },
+                )
+                self.lg.debug("Successfully inserted light sensor reading")
+            except Exception as e:
+                self.lg.error("Failed to process light sensor: %s", str(e))
 
             # Process RGB sensors
             rgb_data = sensor_data.get("light_rgb", {})
             for color in ["red", "green", "blue", "clear"]:
-                rgb_sensor_id = self.get_sensor_id(f"light_{color}")
+                try:
+                    rgb_sensor_id = self.get_sensor_id(f"light_{color}")
+                    self.database.insert_data(
+                        table="reading",
+                        data={
+                            "sensor_id": rgb_sensor_id,
+                            "value": rgb_data.get(color, 0),
+                        },
+                    )
+                    self.lg.debug("Successfully inserted %s light reading", color)
+                except Exception as e:
+                    self.lg.error("Failed to process %s light sensor: %s", color, str(e))
+
+            # Process color temperature
+            try:
+                color_temp_sensor_id = self.get_sensor_id("color_temperature")
                 self.database.insert_data(
                     table="reading",
                     data={
-                        "sensor_id": rgb_sensor_id,
-                        "value": rgb_data.get(color, 0),
+                        "sensor_id": color_temp_sensor_id,
+                        "value": sensor_data.get("color_temperature", 0),
+                        "comment": sensor_data.get("dominant_color", ""),
                     },
                 )
-
-            # Process color temperature
-            color_temp_sensor_id = self.get_sensor_id("color_temperature")
-            self.database.insert_data(
-                table="reading",
-                data={
-                    "sensor_id": color_temp_sensor_id,
-                    "value": sensor_data.get("color_temperature", 0),
-                    "comment": sensor_data.get("dominant_color", ""),
-                },
-            )
+                self.lg.debug("Successfully inserted color temperature reading")
+            except Exception as e:
+                self.lg.error("Failed to process color temperature sensor: %s", str(e))
 
             # Process environmental sensors
             for sensor_type in ["humidity", "temperature", "soil_moisture"]:
-                sensor_id = self.get_sensor_id(sensor_type)
-                self.database.insert_data(
-                    table="reading",
-                    data={
-                        "sensor_id": sensor_id,
-                        "value": sensor_data[sensor_type],
-                    },
-                )
-                self.lg.debug(
-                    "Inserted %s data: sensor_id=%d, value=%s",
-                    sensor_type,
-                    sensor_id,
-                    sensor_data[sensor_type],
-                )
+                try:
+                    if sensor_data.get(sensor_type) is None:
+                        self.lg.warning("No data received for %s sensor", sensor_type)
+                        continue
+
+                    sensor_id = self.get_sensor_id(sensor_type)
+                    self.database.insert_data(
+                        table="reading",
+                        data={
+                            "sensor_id": sensor_id,
+                            "value": sensor_data[sensor_type],
+                        },
+                    )
+                    self.lg.debug(
+                        "Successfully inserted %s reading: %s",
+                        sensor_type,
+                        sensor_data[sensor_type],
+                    )
+                except Exception as e:
+                    self.lg.error("Failed to process %s sensor: %s", sensor_type, str(e))
+
         except Exception as e:
             raise MQTTError(f"Error processing sensor readings: {str(e)}")
 

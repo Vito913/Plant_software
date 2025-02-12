@@ -1,4 +1,3 @@
-
 ########## Database setters ##########
 import json
 import logging
@@ -65,6 +64,9 @@ def update_shock(db: Database,plant_id:int) -> None:
     
 def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -> None:
     """Add sensors to a plant in the database"""
-    query = "INSERT INTO sensor (plant_id, sensor_type) VALUES (%s, %s)"
+    query = """
+        INSERT IGNORE INTO sensor (plant_id, sensor_type)
+        VALUES (%s, %s)
+    """
     for sensor_type in sensor_types:
         db.execute_query(query, (plant_id, sensor_type))
