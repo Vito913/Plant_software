@@ -3,18 +3,33 @@
 from datetime import datetime
 import io
 import logging
-from typing import Any, Final
+from typing import Any, Final, TypedDict
 
 import pandas as pd
 import requests
 import streamlit as st
-from used_types import PlantInfo
+
 
 # Configuration
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 API_ENDPOINT: Final[str] = "http://python_agent:5000/"
+
+
+class PlantInfo(TypedDict):
+    """
+    Information about a plant agent instance.
+
+    Attributes:
+        agent_id: Unique identifier for the agent
+        plant_type: The type/species of the plant
+        agent_type: The type of agent implementation used
+    """
+
+    agent_id: int
+    plant_type: str
+    agent_type: str
 
 class PlantChatUI:
     """Manages the plant chat interface and related UI components."""

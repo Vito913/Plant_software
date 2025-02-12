@@ -142,6 +142,7 @@ def recorder() -> None:
         agent_type=agent_type,
     )
     plant_manager.add_plant_system(plant_system)
+    
     logger.info("Plant monitoring system initialized")
 
     # Setup API routes
@@ -168,10 +169,13 @@ def recorder() -> None:
             "plant_system": bool(plant_system)
         }
     })
-        
+
+    
+    
     try:
         # Main monitoring loop with progress bar and metrics
         total_events = 0
+        plant_manager.start_all_systems()
         with tqdm(total=duration * 3600, desc="Monitoring Progress", unit="s", dynamic_ncols=True) as pbar:
             while datetime.now() < end_time:
                 current_time = datetime.now()

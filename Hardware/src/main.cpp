@@ -86,6 +86,8 @@ void setup(){
 
     // Set up the wifi manager
     WiFiManager wm;
+
+    wm.setConfigPortalTimeout(180);
     if (!wm.autoConnect("Plant Wifi")) {
       Serial.println("Failed to connect via WiFi Manager.");
       //blink led on board
