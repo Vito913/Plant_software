@@ -471,17 +471,23 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.logger.info("Starting emotional analysis", extra={"input_text": input_text})
         classifier_result = self.emotion_classifier(input_text)
         if isinstance(classifier_result, list) and classifier_result:
+
             emo_values = classifier_result[0]
             self.logger.debug("Classifier results", extra={"emo_values": emo_values})
+            
+            # If emo_values is a string, parse it as JSON
+            if isinstance(emo_values, str):
+                try:
+                    emo_values = json.loads(emo_values)
+                except json.JSONDecodeError as e:
+                    raise ValueError("Invalid classifier result JSON format") from e
+            
             pad_values: PadValues = ekman_to_pad(emo_values)
         else:
             raise ValueError("Unexpected classifier result format")
         self.logger.debug("Classifier results", extra={"classifier_result": classifier_result})
         
-        if classifier_result is None:
-            self.logger.error("Classifier returned None result")
-            raise InitializationError("LLM", "Classifier result is None")
-    
+
         prompt = f"""
         Analyze the emotional content and provide:
         1. Intensity (0-1)
