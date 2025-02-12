@@ -6,11 +6,9 @@ from plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
 from plant_monitoring.plant_system_manager import PlantSystemManager
 from helpers.time_helpers import get_time, get_time_of_day, get_formatted_time
 from helpers.initialization_helper import (
-    initialize_main,
     initialize_database,
     initialize_mqtt,
     initialize_emotion_pipeline,
-    get_config
 )
 
 @pytest.fixture

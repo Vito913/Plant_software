@@ -74,6 +74,8 @@ class AgentConfig:
     emotional_model: EmotionalResponseProtocol | None
 
 
+
+
 class PlantInfo(TypedDict):
     """
     Information about a plant agent instance.
@@ -87,8 +89,7 @@ class PlantInfo(TypedDict):
     agent_id: int
     plant_type: str
     agent_type: str
-
-
+    
 class BasePlantState(TypedDict):
     """
     Base state type for plant agents.
