@@ -469,26 +469,19 @@ class EmotionalResponse(EmotionalResponseProtocol):
             ValueError: If response format is invalid
         """
         self.logger.info("Starting emotional analysis", extra={"input_text": input_text})
-
         classifier_result = self.emotion_classifier(input_text)
+        if isinstance(classifier_result, list) and classifier_result:
+            emo_values = classifier_result[0]
+            pad_values: PadValues = ekman_to_pad(emo_values)
+        else:
+            raise ValueError("Unexpected classifier result format")
         self.logger.debug("Classifier results", extra={"classifier_result": classifier_result})
         
         if classifier_result is None:
             self.logger.error("Classifier returned None result")
             raise InitializationError("LLM", "Classifier result is None")
-            
-        if isinstance(classifier_result, list) and len(classifier_result) == 1:
-            pad_values: PadValues = ekman_to_pad(classifier_result[0])
-            self.logger.debug("Converted classifier results to PAD values", extra={
-                "pad_values": dict(pad_values)
-            })
-        else:
-            self.logger.error("Invalid classifier result format", extra={
-                "result": classifier_result
-            })
-            raise ValueError("Unexpected classifier result format")
-
-        prompt = """
+    
+        prompt = f"""
         Analyze the emotional content and provide:
         1. Intensity (0-1)
         2. Importance (0-1)
@@ -496,8 +489,8 @@ class EmotionalResponse(EmotionalResponseProtocol):
         
         Return as JSON object with these fields.
         
-        Text to analyze: {text}
-        """
+        Text to analyze: {input_text}
+        """  
 
         try:
             response = self.llm.invoke(prompt)
