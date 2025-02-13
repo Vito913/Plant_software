@@ -212,16 +212,14 @@ def check_compound_conditions(temp: float | None , humidity: float | None,  soil
 
 
 
-def check_humidity_shock(avr_humidity: float | None,cur_humidity:float | None) -> FlagList:
+def check_humidity_shock(avr_humidity: float | None, cur_humidity: float | None) -> FlagList:
     """Check for sudden humidity changes"""
-    
     flags: FlagList = FlagList()
-
     
-    if not cur_humidity:
-        logger.warning("No current humidity reading found ")
+    if cur_humidity is None:
+        logger.warning("No current humidity reading found")
         return flags
-    if not avr_humidity:
+    if avr_humidity is None:
         logger.warning("No previous humidity reading found")
         return flags
     
@@ -233,10 +231,10 @@ def check_humidity_shock(avr_humidity: float | None,cur_humidity:float | None) -
     logger.debug("No humidity shock detected for plant")
     return flags
 
-def check_draft(cur_temp: float | None,avg_temp: float | None,cur_humidity: float | None,avg_humidity: float | None) -> FlagList:
+def check_draft(cur_temp: float | None, avg_temp: float | None, cur_humidity: float | None, avg_humidity: float | None) -> FlagList:
     flags: FlagList = FlagList()
 
-    if not cur_temp or not avg_temp:
+    if cur_temp is None or avg_temp is None:
         logger.warning("Temperature readings missing for plant")
         return flags
     if cur_humidity is None or avg_humidity is None:
@@ -246,7 +244,6 @@ def check_draft(cur_temp: float | None,avg_temp: float | None,cur_humidity: floa
     temp_delta = abs(cur_temp - avg_temp)
     humidity_delta = abs(cur_humidity - avg_humidity)
 
-    # Check for both temperature and humidity changes
     if temp_delta > 2 and humidity_delta > 5:  # Significant change thresholds
         logger.debug(
             "Draft detected - Temp delta: %f, Humidity delta: %f",
@@ -254,10 +251,9 @@ def check_draft(cur_temp: float | None,avg_temp: float | None,cur_humidity: floa
             humidity_delta,
         )
         flags.add_flag("dr")
-        return flags
     else:
         logger.debug("No draft detected")
-        return flags
+    return flags
 
 
 
@@ -397,14 +393,31 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> tuple[str, str]:
         return response.content, "system"
 
 def save_flags_to_file(flags: FlagList, filename: str = "flags.json") -> None:
-    # Convert data to serializable format
-    data = {
+    # Create new flag data
+    new_data = {
         "flags": flags.flags,
         "message": flags.message,
-        "flag_time": datetime.now().isoformat(),
+        "flag_time": datetime.now().isoformat()
     }
+    
+    try:
+        # Try to read existing data
+        with open(filename, "r", encoding="utf-8") as f:
+            try:
+                existing_data = json.load(f)
+                if not isinstance(existing_data, list):
+                    existing_data = [existing_data]
+            except json.JSONDecodeError:
+                existing_data = []
+    except FileNotFoundError:
+        existing_data = []
+
+    # Append new data
+    existing_data.append(new_data)
+
+    # Write back all data
     with open(filename, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
+        json.dump(existing_data, f, indent=2)
 
 def load_flags_from_file(filename: str = "flags.json") -> list[tuple[FlagList, datetime]]:
     with open(filename, "r", encoding="utf-8") as f:
