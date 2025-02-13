@@ -192,7 +192,7 @@ def check_compound_conditions(temp: float | None , humidity: float | None,  soil
         logger.warning("Humidity reading is missing")
         return all_flags
     
-    if temp:
+    if temp is not None:
         if temp > 20 and humidity > 80:
             all_flags.add_flag("fungal_risk")
         vpd = calculate_vpd(temp, humidity)
@@ -201,7 +201,7 @@ def check_compound_conditions(temp: float | None , humidity: float | None,  soil
         elif vpd > 1.5:
             all_flags.add_flag("high_vpd")
 
-    if soil_moisture:
+    if soil_moisture is not None:
         if soil_moisture > 80 and humidity > 80:
             all_flags.add_flag("overwatering_risk")
 
@@ -234,12 +234,20 @@ def check_humidity_shock(avr_humidity: float | None, cur_humidity: float | None)
 def check_draft(cur_temp: float | None, avg_temp: float | None, cur_humidity: float | None, avg_humidity: float | None) -> FlagList:
     flags: FlagList = FlagList()
 
-    if cur_temp is None or avg_temp is None:
+    if cur_temp is None:
         logger.warning("Temperature readings missing for plant")
         return flags
-    if cur_humidity is None or avg_humidity is None:
+    if cur_humidity is None:
         logger.warning("Humidity readings missing for plant")
         return flags
+
+    # Fallback to current values if averages are missing
+    if avg_temp is None:
+        logger.debug("Average temperature missing; using current temperature for draft check")
+        avg_temp = cur_temp
+    if avg_humidity is None:
+        logger.debug("Average humidity missing; using current humidity for draft check")
+        avg_humidity = cur_humidity
 
     temp_delta = abs(cur_temp - avg_temp)
     humidity_delta = abs(cur_humidity - avg_humidity)
@@ -310,7 +318,7 @@ def check_soil_moisture(
 def check_light_levels(light: float | None) -> FlagList:
     """Check light level conditions"""
     logger.debug("Checking light levels")
-    if not light:
+    if light is None:
         logger.warning("Light reading is missing")
         return FlagList()
 
