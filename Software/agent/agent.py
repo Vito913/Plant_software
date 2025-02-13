@@ -293,7 +293,7 @@ class PlantAgent:
                 system_message += """
                 Your current emotional episode: {current_episodes}"""
 
-            system_message += """Don't mention explicit emotions, just respond naturally to the environment.
+            system_message += """Don't mention explicit emotions or sensor information like percentages; focus on responding naturally to the environment.
             """
 
         return ChatPromptTemplate.from_messages(
