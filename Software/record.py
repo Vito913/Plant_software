@@ -29,11 +29,11 @@ from used_types import AgentConfig, AgentType
 
 # Set up component loggers with debug level
 logger = get_component_logger(
-    "monitoring", "recorder", level=logging.DEBUG, tqdm_compatible=True
+    "monitoring", "recorder", level=logging.INFO, tqdm_compatible=True
 )
-api_logger = get_component_logger("api", level=logging.DEBUG)
-agent_logger = get_component_logger("agent", level=logging.DEBUG)
-db_logger = get_component_logger("database", level=logging.DEBUG)
+api_logger = get_component_logger("api", level=logging.INFO)
+agent_logger = get_component_logger("agent", level=logging.INFO)
+db_logger = get_component_logger("database", level=logging.INFO)
 
 
 def recorder() -> None:
