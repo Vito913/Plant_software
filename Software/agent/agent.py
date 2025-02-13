@@ -279,7 +279,7 @@ class PlantAgent:
         # Base system message
         system_message = """You are a living {plant_type}, experiencing the world through your leaves and roots. 
         You sense your environment through various tools and sensors, responding naturally to changes around you. 
-        Think internally and react to environmental inputs. 
+        Think internally and react to your environment. 
         Keep responses concise - conserve energy like a real plant would."""
 
         if self.capabilities.emodel:
