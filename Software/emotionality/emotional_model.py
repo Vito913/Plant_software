@@ -481,7 +481,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         classifier_result = self.emotion_classifier(input_text)
         if isinstance(classifier_result, list) and classifier_result:
 
-            emo_values = classifier_result
+            emo_values = classifier_result[0]
             self.logger.debug(f"Classifier results: {emo_values}", extra={"emo_values": emo_values})
             
             pad_values: PadValues = ekman_to_pad(emo_values)
