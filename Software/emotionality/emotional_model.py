@@ -481,15 +481,8 @@ class EmotionalResponse(EmotionalResponseProtocol):
         classifier_result = self.emotion_classifier(input_text)
         if isinstance(classifier_result, list) and classifier_result:
 
-            emo_values = classifier_result[0]
+            emo_values = classifier_result
             self.logger.debug(f"Classifier results: {emo_values}", extra={"emo_values": emo_values})
-            
-            # If emo_values is a string, parse it as JSON
-            if isinstance(emo_values, str):
-                try:
-                    emo_values = json.loads(emo_values)
-                except json.JSONDecodeError as e:
-                    raise ValueError("Invalid classifier result JSON format") from e
             
             pad_values: PadValues = ekman_to_pad(emo_values)
         else:
