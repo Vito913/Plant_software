@@ -17,8 +17,8 @@ from langchain_openai import ChatOpenAI
 from transformers import Pipeline
 
 from errors import AgentRuntimeError
+from used_types.agent_types import BasePlantState
 from used_types import (
-    BasePlantState,
     EmotionalEpisode,
     EmotionalEvent,
     EmotionalPlantState,
