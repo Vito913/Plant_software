@@ -135,7 +135,8 @@ def initialize_emotion_pipeline() -> Pipeline:
     try:
         emotion_pipeline = pipeline(
             "text-classification",
-            model="j-hartmann/emotion-english-distilroberta-base"
+            model="j-hartmann/emotion-english-distilroberta-base",
+            return_all_scores=True
         )
         logger.info("Emotion classification pipeline initialized")
         return emotion_pipeline
