@@ -171,7 +171,7 @@ def check_temperature(
     temp: float | None, optimal_stats: dict[str, int]
 ) -> FlagList:
     """Check temperature conditions"""
-    if not temp:
+    if temp is None:
         logger.warning("Temperature reading is missing")
         return FlagList()
 
@@ -188,7 +188,7 @@ def check_compound_conditions(temp: float | None , humidity: float | None,  soil
     """Check compound environmental conditions"""
     all_flags: FlagList = FlagList()
     
-    if not humidity:
+    if humidity is None:
         logger.warning("Humidity reading is missing")
         return all_flags
     
@@ -263,7 +263,7 @@ def check_humidity(
     """Check humidity levels"""
     logger.debug("Checking humidity levels")
 
-    if not humidity:
+    if humidity is None:
         logger.warning("Humidity reading is missing")
         return FlagList()
     if humidity < optimal_stats["humidity_min"]:
@@ -288,7 +288,7 @@ def check_soil_moisture(
     logger.debug("watered_time %s", watered_time)
     flags: FlagList= FlagList()
     
-    if not moisture:
+    if moisture is None:
         logger.warning("Soil moisture reading is missing")
         return flags
     
