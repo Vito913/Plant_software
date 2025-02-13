@@ -3,7 +3,7 @@
 from datetime import datetime
 import io
 import logging
-from typing import Any, Final, TypedDict
+from typing import Any, Final, TypedDict, cast
 
 import pandas as pd
 import requests
@@ -52,12 +52,27 @@ class PlantChatUI:
         try:
             response = requests.get(f"{API_ENDPOINT}plant/info", timeout=30)
             response.raise_for_status()
-            plants: list[PlantInfo] = response.json()
-            if not plants:
-                logger.warning("No plants available from API")
+            data = response.json()
+            
+            # Validate the response structure
+            if not isinstance(data, list):
+                logger.error("Expected list of plants, got %s", type(data))
                 return []
-            logger.debug("Retrieved %d plants from API", len(plants))
-            return plants
+                
+            # Validate each plant entry
+            valid_plants = []
+            for plant in data:
+                if isinstance(plant, dict) and all(key in plant for key in ["agent_id", "plant_type", "agent_type"]):
+                    valid_plants.append(cast(PlantInfo, plant))
+                else:
+                    logger.warning("Invalid plant entry: %s", plant)
+                    
+            if not valid_plants:
+                logger.warning("No valid plants found in API response")
+                return []
+                
+            return valid_plants
+            
         except requests.RequestException as e:
             logger.error("Failed to get plant info: %s", e)
             st.error("Could not connect to plant system. Please try again later.")
@@ -260,15 +275,27 @@ class PlantChatUI:
             st.error("No plants available")
             return None
 
-        # Plant selection
-        plant_names = [f"{p['plant_type']} (ID: {p['agent_id']})" for p in plants]
-        selected_plant_name = st.sidebar.selectbox("Select Plant", plant_names)
-        
-        selected_plant_info = next(
-            p for p in plants 
-            if f"{p['plant_type']} (ID: {p['agent_id']})" == selected_plant_name
-        )
-        st.session_state.selected_agent_id = selected_plant_info["agent_id"]
+        try:
+            # Create a safe display name for each plant
+            plant_names = []
+            plant_map = {}
+            for plant in plants:
+                display_name = f"{plant.get('plant_type', 'Unknown')} (ID: {plant.get('agent_id', 'N/A')})"
+                plant_names.append(display_name)
+                plant_map[display_name] = plant
+
+            if not plant_names:
+                st.error("No valid plants available")
+                return None
+
+            selected_plant_name = st.sidebar.selectbox("Select Plant", plant_names)
+            selected_plant_info = plant_map[selected_plant_name]
+            st.session_state.selected_agent_id = selected_plant_info["agent_id"]
+
+        except (KeyError, ValueError) as e:
+            logger.error("Error processing plant data: %s", e)
+            st.error("Error processing plant data")
+            return None
 
         # Download options
         st.sidebar.header("Download Data")
