@@ -16,9 +16,9 @@ from transformers import Pipeline
 from errors import AgentRuntimeError
 from used_types import (
     AgentCapabilities,
-    BasePlantState,
-    EmotionalPlantState,
+
 )
+from used_types.agent_types import BasePlantState, EmotionalPlantState
 
 from .agent_checkpoint import AgentCheckpointManager
 
