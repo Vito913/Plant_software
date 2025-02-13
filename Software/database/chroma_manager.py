@@ -8,7 +8,7 @@ from chromadb.api.types import GetResult, QueryResult
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
 
-from used_types import ProcessedInteraction, ProcessedResults
+from used_types.tool_types import ProcessedInteraction, ProcessedResults
 from used_types.padvalues import PadValues
 
 Embedding = list[float]
