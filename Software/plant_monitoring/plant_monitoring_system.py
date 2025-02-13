@@ -96,17 +96,17 @@ class PlantMonitoringSystem:
                         self.emotional_model.last_update = flag[1]        
                     message = self.process_agent(flags=flag[0])
             try:
+
                 flags = self.shared_queue.get(timeout=1)
                 self.logger.debug("Popped message from shared_queue: %s", flags)
-                
+            
+
             except Empty:
                 continue
 
             try:
-                self.logger.debug("Processing flags: %s", flags)
                 save_flags_to_file(flags)
                 message = self.process_agent(flags=flags)
-                self.logger.debug("Processed message: %s", message)
                 if return_message:
                     return message
             except (ValueError, RuntimeError) as e:
@@ -115,6 +115,7 @@ class PlantMonitoringSystem:
                     return f"Error: {e}"
                 else:
                     raise e
+
         self.logger.info("Exiting message processing")
 
 
@@ -336,7 +337,6 @@ class PlantMonitoringSystem:
         """
         if not flags:
             raise ValueError("No flags provided")
-        self.logger.debug("Adding flags to shared_queue: %s", flags)
         self.recent_flags.append((FlagList(["flag"]), current_time))
         self.nothing_for_thirty = current_time
         self.shared_queue.put(flags)

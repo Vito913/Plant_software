@@ -13,6 +13,7 @@ and generating appropriate flags and messages based on sensor readings. It inclu
 import logging
 import math
 from datetime import datetime
+
 import json
 
 from langchain.prompts import PromptTemplate
@@ -182,8 +183,6 @@ def check_temperature(
         logger.debug("Temperature is within optimal range")
         return FlagList()
     
-
-
 
 def check_compound_conditions(temp: float | None , humidity: float | None,  soil_moisture: float | None) -> FlagList:
     """Check compound environmental conditions"""
