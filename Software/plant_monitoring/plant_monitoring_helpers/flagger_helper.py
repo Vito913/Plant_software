@@ -213,56 +213,80 @@ def check_compound_conditions(temp: float | None , humidity: float | None,  soil
 
 
 def check_humidity_shock(avr_humidity: float | None, cur_humidity: float | None) -> FlagList:
-    """Check for sudden humidity changes"""
+    """Check for sudden humidity changes
+    
+    Args:
+        avr_humidity: Average humidity reading (float or None)
+        cur_humidity: Current humidity reading (float or None)
+        
+    Returns:
+        FlagList: List of detected flags
+    """
     flags: FlagList = FlagList()
     
-    if cur_humidity is None:
-        logger.warning("No current humidity reading found")
+    # Early return if any reading is 0 since this indicates invalid data
+    if cur_humidity == 0 or avr_humidity == 0:
+        logger.warning("Invalid humidity readings: current=%s, average=%s", cur_humidity, avr_humidity)
         return flags
-    if avr_humidity is None:
-        logger.warning("No previous humidity reading found")
+    
+    if cur_humidity is None or avr_humidity is None:
+        logger.warning("Missing humidity readings: current=%s, average=%s", cur_humidity, avr_humidity)
         return flags
     
     delta = abs(cur_humidity - avr_humidity)
     if delta > 15:  # Significant change threshold
         flag_type = "hs" if cur_humidity > avr_humidity else "hd"
         flags.add_flag(flag_type)
+        logger.debug("Humidity shock detected: delta=%f, current=%f, average=%f", delta, cur_humidity, avr_humidity)
         return flags
-    logger.debug("No humidity shock detected for plant")
+        
+    logger.debug("No humidity shock detected: delta=%f, current=%f, average=%f", delta, cur_humidity, avr_humidity)
     return flags
 
 def check_draft(cur_temp: float | None, avg_temp: float | None, cur_humidity: float | None, avg_humidity: float | None) -> FlagList:
+    """Check for draft conditions based on temperature and humidity changes
+    
+    Args:
+        cur_temp: Current temperature reading (float or None)
+        avg_temp: Average temperature reading (float or None)
+        cur_humidity: Current humidity reading (float or None)
+        avg_humidity: Average humidity reading (float or None)
+        
+    Returns:
+        FlagList: List of detected flags
+    """
     flags: FlagList = FlagList()
 
-    if cur_temp is None:
-        logger.warning("Temperature readings missing for plant")
-        return flags
-    if cur_humidity is None:
-        logger.warning("Humidity readings missing for plant")
+    # Early return if any reading is 0 since this indicates invalid data
+    if cur_temp == 0 or cur_humidity == 0:
+        logger.warning("Invalid current readings: temp=%s, humidity=%s", cur_temp, cur_humidity)
         return flags
 
-    # Fallback to current values if averages are missing
-    if avg_temp is None:
-        logger.debug("Average temperature missing; using current temperature for draft check")
-        avg_temp = cur_temp
-    if avg_humidity is None:
-        logger.debug("Average humidity missing; using current humidity for draft check")
-        avg_humidity = cur_humidity
+    if cur_temp is None or cur_humidity is None:
+        logger.warning("Missing current readings: temp=%s, humidity=%s", cur_temp, cur_humidity)
+        return flags
 
-    temp_delta = abs(cur_temp - avg_temp)
-    humidity_delta = abs(cur_humidity - avg_humidity)
+    # Use current values as fallback for missing averages
+    effective_avg_temp = avg_temp if avg_temp is not None and avg_temp != 0 else cur_temp
+    effective_avg_humidity = avg_humidity if avg_humidity is not None and avg_humidity != 0 else cur_humidity
+
+    temp_delta = abs(cur_temp - effective_avg_temp)
+    humidity_delta = abs(cur_humidity - effective_avg_humidity)
 
     if temp_delta > 2 and humidity_delta > 5:  # Significant change thresholds
         logger.debug(
-            "Draft detected - Temp delta: %f, Humidity delta: %f",
-            temp_delta,
-            humidity_delta,
+            "Draft detected - Temp delta: %f (cur: %f, avg: %f), Humidity delta: %f (cur: %f, avg: %f)",
+            temp_delta, cur_temp, effective_avg_temp,
+            humidity_delta, cur_humidity, effective_avg_humidity
         )
         flags.add_flag("dr")
     else:
-        logger.debug("No draft detected")
+        logger.debug(
+            "No draft detected - Temp delta: %f (cur: %f, avg: %f), Humidity delta: %f (cur: %f, avg: %f)",
+            temp_delta, cur_temp, effective_avg_temp,
+            humidity_delta, cur_humidity, effective_avg_humidity
+        )
     return flags
-
 
 
 def check_humidity(
