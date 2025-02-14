@@ -126,7 +126,6 @@ def get_current_reading(
 ) -> SensorInfo | None:
     """Get current sensor readings for a given plant.
 
-
     Args:
         db: Database connection instance
         plant_id: ID of the plant to query
@@ -136,18 +135,25 @@ def get_current_reading(
         Dictionary mapping sensor types to their current values
     """
     query = """
-        SELECT s.sensor_type, r.value
-        FROM reading r
-        JOIN sensor s ON r.sensor_id = s.sensor_id
-        WHERE s.plant_id = %s
-        AND r.timestamp >= NOW() - INTERVAL %s MINUTE
-        ORDER BY r.timestamp DESC
-        LIMIT 1
+        WITH LatestReadings AS (
+            SELECT 
+                s.sensor_type,
+                r.value,
+                r.timestamp,
+                ROW_NUMBER() OVER (PARTITION BY s.sensor_type ORDER BY r.timestamp DESC) as rn
+            FROM reading r
+            JOIN sensor s ON r.sensor_id = s.sensor_id
+            WHERE s.plant_id = %s
+            AND r.timestamp >= NOW() - INTERVAL %s MINUTE
+        )
+        SELECT sensor_type, value
+        FROM LatestReadings
+        WHERE rn = 1
     """
     try:
         result = db.execute_query(query, (plant_id, interval))
         logger.debug("Current readings: %s", result)
-        if result is None:
+        if not result:
             logger.warning("No current sensor readings found for plant_id %s", plant_id)
             return None
 
