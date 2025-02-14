@@ -18,12 +18,7 @@ from transformers import Pipeline
 
 from errors import AgentRuntimeError
 from used_types.agent_types import BasePlantState
-from used_types import (
-    EmotionalEpisode,
-    EmotionalEvent,
-    EmotionalPlantState,
-    PadValues
-)
+from used_types import EmotionalEpisode, EmotionalEvent, EmotionalPlantState, PadValues
 from used_types.emotion_types import EmotionalResponseProtocol
 from emotionality import EmotionalResponse
 
@@ -174,10 +169,14 @@ class AgentCheckpointManager:
                     for msg in value
                 ]
 
-            elif key == "emotional_model" and isinstance(value, EmotionalResponseProtocol):
+            elif key == "emotional_model" and isinstance(
+                value, EmotionalResponseProtocol
+            ):
                 if not isinstance(value, EmotionalResponse):
-                    raise ValueError("Emotional model must be EmotionalResponse instance")
-                
+                    raise ValueError(
+                        "Emotional model must be EmotionalResponse instance"
+                    )
+
                 serialized[key] = {
                     "current_pad": dict(value.get_pad()),
                     "decay_rate": value.decay_rate,
@@ -258,7 +257,9 @@ class AgentCheckpointManager:
                     decay_rate=value["decay_rate"],
                     emotional_stability=value["emotional_stability"],
                     max_event=value["max_event"],
-                    max_episode_duration=timedelta(seconds=value["max_episode_duration"])
+                    max_episode_duration=timedelta(
+                        seconds=value["max_episode_duration"]
+                    ),
                 )
 
                 # Restore emotional events
@@ -268,7 +269,7 @@ class AgentCheckpointManager:
                         pad_values=PadValues(**event_data["pad_values"]),
                         timestamp=datetime.fromisoformat(event_data["timestamp"]),
                         intensity=event_data["intensity"],
-                        importance=event_data["importance"]
+                        importance=event_data["importance"],
                     )
                     model.emotional_events.append(event)
                     model.latest_event = event
@@ -281,7 +282,7 @@ class AgentCheckpointManager:
                         pad_values=PadValues(**event_data["pad_values"]),
                         timestamp=datetime.fromisoformat(event_data["timestamp"]),
                         intensity=event_data["intensity"],
-                        importance=event_data["importance"]
+                        importance=event_data["importance"],
                     )
 
                     episode = EmotionalEpisode(
@@ -289,7 +290,7 @@ class AgentCheckpointManager:
                         start_time=datetime.fromisoformat(episode_data["start_time"]),
                         end_time=datetime.fromisoformat(episode_data["end_time"]),
                         duration=timedelta(seconds=episode_data["duration"]),
-                        severity=episode_data["severity"]
+                        severity=episode_data["severity"],
                     )
                     model.emotional_episodes.append(episode)
 

@@ -15,15 +15,19 @@ from used_types import AgentType, FlagList
 from database import (
     Database,
     ChromaManager,
-    get_current_readings,
+    get_current_reading,
     add_message_to_db,
-    
 )
 
 
-from helpers import get_formatted_time
-from .plant_monitoring_helpers import manage_chat_history, process_flags, save_flags_to_file, load_flags_from_file
+from .plant_monitoring_helpers import (
+    manage_chat_history,
+    process_flags,
+    save_flags_to_file,
+    load_flags_from_file,
+)
 
+from helpers import get_formatted_time
 from .flagger import Flagger
 
 
@@ -41,7 +45,6 @@ class PlantMonitoringSystem:
         max_history: int = 15,
         max_keep: int = 4,
     ):
-
         self.agent_id = agent.agent_id
         self.running = False
         self.plant_id = 1
@@ -68,7 +71,9 @@ class PlantMonitoringSystem:
         self.chat_history: list[BaseMessage] = []
         # Initialize summarized history for complex agent
 
-        self.summarized_history = SystemMessage(content="You just awoke from your slumber.")
+        self.summarized_history = SystemMessage(
+            content="You just awoke from your slumber."
+        )
 
         # Initialize timing variables for flagger
         self.check_immediate = datetime.now()
@@ -78,7 +83,9 @@ class PlantMonitoringSystem:
         # Setup Flagger
         self.flagger = Flagger(db, self.plant_id)
 
-    def process_messages(self, return_message: bool = False, update_time: bool = False) -> str | None:
+    def process_messages(
+        self, return_message: bool = False, update_time: bool = False
+    ) -> str | None:
         """Processes messages from the shared queue based on agent capabilities.
         Args:
             return_message: Whether to return the processed message.
@@ -93,13 +100,11 @@ class PlantMonitoringSystem:
                 all_flags = load_flags_from_file()
                 for flag in all_flags:
                     if self.emotional_model:
-                        self.emotional_model.last_update = flag[1]        
+                        self.emotional_model.last_update = flag[1]
                     message = self.process_agent(flags=flag[0])
             try:
-
                 flags = self.shared_queue.get(timeout=1)
                 self.logger.debug("Popped message from shared_queue: %s", flags)
-            
 
             except Empty:
                 continue
@@ -118,20 +123,19 @@ class PlantMonitoringSystem:
 
         self.logger.info("Exiting message processing")
 
-
     def process_agent(self, flags: FlagList) -> str:
         """Processes a message using the agent, adapting to the agent's capabilities."""
 
         # Generate new message based on input type
         if self.capabilities.raw_input:
-            raw_data = get_current_readings(self.db, plant_id=self.plant_id)
+            raw_data = get_current_reading(self.db, plant_id=self.plant_id)
             if not raw_data:
                 self.logger.warning("No sensor data available")
                 string_sensor_data = "No sensor data available"
             else:
                 string_sensor_data = str(raw_data)
             new_message = SystemMessage(content=string_sensor_data)
-            
+
         else:
             message_content, sender = process_flags(flags=flags, llm=self.llm)
             if sender == "human":
@@ -147,7 +151,9 @@ class PlantMonitoringSystem:
 
         # Save initial message to database
         sender_type = "system" if isinstance(new_message, SystemMessage) else "human"
-        add_message_to_db(self.db, self.agent_id, self.plant_id, str(new_message.content), sender_type)
+        add_message_to_db(
+            self.db, self.agent_id, self.plant_id, str(new_message.content), sender_type
+        )
         # Prepare chat history
         if self.capabilities.memory_enabled:
             full_chat_history = [self.summarized_history] + self.chat_history
@@ -159,9 +165,9 @@ class PlantMonitoringSystem:
         agent_output = self.agent.run(chat_history=full_chat_history)
         if not agent_output:
             self.logger.warning("Agent output is empty or invalid")
-        
+
         end_time = datetime.now()
-        response_time = (end_time - start_time).total_seconds() # total runtime
+        response_time = (end_time - start_time).total_seconds()  # total runtime
 
         # Add agent response to chat history
         self.chat_history.append(agent_output["final_message"])
@@ -175,7 +181,7 @@ class PlantMonitoringSystem:
             pre_pad_values = agent_output["pad_before"]
         else:
             pre_pad_values = None
-            
+
         # Save agent response to database
         add_message_to_db(
             self.db,
@@ -192,7 +198,6 @@ class PlantMonitoringSystem:
         # Manage chat history
         self.chat_history, self.summarized_history = manage_chat_history(
             chat_history=self.chat_history,
-            
             agent_capabilities=self.capabilities,
             llm=self.llm,
             summarized_history=self.summarized_history,
@@ -224,7 +229,6 @@ class PlantMonitoringSystem:
             )
 
         return agent_output["final_message"].content
-
 
     def check_flags(self) -> None:
         """Monitors plant conditions by checking various sensor flags."""
@@ -282,7 +286,7 @@ class PlantMonitoringSystem:
                     self.logger.info("Final state saved to Chroma")
 
     def _check_sensor_raw(self, current_time: datetime) -> None:
-        """Check sensor raw data every 5 minutes.""" 
+        """Check sensor raw data every 5 minutes."""
         if current_time - self.environmental_status > timedelta(minutes=5):
             self.environmental_status = current_time
             self._add_flags(FlagList(["run"]), current_time)
@@ -296,7 +300,7 @@ class PlantMonitoringSystem:
                     self.check_immediate = current_time
                     if "wat" in immediate_flags.get_list():
                         self.flagger.last_watered = current_time
-    
+
     def _check_environmental_status(self, current_time: datetime) -> None:
         """Check environmental status every 5 minutes."""
         if (current_time - self.environmental_status).seconds >= 300:

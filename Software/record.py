@@ -7,23 +7,20 @@ import os
 import threading
 import time
 from datetime import datetime, timedelta
-from tqdm import tqdm
 
 from flask import Flask
 from langchain_openai import ChatOpenAI
+from tqdm import tqdm
 
 from agent import (
     ToolManager,
     create_agent,
     get_agent_capabilities,
 )
-
-from database import ChromaManager
-from database.database_getters import get_specific_agent_chat
+from database import ChromaManager, get_specific_agent_chat
 from emotionality import EmotionalResponse
 from frontend.api import setup_routes
-from helpers import initialize_main
-from helpers.log_config import get_component_logger, LOG_DIR
+from helpers import LOG_DIR, get_component_logger, initialize_main
 from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from used_types import AgentConfig, AgentType
 
@@ -306,6 +303,9 @@ def recorder() -> None:
             full_chat = get_specific_agent_chat(
                 db, config["plant_id"], config["agent_id"]
             )
+            if full_chat == []:
+                logger.warning("No chat history found for agent")
+                return
             filename = (
                 LOG_DIR
                 / "agent"
@@ -319,7 +319,6 @@ def recorder() -> None:
             logger.info(
                 "Chat history saved successfully",
                 extra={
-                    "filename": str(filename),
                     "save_time": save_time,
                     "chat_size": len(full_chat),
                 },

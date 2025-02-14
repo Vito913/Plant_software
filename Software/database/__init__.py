@@ -7,15 +7,15 @@ from .mqtt_manager import MQTTService
 
 # Helper functions
 from .database_getters import (
-    get_light_quality_readings,
     get_individual_sensor_reading,
     get_average_sensor_reading,
-    get_current_readings,
+    get_current_reading,
     check_shock_events,
     get_full_average_reading,
     get_all_sensor_information,
     get_specific_agent_chat,
-    get_all_chat_history
+    get_all_chat_history,
+    get_trend_data,
 )
 
 from .database_setters import (
@@ -36,12 +36,12 @@ __all__ = [
     "update_shock",
     "get_all_chat_history",
     # Sensor reading functions
-    "get_light_quality_readings",
     "get_individual_sensor_reading",
     "get_average_sensor_reading",
-    "get_current_readings",
+    "get_current_reading",
     "check_shock_events",
     "get_full_average_reading",
     "get_all_sensor_information",
     "get_specific_agent_chat",
+    "get_trend_data",
 ]

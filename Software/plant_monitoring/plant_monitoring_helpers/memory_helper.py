@@ -16,8 +16,7 @@ from langchain_openai import ChatOpenAI
 
 from database import ChromaManager
 from helpers import get_formatted_time
-from used_types import AgentCapabilities
-from used_types.emotion_types import EmotionalResponseProtocol
+from used_types import AgentCapabilities, EmotionalResponseProtocol
 
 logger = logging.getLogger(__name__)
 

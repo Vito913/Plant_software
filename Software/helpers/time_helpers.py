@@ -9,9 +9,9 @@ def set_current_time(new_time: datetime) -> None:
 
 def get_time() -> datetime:
     """Return the overridden time if set; otherwise return the real current time."""
-    if _current_time_override is not None:
-        return _current_time_override
-    return datetime.now()
+    if not _current_time_override:
+        return datetime.now()
+    return _current_time_override   
 
 def reset_time_override() -> None:
     """Reset the current time override so that real time is used."""

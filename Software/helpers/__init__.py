@@ -1,6 +1,7 @@
-
 from .initialization_helper import initialize_main
 from .time_helpers import get_time, get_formatted_time, get_time_of_day
+from .log_config import get_component_logger, LOG_DIR
+
 __all__ = [
     # Initialization
     "initialize_main",
@@ -8,4 +9,7 @@ __all__ = [
     "get_time",
     "get_formatted_time",
     "get_time_of_day",
+    # Logging
+    "get_component_logger",
+    "LOG_DIR",
 ]

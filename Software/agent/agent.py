@@ -14,17 +14,17 @@ from langchain_openai import ChatOpenAI
 from langchain.callbacks.base import BaseCallbackHandler    
 from transformers import Pipeline
 
-from errors.agent_errors import AgentConfigError, AgentRuntimeError
-from used_types.agent_types import (
+from errors import AgentConfigError, AgentRuntimeError
+from used_types import (
     AgentCapabilities, 
     AgentConfig, 
     AgentType,
     PlantState,
     PadValues,
     EmotionalPlantState,
-    BasePlantState
+    BasePlantState,
+    EmotionalResponseProtocol
 )
-from used_types.emotion_types import EmotionalResponseProtocol
 from .agent_workflow import AgentWorkflowManager
 
 class PlantAgent:
