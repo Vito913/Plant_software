@@ -135,29 +135,33 @@ def get_current_reading(
         Dictionary mapping sensor types to their current values
     """
     query = """
-        WITH LatestReadings AS (
-            SELECT 
-                s.sensor_type,
-                r.value,
-                r.timestamp,
-                ROW_NUMBER() OVER (PARTITION BY s.sensor_type ORDER BY r.timestamp DESC) as rn
-            FROM reading r
-            JOIN sensor s ON r.sensor_id = s.sensor_id
-            WHERE s.plant_id = %s
-            AND r.timestamp >= NOW() - INTERVAL %s MINUTE
+        SELECT s.sensor_type, r.value
+        FROM sensor s
+        LEFT JOIN reading r ON s.sensor_id = r.sensor_id
+        AND r.reading_id IN (
+            SELECT MAX(reading_id)
+            FROM reading r2
+            WHERE r2.timestamp >= NOW() - INTERVAL %s MINUTE
+            GROUP BY sensor_id
         )
-        SELECT sensor_type, value
-        FROM LatestReadings
-        WHERE rn = 1
+        WHERE s.plant_id = %s
     """
+    
     try:
-        result = db.execute_query(query, (plant_id, interval))
-        logger.debug("Current readings: %s", result)
+        result = db.execute_query(query, (interval, plant_id))
+        
         if not result:
             logger.warning("No current sensor readings found for plant_id %s", plant_id)
             return None
 
-        return cast(SensorInfo, {row["sensor_type"]: float(row["value"]) for row in result})
+        readings = {}
+        for row in result:
+            if row["value"] is not None:
+                readings[row["sensor_type"]] = float(row["value"])
+        
+        logger.debug("Current readings: %s", readings)
+        return cast(SensorInfo, readings) if readings else None
+            
     except Exception as e:
         logger.error("Error retrieving current readings: %s", e)
         return None
