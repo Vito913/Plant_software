@@ -75,33 +75,27 @@ class Flagger:
         logger.debug("Current sensor data: %s", sensor_data)
         logger.debug("Average readings: %s", avg_readings)
 
-        # Extract temperature and humidity values
-        current_temp = sensor_data.get("temperature")
-        current_humidity = sensor_data.get("humidity")
+        # Extract temperature and humidity values with proper mapping
+        current_temp = sensor_data.get("temperature") if sensor_data else None
+        current_humidity = sensor_data.get("humidity") if sensor_data else None
         avg_temp = avg_readings.get("temperature") if avg_readings else None
         avg_humidity = avg_readings.get("humidity") if avg_readings else None
 
-        logger.debug(
-            "Temperature readings - current: %s, average: %s", 
-            current_temp, 
-            avg_temp
-        )
-        logger.debug(
-            "Humidity readings - current: %s, average: %s", 
-            current_humidity, 
-            avg_humidity
-        )
+        if current_temp is not None:
+            logger.debug("Temperature readings - current: %s, average: %s", current_temp, avg_temp)
+        else:
+            logger.warning("Current temperature reading not available")
+
+        if current_humidity is not None:
+            logger.debug("Humidity readings - current: %s, average: %s", current_humidity, avg_humidity)
+        else:
+            logger.warning("Current humidity reading not available")
 
         # Check soil moisture spike relative to average
         current_moisture = sensor_data.get("soil_moisture")
         average_moisture = avg_readings.get("soil_moisture") if avg_readings else None
         if current_moisture is not None and average_moisture is not None and (current_moisture - average_moisture) > 15:
             combined_flags.add_flag("wat")
-
-        # Check for shock events (indicating movement)
-        if current_shock := sensor_data.get("shock", 0):
-            if check_shock_events(current_shock, self.db, self.plant_id):
-                combined_flags.add_flag("mv")
 
         # Check for humidity shock
         humidity_flags = check_humidity_shock(avg_humidity, current_humidity)
@@ -110,6 +104,11 @@ class Flagger:
         # Check for drafts based on temperature and humidity differences
         draft_flags = check_draft(current_temp, avg_temp, current_humidity, avg_humidity)
         combined_flags.merge(draft_flags)
+
+        # Check for shock events (indicating movement)
+        if current_shock := sensor_data.get("shock", 0):
+            if check_shock_events(current_shock, self.db, self.plant_id):
+                combined_flags.add_flag("mv")
 
         return combined_flags
 
