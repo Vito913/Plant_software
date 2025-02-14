@@ -117,7 +117,7 @@ class MQTTService:
     def handle_sensor_message(self, payload: bytes) -> None:
         """Sends the sensor data to the database."""
         sensor_data: dict[str, Any] = json.loads(payload)
-        self.lg.info("Processing sensor data: %s", sensor_data)
+        self.lg.info("Processing sensor data")
 
         # Removed sensor initialization code
         # Assume sensors are already initialized in the database
