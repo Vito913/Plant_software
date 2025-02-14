@@ -5,35 +5,18 @@ from the database, including sensor readings, chat history, and plant informatio
 """
 
 import logging
-from datetime import datetime
-from typing import TypedDict, Literal, cast
+from typing import cast
+
+from used_types import ChatMessage, SensorInfo, SensorResults
 
 from .database_instance import Database
 from .database_setters import update_shock
 
 logger = logging.getLogger(__name__)
 
-# Custom Types
-class LightQualityReading(TypedDict):
-    sensor_type: Literal['light_red', 'light_green', 'light_blue', 'light_clear', 'color_temperature']
-    value: float
-    timestamp: datetime
-
-class ChatMessage(TypedDict):
-    chat_id: int
-    agent_id: int
-    message_type: str
-    content: str
-    timestamp: datetime
-    emotionality: float | None
-
-class SensorInfo(TypedDict):
-    sensor_id: int
-    sensor_type: str
-    value: float
-    timestamp: datetime
 
 ########## Database getters ##########
+
 
 def get_individual_sensor_reading(
     db: Database, plant_id: int, sensor_type: str, minutes: int = 5
@@ -61,12 +44,18 @@ def get_individual_sensor_reading(
         ORDER BY r.timestamp DESC
         LIMIT 1
     """
-    result = db.execute_query(query, (sensor_type, plant_id, minutes))
-    if not result:
-        raise ValueError(f"No sensor readings found for plant_id {plant_id} and sensor_type {sensor_type}")
-    return result[0]["value"]
+    try:
+        result = db.execute_query(query, (sensor_type, plant_id, minutes))
+        if not result:
+            logger.warning("reading not found for plant_id %s and sensor_type %s", plant_id, sensor_type)
+            return 0.0
+        return float(result[0]["value"])
+    except Exception as e:
+        logger.error("Error retrieving individual sensor reading: %s", e)
+        raise
 
-def get_full_average_reading(db: Database, plant_id: int) -> dict[str, float]:
+
+def get_full_average_reading(db: Database, plant_id: int) -> SensorResults | None:
     """Get the average reading for all sensors for a given plant.
 
     Args:
@@ -86,16 +75,21 @@ def get_full_average_reading(db: Database, plant_id: int) -> dict[str, float]:
         WHERE s.plant_id = %s
         GROUP BY s.sensor_type
     """
-    result = db.execute_query(query, (plant_id,))
-    if not result:
-        raise ValueError(f"No average sensor readings found for plant_id {plant_id}")
-    return {row["sensor_type"]: row["avg_value"] for row in result}
+    try:
+        result = db.execute_query(query, (plant_id,))
+        if not result:
+            logger.warning("No average sensor readings found for plant_id %s", plant_id)
+            return None
+
+        return cast(SensorResults, {row["sensor_type"]: float(row["avg_value"]) for row in result})
+
+    except Exception as e:
+        logger.error("Error retrieving average readings: %s", e)
+        raise
+
 
 def get_average_sensor_reading(
-    db: Database,
-    plant_id: int,
-    sensor_type: str,
-    minutes: int = 5
+    db: Database, plant_id: int, sensor_type: str, minutes: int = 5
 ) -> float | None:
     """Get the average sensor reading for a given plant and sensor type.
 
@@ -115,24 +109,21 @@ def get_average_sensor_reading(
         WHERE s.sensor_type = %s AND s.plant_id = %s
         AND r.timestamp >= NOW() - INTERVAL %s MINUTE
     """
-    result = db.execute_query(query, (sensor_type, plant_id, minutes))
-    logger.debug("Average readings: %s", result)
-    
-    # Explicitly handle all possible cases
-    if result is None:
-        return None
-    if len(result) == 0:
-        return None
-    if result[0]["avg_value"] is None:
-        return None
-        
-    return float(result[0]["avg_value"])
+    try:
 
-def get_current_readings(
-    db: Database,
-    plant_id: int,
-    interval: int = 5
-) -> dict[str, float]:
+        result = db.execute_query(query, (sensor_type, plant_id, minutes))
+        logger.debug("Average readings: %s", result)
+        if not result:
+            logger.warning("No average sensor readings found for plant_id %s and sensor_type %s", plant_id, sensor_type)
+            return None
+        return float(result[0]["avg_value"])
+    except Exception as e:
+        logger.error("Error retrieving average sensor reading: %s", e)
+        return None
+
+def get_current_reading(
+    db: Database, plant_id: int, interval: int = 5
+) -> SensorInfo | None:
     """Get current sensor readings for a given plant.
 
 
@@ -153,20 +144,20 @@ def get_current_readings(
         ORDER BY r.timestamp DESC
         LIMIT 1
     """
-    result = db.execute_query(query, (plant_id, interval))
-    logger.debug("Current readings: %s", result)
-    if result is None:
-        return {}
-    readings: dict[str, float] = {}
-    for row in result:
-        readings[row["sensor_type"]] = row["value"]
-    return readings
+    try:
+        result = db.execute_query(query, (plant_id, interval))
+        logger.debug("Current readings: %s", result)
+        if result is None:
+            logger.warning("No current sensor readings found for plant_id %s", plant_id)
+            return None
 
-def check_shock_events(
-    current_shock: int | float,
-    db: Database,
-    plant_id: int
-) -> bool:
+        return cast(SensorInfo, {row["sensor_type"]: float(row["value"]) for row in result})
+    except Exception as e:
+        logger.error("Error retrieving current readings: %s", e)
+        return None
+
+
+def check_shock_events(current_shock: int | float, db: Database, plant_id: int) -> bool:
     """Check for sudden movements or vibrations.
 
 
@@ -184,39 +175,8 @@ def check_shock_events(
         return True
     return False
 
-def get_light_quality_readings(
-    db: Database,
-    plant_id: int
-) -> list[LightQualityReading]:
-    """Retrieve the latest light quality readings for a given plant.
 
-
-    Args:
-        db: Database connection instance
-        plant_id: ID of the plant to query
-
-    Returns:
-        List of light quality readings including red, green, blue, clear, and color temperature
-    """
-    query = """
-        SELECT s.sensor_type, r.value, r.timestamp
-        FROM reading r
-        JOIN sensor s ON r.sensor_id = s.sensor_id
-        WHERE s.plant_id = %s 
-        AND s.sensor_type IN (
-            'light_red', 'light_green', 'light_blue',
-            'light_clear', 'color_temperature'
-        )
-        ORDER BY r.timestamp DESC
-        LIMIT 1
-    """
-    result = db.execute_query(query, (plant_id,))
-    return cast(list[LightQualityReading], result if result else [])
-
-def get_all_chat_history(
-    db: Database,
-    plant_id: int
-) -> list[ChatMessage]:
+def get_all_chat_history(db: Database, plant_id: int) -> list[ChatMessage]:
     """Get the complete chat history for a given plant.
 
 
@@ -230,21 +190,20 @@ def get_all_chat_history(
     query = """
         SELECT chat_id, agent_id, message_type, content,
                timestamp, emotionality
-        FROM chat
+        FROM chat_history
         WHERE plant_id = %s
         ORDER BY timestamp DESC
     """
     try:
         response = db.execute_query(query, (plant_id,))
-        return cast(list[ChatMessage], response if response else [])
+        return cast(list[ChatMessage], response)
     except Exception as e:
         logger.error("Error retrieving chat history: %s", e)
         return []
 
+
 def get_specific_agent_chat(
-    db: Database,
-    plant_id: int,
-    agent_id: int
+    db: Database, plant_id: int, agent_id: int
 ) -> list[ChatMessage]:
     """Get chat history for a specific agent.
 
@@ -258,17 +217,20 @@ def get_specific_agent_chat(
     """
     query = """
         SELECT chat_id, message_type, content, timestamp, emotionality
-        FROM chat
+        FROM chat_history
         WHERE plant_id = %s AND agent_id = %s
         ORDER BY timestamp DESC
     """
-    result = db.execute_query(query, (plant_id, agent_id))
-    return cast(list[ChatMessage], result if result else [])
+    try:
+        response = db.execute_query(query, (plant_id, agent_id))
+        return cast(list[ChatMessage], response)
 
-def get_all_sensor_information(
-    db: Database,
-    plant_id: int
-) -> list[SensorInfo]:
+    except Exception as e:
+        logger.error("Error retrieving specific agent chat history: %s", e)
+        return []
+
+
+def get_all_sensor_information(db: Database, plant_id: int) -> list[SensorInfo]:
     """Get all sensor information for a given plant.
 
 
@@ -287,4 +249,28 @@ def get_all_sensor_information(
         ORDER BY r.timestamp DESC
     """
     result = db.execute_query(query, (plant_id,))
-    return cast(list[SensorInfo], result if result else [])
+    if not result:
+        logger.warning("No sensor information found for plant_id %s", plant_id)
+        return []
+    return cast(list[SensorInfo], result)
+
+def get_trend_data(db: Database, plant_id: int, hours: int) -> list[dict]:
+    query = """
+        SELECT 
+            s.sensor_type,
+            AVG(r.value) as avg_value,
+            STDDEV(r.value) as std_dev,
+            MIN(r.value) as min_value,
+            MAX(r.value) as max_value,
+            COUNT(*) as reading_count
+        FROM reading r
+        JOIN sensor s ON r.sensor_id = s.sensor_id
+        WHERE s.plant_id = %s 
+        AND r.timestamp >= NOW() - INTERVAL %s HOUR
+        GROUP BY s.sensor_type
+    """
+    result = db.execute_query(query, (plant_id, hours))
+    if not result:
+        logger.debug("No sensor trend data found for plant_id %s in the last %s hours", plant_id, hours)
+        return []
+    return result

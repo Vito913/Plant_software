@@ -1,5 +1,5 @@
 from typing import TypedDict, NotRequired
-from .padvalues import PadValues
+from .emotion_types import PadValues
 
 # Custom Types
 class ProcessedInteraction(TypedDict):

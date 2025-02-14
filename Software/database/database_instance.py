@@ -121,19 +121,22 @@ class Database:
             raise DatabaseError("Empty query string")
 
         connection = None
+        cursor = None
         try:
+            self.logger.debug("Executing query: %s with params: %s", query, params)
             connection = self.get_connection()
-            with connection.cursor(dictionary=True, buffered=True) as cursor:
+            with connection.cursor(dictionary=True) as cursor:
                 cursor.execute(query, params)
-                
-                if query.strip().upper().startswith(("SELECT", "SHOW", "WITH")):
+
+                if query.strip().upper().startswith(("SELECT", "SHOW")):
                     results = cursor.fetchall()
-                    connection.commit()  # Consume any unread results
+                    self.logger.debug("Query returned %d results", len(results) if results else 0)
                     return results
                 else:
                     connection.commit()
+                    self.logger.debug("Query executed successfully (non-SELECT)")
                     return None
-
+            
         except Error as e:
             if connection:
                 connection.rollback()
@@ -156,6 +159,7 @@ class Database:
         if not table or not data:
             raise DatabaseError("Invalid table name or empty data")
 
+        self.logger.debug("Inserting into %s: %s", table, data)
         columns = ", ".join(data.keys())
         placeholders = ", ".join(["%s"] * len(data))
         query = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"

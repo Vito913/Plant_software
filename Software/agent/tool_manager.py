@@ -2,7 +2,6 @@
 import logging
 from collections.abc import Callable
 import json
-from typing import TypeAlias
 
 from langchain.agents import tool
 from langchain.prompts import PromptTemplate
@@ -11,8 +10,7 @@ from langchain_openai import ChatOpenAI
 
 from errors import InitializationError
 from database import Database, ChromaManager, get_individual_sensor_reading
-from used_types import AgentCapabilities
-from used_types.emotion_types import EmotionalResponseProtocol
+from used_types import AgentCapabilities,  EmotionalResponseProtocol
 
 from .agent_helpers import (
     get_access_token,
@@ -23,7 +21,7 @@ from .agent_helpers import (
 
 from helpers import get_formatted_time
 
-SensorData: TypeAlias = dict[str, float | int]
+SensorData = dict[str, float | int]
 
 class ToolManager:
     """Tool manager class to manage tool dependencies"""

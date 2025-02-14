@@ -7,8 +7,8 @@ from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 from langgraph.graph.message import add_messages
 
-from .emotion_types import EmotionalResponseProtocol
-from .padvalues import PadValues
+from .emotion_types import EmotionalResponseProtocol, PadValues
+
 
 
 class AgentType(str, Enum):
@@ -131,3 +131,12 @@ class EmotionalPlantState(TypedDict):
 
 # Type alias for union of possible plant states
 PlantState = BasePlantState | EmotionalPlantState
+
+
+class PlantInformation(TypedDict):
+    """Type definition for plant information sent to the microcontroller."""
+
+    plant_id: int
+    plant_name: str
+    plant_species: str
+

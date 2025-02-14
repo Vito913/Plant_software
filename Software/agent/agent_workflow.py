@@ -14,11 +14,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from transformers import Pipeline
 
 from errors import AgentRuntimeError
-from used_types import (
-    AgentCapabilities,
-
-)
-from used_types.agent_types import BasePlantState, EmotionalPlantState
+from used_types import AgentCapabilities, BasePlantState, EmotionalPlantState
 
 from .agent_checkpoint import AgentCheckpointManager
 

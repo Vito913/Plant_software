@@ -8,8 +8,7 @@ from chromadb.api.types import GetResult, QueryResult
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
 
-from used_types.tool_types import ProcessedInteraction, ProcessedResults
-from used_types.padvalues import PadValues
+from used_types import ProcessedInteraction, ProcessedResults, PadValues
 
 Embedding = list[float]
 
@@ -126,7 +125,6 @@ class ChromaManager:
             interactions.append(interaction)
         return interactions
 
-
     def search_by_emotionality(
         self, emotionality: PadValues, n: int = 3
     ) -> ProcessedResults:
@@ -183,8 +181,6 @@ class ChromaManager:
             include=["metadatas", "documents"],
         )
         return self._process_query_results(results)
-
-
 
     def _process_query_results(self, results: QueryResult) -> ProcessedResults:
         """Process query results into a standardized format.

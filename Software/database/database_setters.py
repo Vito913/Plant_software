@@ -1,4 +1,3 @@
-########## Database setters ##########
 import json
 import logging
 
