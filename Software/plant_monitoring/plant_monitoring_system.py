@@ -273,8 +273,8 @@ class PlantMonitoringSystem:
                 if self.chroma_manager and self.emotional_model:
                     # Save final state to Chroma
                     final_state = {
-                        "chat_history": self.chat_history,
-                        "summarized_history": self.summarized_history,
+                        "chat_history": self.chat_history[-1].content,
+                        "summarized_history": self.summarized_history.content,
                     }
 
                     pad_values = self.emotional_model.get_highest_severity_pad_event()
