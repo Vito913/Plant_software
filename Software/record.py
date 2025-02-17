@@ -1,13 +1,12 @@
 """Record agent behavior and plant monitoring for a day."""
 
 import argparse
-import json
 import logging
 import os
 import threading
 import time
 from datetime import datetime, timedelta
-
+import pandas as pd
 from flask import Flask
 from langchain_openai import ChatOpenAI
 from tqdm import tqdm
@@ -257,23 +256,23 @@ def recorder() -> None:
         try:
             save_start = time.time()
             full_chat = get_specific_agent_chat(
-                db, config["plant_id"], config["agent_id"]
+                db=db, plant_id=plant_id, agent_id=config["agent_id"]
             )
-            if full_chat == []:
+            if not full_chat:
                 logger.warning("No chat history found for agent")
                 return
+
+            df = pd.DataFrame(full_chat)
             filename = (
                 LOG_DIR
                 / "agent"
-                / f"chat_history_{config['agent_id']}_{datetime.now():%Y%m%d_%H%M%S}.json"
+                / f"chat_history_{config['agent_id']}_{datetime.now():%Y%m%d_%H%M%S}.csv"
             )
-
-            with open(filename, "w", encoding="utf-8") as f:
-                json.dump(full_chat, f, indent=2)
+            df.to_csv(filename, index=False)
 
             save_time = time.time() - save_start
             logger.info(
-                "Chat history saved successfully",
+                "Chat history saved successfully using pandas",
                 extra={
                     "save_time": save_time,
                     "chat_size": len(full_chat),
