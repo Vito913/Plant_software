@@ -51,7 +51,7 @@ def add_message_to_db(
 
 
 def update_shock(db: Database, plant_id: int) -> None:
-    update_query = """--sql
+    update_query = """
             UPDATE reading
             JOIN sensor ON reading.sensor_id = sensor.sensor_id  
             SET reading.value = 0
@@ -64,7 +64,7 @@ def update_shock(db: Database, plant_id: int) -> None:
 
 def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -> None:
     """Add sensors to a plant in the database"""
-    query = """--sql
+    query = """
         INSERT IGNORE INTO sensor (plant_id, sensor_type)
         VALUES (%s, %s)
     """
