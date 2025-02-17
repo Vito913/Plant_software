@@ -6,12 +6,10 @@ import time
 from datetime import datetime, timedelta
 from queue import Empty, Queue
 
-
 from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage
 
 from agent import PlantAgent
 from helpers.logging_config import get_component_logger
-from helpers.time_helpers import set_current_time
 from used_types import AgentType, FlagList
 from database import (
     Database,
@@ -19,12 +17,9 @@ from database import (
     add_message_to_db,
 )
 
-
 from .plant_monitoring_helpers import (
     manage_chat_history,
     process_flags,
-    save_flags_to_file,
-    load_flags_from_file,
 )
 
 from helpers import get_time, timing_decorator
@@ -84,44 +79,38 @@ class PlantMonitoringSystem:
         self.flagger = Flagger(db, self.plant_id)
 
     def process_messages(
-        self, return_message: bool = False, update_time: bool = False
+        self, return_message: bool = False
     ) -> str | None:
         """Processes messages from the shared queue based on agent capabilities.
         Args:
             return_message: Whether to return the processed message.
+        Returns:
+            The processed message if return_message is True, otherwise None.
         """
-        if not update_time:
-            self.logger.info("Starting message processing")
-        else:
-            self.logger.info("Starting message with time updates processing")
+        self.logger.info("Starting message processing")
 
         while self.running:
-            if update_time:
-                all_flags = load_flags_from_file()
-                for flag in all_flags:
-                    if self.emotional_model:
-                        set_current_time(flag[1])
-                    message = self.process_agent(flags=flag[0])
             try:
+                # Get flags from queue or continue if empty
                 flags = self.shared_queue.get(timeout=1)
-                self.logger.debug("Popped message from shared_queue: %s", flags)
+                self.logger.debug("Processing flags: %s", flags)
 
-            except Empty:
-                continue
-
-            try:
-                save_flags_to_file(flags)
+                # Process the flags and get response
                 message = self.process_agent(flags=flags)
+                
                 if return_message:
                     return message
+                    
+            except Empty:
+                continue
             except (ValueError, RuntimeError) as e:
-                self.logger.error("Error processing message: %s", e)
+                self.logger.error("Error processing flags: %s", e)
                 if return_message:
                     return f"Error: {e}"
-                else:
-                    raise e
+                raise
 
         self.logger.info("Exiting message processing")
+
     @timing_decorator
     def process_agent(self, flags: FlagList) -> str:
         """Processes a message using the agent, adapting to the agent's capabilities."""
@@ -254,7 +243,7 @@ class PlantMonitoringSystem:
         if (current_time - self.check_immediate).seconds > 10:
             if immediate_flags := self.flagger.check_immediate_conditions():
                 if immediate_flags.has_flags():
-                    self._add_flags(immediate_flags, current_time)
+                    self._add_flags(immediate_flags)
                     self.check_immediate = current_time
 
     def _check_environmental_status(self, current_time: datetime) -> None:
@@ -262,7 +251,7 @@ class PlantMonitoringSystem:
         if (current_time - self.environmental_status).seconds >= 300:
             if env_flags := self.flagger.check_environmental_status():
                 if env_flags.has_flags():
-                    self._add_flags(env_flags, current_time)
+                    self._add_flags(env_flags)
                     self.environmental_status = current_time
 
     def _check_trends(self, current_time: datetime) -> None:
@@ -270,22 +259,22 @@ class PlantMonitoringSystem:
         if (current_time - self.last_trend_check).seconds > 3600:
             if trend_flags := self.flagger.check_trends():
                 if trend_flags.has_flags():
-                    self._add_flags(trend_flags, current_time)
+                    self._add_flags(trend_flags)
                     self.last_trend_check = current_time
 
     def _check_inactivity(self, current_time: datetime) -> None:
         """Check for inactivity every 30 minutes."""
         if (current_time - self.nothing_for_thirty).seconds >= 1800:
             self.logger.info("Nothing to do for 30 minutes")
-            self._add_flags(FlagList(["huh"]), current_time)
+            self.shared_queue.put(FlagList(["huh"]))
+            self.nothing_for_thirty = current_time
 
-    def _add_flags(self, flags: FlagList, current_time: datetime) -> None:
-        """Adds multiple flags as a single message to the shared queue.
+    def _add_flags(self, flags: FlagList) -> None:
+        """Adds flags to the shared queue.
         Args:
             flags: list of flags to process.
-            current_time: The current datetime.
         """
         if not flags:
             raise ValueError("No flags provided")
-        self.nothing_for_thirty = current_time
+        self.nothing_for_thirty = get_time()
         self.shared_queue.put(flags)
