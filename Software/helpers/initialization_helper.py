@@ -12,7 +12,6 @@ is initialized independently with proper error handling and validation.
 """
 
 import json
-import logging
 import os
 import time
 from pathlib import Path
@@ -22,6 +21,7 @@ from transformers import Pipeline, pipeline
 
 from database import Database, MQTTService
 from errors import DatabaseError, InitializationError
+from helpers.logging_config import get_component_logger
 from used_types import DatabaseSchemaValidator, SensorConfig
 # Type definitions
 InitializedServices = tuple[Database, Pipeline, MQTTService, dict[str, Any], int]
@@ -242,26 +242,21 @@ def initialize_plant(db: Database, plant_name: str) -> int:
 
     try:
         # Check for existing plant
-        result = db.execute_query(
-            "SELECT plant_id FROM plants WHERE plant_name = %s", (plant_name,)
-        )
-
+        result = db.execute_query("SELECT plant_id FROM plants WHERE plant_name = %s", (plant_name,))
         if result:
             plant_id = int(result[0]["plant_id"])
-            if plant_id == 0:
-                raise ValueError(f"Retrieved an invalid plant ID 0 for '{plant_name}'")
-            logger.info("Retrieved existing plant '%s' (ID: %d)", plant_name, plant_id)
+            if plant_id < 1:
+                raise ValueError(f"Invalid plant ID {plant_id} retrieved for '{plant_name}'")
             return plant_id
-
-        # Create new plant
+       
         db.execute_query("INSERT INTO plants (plant_name) VALUES (%s)", (plant_name,))
-
         result = db.execute_query("SELECT LAST_INSERT_ID() as plant_id", params=())
         if not result:
             raise ValueError("No plant ID returned after insertion")
 
-        plant_id = result[0]["plant_id"]
-        logger.info("Created new plant '%s' (ID: %d)", plant_name, plant_id)
+        plant_id = int(result[0]["plant_id"])
+        if plant_id < 1:
+            raise ValueError(f"Invalid plant ID {plant_id} after insertion")
         return plant_id
 
     except Exception as e:
@@ -371,4 +366,4 @@ def initialize_mqtt(database: Database, plant_id: int) -> MQTTService:
 
 
 # Configure module logger
-logger = logging.getLogger(__name__)
+logger = get_component_logger("initialization")

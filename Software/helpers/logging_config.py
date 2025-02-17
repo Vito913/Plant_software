@@ -21,7 +21,8 @@ COMPONENTS = [
     "emotional",
     "metrics",
     "system",
-    "chat_window"
+    "chat_window",
+    "initialization",
 ]
 for component in COMPONENTS:
     (LOG_DIR / component).mkdir(exist_ok=True)
