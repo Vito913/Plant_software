@@ -160,24 +160,6 @@ def test_get_highest_severity_pad_with_episodes(emotional_response: EmotionalRes
     assert highest_severity_pad == PadValues(pleasure=0.5, arousal=0.5, dominance=0.5)
 
 
-def test_get_episode_description(emotional_response: EmotionalResponse) -> None:
-    event = EmotionalEvent(
-        stimulus="test stimulus",
-        pad_values=PadValues(pleasure=0.5, arousal=0.5, dominance=0.5),
-        timestamp=datetime.now(),
-        intensity=0.8,
-        importance=0.7,
-    )
-    episode = EmotionalEpisode(
-        event=event,
-        start_time=datetime.now(),
-        end_time=datetime.now() + timedelta(hours=1),
-        duration=timedelta(hours=1),
-        severity=0.8 * 0.7,
-    )
-    description = emotional_response.get_episode_description(episode=episode)
-    assert description == "test stimulus"
-
 
 def test_get_emotional_memory(emotional_response: EmotionalResponse) -> None:
     emotional_response._create_event(

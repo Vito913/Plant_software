@@ -178,7 +178,7 @@ class AgentCheckpointManager:
                     )
 
                 serialized[key] = {
-                    "current_pad": dict(value.get_pad()),
+                    "current_pad": PadValues(value.get_pad()),
                     "decay_rate": value.decay_rate,
                     "emotional_stability": value.emotional_stability,
                     "max_event": value.max_event,
@@ -186,7 +186,7 @@ class AgentCheckpointManager:
                     "emotional_events": [
                         {
                             "stimulus": event.stimulus,
-                            "pad_values": dict(event.pad_values),
+                            "pad_values": PadValues(event.pad_values),
                             "timestamp": event.timestamp.isoformat(),
                             "intensity": event.intensity,
                             "importance": event.importance,
@@ -197,7 +197,7 @@ class AgentCheckpointManager:
                         {
                             "event": {
                                 "stimulus": episode.event.stimulus,
-                                "pad_values": dict(episode.event.pad_values),
+                                "pad_values": PadValues(episode.event.pad_values),
                                 "timestamp": episode.event.timestamp.isoformat(),
                                 "intensity": episode.event.intensity,
                                 "importance": episode.event.importance,

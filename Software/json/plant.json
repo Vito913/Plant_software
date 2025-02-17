@@ -1,6 +1,4 @@
 {
-    "lux_max": 60000,
-    "lux_min": 2500,
     "min_temp": 8,
     "max_temp": 32,
     "humidity_max": 80,

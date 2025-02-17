@@ -6,11 +6,11 @@
 
 ### Frontend
 
-- [ ] Creating a frontend using streamlit
+- [x] Creating a frontend using streamlit
   - [x] Adding a way to download data for specific agent
   - [x] Adding a way to download sensor data
   - [x] Adding a way to send messages to specific agent
-  - [ ] Adding a way to see the chat history
+  - [x] Adding a way to see the chat history
 - [x] Creating API for the frontend
   - [x] Adding a way to download data for specific agent
   - [x] Adding a way to download sensor data
@@ -88,7 +88,7 @@
 
 #### Agent Emotionality
 
-- [ ] Created class that keeps track of the emotionality for the agent
+- [x] Created class that keeps track of the emotionality for the agent
   - [x] Added a way to update the emotionality
   - [x] Added a way to get the emotionality
   - [x] Added a way to update emotionality with decay
@@ -97,7 +97,7 @@
   - [x] Added appraisal
   - [x] Added functions that convert from Ekman to PAD
   - [x] Added functions that maps PAD to emotions
-  - [ ] Implementing and testing functions that convert from PAD to emotions - 20 minutes
+  - [x] Implementing and testing functions that convert from PAD to emotions - 20 minutes
 
 ### PlantMonitoring
 
@@ -125,8 +125,8 @@
 - [x] Added logging to each of the components
 - [x] Added error handling to each of the components with custom exceptions
 - [x] Added a way to run the system with a single command
-- [ ] Fake data generation for testing purposes - 2 hours
-- [ ] Added documentation for each of the components - 15 minutes as can be generated with ai and then edited
+- [x] Fake data generation for testing purposes - 2 hours
+- [x] Added documentation for each of the components - 15 minutes as can be generated with ai and then edited
 - [ ] Added multiple agents running at the same time
   - [ ] Testing multiple agents running at the same time - 15 minutes if works else 2 hours
 - [ ] Added tests for each of the components - Not needed as we are winging it
