@@ -26,4 +26,4 @@ EXPOSE 5000
 ENV DURATION=6
 
 # Use shell form to allow environment variable expansion
-CMD python ./simulation/run_with_files.py
+CMD python run_with_files.py
