@@ -7,7 +7,7 @@ from threading import Lock
 
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
-from helpers import get_component_logger
+from helpers.logging_config import get_component_logger  # Direct import
 
 from errors import MQTTError
 from used_types import SensorConfig

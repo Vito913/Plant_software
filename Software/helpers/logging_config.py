@@ -21,6 +21,7 @@ COMPONENTS = [
     "emotional",
     "metrics",
     "system",
+    "chat_window"
 ]
 for component in COMPONENTS:
     (LOG_DIR / component).mkdir(exist_ok=True)
@@ -64,7 +65,7 @@ class JSONFormatter(logging.Formatter):
             exc_type = record.exc_info[0]
             exc_value = record.exc_info[1]
             log_obj["exception"] = {
-                "type": exc_type.__name__,  # This is now safe since we checked for None
+                "type": exc_type.__name__,
                 "message": str(exc_value),
                 "stack_trace": self.formatException(record.exc_info),
             }
@@ -74,10 +75,10 @@ class JSONFormatter(logging.Formatter):
 
 def setup_logger(
     name: str,
-    level: int = logging.DEBUG,  # Changed default to DEBUG
+    level: int = logging.DEBUG,
     component: str | None = None,
     console: bool = True,
-    file: bool = False,  # Changed default to False
+    file: bool = False,
     tqdm_compatible: bool = False,
     json_format: bool = False,
 ) -> logging.Logger:
@@ -111,12 +112,11 @@ def setup_logger(
             console_handler = TqdmLoggingHandler()
         else:
             console_handler = logging.StreamHandler()
-        console_handler.setLevel(level)  # Ensure console shows all messages
+        console_handler.setLevel(level)
         console_handler.setFormatter(console_formatter)
         logger.addHandler(console_handler)
 
     if file:
-        # File handler setup remains for when needed
         if component:
             log_dir = LOG_DIR / component
             log_dir.mkdir(exist_ok=True)
@@ -147,7 +147,7 @@ def setup_logger(
 def get_component_logger(
     component: str,
     name: str | None = None,
-    level: int = logging.DEBUG,  # Changed default to DEBUG
+    level: int = logging.DEBUG,
     **kwargs: Any,
 ) -> logging.Logger:
     """Get a logger for a specific component.

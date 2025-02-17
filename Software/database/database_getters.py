@@ -2,7 +2,7 @@
 
 import logging
 from typing import cast
-from helpers import get_component_logger
+from helpers.logging_config import get_component_logger  # Direct import
 
 from used_types import ChatMessage, SensorInfo
 from .database_instance import Database

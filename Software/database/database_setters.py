@@ -1,8 +1,8 @@
 """Database setter functions for adding and updating data in the database."""
 
-from helpers import get_component_logger
 import json
 import logging
+from helpers.logging_config import get_component_logger  
 
 from errors import DatabaseError
 from .database_instance import Database

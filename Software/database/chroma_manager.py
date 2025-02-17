@@ -7,7 +7,7 @@ from chromadb.api import ClientAPI
 from chromadb.api.types import GetResult, QueryResult
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
-from helpers import get_component_logger
+from helpers.logging_config import get_component_logger  # Direct import
 
 from used_types import ProcessedInteraction, ProcessedResults, PadValues
 
@@ -153,7 +153,7 @@ class ChromaManager:
         # Create query vector with zero emotion values and text embedding
         emotion_padding: Embedding = [0.0] * self.emotion_dim
 
-        text_embedding: Embedding = self.embeddings.embed_query(text=query_text)
+        text_embedding: Embedding = self.embeddings.embed_query(query_text)
         query_embedding: Embedding = self.combine_embeddings(
             emotion_embedding=emotion_padding, text_embedding=text_embedding
         )
