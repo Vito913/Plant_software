@@ -54,7 +54,10 @@ def initialize_main() -> InitializedServices:
         emotion_pipeline = initialize_emotion_pipeline()
         
         # Load agent configuration
-        agent_config = get_config()
+        agent_configs = get_config().get("agent_config", [])
+        if not agent_configs:
+            raise InitializationError("AgentConfig", "No agent configuration found in agent_config.json")
+        agent_config = agent_configs[0]
 
         # Initialize database and plant configuration
         db = initialize_database()
