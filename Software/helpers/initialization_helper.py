@@ -58,7 +58,7 @@ def initialize_main() -> InitializedServices:
 
         # Initialize database and plant configuration
         db = initialize_database()
-        plant_id = initialize_plant(db, agent_config["plant_name"])
+        plant_id = initialize_plant(db, agent_config["plant_type"])
 
         # Configure sensors
         sensor_config = SensorConfig()
@@ -121,7 +121,7 @@ def initialize_emotion_pipeline() -> Pipeline:
         emotion_pipeline = pipeline(
             "text-classification",
             model="j-hartmann/emotion-english-distilroberta-base",
-            return_all_scores=True,
+            top_k=None,
         )
         logger.info("Emotion classification pipeline initialized")
         return emotion_pipeline
