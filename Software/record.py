@@ -61,7 +61,7 @@ def recorder() -> None:
     try:
         # Initialize core components
         logger.info("Initializing core components")
-        db, emotion_pipeline, mqtt_service, _ = initialize_main()
+        db, emotion_pipeline, mqtt_service, config, plant_id = initialize_main()
         logger.info("Core components initialized")
     except Exception as e:
         logger.error(
@@ -82,16 +82,6 @@ def recorder() -> None:
     mqtt_thread = threading.Thread(target=mqtt_service.start, daemon=True)
     mqtt_thread.start()
     logger.info("MQTT service started", extra={"thread_id": mqtt_thread.ident})
-
-    # Agent configuration
-    config = {
-        "plant_id": 1,
-        "agent_id": 1,
-        "plant_type": "Great Basil",
-        "agent_type": "complex_text",
-        "model_name": "gpt-4o-mini",
-        "temperature": 0.7,
-    }
 
     logger.info(
         "Initializing Plant Recording System",
@@ -153,6 +143,7 @@ def recorder() -> None:
         max_history=15,
         max_keep=5,
         agent_type=agent_type,
+        plant_id=plant_id,
     )
     plant_manager.add_plant_system(plant_system)
 

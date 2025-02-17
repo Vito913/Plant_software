@@ -111,15 +111,3 @@ class PlantSystemManager:
         for system in self.plant_systems.values():
             system.running = False
 
-    # New methods added for better system management
-    def restart_system(self, agent_id: int) -> None:
-        """Restart the PlantMonitoringSystem for the given agent ID."""
-        self.stop_system(agent_id)
-        self.start_system(agent_id)
-        self.logger.info("Restarted PlantMonitoringSystem for Agent ID: %d", agent_id)
-
-    def list_active_systems(self) -> list[int]:
-        """Return a list of agent IDs that have running systems."""
-        return [
-            agent_id for agent_id, thread in self.threads.items() if thread.is_alive()
-        ]

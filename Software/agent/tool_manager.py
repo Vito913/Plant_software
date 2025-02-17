@@ -75,7 +75,7 @@ class ToolManager:
         tools = []
 
         @tool("sensor_information_get")
-        def get_sensor_data(plant_id: int = 1) -> SensorData:
+        def get_sensor_data(plant_id: int) -> SensorData:
             """Get latest sensor data for the plant"""
             if not self.database:
                 raise InitializationError("Database", "Database not initialized")

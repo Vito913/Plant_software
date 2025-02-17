@@ -39,6 +39,7 @@ class MQTTService:
     def __init__(
         self,
         database: Database,
+        plant_id: int,
         host: str = "mqtt",
         mqtt_port: int = 1883,
         keepalive: int = 60,
@@ -60,6 +61,7 @@ class MQTTService:
         self.processed_messages: deque[str] = deque(maxlen=20)
         self.connected = False
         self.lock = Lock()
+        self.plant_id = plant_id
 
     def on_connect(self, client, _userdata, _flags, rc, _properties) -> None:
         """handle connection to the MQTT broker"""
@@ -154,7 +156,7 @@ class MQTTService:
                         comment = None
 
                     # Get sensor ID and insert reading
-                    sensor_id = get_sensor_id(db=self.database, sensor_type=sensor_type)
+                    sensor_id = get_sensor_id(db=self.database, sensor_type=sensor_type, plant_id=self.plant_id)
 
                     reading_data = {
                         "sensor_id": sensor_id,
@@ -182,7 +184,7 @@ class MQTTService:
     def handle_shock_message(self) -> None:
         """Check if a shock has been detected and log it."""
         self.lg.info("Shock detected")
-        sensor_id: int = get_sensor_id(self.database, sensor_type="shock")
+        sensor_id: int = get_sensor_id(self.database, sensor_type="shock", plant_id=self.plant_id)
         self.database.insert_data(
             table="reading",
             data={
@@ -190,6 +192,7 @@ class MQTTService:
                 "value": 1,
             },
         )
+        self.lg.info("Shock data logged for sensor_id: %d", sensor_id)
 
     def start(self) -> None:
         """Start the MQTT service."""
