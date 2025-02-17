@@ -116,7 +116,7 @@ class MQTTService:
         """Process and store sensor data received via MQTT."""
         try:
             sensor_data = json.loads(payload)
-            self.logger.info("Processing sensor data: %s", sensor_data)
+            self.logger.info("Processing sensor data")
 
             sensor_config = SensorConfig()
 
@@ -211,7 +211,6 @@ class MQTTService:
                 "value": 1,
             },
         )
-        self.logger.info("Shock data logged for sensor_id: %d", sensor_id)
 
     def start(self) -> None:
         """Start the MQTT service."""

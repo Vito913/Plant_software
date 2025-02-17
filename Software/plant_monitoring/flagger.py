@@ -9,6 +9,7 @@ from database.database_getters import get_average_sensor_reading
 from database.database_setters import update_shock
 from helpers import get_time
 
+from helpers.logging_config import get_component_logger
 from used_types import FlagList
 
 from database import (
@@ -42,7 +43,7 @@ class Flagger:
         self.plant_id: int = plant_id
         self.last_watered = get_time() - timedelta(hours=1)
         self.recent_flags: list = []
-        self.logger = logging.getLogger(__name__)
+        self.logger = get_component_logger("flagger", level=logging.INFO)
         self.OPTIMAL_STATS: dict[str, int] = self._load_config()
 
     def _load_config(self) -> dict[str, int]:

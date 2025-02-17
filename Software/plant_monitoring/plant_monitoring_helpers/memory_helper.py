@@ -16,9 +16,10 @@ from langchain_openai import ChatOpenAI
 
 from database import ChromaManager
 from helpers import get_formatted_time
+from helpers.logging_config import get_component_logger
 from used_types import AgentCapabilities, EmotionalResponseProtocol
 
-logger = logging.getLogger(__name__)
+logger = get_component_logger("agent", "memory", level=logging.INFO)
 
 UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 

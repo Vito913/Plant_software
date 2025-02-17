@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, TypeVar, cast
 
+from httpx import get
 from langchain_core.messages import (
     AIMessage,
     BaseMessage,
@@ -21,7 +22,7 @@ from used_types.agent_types import BasePlantState
 from used_types import EmotionalEpisode, EmotionalEvent, EmotionalPlantState, PadValues
 from used_types.emotion_types import EmotionalResponseProtocol
 from emotionality import EmotionalResponse
-
+from helpers.logging_config import get_component_logger
 StateType = TypeVar("StateType", BasePlantState, EmotionalPlantState)
 
 MESSAGE_TYPES = {
@@ -30,6 +31,7 @@ MESSAGE_TYPES = {
     "SystemMessage": SystemMessage,
     "ToolMessage": ToolMessage,
 }
+
 
 
 class AgentCheckpointManager:
@@ -49,7 +51,7 @@ class AgentCheckpointManager:
             llm: Language model for emotional response reconstruction.
             classifier: Emotion classifier for reconstruction.
         """
-        self.logger = logging.getLogger(__name__)
+        self.logger = get_component_logger("agent", "checkpoint", level=logging.INFO)
         self.checkpoint_dir = Path(checkpoint_dir)
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
         self.llm = llm

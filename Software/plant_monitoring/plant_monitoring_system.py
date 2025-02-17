@@ -10,6 +10,7 @@ from queue import Empty, Queue
 from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage
 
 from agent import PlantAgent
+from helpers.logging_config import get_component_logger
 from helpers.time_helpers import set_current_time
 from used_types import AgentType, FlagList
 from database import (
@@ -50,7 +51,7 @@ class PlantMonitoringSystem:
         self.plant_id = plant_id
         self.agent = agent
         self.agent_type = agent_type
-        self.logger = logging.getLogger(f"PlantMonitoringSystem-{self.agent_id}")
+        self.logger = get_component_logger("monitoring","monitor", level=logging.INFO)
         # Database
         self.db = db
         self.max_history = max_history

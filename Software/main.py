@@ -27,7 +27,9 @@ from helpers import initialize_main
 from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from used_types import AgentCapabilities, AgentConfig, AgentType
 from emotionality import EmotionalResponse
-logger = logging.getLogger(__name__)
+from helpers import get_component_logger
+
+logger = get_component_logger(__name__)
 
 
 def main() -> None:

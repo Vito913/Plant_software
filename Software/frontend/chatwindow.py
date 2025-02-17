@@ -10,15 +10,10 @@ import requests
 import streamlit as st
 
 from helpers import get_component_logger
-logger = get_component_logger("chat_window", "setters", level=logging.INFO)
-
-
-# Configuration
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
 API_ENDPOINT: Final[str] = "http://python_agent:5000/"
 
+logger = get_component_logger("chat_window", "setters", level=logging.INFO)
 
 class PlantInfo(TypedDict):
     """
