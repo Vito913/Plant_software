@@ -53,7 +53,7 @@ class SensorConfig:
                 "humidity": (0, 100),  # percentage
                 "temperature": (-20, 50),  # celsius
                 "soil_moisture": (0, 100),  # percentage
-                "shock": (0, 1),  # binary state
+                "shock": (0, 1),  # binary state (0 = no shock, 1 = shock detected)
             }
 
     def validate_sensor_type(self, sensor_type: str) -> bool:

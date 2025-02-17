@@ -127,6 +127,10 @@ class MQTTService:
             # Process each sensor reading
             for sensor_type, (min_val, max_val) in sensor_config.ranges.items():
                 try:
+                    # Skip shock sensor in normal sensor readings as it has its own handler
+                    if sensor_type == "shock":
+                        continue
+
                     # Handle special case for light sensor
                     value = sensor_data.get(
                         sensor_type if sensor_type != "light" else "light_lux"
