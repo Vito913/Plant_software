@@ -1,96 +1,74 @@
-"""Simulation runner module for testing with file inputs"""
-from helpers import get_component_logger
-import json
+# language: python
+# filepath: c:\Users\vitov\Documents\Coding\github\Plant_software\Software\simulation\simplified_run_with_time.py
+"""
+Simplified TestRunner module.
+Processes a set of flags, updates time after each flag processed,
+outputs responses, and downloads all messages from the database.
+"""
+
 import logging
-import threading
 import time
 from datetime import timedelta
 from typing import Any
 
-from flask import Flask
 from langchain_openai import ChatOpenAI
 
-from agent import PlantAgent, ToolManager, create_agent, get_agent_capabilities
+from agent import create_agent, get_agent_capabilities, PlantAgent, ToolManager
 from database import ChromaManager
+from database.database_getters import get_all_chat_history
 from emotionality import EmotionalResponse
-from frontend.api import setup_routes
-from helpers import initialize_main
-from plant_monitoring import (
-    PlantMonitoringSystem,
-    PlantSystemManager,
-    load_flags_from_file,
-)
-from used_types import AgentCapabilities, AgentConfig, AgentType
+from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
+from helpers import initialize_main, get_component_logger
+from helpers.time_helpers import get_time, set_current_time
+from used_types import AgentConfig, AgentType
 
-logger = get_component_logger("simulation", level=logging.INFO)
+logger = get_component_logger("simulation_simplified", level=logging.INFO)
 
 
 class TestRunner:
-    """Handles running agents with simulated time and flag tracking."""
-
+    """
+    Simplified TestRunner: processes a set of flags by adding them to the
+    plant system's shared queue and then calling process_messages. After
+    processing each flag, updates time by a set time_step.
+    """
     def __init__(
         self,
         config_path: str = "./json/agent_config.json",
-        flags_file: str = "./json/flags.json",
         time_step: timedelta = timedelta(minutes=30),
     ) -> None:
-        """
-
-        Initialize the test runner.
-
-        Args:
-            config_path: Path to agent configuration file
-            flags_file: Path to flags file for saving/loading flags
-            time_step: Time increment between checks
-        """
         self.config_path = config_path
-        self.flags_file = flags_file
         self.time_step = time_step
 
     def _load_config(self) -> list[dict[str, Any]]:
-        """Load agent configurations from file."""
         with open(self.config_path, "r", encoding="utf-8") as f:
+            import json
             config = json.load(f)
         return config["agent_config"]
 
-    def run_agent(
-        self, agent_config: dict[str, Any], replay_flags: bool = False
-    ) -> None:
-        """
-        Run a single agent with the given configuration.
-
-        Args:
-            agent_config: Configuration for the agent
-            replay_flags: Whether to replay flags from a previous run
-        """
-        # Initialize components
-        db, emotion_pipeline, mqtt_service, config, plant_id = initialize_main()
-        app = Flask(__name__)
+    def run_agent(self, agent_config: dict[str, Any], input_flags: list[Any]) -> None:
+        # Initialize common components
+        db, emotion_pipeline, _, _, plant_id = initialize_main()
 
         # Setup agent
         llm = ChatOpenAI(
             model=agent_config["model_name"],
             temperature=agent_config["temperature"],
         )
-
         agent_type = AgentType(agent_config["agent_type"])
-        capabilities: AgentCapabilities = get_agent_capabilities(agent_type=agent_type)
-        tool_instances = ToolManager(capabilities)
-
-        if capabilities.emodel:
-            emotional_model = EmotionalResponse(llm=llm, classifier=emotion_pipeline)
-        else:
-            emotional_model = None
-
-        if capabilities.memory_enabled:
-            chroma = ChromaManager(
-                collection_name=f"agent_interactions_{agent_config['agent_id']}"
-            )
-        else:
-            chroma = None
-
-        tool_instances.initialize(llm, db, emotional_model, chroma)
-        selected_tools = tool_instances.get_tools()
+        capabilities = get_agent_capabilities(agent_type=agent_type)
+        tool_manager = ToolManager(capabilities)
+        emotional_model = (
+            EmotionalResponse(llm=llm, classifier=emotion_pipeline)
+            if capabilities.emodel
+            else None
+        )
+        chroma = (
+            ChromaManager(collection_name=f"agent_interactions_{agent_config['agent_id']}")
+            if capabilities.memory_enabled
+            else None
+        )
+        tool_manager.initialize(llm, db, emotional_model, chroma)
+        selected_tools = tool_manager.get_tools()
 
         # Create agent configuration
         agent_config_obj = AgentConfig(
@@ -101,10 +79,9 @@ class TestRunner:
             emotional_model=emotional_model,
             tools=selected_tools,
         )
-
         agent: PlantAgent = create_agent(agent_config_obj, agent_type)
 
-        # Initialize plant monitoring system
+        # Initialize plant monitoring system and register with system manager
         plant_system = PlantMonitoringSystem(
             db=db,
             agent=agent,
@@ -112,63 +89,37 @@ class TestRunner:
             max_history=15,
             max_keep=5,
             agent_type=agent_type,
-            plant_id= plant_id,
+            plant_id=plant_id,
         )
-
         plant_manager = PlantSystemManager()
         plant_manager.add_plant_system(plant_system)
 
-        # Setup API routes
-        setup_routes(plant_manager, app)
+        # Process each flag, update time after each execution
+        for flags in input_flags:
+            plant_system.shared_queue.put(flags)
+            response = plant_system.process_messages(return_message=True)
+            logger.info("Response for flags %s: %s", flags, response)
+            
+            # Update the current time by self.time_step
+            current_time = get_time()
+            new_time = current_time + self.time_step
+            set_current_time(new_time)
+            logger.info("Time updated from %s to %s", current_time.strftime("%H:%M:%S"), new_time.strftime("%H:%M:%S"))
+            
+            time.sleep(1)  # Small delay to prevent overwhelming the system
 
-        # Start API thread
-        api_thread = threading.Thread(
-            target=app.run, kwargs={"host": "0.0.0.0", "port": 5000}, daemon=True
-        )
-        api_thread.start()
+        # Download messages data from the database; replace with your actual method
+        messages = get_all_chat_history(db=db, plant_id=plant_id)  # Placeholder for actual dataset retrieval
+        logger.info("Downloaded Messages: %s", messages)
 
-        try:
-            if replay_flags:
-                # Replay flags from previous run
-                flags_data = load_flags_from_file(self.flags_file)
-                if flags_data:
-                    for flags, flag_time_str in flags_data:
-                        # Set the time to match when the flag was originally generated
+        # Clean up all systems
+        plant_manager.stop_all()
 
-                        # Add flags to the shared queue for processing
-                        plant_system.shared_queue.put(flags)
-                        # Process messages with the flags
-                        plant_system.process_messages(return_message=True)
-                        time.sleep(1)  # Small delay to prevent overwhelming
-            else:
-                # Start the plant monitoring system
-                started_event = threading.Event()
-                plant_system.run(started_event=started_event)
-                started_event.wait()  # Wait for system to start
-
-                # Let it run until interrupted
-                try:
-                    while True:
-                        time.sleep(1)
-
-                except KeyboardInterrupt:
-                    logger.info("Test run interrupted")
-
-        except KeyboardInterrupt:
-            logger.info("Test run interrupted")
-        finally:
-            plant_manager.stop_all()
-            if api_thread.is_alive():
-                api_thread.join()
-
-    def run_all_agents(self, replay_flags: bool = False) -> None:
+    def run_all_agents(self, input_flags: list[Any]) -> None:
         """
-        Run all agents in sequence.
-
-        Args:
-            replay_flags: Whether to replay flags from previous runs
+        Run all agents in sequence with the provided flags.
         """
         configs = self._load_config()
         for config in configs:
             logger.info("Running agent %s", config["agent_id"])
-            self.run_agent(config, replay_flags)
+            self.run_agent(config, input_flags)

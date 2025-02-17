@@ -237,7 +237,7 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
     return llm.invoke([tool_message])
 
 
-def save_flags_to_file(flags: FlagList, filename: str = "flags.json") -> None:
+def save_flags_to_file(flags: FlagList, filename: str = "json/flags.json") -> None:
     """Save flags to a JSON file with timestamp"""
     new_data = {
         "flags": flags.flags,
@@ -262,7 +262,7 @@ def save_flags_to_file(flags: FlagList, filename: str = "flags.json") -> None:
 
 
 def load_flags_from_file(
-    filename: str = "flags.json",
+    filename: str = "json/flags.json",
 ) -> list[tuple[FlagList, datetime]]:
     """Load flags from a JSON file"""
     with open(filename, "r", encoding="utf-8") as f:
