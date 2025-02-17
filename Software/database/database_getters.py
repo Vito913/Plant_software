@@ -187,10 +187,16 @@ def get_current_reading(
 
         readings: dict[str, float | int] = {}
         for row in result:
+            # Handle shock sensor differently - it's a binary event sensor
+            if row["sensor_type"] == "shock":
+                readings[row["sensor_type"]] = 0  # Default to no shock
+                continue
+                
             if row["value"] is not None:
                 readings[row["sensor_type"]] = float(row["value"])
             else:
-                logger.warning("No value found for sensor type %s", row["sensor_type"])
+                logger.debug("No recent value for sensor type %s", row["sensor_type"])
+                
         logger.debug("Current readings: %s", readings)
         return cast(SensorInfo, readings)
 
