@@ -5,6 +5,7 @@ from typing import Any, Self
 
 from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
+from helpers import get_component_logger
 
 from errors import DatabaseError, InitializationError
 
@@ -39,7 +40,7 @@ class Database:
         Raises:
             DatabaseError: If connection pool creation fails
         """
-        self.logger = logging.getLogger(__name__)
+        self.logger = get_component_logger("database", level=logging.INFO)
         self.credentials: dict[str, Any] = credentials
         self._create_pool()
 

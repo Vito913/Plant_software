@@ -16,7 +16,6 @@ class SensorInfo(TypedDict):
     sensor_id: int
     sensor_type: str
     value: float
-    timestamp: datetime
 
 
 class SensorResults(TypedDict):

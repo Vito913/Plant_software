@@ -1,5 +1,5 @@
-"""Test runner for running agents with simulated time and flag tracking."""
-
+"""Simulation runner module for testing with file inputs"""
+from helpers import get_component_logger
 import json
 import logging
 import threading
@@ -22,7 +22,7 @@ from plant_monitoring import (
 )
 from used_types import AgentCapabilities, AgentConfig, AgentType
 
-logger = logging.getLogger(__name__)
+logger = get_component_logger("simulation", level=logging.INFO)
 
 
 class TestRunner:

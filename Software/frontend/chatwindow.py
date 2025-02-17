@@ -9,6 +9,9 @@ import pandas as pd
 import requests
 import streamlit as st
 
+from helpers import get_component_logger
+logger = get_component_logger("chat_window", "setters", level=logging.INFO)
+
 
 # Configuration
 logging.basicConfig(level=logging.INFO)

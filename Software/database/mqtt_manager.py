@@ -7,19 +7,12 @@ from threading import Lock
 
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
+from helpers import get_component_logger
 
 from errors import MQTTError
 from used_types import SensorConfig
 from .database_instance import Database
 from .database_getters import get_sensor_id
-
-
-# Plant Information needs to be sent to the microcontroller
-plant_information: dict[str, int | str] = {
-    "plant_id": 1,
-    "plant_name": "RoBERTa Thyme",
-    "plant_species": "Thymus vulgaris",
-}
 
 
 class MQTTService:
@@ -56,38 +49,38 @@ class MQTTService:
         self.client.on_connect = self.on_connect
         self.client.on_message = self.on_message
         self.client.on_disconnect = self.on_disconnect
-        self.lg = logging.getLogger(__name__)
-        self.client.enable_logger(self.lg)
+        self.logger = get_component_logger("database", "mqtt", level=logging.INFO)
+        self.client.enable_logger(self.logger)
         self.processed_messages: deque[str] = deque(maxlen=20)
         self.connected = False
         self.lock = Lock()
         self.plant_id = plant_id
 
-    def on_connect(self, client, _userdata, _flags, rc, _properties) -> None:
+    def on_connect(self, client: mqtt.Client, _userdata, _flags, rc, _properties) -> None:
         """handle connection to the MQTT broker"""
         if rc == 0:
-            self.lg.info("Connected to MQTT broker")
+            self.logger.info("Connected to MQTT broker")
             self.connected = True
             client.subscribe([("sensors", 1), ("start", 1), ("shock", 1)])
-            self.lg.info("Subscribed to sensors, start, and shock topics")
+            self.logger.info("Subscribed to sensors, start, and shock topics")
         else:
-            self.lg.error("Failed to connect to MQTT broker with result code %d", rc)
+            self.logger.error("Failed to connect to MQTT broker with result code %d", rc)
 
     def on_disconnect(self, _client, _userdata, rc) -> None:
         """handle disconnection from the MQTT broker"""
-        self.lg.warning("Disconnected from MQTT broker with result code %d", rc)
+        self.logger.warning("Disconnected from MQTT broker with result code %d", rc)
         self.connected = False
 
     def on_message(self, client: mqtt.Client, userdata, msg: mqtt.MQTTMessage) -> None:
         """on_message callback for the MQTT client"""
-        self.lg.debug("Received message on topic %s: %s", msg.topic, msg.payload)
+        self.logger.debug("Received message on topic %s: %s", msg.topic, msg.payload)
         if msg.topic == "start":
             self.handle_start_message(client)
         elif msg.topic == "sensors":
             try:
                 self.handle_sensor_message(msg.payload)
             except Exception as e:
-                self.lg.error("Error handling sensor message: %s", e)
+                self.logger.error("Error handling sensor message: %s", e)
                 raise MQTTError(
                     f"Error handling sensor message: {e}", topic=msg.topic
                 ) from e
@@ -95,32 +88,35 @@ class MQTTService:
             try:
                 self.handle_shock_message()
             except Exception as e:
-                self.lg.error("Error handling shock message: %s", e)
+                self.logger.error("Error handling shock message: %s", e)
                 raise MQTTError(
                     f"Error handling shock message: {e}", topic=msg.topic
                 ) from e
         else:
-            self.lg.warning("Received message on unknown topic: %s", msg.topic)
+            self.logger.warning("Received message on unknown topic: %s", msg.topic)
 
     def handle_start_message(self, client: mqtt.Client) -> None:
         """send the plant information to the microcontroller"""
-        self.lg.info("Received start message. Preparing to send init message.")
-        credentials_json = json.dumps(plant_information)
-        self.lg.info("Sending init message: %s", credentials_json)
-        result = client.publish("init", credentials_json, qos=1)
+        self.logger.info("Received start message. Preparing to send init message.")
+
+        self.logger.info("Sending init message: %s", {"plant_id": self.plant_id})
+        result: mqtt.MQTTMessageInfo = client.publish(
+            "init", json.dumps({"plant_id": self.plant_id}), qos=1
+        )
         if result.rc == mqtt.MQTT_ERR_SUCCESS:
-            self.lg.info("Successfully published init message")
+            self.logger.info("Successfully published init message")
         else:
-            self.lg.error("Failed to publish init message. Result code: %d", result.rc)
+            self.logger.error("Failed to publish init message. Result code: %d", result.rc)
             raise MQTTError(
-                "Failed to publish init message. Result code: {result.rc}", topic="init"
+                f"Failed to publish init message. Result code: {result.rc}",
+                topic="init",
             )
 
     def handle_sensor_message(self, payload: bytes) -> None:
         """Process and store sensor data received via MQTT."""
         try:
             sensor_data = json.loads(payload)
-            self.lg.info("Processing sensor data: %s", sensor_data)
+            self.logger.info("Processing sensor data: %s", sensor_data)
 
             sensor_config = SensorConfig()
 
@@ -138,12 +134,14 @@ class MQTTService:
                         value = sensor_data.get(sensor_type)
 
                     if value is None:
-                        self.lg.warning("Missing value for sensor type: %s", sensor_type)
+                        self.logger.warning(
+                            "Missing value for sensor type: %s", sensor_type
+                        )
                         continue
 
                     # Validate sensor value against configured ranges
                     if not min_val <= float(value) <= max_val:
-                        self.lg.warning(
+                        self.logger.warning(
                             "Sensor %s value %f outside valid range (%f, %f)",
                             sensor_type,
                             value,
@@ -151,15 +149,21 @@ class MQTTService:
                             max_val,
                         )
                         status = "out_of_range"
-                        comment = f"Value {value} outside valid range [{min_val}, {max_val}]"
+                        comment = (
+                            f"Value {value} outside valid range [{min_val}, {max_val}]"
+                        )
                     else:
                         status = "normal"
                         comment = None
 
                     # Get sensor ID and insert reading
                     try:
-                        sensor_id = get_sensor_id(self.database, sensor_type=sensor_type, plant_id=self.plant_id)
-                        
+                        sensor_id = get_sensor_id(
+                            self.database,
+                            sensor_type=sensor_type,
+                            plant_id=self.plant_id,
+                        )
+
                         reading_data = {
                             "sensor_id": sensor_id,
                             "value": float(value),
@@ -169,29 +173,37 @@ class MQTTService:
                             reading_data["comment"] = comment
 
                         self.database.insert_data(table="reading", data=reading_data)
-                        self.lg.debug("Inserted reading for sensor %s: %s", sensor_type, reading_data)
+                        self.logger.debug(
+                            "Inserted reading for sensor %s: %s",
+                            sensor_type,
+                            reading_data,
+                        )
 
                     except ValueError as e:
-                        self.lg.error("Error getting sensor_id for %s: %s", sensor_type, e)
+                        self.logger.error(
+                            "Error getting sensor_id for %s: %s", sensor_type, e
+                        )
                         continue
 
                 except Exception as e:
-                    self.lg.error("Error processing sensor %s: %s", sensor_type, str(e))
+                    self.logger.error("Error processing sensor %s: %s", sensor_type, str(e))
                     continue
 
-            self.lg.debug("Completed processing sensor data")
+            self.logger.debug("Completed processing sensor data")
 
         except json.JSONDecodeError as e:
-            self.lg.error("Invalid JSON payload: %s", e)
+            self.logger.error("Invalid JSON payload: %s", e)
             raise MQTTError(f"Invalid sensor data format: {e}")
         except Exception as e:
-            self.lg.error("Error handling sensor message: %s", e)
+            self.logger.error("Error handling sensor message: %s", e)
             raise
 
     def handle_shock_message(self) -> None:
         """Check if a shock has been detected and log it."""
-        self.lg.info("Shock detected")
-        sensor_id: int = get_sensor_id(self.database, sensor_type="shock", plant_id=self.plant_id)
+        self.logger.info("Shock detected")
+        sensor_id: int = get_sensor_id(
+            self.database, sensor_type="shock", plant_id=self.plant_id
+        )
         self.database.insert_data(
             table="reading",
             data={
@@ -199,15 +211,15 @@ class MQTTService:
                 "value": 1,
             },
         )
-        self.lg.info("Shock data logged for sensor_id: %d", sensor_id)
+        self.logger.info("Shock data logged for sensor_id: %d", sensor_id)
 
     def start(self) -> None:
         """Start the MQTT service."""
-        self.lg.info("Attempting to resolve hostname %s", self.host)
+        self.logger.info("Attempting to resolve hostname %s", self.host)
         ip_address = socket.gethostbyname(self.host)
-        self.lg.info("Resolved hostname %s to IP address %s", self.host, ip_address)
+        self.logger.info("Resolved hostname %s to IP address %s", self.host, ip_address)
 
-        self.lg.info("Connecting MQTT client...")
+        self.logger.info("Connecting MQTT client...")
         self.client.connect(self.host, self.mqtt_port, self.keepalive)
         self.client.loop_start()
 
@@ -219,13 +231,13 @@ class MQTTService:
         if not self.connected:
             raise MQTTError("Failed to connect to MQTT broker within timeout period")
 
-        self.lg.info("MQTT client connected and loop started")
+        self.logger.info("MQTT client connected and loop started")
 
     def stop(self) -> None:
         """Stop the MQTT service."""
         self.client.loop_stop()
         self.client.disconnect()
-        self.lg.info("MQTT connection closed")
+        self.logger.info("MQTT connection closed")
 
     def is_connected(self) -> bool:
         """check if the MQTT client is connected"""

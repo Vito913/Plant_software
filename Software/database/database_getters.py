@@ -1,18 +1,13 @@
-"""Database getter functions for retrieving sensor and chat data from the database.
-
-This module provides a collection of functions for retrieving various types of data
-from the database, including sensor readings, chat history, and plant information.
-"""
+"""Database getter functions for retrieving sensor and chat data from the database."""
 
 import logging
 from typing import cast
+from helpers import get_component_logger
 
 from used_types import ChatMessage, SensorInfo
-
 from .database_instance import Database
 
-logger = logging.getLogger(__name__)
-
+logger = get_component_logger("database", "getters", level=logging.INFO)
 
 ########## Database getters ##########
 
@@ -34,7 +29,7 @@ def get_individual_sensor_reading(
     Raises:
         ValueError: If no sensor readings are found for the given parameters
     """
-    query = """
+    query = """--sql
         SELECT r.value
         FROM reading r
         JOIN sensor s ON r.sensor_id = s.sensor_id
@@ -71,7 +66,7 @@ def get_full_average_reading(db: Database, plant_id: int) -> dict[str, float]:
     Raises:
         ValueError: If no average sensor readings are found
     """
-    query = """
+    query = """--sql
         SELECT s.sensor_type, AVG(r.value) as avg_value
         FROM reading r
         JOIN sensor s ON r.sensor_id = s.sensor_id
@@ -113,7 +108,7 @@ def get_average_sensor_reading(
     Returns:
         Average sensor value or None if no readings found
     """
-    query = """
+    query = """--sql
         SELECT AVG(r.value) as avg_value
         FROM reading r
         JOIN sensor s ON r.sensor_id = s.sensor_id
@@ -138,8 +133,7 @@ def get_average_sensor_reading(
 
 def get_sensor_id(db: Database, sensor_type: str, plant_id: int) -> int:
     """Returns the id of the sensor."""
-    if plant_id <= 0:
-        raise ValueError(f"Invalid plant_id: {plant_id}")
+
     result = db.execute_query(
         query="SELECT sensor_id FROM sensor WHERE sensor_type = %s AND plant_id = %s",
         params=(sensor_type, plant_id),
@@ -165,7 +159,7 @@ def get_current_reading(
     Returns:
         Dictionary mapping sensor types to their current values
     """
-    query = """
+    query = """--sql
         SELECT s.sensor_type, r.value, r.timestamp
         FROM sensor s
         LEFT JOIN (
@@ -193,9 +187,9 @@ def get_current_reading(
             sensor_type = row["sensor_type"]
             value = row["value"]
             
-            # Handle shock sensor differently - it's a binary event sensor
+    
             if sensor_type == "shock":
-                readings[sensor_type] = 0  # Default to no shock
+                readings[sensor_type] = 0  
                 continue
                 
             if value is not None:
@@ -223,7 +217,7 @@ def get_all_chat_history(db: Database, plant_id: int) -> list[ChatMessage]:
     Returns:
         List of chat messages in chronological order
     """
-    query = """
+    query = """--sql
         SELECT chat_id, agent_id, message_type, content,
                timestamp, emotionality
         FROM chat_history
@@ -251,7 +245,7 @@ def get_specific_agent_chat(
     Returns:
         List of chat messages from the specified agent
     """
-    query = """
+    query = """--sql
         SELECT chat_id, message_type, content, timestamp, emotionality
         FROM chat_history
         WHERE plant_id = %s AND agent_id = %s
@@ -277,7 +271,7 @@ def get_all_sensor_information(db: Database, plant_id: int) -> list[SensorInfo]:
     Returns:
         List of dictionaries containing sensor information and readings
     """
-    query = """
+    query = """--sql
         SELECT s.sensor_id, s.sensor_type, r.value, r.timestamp
         FROM sensor s
         JOIN reading r ON s.sensor_id = r.sensor_id
@@ -292,7 +286,7 @@ def get_all_sensor_information(db: Database, plant_id: int) -> list[SensorInfo]:
 
 
 def get_trend_data(db: Database, plant_id: int, hours: int) -> list[dict[str, float]]:
-    query = """
+    query = """--sql
         SELECT 
             s.sensor_type,
             AVG(r.value) as avg_value,
