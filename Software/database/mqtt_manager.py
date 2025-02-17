@@ -131,19 +131,18 @@ class MQTTService:
                     if sensor_type == "shock":
                         continue
 
-                    # Handle special case for light sensor
-                    value = sensor_data.get(
-                        sensor_type if sensor_type != "light" else "light_lux"
-                    )
+                    # Handle special case for light sensor - map light_lux to light
+                    if sensor_type == "light":
+                        value = sensor_data.get("light_lux")
+                    else:
+                        value = sensor_data.get(sensor_type)
 
                     if value is None:
-                        self.lg.warning(
-                            "Missing value for sensor type: %s", sensor_type
-                        )
+                        self.lg.warning("Missing value for sensor type: %s", sensor_type)
                         continue
 
                     # Validate sensor value against configured ranges
-                    if not min_val <= value <= max_val:
+                    if not min_val <= float(value) <= max_val:
                         self.lg.warning(
                             "Sensor %s value %f outside valid range (%f, %f)",
                             sensor_type,
@@ -152,25 +151,29 @@ class MQTTService:
                             max_val,
                         )
                         status = "out_of_range"
-                        comment = (
-                            f"Value {value} outside valid range [{min_val}, {max_val}]"
-                        )
+                        comment = f"Value {value} outside valid range [{min_val}, {max_val}]"
                     else:
                         status = "normal"
                         comment = None
 
                     # Get sensor ID and insert reading
-                    sensor_id = get_sensor_id(db=self.database, sensor_type=sensor_type, plant_id=self.plant_id)
+                    try:
+                        sensor_id = get_sensor_id(self.database, sensor_type=sensor_type, plant_id=self.plant_id)
+                        
+                        reading_data = {
+                            "sensor_id": sensor_id,
+                            "value": float(value),
+                            "status": status,
+                        }
+                        if comment:
+                            reading_data["comment"] = comment
 
-                    reading_data = {
-                        "sensor_id": sensor_id,
-                        "value": value,
-                        "status": status,
-                    }
-                    if comment:
-                        reading_data["comment"] = comment
+                        self.database.insert_data(table="reading", data=reading_data)
+                        self.lg.debug("Inserted reading for sensor %s: %s", sensor_type, reading_data)
 
-                    self.database.insert_data(table="reading", data=reading_data)
+                    except ValueError as e:
+                        self.lg.error("Error getting sensor_id for %s: %s", sensor_type, e)
+                        continue
 
                 except Exception as e:
                     self.lg.error("Error processing sensor %s: %s", sensor_type, str(e))
