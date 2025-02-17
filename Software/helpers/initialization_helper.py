@@ -12,6 +12,7 @@ is initialized independently with proper error handling and validation.
 """
 
 import json
+import logging
 import os
 import time
 from pathlib import Path
@@ -35,7 +36,7 @@ DB_RETRY_DELAY: Final[int] = 15
 
 
 # Configure module logger
-logger = get_component_logger("initialization")
+logger = get_component_logger("initialization", "helpers", level= logging.INFO)
 
 def initialize_main() -> InitializedServices:
     """Initialize main system components.

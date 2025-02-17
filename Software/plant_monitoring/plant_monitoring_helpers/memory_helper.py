@@ -19,7 +19,7 @@ from helpers import get_formatted_time
 from helpers.logging_config import get_component_logger
 from used_types import AgentCapabilities, EmotionalResponseProtocol
 
-logger = get_component_logger("agent", "memory", level=logging.INFO)
+logger = get_component_logger("agent", "memory", level=logging.INFO, )
 
 UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 
