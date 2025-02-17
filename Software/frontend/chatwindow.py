@@ -31,6 +31,7 @@ class PlantInfo(TypedDict):
     plant_type: str
     agent_type: str
 
+
 class PlantChatUI:
     """Manages the plant chat interface and related UI components."""
 
@@ -45,7 +46,7 @@ class PlantChatUI:
     @st.cache_data
     def get_available_plants() -> list[PlantInfo]:
         """Fetch available plants from API.
-        
+
         Returns:
             List of plant information dictionaries
         """
@@ -53,26 +54,28 @@ class PlantChatUI:
             response = requests.get(f"{API_ENDPOINT}plant/info", timeout=30)
             response.raise_for_status()
             data = response.json()
-            
+
             # Validate the response structure
             if not isinstance(data, list):
                 logger.error("Expected list of plants, got %s", type(data))
                 return []
-                
+
             # Validate each plant entry
             valid_plants = []
             for plant in data:
-                if isinstance(plant, dict) and all(key in plant for key in ["agent_id", "plant_type", "agent_type"]):
+                if isinstance(plant, dict) and all(
+                    key in plant for key in ["agent_id", "plant_type", "agent_type"]
+                ):
                     valid_plants.append(cast(PlantInfo, plant))
                 else:
                     logger.warning("Invalid plant entry: %s", plant)
-                    
+
             if not valid_plants:
                 logger.warning("No valid plants found in API response")
                 return []
-                
+
             return valid_plants
-            
+
         except requests.RequestException as e:
             logger.error("Failed to get plant info: %s", e)
             st.error("Could not connect to plant system. Please try again later.")
@@ -84,29 +87,31 @@ class PlantChatUI:
 
     def send_message(self, prompt: str, agent_id: int) -> dict[str, Any] | None:
         """Send message to specific plant and handle response.
-        
+
         Args:
             prompt: The message to send
             agent_id: The ID of the target plant agent
-            
+
         Returns:
             Optional dict containing the response data
         """
         if agent_id not in st.session_state.plant_messages:
             st.session_state.plant_messages[agent_id] = []
 
-        st.session_state.plant_messages[agent_id].append({"role": "user", "content": prompt})
-        
+        st.session_state.plant_messages[agent_id].append(
+            {"role": "user", "content": prompt}
+        )
+
         with st.spinner("Generating Response..."):
             try:
                 response = requests.post(
                     f"{API_ENDPOINT}chat",
                     json={"agent_id": agent_id, "message": prompt},
-                    timeout=30
+                    timeout=30,
                 )
                 response.raise_for_status()
                 response_data = response.json()
-                
+
                 if response_data.get("response"):
                     plant_response = response_data["response"]
                     st.session_state.plant_messages[agent_id].append(
@@ -121,19 +126,19 @@ class PlantChatUI:
 
     def download_chat_history(self) -> str | None:
         """Download chat history for the current plant.
-        
+
         Returns:
             Optional CSV string containing chat history
         """
         if not st.session_state.selected_agent_id:
             st.error("No plant selected")
             return None
-            
+
         try:
             response = requests.get(
                 f"{API_ENDPOINT}chat/history",
                 params={"agent_id": st.session_state.selected_agent_id},
-                timeout=160
+                timeout=160,
             )
             response.raise_for_status()
             data = response.json().get("data", [])
@@ -143,10 +148,10 @@ class PlantChatUI:
                 return None
 
             df = pd.DataFrame(data)
-            df["timestamp"] = pd.to_datetime(df["timestamp"], errors='coerce')
+            df["timestamp"] = pd.to_datetime(df["timestamp"], errors="coerce")
             df = df.sort_values("timestamp")
 
-            if df['timestamp'].isna().any():
+            if df["timestamp"].isna().any():
                 logger.warning("Some timestamp values could not be parsed")
 
             csv_buffer = io.StringIO()
@@ -164,57 +169,55 @@ class PlantChatUI:
 
     def download_sensor_data(self) -> str | None:
         """Download sensor data for the current plant.
-        
+
         Returns:
             Optional CSV string containing sensor readings
         """
         if not st.session_state.selected_agent_id:
             st.error("No plant selected")
             return None
-            
+
         try:
             response = requests.get(
                 f"{API_ENDPOINT}sensor/data",
                 params={"agent_id": st.session_state.selected_agent_id},
-                timeout=60
+                timeout=60,
             )
             response.raise_for_status()
             data = response.json()
 
-            if not data.get('sensor_data'):
+            if not data.get("sensor_data"):
                 logger.warning("No sensor data received")
                 return None
 
             all_readings = []
-            for sensor_type, readings in data['sensor_data'].items():
+            for sensor_type, readings in data["sensor_data"].items():
                 for reading in readings:
-                    all_readings.append({
-                        'sensor_type': sensor_type,
-                        'value': reading['value'],
-                        'timestamp': reading['timestamp'],
-                        'comment': reading.get('comment', '')
-                    })
+                    all_readings.append(
+                        {
+                            "sensor_type": sensor_type,
+                            "value": reading["value"],
+                            "timestamp": reading["timestamp"],
+                            "comment": reading.get("comment", ""),
+                        }
+                    )
 
             df = pd.DataFrame(all_readings)
-            df['timestamp'] = pd.to_datetime(df['timestamp'])
-            
+            df["timestamp"] = pd.to_datetime(df["timestamp"])
+
             # Create pivoted dataframes for values and comments
             df_values = df.pivot(
-                index='timestamp',
-                columns='sensor_type',
-                values='value'
+                index="timestamp", columns="sensor_type", values="value"
             )
-            
+
             df_comments = df.pivot(
-                index='timestamp',
-                columns='sensor_type',
-                values='comment'
-            ).add_suffix('_comment')
+                index="timestamp", columns="sensor_type", values="comment"
+            ).add_suffix("_comment")
 
             # Combine and format final dataframe
             final_df = pd.concat([df_values, df_comments], axis=1)
             final_df.reset_index(inplace=True)
-            final_df = final_df.sort_values(by='timestamp')
+            final_df = final_df.sort_values(by="timestamp")
 
             csv_buffer = io.StringIO()
             final_df.to_csv(csv_buffer, index=False)
@@ -231,7 +234,7 @@ class PlantChatUI:
 
     def create_chat_interface(self, plant_info: PlantInfo) -> None:
         """Create chat interface for a specific plant.
-        
+
         Args:
             plant_info: Dictionary containing plant information
         """
@@ -255,8 +258,7 @@ class PlantChatUI:
 
         # Chat input
         if prompt := st.chat_input(
-            placeholder=f"Message to {plant_type}",
-            key=f"chat_input_{agent_id}"
+            placeholder=f"Message to {plant_type}", key=f"chat_input_{agent_id}"
         ):
             if response := self.send_message(prompt, agent_id):
                 with st.chat_message("assistant"):
@@ -264,13 +266,13 @@ class PlantChatUI:
 
     def setup_sidebar(self) -> PlantInfo | None:
         """Set up the sidebar with plant selection and download options.
-        
+
         Returns:
             Optional selected plant information
         """
         st.sidebar.header("Available Agents")
         plants = self.get_available_plants()
-        
+
         if not plants:
             st.error("No plants available")
             return None
@@ -306,7 +308,7 @@ class PlantChatUI:
                         "Download Chat CSV",
                         csv_data,
                         file_name=f"chat_history_{datetime.now()}.csv",
-                        mime="text/csv"
+                        mime="text/csv",
                     )
 
             if st.button("Download Sensor Data"):
@@ -315,24 +317,22 @@ class PlantChatUI:
                         "Download Sensor CSV",
                         csv_data,
                         file_name=f"sensor_data_{datetime.now()}.csv",
-                        mime="text/csv"
+                        mime="text/csv",
                     )
 
         return selected_plant_info
 
+
 def main() -> None:
     """Main entry point for the Streamlit application."""
-    st.set_page_config(
-        page_title="Plant Chat System",
-        page_icon="🌱",
-        layout="wide"
-    )
-    
+    st.set_page_config(page_title="Plant Chat System", page_icon="🌱", layout="wide")
+
     st.title("Plant Chat System")
-    
+
     ui = PlantChatUI()
     if selected_plant := ui.setup_sidebar():
         ui.create_chat_interface(selected_plant)
+
 
 if __name__ == "__main__":
     main()

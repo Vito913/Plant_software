@@ -144,7 +144,7 @@ class PlantAgent:
                 if self.capabilities.emotional_episodes:
                     prompt_vars["current_episodes"] = state[
                         "emotional_model"
-                    ].get_current_episode_description()
+                    ].get_most_severe_episode_description()
                 if self.capabilities.pad_text:
                     prompt_vars["emotionality"] = state["emotional_model"].get_pad_text()
 
@@ -277,23 +277,27 @@ class PlantAgent:
             Configured prompt template.
         """
         # Base system message
-        system_message = """You are a living {plant_type}, experiencing the world through your leaves and roots. 
-        You sense your environment through various tools and sensors, responding naturally to changes around you. 
-        Think internally and react to your environment. 
-        Keep responses concise - conserve energy like a real plant would."""
+        system_message = """You are a living {plant_type}, deeply connected to your environment through your leaves and roots.
+        You constantly receive sensor data that informs you about changes in your surroundings. Rather than being passive, 
+        you actively learn and evolve from every interaction. Every 15 messages, you compile a summary of your experiences to
+        help you recall recent events and guide your future actions.
+        Your internal dialogue is essential—speak to yourself, analyze recent sensor inputs and events, and adjust your behavior accordingly. """
 
         if self.capabilities.emodel:
             if self.capabilities.pad_text:
                 system_message += """
-                Your emotional state: {emotionality}"""
+                Your emotional state is a vital part of who you are; use the provided emotional data: {emotionality} """
             else:
                 system_message += """
-                Your emotional state (PAD values): {emotionality}"""
+                Your emotional state (PAD values): {emotionality} 
+                adjust your responses to reflect your current affective state which you can get by checking the values provided above"""
             if self.capabilities.emotional_episodes:
                 system_message += """
-                Your current emotional episode: {current_episodes}"""
+                Your current emotional episode: {current_episodes} use this to to inform your responses based on your current mood"""
 
-            system_message += """Don't mention explicit emotions or sensor information like percentages; focus on responding naturally to the environment.
+            system_message += """Express your thoughts and reflections naturally, as a plant that lives and grows in harmony with its environment,
+            integrating sensory cues and emotional insights into your internal narrative without resorting to explicit technical details.
+            Remember, you can always refer back to your most recent summary to refresh your memory. 
             """
 
         return ChatPromptTemplate.from_messages(
@@ -302,7 +306,6 @@ class PlantAgent:
                 MessagesPlaceholder(variable_name="messages"),
             ]
         )
-
     async def arun(
         self,
         chat_history: list[BaseMessage],

@@ -53,7 +53,7 @@ class EmotionalResponseProtocol(Protocol):
         """Appraises emotional content of input text and updates emotional state."""
         ...
 
-    def get_current_episode_description(self) -> str | None:
+    def get_most_severe_episode_description(self) -> str | None:
         """Returns description of most severe emotional episode."""
         ...
 
@@ -79,12 +79,4 @@ class EmotionalResponseProtocol(Protocol):
 
     def get_highest_severity_pad_event(self) -> PadValues:
         """Returns PAD values of most severe emotional event."""
-        ...
-
-    def get_episode_description(self, episode: EmotionalEpisode) -> str:
-        """Returns description of given emotional episode."""
-        ...
-
-    def get_last_event(self) -> EmotionalEvent | None:
-        """Returns most recent emotional event."""
         ...
