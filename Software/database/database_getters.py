@@ -7,7 +7,7 @@ from the database, including sensor readings, chat history, and plant informatio
 import logging
 from typing import cast
 
-from used_types import ChatMessage, SensorInfo, SensorResults
+from used_types import ChatMessage, SensorInfo
 
 from .database_instance import Database
 
@@ -58,7 +58,7 @@ def get_individual_sensor_reading(
         raise
 
 
-def get_full_average_reading(db: Database, plant_id: int) -> SensorResults:
+def get_full_average_reading(db: Database, plant_id: int) -> dict[str, float]:
     """Get the average reading for all sensors for a given plant.
 
     Args:
@@ -84,15 +84,15 @@ def get_full_average_reading(db: Database, plant_id: int) -> SensorResults:
             logger.warning("No average sensor readings found for plant_id %s", plant_id)
             raise ValueError("No average sensor readings found")
 
-        readings: dict[str, float | int] = {}
+        readings: dict[str, float] = {}
         for row in result:
             if row["avg_value"] is not None:
-                readings[row["sensor_type"]] = float(row["value"])
+                readings[row["sensor_type"]] = float(row["avg_value"])
             else:
                 logger.warning("No value found for sensor type %s", row["sensor_type"])
 
         logger.debug("Current readings: %s", readings)
-        return cast(SensorInfo, readings)
+        return readings
 
     except Exception as e:
         logger.error("Error retrieving current readings: %s", e)
