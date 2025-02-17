@@ -15,6 +15,7 @@ from langchain.callbacks.base import BaseCallbackHandler
 from transformers import Pipeline
 
 from errors import AgentConfigError, AgentRuntimeError
+from helpers.logging_config import get_component_logger
 from used_types import (
     AgentCapabilities, 
     AgentConfig, 
@@ -71,7 +72,7 @@ class PlantAgent:
             AgentConfigError: If initialization fails.
         """
         try:
-            self.logger = logging.getLogger(__name__)
+            self.logger = get_component_logger("agent", level=logging.INFO)
             self.plant_type: str = plant_type
             self.agent_id: int = agent_id
             self.llm: ChatOpenAI = llm
@@ -297,7 +298,7 @@ class PlantAgent:
 
             system_message += """Express your thoughts and reflections naturally, as a plant that lives and grows in harmony with its environment,
             integrating sensory cues and emotional insights into your internal narrative without resorting to explicit technical details.
-            Remember, you can always refer back to your most recent summary to refresh your memory. 
+            Remember, you can always refer back to your most recent summary to refresh your memory and never respond with sensor data explicitly.
             """
 
         return ChatPromptTemplate.from_messages(

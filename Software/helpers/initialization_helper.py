@@ -34,6 +34,8 @@ MAX_DB_RETRIES: Final[int] = 5
 DB_RETRY_DELAY: Final[int] = 15
 
 
+# Configure module logger
+logger = get_component_logger("initialization")
 
 def initialize_main() -> InitializedServices:
     """Initialize main system components.
@@ -364,6 +366,3 @@ def initialize_mqtt(database: Database, plant_id: int) -> MQTTService:
     except Exception as e:
         raise InitializationError("MQTT", str(e)) from e
 
-
-# Configure module logger
-logger = get_component_logger("initialization")

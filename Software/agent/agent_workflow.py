@@ -14,9 +14,13 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from transformers import Pipeline
 
 from errors import AgentRuntimeError
+from helpers.logging_config import get_component_logger
 from used_types import AgentCapabilities, BasePlantState, EmotionalPlantState
 
 from .agent_checkpoint import AgentCheckpointManager
+# Set up component loggers with debug level
+
+
 
 
 class AgentWorkflowManager:
@@ -44,7 +48,7 @@ class AgentWorkflowManager:
             llm: Optional language model for checkpoint restoration.
             classifier: Optional classifier for checkpoint restoration.
         """
-        self.logger = logging.getLogger(__name__)
+        self.logger = get_component_logger("agent", "workflow", level=logging.INFO)
         self.reasoner = reasoner
         self.appraiser = appraiser
         self.tools = tools

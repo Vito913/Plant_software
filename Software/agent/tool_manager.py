@@ -9,8 +9,10 @@ from langchain.prompts import PromptTemplate
 from langchain.schema.messages import AIMessage
 from langchain_openai import ChatOpenAI
 
+from database.database_getters import get_average_sensor_reading
 from errors import InitializationError
 from database import Database, ChromaManager, get_individual_sensor_reading
+from helpers.logging_config import get_component_logger
 from used_types import AgentCapabilities, EmotionalResponseProtocol
 
 from .agent_helpers import (
@@ -29,7 +31,7 @@ class ToolManager:
     """Tool manager class to manage tool dependencies"""
 
     def __init__(self, capabilities: AgentCapabilities) -> None:
-        self.logger = logging.getLogger(__name__)
+        self.logger = get_component_logger("agent", "tools", level=logging.INFO)
         self.capabilities: AgentCapabilities = capabilities
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: EmotionalResponseProtocol | None = None
@@ -80,7 +82,7 @@ class ToolManager:
             if not self.database:
                 raise InitializationError("Database", "Database not initialized")
 
-            sensor_types = ["light", "humidity", "temperature", "soil_moisture"]
+            sensor_types = ["light", "humidity", "temperature"]
             sensor_data = {}
 
             for sensor_type in sensor_types:
@@ -90,12 +92,16 @@ class ToolManager:
                 if value is not None:
                     if sensor_type == "temperature":
                         unit = "°C"
-
+                    elif sensor_type == "light":
+                        unit = "lux"
                     else:
                         unit = "%"
                     sensor_data[sensor_type] = f"{value} {unit}"
                 else:
                     sensor_data[sensor_type] = "No data available"
+            soil_moisture_average = get_average_sensor_reading(db=self.database, sensor_type="soil_moisture", plant_id=plant_id)
+            if soil_moisture_average is not None:
+                sensor_data["soil_moisture"] = f"{soil_moisture_average}%"
             return sensor_data
 
         tools.append(get_sensor_data)

@@ -4,6 +4,7 @@ import logging
 import threading
 import time
 
+from helpers.logging_config import get_component_logger
 from used_types import PlantInfo
 
 from .plant_monitoring_system import PlantMonitoringSystem
@@ -16,7 +17,7 @@ class PlantSystemManager:
     """Manages multiple PlantMonitoringSystem instances."""
 
     def __init__(self) -> None:
-        self.logger = logging.getLogger(name="PlantSystemManager")
+        self.logger = get_component_logger("agent", "workflow", level=logging.INFO)
         self.plant_systems: PlantSystems = {}
         self.threads: Threads = {}
 

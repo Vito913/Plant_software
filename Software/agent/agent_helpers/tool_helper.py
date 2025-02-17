@@ -11,8 +11,10 @@ from requests import Response
 
 from used_types import PadValues, ProcessedInteraction
 
-logger = logging.getLogger(__name__)
+from helpers.logging_config import get_component_logger
 
+    
+logger = get_component_logger("agent", "tool_helper", level=logging.INFO)
 
 def get_access_token(client_id: str, client_secret: str) -> str:
 
