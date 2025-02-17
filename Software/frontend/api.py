@@ -23,6 +23,7 @@ Routes:
 
 import logging
 from flask import jsonify, request, Response, Flask
+from helpers import get_component_logger
 
 from database import Database, get_all_sensor_information, get_all_chat_history
 from plant_monitoring import PlantSystemManager, PlantMonitoringSystem
@@ -47,7 +48,7 @@ def validate_agent(
 
 def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
     """Sets up the routes for the API."""
-    logger = logging.getLogger("__name__")
+    logger = get_component_logger("api", level=logging.INFO)
 
     @app.route("/chat", methods=["POST"])
     def chat() -> tuple[Response, int]:

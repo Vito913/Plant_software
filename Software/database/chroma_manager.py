@@ -7,6 +7,7 @@ from chromadb.api import ClientAPI
 from chromadb.api.types import GetResult, QueryResult
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
+from helpers import get_component_logger
 
 from used_types import ProcessedInteraction, ProcessedResults, PadValues
 
@@ -20,7 +21,7 @@ class ChromaManager:
         port: int = 8000,
         collection_name: str = "agent_interactions",
     ) -> None:
-        self.logger: logging.Logger = logging.getLogger(__name__)
+        self.logger = get_component_logger("database", "chroma", level=logging.INFO)
         self.client: ClientAPI = HttpClient(
             host=host, port=port, settings=Settings(allow_reset=True)
         )

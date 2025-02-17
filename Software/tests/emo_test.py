@@ -11,11 +11,10 @@ from emotionality import EmotionalResponse
 from emotionality.emo_helpers import pad_to_text
 from used_types import EmotionalEpisode, EmotionalEvent, PadValues
 
+"""Module for testing emotional response functionality"""
+from helpers import get_component_logger
 
-logging.basicConfig(
-    level=logging.DEBUG, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
-logger = logging.getLogger(__name__)
+logger = get_component_logger("tests", "emotions", level=logging.INFO)
 
 
 
