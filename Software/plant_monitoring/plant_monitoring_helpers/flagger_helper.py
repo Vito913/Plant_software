@@ -121,9 +121,9 @@ def check_humidity(humidity: float | None, optimal_stats: dict[str, int]) -> Fla
         return FlagList()
 
     if humidity < optimal_stats["humidity_min"]:
-        return FlagList(["hl"])
+        return FlagList(flags=["hl"])
     elif humidity > optimal_stats["humidity_max"]:
-        return FlagList(["hh"])
+        return FlagList(flags=["hh"])
     return FlagList()
 
 
@@ -271,7 +271,6 @@ def load_flags_from_file(
         for row in data:
             list_flags = FlagList()
             list_flags.flags = row.get("flags")
-            list_flags.message = row.get("message")
             flag_time = row.get("flag_time")
             agent_inputs.append((list_flags, flag_time))
     return agent_inputs
