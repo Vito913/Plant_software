@@ -166,15 +166,18 @@ def get_current_reading(
         Dictionary mapping sensor types to their current values
     """
     query = """
-        SELECT s.sensor_type, r.value
+        SELECT s.sensor_type, r.value, r.timestamp
         FROM sensor s
-        LEFT JOIN reading r ON s.sensor_id = r.sensor_id
-        AND r.reading_id IN (
-            SELECT MAX(reading_id)
-            FROM reading r2
-            WHERE r2.timestamp >= NOW() - INTERVAL %s MINUTE
-            GROUP BY sensor_id
-        )
+        LEFT JOIN (
+            SELECT r1.*
+            FROM reading r1
+            INNER JOIN (
+                SELECT sensor_id, MAX(timestamp) as max_time
+                FROM reading
+                WHERE timestamp >= NOW() - INTERVAL %s MINUTE
+                GROUP BY sensor_id
+            ) r2 ON r1.sensor_id = r2.sensor_id AND r1.timestamp = r2.max_time
+        ) r ON s.sensor_id = r.sensor_id
         WHERE s.plant_id = %s
     """
 
@@ -187,15 +190,19 @@ def get_current_reading(
 
         readings: dict[str, float | int] = {}
         for row in result:
+            sensor_type = row["sensor_type"]
+            value = row["value"]
+            
             # Handle shock sensor differently - it's a binary event sensor
-            if row["sensor_type"] == "shock":
-                readings[row["sensor_type"]] = 0  # Default to no shock
+            if sensor_type == "shock":
+                readings[sensor_type] = 0  # Default to no shock
                 continue
                 
-            if row["value"] is not None:
-                readings[row["sensor_type"]] = float(row["value"])
+            if value is not None:
+                readings[sensor_type] = float(value)
             else:
-                logger.debug("No recent value for sensor type %s", row["sensor_type"])
+                logger.debug("No recent value for sensor type %s", sensor_type)
+                readings[sensor_type] = 0.0  # Set default value
                 
         logger.debug("Current readings: %s", readings)
         return cast(SensorInfo, readings)
