@@ -40,11 +40,6 @@ services:
       - HF_HUB_DOWNLOAD_RETRY_COUNT=5
       - DURATION=${DURATION:-6}  # Default 24 hours, can be overridden
       # Add memory limits to prevent OOM
-      - PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb=256
-    deploy:
-      resources:
-        limits:
-          memory: 4G  # Limit memory usage
     networks:
       - app-network
 
