@@ -28,9 +28,6 @@ from used_types import AgentConfig, AgentType
 logger = get_component_logger(
     "monitoring", "recorder", level=logging.INFO, tqdm_compatible=True
 )
-api_logger = get_component_logger("api", level=logging.INFO)
-agent_logger = get_component_logger("agent", level=logging.INFO)
-db_logger = get_component_logger("database", level=logging.INFO)
 
 
 def recorder() -> None:
@@ -157,9 +154,6 @@ def recorder() -> None:
         target=app.run, kwargs={"host": "0.0.0.0", "port": 5000}, daemon=True
     )
     api_thread.start()
-    api_logger.info(
-        "API server started", extra={"port": 5000, "thread_id": api_thread.ident}
-    )
 
     # Calculate monitoring period
     end_time = datetime.now() + timedelta(hours=duration)
