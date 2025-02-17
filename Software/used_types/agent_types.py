@@ -10,7 +10,6 @@ from langgraph.graph.message import add_messages
 from .emotion_types import EmotionalResponseProtocol, PadValues
 
 
-
 class AgentType(str, Enum):
     """Used to determine the type of agent to create."""
 
@@ -47,7 +46,7 @@ class AgentCapabilities:
     raw_input: bool
     emodel: bool
     pad_text: bool
-    appraisal_type: Literal["none"] | Literal["post"] | Literal["both"] | Literal["pre"]
+    appraisal_type: Literal["none", "pre", "post", "both"]
     memory_enabled: bool
     emotional_episodes: bool
 
@@ -74,8 +73,6 @@ class AgentConfig:
     emotional_model: EmotionalResponseProtocol | None
 
 
-
-
 class PlantInfo(TypedDict):
     """
     Information about a plant agent instance.
@@ -89,7 +86,8 @@ class PlantInfo(TypedDict):
     agent_id: int
     plant_type: str
     agent_type: str
-    
+
+
 class BasePlantState(TypedDict):
     """
     Base state type for plant agents.
@@ -139,4 +137,3 @@ class PlantInformation(TypedDict):
     plant_id: int
     plant_name: str
     plant_species: str
-

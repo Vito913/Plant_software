@@ -53,7 +53,6 @@ def recorder() -> None:
     logger.info(
         "Starting recording session",
         extra={
-            "duration_hours": duration,
             "start_time": start_time.isoformat(),
             "end_time": (start_time + timedelta(hours=duration)).isoformat(),
         },
@@ -62,14 +61,8 @@ def recorder() -> None:
     try:
         # Initialize core components
         logger.info("Initializing core components")
-        db, emotion_pipeline, mqtt_service, init_metrics = initialize_main()
-        logger.info(
-            "Core components initialized",
-            extra={
-                "initialization_time": init_metrics.get("init_time", 0),
-                "components": ["database", "emotion_pipeline", "mqtt_service"],
-            },
-        )
+        db, emotion_pipeline, mqtt_service, _ = initialize_main()
+        logger.info("Core components initialized")
     except Exception as e:
         logger.error(
             "Failed to initialize core components",
@@ -122,17 +115,14 @@ def recorder() -> None:
     chroma = ChromaManager(collection_name=f"agent_interactions_{config['agent_id']}")
 
     # Initialize tools with performance tracking
-    tool_start = time.time()
+
     tool_instances.initialize(llm, db, emotional_model, chroma)
     selected_tools = tool_instances.get_tools()
-    tool_init_time = time.time() - tool_start
 
     logger.info(
         "Tools initialized",
         extra={
-            "initialization_time": tool_init_time,
             "tool_count": len(selected_tools),
-            "capabilities": capabilities.__dict__,
         },
     )
 
@@ -152,7 +142,6 @@ def recorder() -> None:
         extra={
             "agent_id": config["agent_id"],
             "agent_type": agent_type.value,
-            "capabilities": capabilities.__dict__,
         },
     )
 
@@ -191,11 +180,6 @@ def recorder() -> None:
             "start_time": start_time.isoformat(),
             "end_time": end_time.isoformat(),
             "duration_hours": duration,
-            "components_ready": {
-                "mqtt": mqtt_thread.is_alive(),
-                "api": api_thread.is_alive(),
-                "plant_system": bool(plant_system),
-            },
         },
     )
 
@@ -212,7 +196,6 @@ def recorder() -> None:
             while datetime.now() < end_time:
                 current_time = datetime.now()
                 elapsed = current_time - start_time
-                remaining = end_time - current_time
 
                 if elapsed.seconds % 3600 == 0 and elapsed.seconds > 0:
                     # Get events from emotional model instead
@@ -223,17 +206,6 @@ def recorder() -> None:
                     )
                     logger.info(
                         "Hourly monitoring status",
-                        extra={
-                            "elapsed_hours": elapsed.seconds // 3600,
-                            "remaining_hours": remaining.seconds // 3600,
-                            "total_hours": duration,
-                            "total_events": total_events,
-                            "events_per_hour": (
-                                total_events / (elapsed.seconds / 3600)
-                                if elapsed.seconds > 0
-                                else 0
-                            ),
-                        },
                     )
 
                 time.sleep(1)
@@ -244,7 +216,6 @@ def recorder() -> None:
             extra={
                 "duration_hours": duration,
                 "total_events": total_events,
-                "avg_events_per_hour": total_events / duration if duration > 0 else 0,
             },
         )
 

@@ -15,7 +15,6 @@ import json
 import logging
 import os
 import time
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
@@ -23,7 +22,7 @@ from transformers import Pipeline, pipeline
 
 from database import Database, MQTTService
 from errors import DatabaseError, InitializationError
-
+from used_types import DatabaseSchemaValidator, SensorConfig
 # Type definitions
 InitializedServices = tuple[Database, Pipeline, MQTTService, dict[str, Any]]
 DbCredentials = dict[str, str]
@@ -34,26 +33,7 @@ CONFIG_DIR: Final[Path] = Path("./json")
 MAX_DB_RETRIES: Final[int] = 5
 DB_RETRY_DELAY: Final[int] = 15
 
-@dataclass
-class SensorConfig:
-    """Configuration for plant sensors."""
-    types: list[str] = field(default_factory=list)
 
-    def __post_init__(self) -> None:
-        """Initialize default sensor types if none provided."""
-        if not self.types:
-            self.types = [
-                "light",
-                "humidity",
-                "temperature", 
-                "soil_moisture",
-                "color_temperature",
-                "light_red",
-                "light_green", 
-                "light_blue",
-                "light_clear",
-                "shock"
-            ]
 
 def initialize_main() -> InitializedServices:
     """Initialize main system components.
@@ -67,7 +47,7 @@ def initialize_main() -> InitializedServices:
         DatabaseError: If database connection fails
     """
     logger.info("Starting system initialization...")
-    
+
     try:
         # Initialize API keys and LLM
         initialize_language_model()
@@ -76,17 +56,17 @@ def initialize_main() -> InitializedServices:
         # Initialize database and plant configuration
         db = initialize_database()
         plant_id = initialize_plant(db, "Great Basil")
-        
+
         # Configure sensors
         sensor_config = SensorConfig()
         add_sensors_to_plant(db, plant_id, sensor_config.types)
-        
+
         # Initialize MQTT service
         mqtt_service = initialize_mqtt(db)
-        
+
         # Load agent configuration
         agent_config = get_config()
-        
+
         logger.info("System initialization completed successfully")
         return db, emotion_pipeline, mqtt_service, agent_config
 
@@ -94,9 +74,10 @@ def initialize_main() -> InitializedServices:
         logger.error("System initialization failed: %s", e)
         raise InitializationError("System", str(e)) from e
 
+
 def initialize_language_model() -> None:
     """Initialize language model API keys and environment.
-    
+
     Raises:
         FileNotFoundError: If key files are missing
         InitializationError: If environment setup fails
@@ -105,23 +86,26 @@ def initialize_language_model() -> None:
         # Load API keys
         with open(SECRETS_DIR / "key2", "r", encoding="utf-8") as f:
             langsmith_key = f.read().strip()
-        
+
         with open(SECRETS_DIR / "key", "r", encoding="utf-8") as f:
             openai_key = f.read().strip()
 
         # Configure environment
-        os.environ.update({
-            "LANGCHAIN_TRACING_V2": "true",
-            "LANGCHAIN_API_KEY": langsmith_key,
-            "LANGCHAIN_PROJECT": "plant", 
-            "OPENAI_API_KEY": openai_key
-        })
+        os.environ.update(
+            {
+                "LANGCHAIN_TRACING_V2": "true",
+                "LANGCHAIN_API_KEY": langsmith_key,
+                "LANGCHAIN_PROJECT": "plant",
+                "OPENAI_API_KEY": openai_key,
+            }
+        )
         logger.info("Language model environment initialized")
-        
+
     except FileNotFoundError as e:
         raise FileNotFoundError(f"API key file not found: {e.filename}") from e
     except Exception as e:
         raise InitializationError("LanguageModel", str(e)) from e
+
 
 def initialize_emotion_pipeline() -> Pipeline:
     """Initialize the emotion classification pipeline.
@@ -136,12 +120,13 @@ def initialize_emotion_pipeline() -> Pipeline:
         emotion_pipeline = pipeline(
             "text-classification",
             model="j-hartmann/emotion-english-distilroberta-base",
-            return_all_scores=True
+            return_all_scores=True,
         )
         logger.info("Emotion classification pipeline initialized")
         return emotion_pipeline
     except Exception as e:
         raise InitializationError("EmotionPipeline", str(e)) from e
+
 
 def initialize_database() -> Database:
     """Initialize database connection and validate schema.
@@ -156,23 +141,50 @@ def initialize_database() -> Database:
     try:
         with open(SECRETS_DIR / "credentials.json", "r", encoding="utf-8") as f:
             raw_credentials = json.load(f)
-            # Ensure all values are strings
             db_credentials: dict[str, str] = {
                 str(k): str(v) for k, v in raw_credentials.items()
             }
-        
+
+        # Validate required credentials
+        required_fields = ["host", "user", "password", "database"]
+        missing_fields = [
+            field for field in required_fields if field not in db_credentials
+        ]
+        if missing_fields:
+            raise DatabaseError(
+                f"Missing required database credentials: {missing_fields}"
+            )
+
+        # Check database connection
         check_database(db_credentials)
+
+        # Initialize database instance
         db = Database.get_instance(credentials=db_credentials)
-        logger.info("Database initialized successfully")
+
+        # Validate schema using the new validator
+
+        validator = DatabaseSchemaValidator(db)
+        validation_errors = validator.validate_schema()
+
+        if validation_errors:
+            error_msg = "\n".join(validation_errors)
+            logger.error("Database schema validation failed:\n%s", error_msg)
+            raise DatabaseError(f"Schema validation failed:\n{error_msg}")
+
+        logger.info("Database initialized and schema validated successfully")
         return db
-        
+
     except FileNotFoundError:
         raise FileNotFoundError("Database credentials file not found")
     except Exception as e:
         raise DatabaseError(f"Database initialization failed: {str(e)}") from e
 
-def check_database(db_credentials: dict[str, str], max_retries: int = MAX_DB_RETRIES, 
-                  delay: int = DB_RETRY_DELAY) -> None:
+
+def check_database(
+    db_credentials: dict[str, str],
+    max_retries: int = MAX_DB_RETRIES,
+    delay: int = DB_RETRY_DELAY,
+) -> None:
     """Validate database connection and schema.
 
     Args:
@@ -184,11 +196,13 @@ def check_database(db_credentials: dict[str, str], max_retries: int = MAX_DB_RET
         DatabaseError: If validation fails after max retries
     """
     for attempt in range(max_retries):
-        logger.info("Checking database connection (Attempt %d/%d)", attempt + 1, max_retries)
+        logger.info(
+            "Checking database connection (Attempt %d/%d)", attempt + 1, max_retries
+        )
         try:
             db = Database.get_instance(db_credentials)
             conn = db.get_connection()
-            
+
             if conn.is_connected():
                 logger.info("Database connection established")
                 tables = db.execute_query("SHOW TABLES", params=())
@@ -201,7 +215,10 @@ def check_database(db_credentials: dict[str, str], max_retries: int = MAX_DB_RET
             if attempt < max_retries - 1:
                 time.sleep(delay)
             else:
-                raise DatabaseError("Database validation failed after maximum retries") from e
+                raise DatabaseError(
+                    "Database validation failed after maximum retries"
+                ) from e
+
 
 def initialize_plant(db: Database, plant_name: str) -> int:
     """Initialize or retrieve plant record.
@@ -218,29 +235,25 @@ def initialize_plant(db: Database, plant_name: str) -> int:
         ValueError: If plant ID cannot be retrieved
     """
     logger.info("Initializing plant '%s'", plant_name)
-    
+
     try:
         # Check for existing plant
         result = db.execute_query(
-            "SELECT plant_id FROM plants WHERE plant_name = %s",
-            (plant_name,)
+            "SELECT plant_id FROM plants WHERE plant_name = %s", (plant_name,)
         )
-        
+
         if result:
             plant_id = result[0]["plant_id"]
             logger.info("Retrieved existing plant '%s' (ID: %d)", plant_name, plant_id)
             return plant_id
 
         # Create new plant
-        db.execute_query(
-            "INSERT INTO plants (plant_name) VALUES (%s)",
-            (plant_name,)
-        )
-        
+        db.execute_query("INSERT INTO plants (plant_name) VALUES (%s)", (plant_name,))
+
         result = db.execute_query("SELECT LAST_INSERT_ID() as plant_id", params=())
         if not result:
             raise ValueError("No plant ID returned after insertion")
-            
+
         plant_id = result[0]["plant_id"]
         logger.info("Created new plant '%s' (ID: %d)", plant_name, plant_id)
         return plant_id
@@ -248,8 +261,9 @@ def initialize_plant(db: Database, plant_name: str) -> int:
     except Exception as e:
         raise DatabaseError(f"Failed to initialize plant: {str(e)}") from e
 
+
 def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -> None:
-    """Add sensors to a plant record.
+    """Add sensors to a plant record with validation.
 
     Args:
         db: Database connection
@@ -258,19 +272,60 @@ def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -
 
     Raises:
         DatabaseError: If sensor addition fails
+        ValueError: If invalid sensor type or plant_id
     """
     logger.info("Adding sensors to plant %d", plant_id)
-    
+
     try:
+        # Validate plant exists
+        plant_result = db.execute_query(
+            "SELECT plant_id FROM plants WHERE plant_id = %s", (plant_id,)
+        )
+        if not plant_result:
+            raise ValueError(f"Plant with ID {plant_id} does not exist")
+
+        # Get sensor configuration
+        sensor_config = SensorConfig()
+
+        # Validate sensor types
+        invalid_sensors = [
+            sensor
+            for sensor in sensor_types
+            if not sensor_config.validate_sensor_type(sensor)
+        ]
+        if invalid_sensors:
+            raise ValueError(f"Invalid sensor types: {invalid_sensors}")
+
+        # Check existing sensors
+        existing_result = db.execute_query(
+            "SELECT sensor_type FROM sensor WHERE plant_id = %s", (plant_id,)
+        )
+        existing_sensors = [row["sensor_type"] for row in (existing_result or [])]
+
+        # Add new sensors
         for sensor_type in sensor_types:
-            db.execute_query(
-                "INSERT IGNORE INTO sensor (plant_id, sensor_type) VALUES (%s, %s)",
-                (plant_id, sensor_type)
-            )
-        logger.info("Sensors added successfully to plant %d", plant_id)
-        
+            if sensor_type not in existing_sensors:
+                db.execute_query(
+                    "INSERT INTO sensor (plant_id, sensor_type) VALUES (%s, %s)",
+                    (plant_id, sensor_type),
+                )
+                logger.info("Added sensor type '%s' to plant %d", sensor_type, plant_id)
+            else:
+                logger.debug(
+                    "Sensor type '%s' already exists for plant %d",
+                    sensor_type,
+                    plant_id,
+                )
+
+        logger.info("Sensor configuration completed for plant %d", plant_id)
+
+    except ValueError as e:
+        logger.error("Validation error while adding sensors: %s", e)
+        raise
     except Exception as e:
+        logger.error("Failed to add sensors: %s", e)
         raise DatabaseError(f"Failed to add sensors: {str(e)}") from e
+
 
 def get_config() -> dict[str, Any]:
     """Load agent configuration.
@@ -284,9 +339,10 @@ def get_config() -> dict[str, Any]:
     try:
         with open(CONFIG_DIR / "agent_config.json", "r", encoding="utf-8") as f:
             return json.load(f)
-        
+
     except FileNotFoundError:
         raise FileNotFoundError("Agent configuration file not found")
+
 
 def initialize_mqtt(database: Database) -> MQTTService:
     """Initialize MQTT service.
@@ -307,6 +363,6 @@ def initialize_mqtt(database: Database) -> MQTTService:
     except Exception as e:
         raise InitializationError("MQTT", str(e)) from e
 
+
 # Configure module logger
 logger = logging.getLogger(__name__)
-

@@ -8,10 +8,10 @@ from .flagger_helper import (
     check_soil_moisture,
     check_light_levels,
     calculate_vpd,
-    get_messages_from_flags,
     process_flags,
     save_flags_to_file,
     load_flags_from_file,
+    check_watered,
 )
 
 from .cache_helper import Cache
@@ -27,11 +27,10 @@ __all__ = [
     "check_light_levels",
     "check_soil_moisture",
     "check_temperature",
-    "get_messages_from_flags",
     "process_flags",
     "save_flags_to_file",
     "load_flags_from_file",
-    
+    "check_watered",
     # Memory helpers
     "manage_chat_history",
     "Cache",
