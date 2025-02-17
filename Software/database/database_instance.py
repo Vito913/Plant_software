@@ -1,9 +1,7 @@
 """Used to interact with the database"""
 
 import logging
-import threading
-import time
-from typing import Any, Self, TypeAlias
+from typing import Any, Self
 
 from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
@@ -11,7 +9,7 @@ from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
 from errors import DatabaseError, InitializationError
 
 # Type alias for query results
-QueryResult: TypeAlias = list[dict[str, Any]] | None
+QueryResult = list[dict[str, Any]] | None
 
 
 class Database:
@@ -130,13 +128,15 @@ class Database:
 
                 if query.strip().upper().startswith(("SELECT", "SHOW")):
                     results = cursor.fetchall()
-                    self.logger.debug("Query returned %d results", len(results) if results else 0)
+                    self.logger.debug(
+                        "Query returned %d results", len(results) if results else 0
+                    )
                     return results
                 else:
                     connection.commit()
                     self.logger.debug("Query executed successfully (non-SELECT)")
                     return None
-            
+
         except Error as e:
             if connection:
                 connection.rollback()
@@ -156,47 +156,8 @@ class Database:
         Raises:
             DatabaseError: If the insert operation fails
         """
-        if not table or not data:
-            raise DatabaseError("Invalid table name or empty data")
-
         self.logger.debug("Inserting into %s: %s", table, data)
         columns = ", ".join(data.keys())
         placeholders = ", ".join(["%s"] * len(data))
         query = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"
         self.execute_query(query, tuple(data.values()))
-
-    def schedule_hourly_cleanup(self) -> None:
-        """Schedule automatic hourly cleanup of old sensor data.
-
-        Creates a daemon thread that runs continuously to remove old sensor data.
-        """
-
-        def cleanup() -> None:
-            while True:
-                try:
-                    self.remove_old_sensor_data()
-                except Exception as e:
-                    self.logger.error("Error in cleanup thread: %s", str(e))
-                time.sleep(3600)  # Sleep for one hour
-
-        cleanup_thread = threading.Thread(target=cleanup, daemon=True)
-        cleanup_thread.start()
-        self.logger.info("Hourly cleanup scheduled successfully")
-
-    def remove_old_sensor_data(self) -> None:
-        """Remove sensor data older than 1 hour.
-
-        Raises:
-            DatabaseError: If the deletion operation fails
-        """
-        query = """
-        DELETE r FROM reading r
-        JOIN sensor s ON r.sensor_id = s.sensor_id
-        WHERE r.timestamp < NOW() - INTERVAL 1 HOUR
-        """
-        try:
-            self.execute_query(query, ())
-            self.logger.info("Successfully removed old sensor data")
-        except DatabaseError as e:
-            self.logger.error("Failed to remove old sensor data: %s", str(e))
-            raise

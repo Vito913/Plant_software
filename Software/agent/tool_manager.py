@@ -1,4 +1,5 @@
 """File that returns the tools that the agent can use"""
+
 import logging
 from collections.abc import Callable
 import json
@@ -10,7 +11,7 @@ from langchain_openai import ChatOpenAI
 
 from errors import InitializationError
 from database import Database, ChromaManager, get_individual_sensor_reading
-from used_types import AgentCapabilities,  EmotionalResponseProtocol
+from used_types import AgentCapabilities, EmotionalResponseProtocol
 
 from .agent_helpers import (
     get_access_token,
@@ -22,6 +23,7 @@ from .agent_helpers import (
 from helpers import get_formatted_time
 
 SensorData = dict[str, float | int]
+
 
 class ToolManager:
     """Tool manager class to manage tool dependencies"""
@@ -36,7 +38,7 @@ class ToolManager:
         self._initialize_api_keys()
         self.is_initialized: bool = False
         self._tools: list[Callable] | None = None
-        
+
     def _initialize_api_keys(self) -> None:
         """Initialize API keys from config files"""
         with open("./.secrets/plant_keys.json", "r", encoding="utf-8") as f:
@@ -61,8 +63,8 @@ class ToolManager:
             return
         if self.capabilities.memory_enabled:
             self.chroma_manager = chroma
-        if self.capabilities.emodel:    
-            self.emotional_model = emotion_model    
+        if self.capabilities.emodel:
+            self.emotional_model = emotion_model
         self.llm = llm_instance
         self.database = database
         self.is_initialized = bool(database and llm_instance)  # Minimum requirements
@@ -71,25 +73,26 @@ class ToolManager:
     def _create_tools(self) -> list[Callable]:
         """Create tool instances bound to this manager instance"""
         tools = []
-        
+
         @tool("sensor_information_get")
         def get_sensor_data(plant_id: int = 1) -> SensorData:
             """Get latest sensor data for the plant"""
             if not self.database:
                 raise InitializationError("Database", "Database not initialized")
 
-
             sensor_types = ["light", "humidity", "temperature", "soil_moisture"]
             sensor_data = {}
 
             for sensor_type in sensor_types:
-                value = get_individual_sensor_reading(self.database, sensor_type=sensor_type, plant_id=plant_id)
+                value = get_individual_sensor_reading(
+                    self.database, sensor_type=sensor_type, plant_id=plant_id
+                )
                 if value is not None:
-                    if sensor_type == 'temperature':
-                        unit = '°C'
-                    
+                    if sensor_type == "temperature":
+                        unit = "°C"
+
                     else:
-                        unit = '%'
+                        unit = "%"
                     sensor_data[sensor_type] = f"{value} {unit}"
                 else:
                     sensor_data[sensor_type] = "No data available"
@@ -103,7 +106,7 @@ class ToolManager:
             return get_formatted_time()
 
         tools.append(get_time_tool)
-        
+
         @tool("get_plant_information")
         def get_plant_information(self, plant_name: str) -> str | dict:
             """Get detailed care information about a plant when given a latin plant name"""
@@ -125,7 +128,9 @@ class ToolManager:
                 ):
                     return "No plants found for the given name."
 
-                pid_list = [result["pid"].lower() for result in search_result["results"]]
+                pid_list = [
+                    result["pid"].lower() for result in search_result["results"]
+                ]
 
                 tool_template = PromptTemplate.from_template(
                     "Given the plant name '{plant_name}', select the most relevant plant ID (Latin name) and return just the latin name and nothing else from the following list: {pid_list}"
@@ -149,8 +154,9 @@ class ToolManager:
             return "No plants found for the given name."
 
         tools.append(get_plant_information)
-        
+
         if self.capabilities.memory_enabled:
+
             @tool("check_what_happened_recently")
             def get_recent_interactions(n: int = 5) -> str:
                 """Get information about recent interactions"""
@@ -160,7 +166,7 @@ class ToolManager:
                 return format_interactions(interactions)
 
             tools.append(get_recent_interactions)
-            
+
             @tool("remember_based_on_text")
             def search_memory(query: str, n: int = 5) -> str:
                 """Search memory by text query"""
@@ -175,21 +181,28 @@ class ToolManager:
             def search_by_emotionality(n: int = 5) -> str:
                 """Search memory by current emotionality"""
                 if not self.emotional_model or not self.chroma_manager:
-                    raise InitializationError("Dependencies", "Required models not initialized")
+                    raise InitializationError(
+                        "Dependencies", "Required models not initialized"
+                    )
                 emotionality_dict = self.emotional_model.get_pad()
-                interactions = self.chroma_manager.search_by_emotionality(emotionality_dict, n)
+                interactions = self.chroma_manager.search_by_emotionality(
+                    emotionality_dict, n
+                )
                 return format_interactions(interactions)
 
             tools.append(search_by_emotionality)
-            
+
         if self.capabilities.emodel:
-            @tool("get_detailed_emotionality")
-            def get_emotionality() -> str:
-                """Get detailed emotionality information"""
+
+            @tool("check_how_you_feel")
+            def check_how_you_feel() -> str:
+                """Check how you feel"""
                 if not self.emotional_model:
-                    raise InitializationError("EmotionalModel", "Emotional model not initialized")
-                emotionality_dict = self.emotional_model.get_focused_emotional_state()
-                return str(emotionality_dict)
+                    raise InitializationError(
+                        "EmotionalModel", "Emotional model not initialized"
+                    )
+                emotionality_info = self.emotional_model.get_focused_emotional_state()
+                return str(emotionality_info)
 
         return tools
 

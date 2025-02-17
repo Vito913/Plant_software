@@ -4,7 +4,7 @@ import json
 import math
 import re
 from datetime import datetime, timedelta
-from typing import Any
+from typing import cast
 
 from langchain_openai import ChatOpenAI
 from transformers import Pipeline
@@ -18,6 +18,8 @@ from used_types import (
 )
 
 from .emo_helpers import ekman_to_pad, pad_to_text
+
+FocusedState = dict[str, object]
 
 
 class EmotionalResponse(EmotionalResponseProtocol):
@@ -88,13 +90,11 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.logger.info(
             "EmotionalResponse initialized",
             extra={
-                "initial_pad": dict(initial_pad),
                 "decay_rate": decay_rate,
                 "emotional_stability": emotional_stability,
                 "max_event": max_event,
                 "max_episode_duration": str(max_episode_duration),
                 "episode_importance_threshold": episode_importance_threshold,
-                "initialization_time": (get_time() - self.start_time).total_seconds(),
             },
         )
 
@@ -111,34 +111,19 @@ class EmotionalResponse(EmotionalResponseProtocol):
             input_text: Text to analyze for emotional content
         """
 
-        llm_analysis = self._llm_emotional_analysis(input_text)
-
-        new_pad = llm_analysis["pad_values"]
-        intensity = llm_analysis["intensity"]
-        importance = llm_analysis["importance"]
-
-        self._create_event(
-            stimulus=input_text,
-            new_pad=new_pad,
-            intensity=intensity,
-            importance=importance,
-        )
-
-        appraisal_start = get_time()
         self.logger.info(
             "Starting emotional appraisal", extra={"input_length": len(input_text)}
         )
-
         if not input_text.strip():
             self.logger.warning("Input text is empty or whitespace.")
             return
 
         llm_analysis = self._llm_emotional_analysis(input_text)
-        analysis_time = (get_time() - appraisal_start).total_seconds()
 
-        new_pad = llm_analysis["pad_values"]
-        intensity = llm_analysis["intensity"]
-        importance = llm_analysis["importance"]
+        new_pad: PadValues = cast(PadValues, llm_analysis["pad_values"])
+
+        intensity: float = cast(float, llm_analysis["intensity"])
+        importance: float = cast(float, llm_analysis["importance"])
 
         self._create_event(
             stimulus=input_text,
@@ -164,7 +149,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
                     "total_episodes": self.total_episodes,
                     "current_episodes": len(self.emotional_episodes),
                     "current_events": len(self.emotional_events),
-                    "avg_analysis_time": analysis_time,
                 },
             )
             self.last_metrics_log = current_time
@@ -172,23 +156,18 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.logger.debug(
             "Appraisal complete",
             extra={
-                "analysis_time": analysis_time,
-                "new_pad": dict(new_pad),
+                "new_pad": PadValues(new_pad),
                 "intensity": intensity,
                 "importance": importance,
             },
         )
 
-    def get_current_episode_description(self) -> str | None:
+    def get_most_severe_episode_description(self) -> str | None:
         """Returns description of most severe emotional episode."""
         episode = self._get_most_severe_episode()
         if not episode:
             return None
         return episode.event.stimulus
-
-    def get_last_event(self) -> EmotionalEvent | None:
-        """Returns most recent emotional event."""
-        return self.latest_event
 
     def get_events(self) -> list[EmotionalEvent]:
         """Returns list of recent emotional events."""
@@ -230,26 +209,16 @@ class EmotionalResponse(EmotionalResponseProtocol):
         """Returns text description of current emotional state."""
         return pad_to_text(self.current_pad)
 
-    def get_episode_description(self, episode: EmotionalEpisode) -> str:
-        """Returns description of given emotional episode.
-
-        Args:
-            episode: Episode to describe
-        """
-        if episode.event.stimulus:
-            return episode.event.stimulus
-        return "Neutral"
-
     def get_pad(self) -> PadValues:
         """Returns current PAD values."""
         return self.current_pad
 
-    def get_focused_emotional_state(self) -> dict[str, Any]:
+    def get_focused_emotional_state(self) -> FocusedState:
         """Returns focused view of current emotional state."""
         current_episode = self._get_most_severe_episode()
         latest_event = self.latest_event
 
-        state: dict[str, Any] = {
+        state: FocusedState = {
             "current_pad": {
                 "pleasure": self.current_pad["pleasure"],
                 "arousal": self.current_pad["arousal"],
@@ -344,7 +313,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
                 },
             )
 
-        # Update current PAD values with detailed logging
         pad_changes = {}
 
         for dimension in ["pleasure", "arousal", "dominance"]:
@@ -444,7 +412,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
                     "duration": str(new_episode.duration),
                     "total_episodes": self.total_episodes,
                     "active_episodes": len(self.emotional_episodes),
-                    "creation_time": (get_time() - update_start).total_seconds(),
                 },
             )
 
@@ -524,7 +491,9 @@ class EmotionalResponse(EmotionalResponseProtocol):
             return None
         return max(self.emotional_episodes, key=lambda episode: episode.severity)
 
-    def _llm_emotional_analysis(self, input_text: str) -> dict[str, Any]:
+    def _llm_emotional_analysis(
+        self, input_text: str
+    ) -> dict[str, float | str | PadValues]:
         """Analyzes emotional content using LLM and classifier.
 
         Args:
@@ -584,7 +553,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
                 self.logger.error("No valid JSON found in LLM response")
                 raise ValueError("No valid JSON object found in response")
 
-            analysis: dict[str, Any] = json.loads(match.group(0))
+            analysis: dict[str, str | float | PadValues] = json.loads(match.group(0))
             analysis["pad_values"] = pad_values
 
             self.logger.info(

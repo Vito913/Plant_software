@@ -46,16 +46,6 @@ def test_handle_shock_message(mqtt_service: MQTTService, mock_database: MagicMoc
     mqtt_service.handle_shock_message()
     mock_database.insert_data.assert_called_once()
 
-def test_get_sensor_id_success(mqtt_service: MQTTService, mock_database: MagicMock) -> None:
-    mock_database.execute_query.return_value = [{"sensor_id": 1}]
-    sensor_id: int = mqtt_service.get_sensor_id(sensor_type="temperature", plant_id=1)
-    assert sensor_id == 1
-
-def test_get_sensor_id_failure(mqtt_service: MQTTService, mock_database: MagicMock) -> None:
-    mock_database.execute_query.return_value = []
-    with pytest.raises(ValueError):
-        mqtt_service.get_sensor_id("invalid_sensor", 1)
-
 @patch('socket.gethostbyname')
 def test_start_service(mock_gethostbyname: MagicMock, mqtt_service: MQTTService) -> None:
     mock_gethostbyname.return_value = "127.0.0.1"

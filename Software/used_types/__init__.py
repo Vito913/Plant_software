@@ -19,11 +19,21 @@ from .tool_types import (
     ProcessedInteraction,
     ProcessedResults,
 )
-from .database_types import ChatMessage, SensorInfo, SensorResults
+from .database_types import (
+    ChatMessage,
+    SensorInfo,
+    SensorResults,
+    TableSchema,
+    DatabaseSchemaValidator,
+    SensorConfig,
+)
 from .flag_types import FlagList
 
 __all__ = [
     "FlagList",
+    "SensorConfig",
+    "TableSchema",
+    "DatabaseSchemaValidator",
     "AgentCapabilities",
     "AgentConfig",
     "AgentType",

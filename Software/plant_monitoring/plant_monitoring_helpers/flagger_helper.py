@@ -1,175 +1,25 @@
-"""Environmental monitoring and flag processing module for plant monitoring system.
-This module provides functionality for monitoring various environmental conditions of plants
-and generating appropriate flags and messages based on sensor readings. It includes checks for:
-- Temperature conditions
-- Humidity levels
-- Soil moisture
-- Light levels and quality
-- Movement and shock events
-- Compound environmental conditions
-- Vapor pressure deficit (VPD)
-"""
+"""Environmental monitoring and flag processing module for plant monitoring system."""
 
 import logging
 import math
 from datetime import datetime
-
 import json
 
-from langchain.prompts import PromptTemplate
-from langchain.schema.messages import SystemMessage
+from langchain.schema.messages import BaseMessage, SystemMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 
+from helpers.time_helpers import get_time
 from used_types import FlagList
-
 from helpers import get_time_of_day
 
 logger = logging.getLogger(__name__)
 
-
-flag_mappings: dict[str, dict[str, str]] = {
-    "wl": {
-        "message": "I'm feeling thirsty; it would be a good idea to get some water in my soil.",
-        "priority": "normal",
-    },
-    "wh": {
-        "message": "I feel like I'm drowning; I don't need any more water.",
-        "priority": "normal",
-    },
-    "nlh": {
-        "message": "It's currently night outside, and yet a strong light is shining on me—interesting.",
-        "priority": "normal",
-    },
-    "ll": {
-        "message": "I'm in the dark; I might want to find some light.",
-        "priority": "normal",
-    },
-    "lh": {
-        "message": "The light is too bright; I might want to find some shade.",
-        "priority": "normal",
-    },
-    ""
-    "th": {
-        "message": "I'm too hot; I should cool down a little bit.",
-        "priority": "normal",
-    },
-    "tl": {
-        "message": "I'm too cold; I might want to find some warmth.",
-        "priority": "normal",
-    },
-    "hl": {
-        "message": "The weather is not humid enough; I might want to find some humidity.",
-        "priority": "normal",
-    },
-    "hh": {
-        "message": "The weather is too humid; I need to find some dryness.",
-        "priority": "normal",
-    },
-    "hs": {
-        "message": "There was a spike in humidity; either someone watered me or I'm next to an open window and it started raining.",
-        "priority": "normal",
-    },
-    "hd": {
-        "message": "There was a drop in humidity; how could that have happened?",
-        "priority": "normal",
-    },
-    "mv": {"message": "Someone is moving me around.", "priority": "immediate"},
-    "dr": {"message": "I feel a draft.", "priority": "normal"},
-    "bl": {
-        "message": "The light that I'm getting is blue dominant, which might not be the best.",
-        "priority": "normal",
-    },
-    "rl": {
-        "message": "The light that I'm getting is red, which might not be the best.",
-        "priority": "normal",
-    },
-    "huh": {
-        "message": "I feel bored; nothing happened in the past 30 minutes. What should I do?",
-        "priority": "monitoring",
-    },
-    "wat": {
-        "message": "I have been watered; I am now good to go.",
-        "priority": "normal",
-    },
-    "test": {"message": "Test works.", "priority": "normal"},
-    "lml": {
-        "message": "The light I am getting is at a nice medium.",
-        "priority": "normal",
-    },
-    "lmh": {
-        "message": "The light I see is nice, but it might become too much if it keeps going like this.",
-        "priority": "normal",
-    },
-    "ct_low": {
-        "message": "The light feels quite warm and yellow.",
-        "priority": "normal",
-    },
-    "ct_high": {
-        "message": "The light feels very cool and blue.",
-        "priority": "normal",
-    },
-    "red_heavy": {
-        "message": "There's too much red light reaching me.",
-        "priority": "normal",
-    },
-    "blue_heavy": {
-        "message": "There's too much blue light reaching me.",
-        "priority": "normal",
-    },
-    "green_heavy": {
-        "message": "There's an unusual amount of green light.",
-        "priority": "normal",
-    },
-    "poor_light_qual": {
-        "message": "The quality of light doesn't feel right.",
-        "priority": "normal",
-    },
-    "fungal_risk": {
-        "message": "These warm and humid conditions make me worried about fungal growth.",
-        "priority": "monitoring",
-    },
-    "low_vpd": {
-        "message": "The air feels heavy, making it hard for me to breathe properly.",
-        "priority": "monitoring",
-    },
-    "high_vpd": {
-        "message": "The air is making me lose water too quickly.",
-        "priority": "monitoring",
-    },
-    "overwatering_risk": {
-        "message": "It's too wet both in my soil and in the air!",
-        "priority": "immediate",
-    },
-    "temp_unstable": {
-        "message": "My temperature has been fluctuating quite a bit lately.",
-        "priority": "monitoring",
-    },
-    "light_unstable": {
-        "message": "The light conditions have been quite inconsistent.",
-        "priority": "monitoring",
-    },
-    "moisture_stagnant": {
-        "message": "My soil moisture hasn't changed much; I might need some attention.",
-        "priority": "monitoring",
-    },
-    "vpd_low": {
-        "message": "The vapor pressure deficit has been consistently low, which might affect my transpiration.",
-        "priority": "monitoring",
-    },
-    "vpd_high": {
-        "message": "The vapor pressure deficit has been too high for a while, making me lose water faster.",
-        "priority": "monitoring",
-    },
-    "vhl": {
-        "message": "The light is very high; I might want to find some shade.",
-        "priority": "normal",
-    },
-}
+# Load flag mappings once at module level
+with open("./json/flag_mappings.json", "r", encoding="utf-8") as f:
+    flag_mappings: dict[str, dict[str, str]] = json.load(f)
 
 
-def check_temperature(
-    temp: float | None, optimal_stats: dict[str, int]
-) -> FlagList:
+def check_temperature(temp: float | None, optimal_stats: dict[str, int]) -> FlagList:
     """Check temperature conditions"""
     if temp is None:
         logger.warning("Temperature reading is missing")
@@ -182,131 +32,98 @@ def check_temperature(
     else:
         logger.debug("Temperature is within optimal range")
         return FlagList()
-    
-
-def check_compound_conditions(temp: float | None , humidity: float | None,  soil_moisture: float | None) -> FlagList:
-    """Check compound environmental conditions"""
-    all_flags: FlagList = FlagList()
-    
-    if humidity is None:
-        logger.warning("Humidity reading is missing")
-        return all_flags
-    
-    if temp is not None:
-        if temp > 20 and humidity > 80:
-            all_flags.add_flag("fungal_risk")
-        vpd = calculate_vpd(temp, humidity)
-        if vpd < 0.8:
-            all_flags.add_flag("low_vpd")
-        elif vpd > 1.5:
-            all_flags.add_flag("high_vpd")
-
-    if soil_moisture is not None:
-        if soil_moisture > 80 and humidity > 80:
-            all_flags.add_flag("overwatering_risk")
-
-    if not all_flags.flags:
-        logger.debug("No compound flags found")
-    
-    return all_flags
 
 
+def check_watered(current_moisture: float, average_moisture: float) -> FlagList:
+    """Check if plant has been watered recently"""
+    if (current_moisture - average_moisture) > 15:
+        return FlagList(["wat"])
+    return FlagList()
 
-def check_humidity_shock(avr_humidity: float | None, cur_humidity: float | None) -> FlagList:
-    """Check for sudden humidity changes
-    
-    Args:
-        avr_humidity: Average humidity reading (float or None)
-        cur_humidity: Current humidity reading (float or None)
-        
-    Returns:
-        FlagList: List of detected flags
-    """
+
+def check_humidity_shock(
+    avr_humidity: float | None, cur_humidity: float | None
+) -> FlagList:
+    """Check for sudden humidity changes"""
     flags: FlagList = FlagList()
-    
-    # Early return if any reading is 0 since this indicates invalid data
-    if cur_humidity == 0 or avr_humidity == 0:
-        logger.warning("Invalid humidity readings: current=%s, average=%s", cur_humidity, avr_humidity)
+
+    if cur_humidity in (None, 0) or avr_humidity in (None, 0):
+        logger.warning(
+            "Invalid or missing humidity readings: current=%s, average=%s",
+            cur_humidity,
+            avr_humidity,
+        )
         return flags
-    
-    if cur_humidity is None or avr_humidity is None:
-        logger.warning("Missing humidity readings: current=%s, average=%s", cur_humidity, avr_humidity)
-        return flags
-    
+
     delta = abs(cur_humidity - avr_humidity)
-    if delta > 15:  # Significant change threshold
+    if delta > 15:
         flag_type = "hs" if cur_humidity > avr_humidity else "hd"
         flags.add_flag(flag_type)
-        logger.debug("Humidity shock detected: delta=%f, current=%f, average=%f", delta, cur_humidity, avr_humidity)
+        logger.debug(
+            "Humidity shock detected: delta=%f, current=%f, average=%f",
+            delta,
+            cur_humidity,
+            avr_humidity,
+        )
         return flags
-        
-    logger.debug("No humidity shock detected: delta=%f, current=%f, average=%f", delta, cur_humidity, avr_humidity)
+
+    logger.debug(
+        "No humidity shock detected: delta=%f, current=%f, average=%f",
+        delta,
+        cur_humidity,
+        avr_humidity,
+    )
     return flags
 
-def check_draft(cur_temp: float | None, avg_temp: float | None, cur_humidity: float | None, avg_humidity: float | None) -> FlagList:
-    """Check for draft conditions based on temperature and humidity changes
-    
-    Args:
-        cur_temp: Current temperature reading (float or None)
-        avg_temp: Average temperature reading (float or None)
-        cur_humidity: Current humidity reading (float or None)
-        avg_humidity: Average humidity reading (float or None)
-        
-    Returns:
-        FlagList: List of detected flags
-    """
+
+def check_draft(
+    cur_temp: float | None,
+    avg_temp: float | None,
+    cur_humidity: float | None,
+    avg_humidity: float | None,
+) -> FlagList:
+    """Check for draft conditions based on temperature and humidity changes"""
     flags: FlagList = FlagList()
 
-    # Early return if any reading is 0 since this indicates invalid data
-    if cur_temp == 0 or cur_humidity == 0:
-        logger.warning("Invalid current readings: temp=%s, humidity=%s", cur_temp, cur_humidity)
+    if not cur_temp or cur_humidity in (None, 0):
+        logger.warning(
+            "Invalid or missing current readings: temp=%s, humidity=%s",
+            cur_temp,
+            cur_humidity,
+        )
         return flags
 
-    if cur_temp is None or cur_humidity is None:
-        logger.warning("Missing current readings: temp=%s, humidity=%s", cur_temp, cur_humidity)
-        return flags
-
-    # Use current values as fallback for missing averages
-    effective_avg_temp = avg_temp if avg_temp is not None and avg_temp != 0 else cur_temp
-    effective_avg_humidity = avg_humidity if avg_humidity is not None and avg_humidity != 0 else cur_humidity
+    effective_avg_temp = (
+        avg_temp if avg_temp is not None and avg_temp != 0 else cur_temp
+    )
+    effective_avg_humidity = (
+        avg_humidity if avg_humidity is not None and avg_humidity != 0 else cur_humidity
+    )
 
     temp_delta = abs(cur_temp - effective_avg_temp)
     humidity_delta = abs(cur_humidity - effective_avg_humidity)
 
-    if temp_delta > 2 and humidity_delta > 5:  # Significant change thresholds
+    if temp_delta > 2 and humidity_delta > 5:
         logger.debug(
-            "Draft detected - Temp delta: %f (cur: %f, avg: %f), Humidity delta: %f (cur: %f, avg: %f)",
-            temp_delta, cur_temp, effective_avg_temp,
-            humidity_delta, cur_humidity, effective_avg_humidity
+            "Draft detected - Temp delta: %f, Humidity delta: %f",
+            temp_delta,
+            humidity_delta,
         )
         flags.add_flag("dr")
-    else:
-        logger.debug(
-            "No draft detected - Temp delta: %f (cur: %f, avg: %f), Humidity delta: %f (cur: %f, avg: %f)",
-            temp_delta, cur_temp, effective_avg_temp,
-            humidity_delta, cur_humidity, effective_avg_humidity
-        )
     return flags
 
 
-def check_humidity(
-    humidity: float | None, optimal_stats: dict[str, int]
-) -> FlagList:
+def check_humidity(humidity: float | None, optimal_stats: dict[str, int]) -> FlagList:
     """Check humidity levels"""
-    logger.debug("Checking humidity levels")
-
     if humidity is None:
         logger.warning("Humidity reading is missing")
         return FlagList()
+
     if humidity < optimal_stats["humidity_min"]:
-        logger.debug("Humidity is below optimal range")
         return FlagList(["hl"])
     elif humidity > optimal_stats["humidity_max"]:
-        logger.debug("Humidity is above optimal range")
         return FlagList(["hh"])
-    else:
-        logger.debug("Humidity is within optimal range")
-        return FlagList()    
+    return FlagList()
 
 
 def check_soil_moisture(
@@ -316,15 +133,12 @@ def check_soil_moisture(
     optimal_stats: dict[str, int],
 ) -> FlagList:
     """Check soil moisture conditions"""
-    logger.debug("moisture %s", moisture)
-    logger.debug("watered_time %s", watered_time)
-    flags: FlagList= FlagList()
-    
+    flags: FlagList = FlagList()
     if moisture is None:
         logger.warning("Soil moisture reading is missing")
         return flags
-    
-    has_been_watered = (datetime.now() - watered_time).seconds < 3600
+
+    has_been_watered = (get_time() - watered_time).seconds < 3600
 
     if moisture < optimal_stats["soil_moisture_min"]:
         flags.add_flag("wl")
@@ -332,108 +146,104 @@ def check_soil_moisture(
         if has_been_watered:
             flags.add_flag("wh")
         else:
-            if any(flag == "wl" for flag, _ in recent_flags):
+            if any(isinstance(f, tuple) and f[0] == "wl" for f in recent_flags):
                 flags.add_flag("wat")
 
     return flags
 
-    
 
 def check_light_levels(light: float | None) -> FlagList:
     """Check light level conditions"""
-    logger.debug("Checking light levels")
     if light is None:
         logger.warning("Light reading is missing")
         return FlagList()
 
     if get_time_of_day() == "night":
-        if light > 500:
+        if light > 200:
             return FlagList(["nlh"])
     else:
-        if light < 5:
+        if light < 3:
             return FlagList(["ll"])
-        elif light < 50:
-            return FlagList(["lml"])
-        elif light < 200:
+        elif light >= 200:
             return FlagList(["lmh"])
         elif light > 500:
             return FlagList(["vhl"])
-    return FlagList()   
+    return FlagList()
 
 
 def calculate_vpd(temperature: float, relative_humidity: float) -> float:
     """Calculate Vapor Pressure Deficit (VPD) in kPa"""
-    # SVP = 0.61078 * exp(17.27 * T / (T + 237.3))
-    # VPD = SVP * (1 - RH/100)
     svp = 0.61078 * math.exp(17.27 * temperature / (temperature + 237.3))
     vpd = svp * (1 - relative_humidity / 100)
     return vpd
 
 
-def get_messages_from_flags(flag_list: FlagList) -> list[tuple[str, str]]:
-    """Convert flag list to messages with priorities."""
-    messages = []
-    for flag in flag_list.get_list():
-        if flag not in flag_mappings:
-            raise ValueError(f"Flag not found: {flag}") 
+def check_compound_conditions(
+    temp: float | None, humidity: float | None, soil_moisture: float | None
+) -> FlagList:
+    """Check compound environmental conditions"""
+    all_flags: FlagList = FlagList()
 
+    if humidity is None:
+        logger.warning("Humidity reading is missing")
+        return all_flags
+
+    if temp:
+        if temp > 20 and humidity > 80:
+            all_flags.add_flag("fungal_risk")
+        vpd = calculate_vpd(temp, humidity)
+        if vpd < 0.8:
+            all_flags.add_flag("low_vpd")
+        elif vpd > 1.5:
+            all_flags.add_flag("high_vpd")
+
+    if soil_moisture and soil_moisture > 80 and humidity > 80:
+        all_flags.add_flag("overwatering_risk")
+
+    return all_flags
+
+
+def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
+    """Process environmental flags into natural language responses."""
+    messages = []
+    for flag in flags.get_list():
+        if flag not in flag_mappings:
+            raise ValueError(f"Flag not found: {flag}")
         messages.append(
             (flag_mappings[flag]["message"], flag_mappings[flag]["priority"])
         )
-    return messages
-
-
-def process_flags(flags: FlagList, llm: ChatOpenAI) -> tuple[str, str]:
-    """Process environmental flags into natural language responses."""
-    
-    messages = get_messages_from_flags(flags)
 
     if flags.length == 1:
         if "hi" in flags.get_list():
             if flags.message:
-                return flags.message, "human"
-            else:
-                raise ValueError("No message found for 'hi' flag")
-        else:
-            full_message = f"It's currently {get_time_of_day()} and " + messages[0][0] 
-            return full_message, "system" 
+                return HumanMessage(content=flags.message)
+            raise ValueError("No message found for 'hi' flag")
+        return SystemMessage(content=messages[0][0])
 
-    else:
-        # Sort by priority
-        priority_order = {"immediate": 0, "normal": 1, "monitoring": 2}
-        messages.sort(key=lambda x: priority_order.get(x[1], 3))
+    priority_order = {"immediate": 0, "normal": 1, "monitoring": 2}
+    messages.sort(key=lambda x: priority_order.get(x[1], 3))
 
-        # Prepare messages for LLM
-        message_texts = [msg for msg, _ in messages if msg]
-
-        # Build prompt template
-        tool_prompt = PromptTemplate.from_template(
-            "Given these observations: '{flag_messages}', combine them into a natural, "
-            "concise message. Focus on immediate concerns first."
+    message_texts = [
+        f"{msg} (severity: {priority})" for msg, priority in messages if msg
+    ]
+    tool_message = SystemMessage(
+        content=(
+            f"Given these observations: '{message_texts}', combine them into a natural, "
+            "concise message. This will be used as an input to an agent to see what it needs to do next."
         )
+    )
 
-        tool_string = tool_prompt.format(flag_messages=" ".join(message_texts))
-        tool_message = SystemMessage(
-            content=f"It's currently {get_time_of_day()} and " + tool_string
-        )
-        logger.debug("Flag messages:  %s", " ".join(message_texts))
-        response = llm.invoke([tool_message])
+    return llm.invoke([tool_message])
 
-        if not isinstance(response.content, str):
-            raise ValueError(f"Invalid LLM response: {response}")
-
-        return response.content, "system"
 
 def save_flags_to_file(flags: FlagList, filename: str = "flags.json") -> None:
-    # Create new flag data
+    """Save flags to a JSON file with timestamp"""
     new_data = {
         "flags": flags.flags,
-        "message": flags.message,
-        "flag_time": datetime.now().isoformat()
+        "flag_time": datetime.now().isoformat(),
     }
-    
+
     try:
-        # Try to read existing data
         with open(filename, "r", encoding="utf-8") as f:
             try:
                 existing_data = json.load(f)
@@ -444,14 +254,16 @@ def save_flags_to_file(flags: FlagList, filename: str = "flags.json") -> None:
     except FileNotFoundError:
         existing_data = []
 
-    # Append new data
     existing_data.append(new_data)
 
-    # Write back all data
     with open(filename, "w", encoding="utf-8") as f:
         json.dump(existing_data, f, indent=2)
 
-def load_flags_from_file(filename: str = "flags.json") -> list[tuple[FlagList, datetime]]:
+
+def load_flags_from_file(
+    filename: str = "flags.json",
+) -> list[tuple[FlagList, datetime]]:
+    """Load flags from a JSON file"""
     with open(filename, "r", encoding="utf-8") as f:
         agent_inputs = []
         data = json.load(f)
@@ -462,4 +274,3 @@ def load_flags_from_file(filename: str = "flags.json") -> list[tuple[FlagList, d
             flag_time = row.get("flag_time")
             agent_inputs.append((list_flags, flag_time))
     return agent_inputs
-

@@ -4,12 +4,14 @@ import socket
 import time
 from collections import deque
 from threading import Lock
-from typing import Any
+
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
 
 from errors import MQTTError
+from used_types import SensorConfig
 from .database_instance import Database
+from .database_getters import get_sensor_id
 
 
 # Plant Information needs to be sent to the microcontroller
@@ -59,7 +61,7 @@ class MQTTService:
         self.connected = False
         self.lock = Lock()
 
-    def on_connect(self, client, _userdata, _flags, rc, _properties=None) -> None:
+    def on_connect(self, client, _userdata, _flags, rc, _properties) -> None:
         """handle connection to the MQTT broker"""
         if rc == 0:
             self.lg.info("Connected to MQTT broker")
@@ -74,9 +76,7 @@ class MQTTService:
         self.lg.warning("Disconnected from MQTT broker with result code %d", rc)
         self.connected = False
 
-    def on_message(
-        self, client: mqtt.Client, userdata: Any, msg: mqtt.MQTTMessage
-    ) -> None:
+    def on_message(self, client: mqtt.Client, userdata, msg: mqtt.MQTTMessage) -> None:
         """on_message callback for the MQTT client"""
         self.lg.debug("Received message on topic %s: %s", msg.topic, msg.payload)
         if msg.topic == "start":
@@ -115,79 +115,74 @@ class MQTTService:
             )
 
     def handle_sensor_message(self, payload: bytes) -> None:
-        """Sends the sensor data to the database."""
-        sensor_data: dict[str, Any] = json.loads(payload)
-        self.lg.info("Processing sensor data")
+        """Process and store sensor data received via MQTT."""
+        try:
+            sensor_data = json.loads(payload)
+            self.lg.info("Processing sensor data: %s", sensor_data)
 
-        # Removed sensor initialization code
-        # Assume sensors are already initialized in the database
+            sensor_config = SensorConfig()
 
-        message_id: str = f"{time.time()}_{hash(payload)}"
-        with self.lock:
-            if message_id in self.processed_messages:
-                self.lg.debug(
-                    "Duplicate message detected. Skipping processing for message ID: %s",
-                    message_id,
-                )
-                return
-            self.processed_messages.append(message_id)
+            # Process each sensor reading
+            for sensor_type, (min_val, max_val) in sensor_config.ranges.items():
+                try:
+                    # Handle special case for light sensor
+                    value = sensor_data.get(
+                        sensor_type if sensor_type != "light" else "light_lux"
+                    )
 
-        light_sensor_id: int = self.get_sensor_id(sensor_type="light")
-        self.database.insert_data(
-            table="reading",
-            data={
-                "sensor_id": light_sensor_id,
-                "value": sensor_data["light_lux"],
-                "comment": sensor_data["light_status"],
-            },
-        )
+                    if value is None:
+                        self.lg.warning(
+                            "Missing value for sensor type: %s", sensor_type
+                        )
+                        continue
 
-        rgb_data = sensor_data.get("light_rgb", {})
-        for color in ["red", "green", "blue", "clear"]:
-            rgb_sensor_id: int = self.get_sensor_id(sensor_type=f"light_{color}")
-            self.database.insert_data(
-                table="reading",
-                data={
-                    "sensor_id": rgb_sensor_id,
-                    "value": rgb_data.get(color, 0),
-                },
-            )
+                    # Validate sensor value against configured ranges
+                    if not min_val <= value <= max_val:
+                        self.lg.warning(
+                            "Sensor %s value %f outside valid range (%f, %f)",
+                            sensor_type,
+                            value,
+                            min_val,
+                            max_val,
+                        )
+                        status = "out_of_range"
+                        comment = (
+                            f"Value {value} outside valid range [{min_val}, {max_val}]"
+                        )
+                    else:
+                        status = "normal"
+                        comment = None
 
-        color_temp_sensor_id: int = self.get_sensor_id(sensor_type="color_temperature")
-        self.database.insert_data(
-            table="reading",
-            data={
-                "sensor_id": color_temp_sensor_id,
-                "value": sensor_data.get("color_temperature", 0),
-                "comment": sensor_data.get("dominant_color", ""),
-            },
-        )
+                    # Get sensor ID and insert reading
+                    sensor_id = get_sensor_id(db=self.database, sensor_type=sensor_type)
 
-        for sensor_type in ["humidity", "temperature", "soil_moisture"]:
-            sensor_id: int = self.get_sensor_id(sensor_type=sensor_type)
-            value = sensor_data[sensor_type]
-            self.database.insert_data(
-                table="reading",
-                data={
-                    "sensor_id": sensor_id,
-                    "value": value,
-                },
-            )
-            self.lg.debug(
-                "Inserted %s data: sensor_id=%d, value=%s",
-                sensor_type,
-                sensor_id,
-                value,
-            )
+                    reading_data = {
+                        "sensor_id": sensor_id,
+                        "value": value,
+                        "status": status,
+                    }
+                    if comment:
+                        reading_data["comment"] = comment
 
-        self.lg.debug("Completed processing sensor data for message ID: %s", message_id)
+                    self.database.insert_data(table="reading", data=reading_data)
+
+                except Exception as e:
+                    self.lg.error("Error processing sensor %s: %s", sensor_type, str(e))
+                    continue
+
+            self.lg.debug("Completed processing sensor data")
+
+        except json.JSONDecodeError as e:
+            self.lg.error("Invalid JSON payload: %s", e)
+            raise MQTTError(f"Invalid sensor data format: {e}")
+        except Exception as e:
+            self.lg.error("Error handling sensor message: %s", e)
+            raise
 
     def handle_shock_message(self) -> None:
         """Check if a shock has been detected and log it."""
         self.lg.info("Shock detected")
-        sensor_id: int = self.get_sensor_id(
-            sensor_type="shock", plant_id=int(plant_information["plant_id"])
-        )
+        sensor_id: int = get_sensor_id(self.database, sensor_type="shock")
         self.database.insert_data(
             table="reading",
             data={
@@ -195,21 +190,6 @@ class MQTTService:
                 "value": 1,
             },
         )
-
-    def get_sensor_id(self, sensor_type: str, plant_id: int = 1) -> int:
-        """Returns the id of the sensor."""
-        if plant_id <= 0:
-            raise ValueError(f"Invalid plant_id: {plant_id}")
-        result = self.database.execute_query(
-            query="SELECT sensor_id FROM sensor WHERE sensor_type = %s AND plant_id = %s",
-            params=(sensor_type, plant_id),
-        )
-        if result:
-            return result[0]["sensor_id"]
-        else:
-            raise ValueError(
-                f"No sensor found for type {sensor_type} and plant_id {plant_id}"
-            )
 
     def start(self) -> None:
         """Start the MQTT service."""

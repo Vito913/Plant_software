@@ -2,7 +2,7 @@
 Functions:
     summarize_chat(chat_history: list[BaseMessage], llm: ChatOpenAI) -> BaseMessage:
     summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
-        Summarize the chat history to a shorter form for memory, 
+        Summarize the chat history to a shorter form for memory,
         focusing on key events, emotions, and actions.
     manage_memory(
         max_keep: int = 4
@@ -21,6 +21,7 @@ from used_types import AgentCapabilities, EmotionalResponseProtocol
 logger = logging.getLogger(__name__)
 
 UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
+
 
 def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
     """
@@ -49,6 +50,7 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> 
         logger.error("Expected string but got %s", type(summary.content))
         raise ValueError(f"Expected string but got {type(summary.content)}")
 
+
 def manage_chat_history(
     chat_history: list[BaseMessage],
     agent_capabilities: AgentCapabilities,
@@ -68,18 +70,15 @@ def manage_chat_history(
                 raise ValueError("Chroma manager required for memory management")
             if not emodel:
                 raise ValueError("Emotional model required for memory management")
-            new_summary: str = summarize_chat_history(chat_history=chat_history, llm=llm)
+            new_summary: str = summarize_chat_history(
+                chat_history=chat_history, llm=llm
+            )
             chroma_manager.add_interaction(
                 time=get_formatted_time(),
                 emotionality=emodel.get_highest_severity_pad_event(),
                 summary=new_summary,
             )
-            chat_history = chat_history[-keep_history:]
+
             summarized_history = SystemMessage(content=new_summary)
-        else:
-            # Simple history truncation for basic agents
-            chat_history = chat_history[-keep_history:]
+    chat_history = chat_history[-keep_history:]
     return chat_history, summarized_history
-
-
-
