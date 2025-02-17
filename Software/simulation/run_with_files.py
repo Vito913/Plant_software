@@ -4,21 +4,23 @@ import json
 import logging
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from flask import Flask
 from langchain_openai import ChatOpenAI
-
 
 from agent import PlantAgent, ToolManager, create_agent, get_agent_capabilities
 from database import ChromaManager
 from emotionality import EmotionalResponse
 from frontend.api import setup_routes
 from helpers import initialize_main
-from plant_monitoring import PlantMonitoringSystem, PlantSystemManager, load_flags_from_file
+from plant_monitoring import (
+    PlantMonitoringSystem,
+    PlantSystemManager,
+    load_flags_from_file,
+)
 from used_types import AgentCapabilities, AgentConfig, AgentType
-
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +64,7 @@ class TestRunner:
             replay_flags: Whether to replay flags from a previous run
         """
         # Initialize components
-        db, emotion_pipeline, mqtt_service, _ = initialize_main()
+        db, emotion_pipeline, mqtt_service, config, plant_id = initialize_main()
         app = Flask(__name__)
 
         # Setup agent
@@ -110,6 +112,7 @@ class TestRunner:
             max_history=15,
             max_keep=5,
             agent_type=agent_type,
+            plant_id= plant_id,
         )
 
         plant_manager = PlantSystemManager()
@@ -135,9 +138,7 @@ class TestRunner:
                         # Add flags to the shared queue for processing
                         plant_system.shared_queue.put(flags)
                         # Process messages with the flags
-                        plant_system.process_messages(
-                            return_message=True
-                        )
+                        plant_system.process_messages(return_message=True)
                         time.sleep(1)  # Small delay to prevent overwhelming
             else:
                 # Start the plant monitoring system

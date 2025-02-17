@@ -54,7 +54,7 @@ def main() -> None:
     emotion_pipeline: Pipeline
     mqtt_service: MQTTService
     chroma: ChromaManager | None
-    db, emotion_pipeline, mqtt_service, configs = initialize_main()
+    db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main()
     app = Flask(__name__)  # Initialize Flask app
 
     # Start MQTT service thread
@@ -113,6 +113,7 @@ def main() -> None:
             max_history=15,
             max_keep=5,
             agent_type=agent_type,
+            plant_id=plant_id,
         )
         plant_manager.add_plant_system(plant_system)
 

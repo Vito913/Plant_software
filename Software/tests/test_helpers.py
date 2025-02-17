@@ -62,8 +62,8 @@ def test_initialize_database(mock_db_pool):
 
 @patch('helpers.initialization_helper.MQTTService')
 def test_initialize_mqtt(mock_mqtt_service, mock_db):
-    mqtt = initialize_mqtt(mock_db)
-    mock_mqtt_service.assert_called_once_with(mock_db)
+    mqtt = initialize_mqtt(mock_db, 1)
+    mock_mqtt_service.assert_called_once_with(mock_db, 1)
     assert mqtt == mock_mqtt_service.return_value
 
 

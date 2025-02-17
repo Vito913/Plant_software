@@ -41,12 +41,13 @@ class PlantMonitoringSystem:
         chroma_manager: ChromaManager | None,
         agent: PlantAgent,
         agent_type: AgentType,
+        plant_id: int,
         max_history: int = 15,
         max_keep: int = 4,
     ):
         self.agent_id = agent.agent_id
         self.running = False
-        self.plant_id = 1
+        self.plant_id = plant_id
         self.agent = agent
         self.agent_type = agent_type
         self.logger = logging.getLogger(f"PlantMonitoringSystem-{self.agent_id}")

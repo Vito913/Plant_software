@@ -39,7 +39,8 @@ def monitor_setup():
         db=db, 
         agent=agent,
         chroma_manager=chroma,
-        agent_type=AgentType.COMPLEX
+        agent_type=AgentType.COMPLEX,
+        plant_id=1
     )
     
     return {

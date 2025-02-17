@@ -1,8 +1,6 @@
 {
     "agent_config": [
-
     {
-        "plant_id": 1,
         "agent_id": 1,
         "plant_type": "Great Basil",
         "agent_type": "complex_text",

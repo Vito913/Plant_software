@@ -100,7 +100,7 @@ def get_full_average_reading(db: Database, plant_id: int) -> SensorResults:
 
 
 def get_average_sensor_reading(
-    db: Database, sensor_type: str, plant_id: int = 1, minutes: int = 5
+    db: Database, sensor_type: str, plant_id: int, minutes: int = 5
 ) -> float | None:
     """Get the average sensor reading for a given plant and sensor type.
 
@@ -136,7 +136,7 @@ def get_average_sensor_reading(
         return None
 
 
-def get_sensor_id(db: Database, sensor_type: str, plant_id: int = 1) -> int:
+def get_sensor_id(db: Database, sensor_type: str, plant_id: int) -> int:
     """Returns the id of the sensor."""
     if plant_id <= 0:
         raise ValueError(f"Invalid plant_id: {plant_id}")
@@ -153,7 +153,7 @@ def get_sensor_id(db: Database, sensor_type: str, plant_id: int = 1) -> int:
 
 
 def get_current_reading(
-    db: Database, plant_id: int = 1, interval: int = 5
+    db: Database, plant_id: int, interval: int = 5
 ) -> SensorInfo:
     """Get current sensor readings for a given plant.
 

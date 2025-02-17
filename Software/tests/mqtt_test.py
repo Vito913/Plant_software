@@ -9,7 +9,7 @@ def mock_database() -> MagicMock:
 
 @pytest.fixture
 def mqtt_service(mock_database: MagicMock) -> MQTTService:
-    service = MQTTService(database=mock_database)
+    service = MQTTService(database=mock_database, plant_id=1)
     return service
 
 def test_mqtt_service_init(mqtt_service: MQTTService) -> None:

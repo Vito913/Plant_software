@@ -24,7 +24,7 @@ from database import Database, MQTTService
 from errors import DatabaseError, InitializationError
 from used_types import DatabaseSchemaValidator, SensorConfig
 # Type definitions
-InitializedServices = tuple[Database, Pipeline, MQTTService, dict[str, Any]]
+InitializedServices = tuple[Database, Pipeline, MQTTService, dict[str, Any], int]
 DbCredentials = dict[str, str]
 
 # Constants
@@ -52,23 +52,24 @@ def initialize_main() -> InitializedServices:
         # Initialize API keys and LLM
         initialize_language_model()
         emotion_pipeline = initialize_emotion_pipeline()
+        
+        # Load agent configuration
+        agent_config = get_config()
 
         # Initialize database and plant configuration
         db = initialize_database()
-        plant_id = initialize_plant(db, "Great Basil")
+        plant_id = initialize_plant(db, agent_config["plant_name"])
 
         # Configure sensors
         sensor_config = SensorConfig()
         add_sensors_to_plant(db, plant_id, sensor_config.types)
 
         # Initialize MQTT service
-        mqtt_service = initialize_mqtt(db)
+        mqtt_service = initialize_mqtt(db, plant_id)
 
-        # Load agent configuration
-        agent_config = get_config()
 
         logger.info("System initialization completed successfully")
-        return db, emotion_pipeline, mqtt_service, agent_config
+        return db, emotion_pipeline, mqtt_service, agent_config, plant_id
 
     except Exception as e:
         logger.error("System initialization failed: %s", e)
@@ -243,7 +244,9 @@ def initialize_plant(db: Database, plant_name: str) -> int:
         )
 
         if result:
-            plant_id = result[0]["plant_id"]
+            plant_id = int(result[0]["plant_id"])
+            if plant_id == 0:
+                raise ValueError(f"Retrieved an invalid plant ID 0 for '{plant_name}'")
             logger.info("Retrieved existing plant '%s' (ID: %d)", plant_name, plant_id)
             return plant_id
 
@@ -344,7 +347,7 @@ def get_config() -> dict[str, Any]:
         raise FileNotFoundError("Agent configuration file not found")
 
 
-def initialize_mqtt(database: Database) -> MQTTService:
+def initialize_mqtt(database: Database, plant_id: int) -> MQTTService:
     """Initialize MQTT service.
 
     Args:
@@ -357,7 +360,7 @@ def initialize_mqtt(database: Database) -> MQTTService:
         InitializationError: If MQTT initialization fails
     """
     try:
-        mqtt_service = MQTTService(database)
+        mqtt_service = MQTTService(database, plant_id)
         logger.info("MQTT service initialized")
         return mqtt_service
     except Exception as e:
