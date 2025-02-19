@@ -24,6 +24,7 @@ from database import Database, MQTTService
 from errors import DatabaseError, InitializationError
 from helpers.logging_config import get_component_logger
 from used_types import DatabaseSchemaValidator, SensorConfig
+
 # Type definitions
 InitializedServices = tuple[Database, Pipeline, MQTTService, dict[str, Any], int]
 DbCredentials = dict[str, str]

@@ -1,146 +1,68 @@
 {
     "wl": {
-        "message": "Water scarcity detected; soil moisture is low.",
-        "priority": "normal"
+        "message": "Soil moisture is low."
     },
     "wh": {
-        "message": "High water presence recorded; additional watering is unnecessary.",
-        "priority": "normal"
+        "message": "Soil moisture is high."
     },
     "nlh": {
-        "message": "Nighttime conditions with anomalously bright illumination detected.",
-        "priority": "normal"
+        "message": "Nighttime conditions with anomalously bright illumination detected."
     },
     "ll": {
-        "message": "Insufficient light observed; optimal growth conditions may be compromised.",
-        "priority": "normal"
+        "message": "Low light observed."
     },
     "lh": {
-        "message": "Excessive brightness detected; ambient light levels are elevated.",
-        "priority": "normal"
-    },
-    "th": {
-        "message": "Elevated ambient temperature recorded; environment is warm.",
-        "priority": "normal"
-    },
-    "tl": {
-        "message": "Low ambient temperature noted; environment is cool.",
-        "priority": "normal"
-    },
-    "hl": {
-        "message": "Low atmospheric humidity detected; moisture levels are low.",
-        "priority": "normal"
-    },
-    "hh": {
-        "message": "Excess humidity observed; moisture levels are high.",
-        "priority": "normal"
-    },
-    "hs": {
-        "message": "Sudden humidity spike detected; environmental moisture conditions have changed.",
-        "priority": "normal"
-    },
-    "hd": {
-        "message": "Noticeable drop in humidity; moisture levels are reduced.",
-        "priority": "normal"
-    },
-    "mv": {
-        "message": "Movement event registered in the environment.",
-        "priority": "immediate"
-    },
-    "dr": {
-        "message": "Air draft observed; ventilation conditions are variable.",
-        "priority": "normal"
-    },
-    "bl": {
-        "message": "Blue-dominant light detected; spectral distribution is altered.",
-        "priority": "normal"
-    },
-    "rl": {
-        "message": "Red-dominant light environment registered; light distribution is uneven.",
-        "priority": "normal"
-    },
-    "huh": {
-        "message": "No significant environmental changes detected in the recent period.",
-        "priority": "monitoring"
-    },
-    "wat": {
-        "message": "Watering event recorded; conditions have normalized.",
-        "priority": "normal"
-    },
-    "test": {
-        "message": "Test confirmed.",
-        "priority": "normal"
-    },
-    "lml": {
-        "message": "Optimal light intensity observed; environment appears well-lit.",
-        "priority": "normal"
-    },
-    "lmh": {
-        "message": "Moderately high light intensity detected; light intensity is elevated.",
-        "priority": "normal"
-    },
-    "ct_low": {
-        "message": "Low color temperature detected; ambience is warm.",
-        "priority": "normal"
-    },
-    "ct_high": {
-        "message": "High color temperature detected; ambience appears cool.",
-        "priority": "normal"
-    },
-    "red_heavy": {
-        "message": "Excessive red light exposure registered; red dominance is high.",
-        "priority": "normal"
-    },
-    "blue_heavy": {
-        "message": "Excessive blue light exposure detected; blue dominance is high.",
-        "priority": "normal"
-    },
-    "green_heavy": {
-        "message": "Elevated green light levels observed; green spectral levels are high.",
-        "priority": "normal"
-    },
-    "poor_light_qual": {
-        "message": "Suboptimal light quality recorded.",
-        "priority": "normal"
-    },
-    "fungal_risk": {
-        "message": "Environmental conditions indicate an increased risk for fungal growth.",
-        "priority": "monitoring"
-    },
-    "low_vpd": {
-        "message": "Low vapor pressure deficit observed; transpiration may be reduced.",
-        "priority": "monitoring"
-    },
-    "high_vpd": {
-        "message": "High vapor pressure deficit registered; accelerated water loss may occur.",
-        "priority": "monitoring"
-    },
-    "overwatering_risk": {
-        "message": "Overwatering signals detected; moisture accumulation exceeds optimal levels.",
-        "priority": "immediate"
-    },
-    "temp_unstable": {
-        "message": "Ambient temperature fluctuations observed.",
-        "priority": "monitoring"
-    },
-    "light_unstable": {
-        "message": "Inconsistent light conditions noted.",
-        "priority": "monitoring"
-    },
-    "moisture_stagnant": {
-        "message": "Static soil moisture readings detected; potential water stagnation present.",
-        "priority": "monitoring"
-    },
-    "vpd_low": {
-        "message": "Consistently low vapor pressure deficit recorded; potential impact on transpiration efficiency.",
-        "priority": "monitoring"
-    },
-    "vpd_high": {
-        "message": "Consistently high vapor pressure deficit observed; rapid dehydration possible.",
-        "priority": "monitoring"
+        "message": "Its bright in here."
     },
     "vhl": {
-        "message": "High levels of ambient light detected.",
-        "priority": "normal"
+        "message": "High levels of ambient light detected."
+    },
+    "th": {
+        "message": "The environment is uncomfortably warm."
+    },
+    "tl": {
+        "message": "The environment is uncomfortably cold."
+    },
+    "hl": {
+        "message": "Low atmospheric humidity in the environment."
+    },
+    "hh": {
+        "message": "High atmospheric humidity in the environment."
+    },
+    "hs": {
+        "message": "Sudden humidity spike in the environment. Moisture levels are elevated."
+    },
+    "hd": {
+        "message": "Noticeable drop in humidity; moisture levels are reduced in the environment."
+    },
+    "mv": {
+        "message": "Someone is moving the pot"
+    },
+    "dr": {
+        "message": "You feel a draft in the room."
+    },
+    "huh": {
+        "message": "Nothing happened in the last 30 minutes."
+    },
+    "wat": {
+        "message": "You have been watered."
+    },
+    "lmh": {
+        "message": "Moderately high light intensity in the environment."
+    },
+    "fr": {
+        "message": "Environmental conditions indicate an increased risk for fungal growth."
+    },
+    "lvpd": {
+        "message": "Low vapor pressure deficit observed; transpiration may be reduced."
+    },
+    "hvpd": {
+        "message": "High vapor pressure deficit registered; accelerated water loss may occur."
+    },
+    "or": {
+        "message": "Overwatering detected; moisture accumulation exceeds optimal levels."
+    },
+    "tu": {
+        "message": "Ambient temperature fluctuations observed."
     }
 }

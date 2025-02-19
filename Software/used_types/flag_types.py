@@ -22,6 +22,16 @@ class FlagList:
         """Checks if the list of flags is empty."""
         return bool(self.flags)
 
+    def remove_specific_flag(self, flag: str) -> None:
+        """Removes a specific flag from the list."""
+        if flag in self.flags:
+            self.flags.remove(flag)
+
+    #check for specific flag and return boolean
+    def has_flag(self, flag: str) -> bool:
+        """Checks if a specific flag is present in the list."""
+        return flag in self.flags
+
     def merge(self, other: "FlagList") -> None:
         """Merges another Flags object into this one."""
         for flag in other.flags:

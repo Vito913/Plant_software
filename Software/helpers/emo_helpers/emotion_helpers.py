@@ -1,7 +1,8 @@
-from used_types import PadValues
 import math
+
 import numpy as np
 
+from used_types import PadValues
 
 EMOTION_PAD_VALUES = {
     "angry": {"pleasure": -0.51, "arousal": 0.59, "dominance": 0.25},

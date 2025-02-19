@@ -19,7 +19,7 @@ from database import (
     update_shock,
 )
 
-from .plant_monitoring_helpers import (
+from helpers.plant_monitoring_helpers import (
     check_humidity_shock,
     check_draft,
     check_humidity,
@@ -42,11 +42,11 @@ class Flagger:
         self.db: Database = db
         self.plant_id: int = plant_id
         self.last_watered = get_time() - timedelta(hours=1)
-        self.recent_flags: list = []
         self.logger = get_component_logger("flagger", level=logging.INFO)
         self.OPTIMAL_STATS: dict[str, int] = self._load_config()
+        self.previous_moisture:float = 15.0
         
-        # Moved timing variables from PlantMonitoringSystem
+        # Store recent flags for checking
         self.last_immediate = get_time()
         self.last_environmental = get_time()
         self.last_trend = get_time()
@@ -80,7 +80,8 @@ class Flagger:
 
         avg_temp = avg_data.get("temperature")
         avg_humidity = avg_data.get("humidity")
-
+        
+        
         # Check for humidity shock
         humidity_flags = check_humidity_shock(avg_humidity, current_humidity)
         combined_flags.merge(humidity_flags)
@@ -126,11 +127,17 @@ class Flagger:
             # Soil moisture check
             soil_flags = check_soil_moisture(
                 moisture=avg_soil_moisture,
-                recent_flags=self.recent_flags,
                 watered_time=self.last_watered,
                 optimal_stats=optimal_stats,
             )
+            
             combined_flags.merge(soil_flags)
+            if avg_soil_moisture > self.previous_moisture * 1.2:
+                combined_flags.remove_specific_flag("wh")
+                combined_flags.add_flag("wat")
+            else:
+                self.previous_moisture = avg_soil_moisture
+
         else:
             self.logger.debug("Soil moisture reading is missing")
 
@@ -181,22 +188,16 @@ class Flagger:
             return all_flags
 
         # Extract sensor trend rows by sensor type
-        humidity_row = next(
-            (row for row in trend_data if row["sensor_type"] == "humidity"), None
-        )
         temperature_row = next(
             (row for row in trend_data if row["sensor_type"] == "temperature"), None
         )
-        # Process trends and add flags
-        if humidity_row and humidity_row["std_dev"] and humidity_row["std_dev"] > 2.0:
-            all_flags.add_flag("dr")
 
         if (
             temperature_row
             and temperature_row["std_dev"]
             and temperature_row["std_dev"] > 1.5
         ):
-            all_flags.add_flag("temp_unstable")
+            all_flags.add_flag("tu")
 
         return all_flags
 

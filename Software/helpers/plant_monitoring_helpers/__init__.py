@@ -10,10 +10,9 @@ from .flagger_helper import (
     calculate_vpd,
     process_flags,
     save_flags_to_file,
-    check_watered,
 )
 
-from .cache_helper import Cache
+
 from .memory_helper import manage_chat_history
 
 __all__ = [
@@ -28,8 +27,6 @@ __all__ = [
     "check_temperature",
     "process_flags",
     "save_flags_to_file",
-    "check_watered",
     # Memory helpers
     "manage_chat_history",
-    "Cache",
 ]

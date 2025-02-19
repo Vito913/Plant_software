@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from database import Database
 from used_types import FlagList
 from plant_monitoring import Flagger
-from plant_monitoring.plant_monitoring_helpers import (
+from helpers.plant_monitoring_helpers import (
     check_compound_conditions,
     check_humidity_shock,
     check_draft,
@@ -12,7 +12,7 @@ from plant_monitoring.plant_monitoring_helpers import (
     check_soil_moisture,
     check_light_levels,
     calculate_vpd,
-    Cache
+
 )
 
 # Fixtures
@@ -106,13 +106,11 @@ def test_check_humidity(optimal_stats):
     assert check_humidity(None, optimal_stats) == FlagList([])
 
 def test_check_soil_moisture(optimal_stats):
-    recent_flags = []
     current_time = datetime.now()
     
     # Test low moisture
     flags = check_soil_moisture(
         moisture=10,
-        recent_flags=recent_flags,
         watered_time=current_time - timedelta(hours=2),
         optimal_stats=optimal_stats,
     )
@@ -121,17 +119,14 @@ def test_check_soil_moisture(optimal_stats):
     # Test high moisture right after watering
     flags = check_soil_moisture(
         moisture=85,
-        recent_flags=recent_flags,
         watered_time=current_time,
         optimal_stats=optimal_stats,
     )
     assert "wh" in flags.flags
 
     # Test watering detection after low moisture
-    recent_flags = [(FlagList(["wl"]), current_time - timedelta(minutes=30))]
     flags = check_soil_moisture(
         moisture=85,
-        recent_flags=recent_flags,
         watered_time=current_time - timedelta(hours=2),
         optimal_stats=optimal_stats,
     )
@@ -140,7 +135,6 @@ def test_check_soil_moisture(optimal_stats):
     # Test optimal moisture
     flags = check_soil_moisture(
         moisture=50,
-        recent_flags=recent_flags,
         watered_time=current_time - timedelta(hours=2),
         optimal_stats=optimal_stats,
     )
@@ -149,7 +143,6 @@ def test_check_soil_moisture(optimal_stats):
     # Test missing moisture reading
     flags = check_soil_moisture(
         moisture=None,
-        recent_flags=recent_flags,
         watered_time=current_time,
         optimal_stats=optimal_stats,
     )
@@ -158,19 +151,19 @@ def test_check_soil_moisture(optimal_stats):
 def test_check_compound_conditions():
     # Test fungal risk conditions
     flags = check_compound_conditions(25, 81, None)
-    assert "fungal_risk" in flags.flags
+    assert "fr" in flags.flags
     
     # Test overwatering risk
     flags = check_compound_conditions(25, 85, 85)
-    assert "overwatering_risk" in flags.flags
-    assert "fungal_risk" in flags.flags
+    assert "or" in flags.flags
+    assert "fr" in flags.flags
 
     # Test VPD conditions
     flags = check_compound_conditions(25, 30, None)  
-    assert "high_vpd" in flags.flags
+    assert "hvpd" in flags.flags
 
     flags = check_compound_conditions(20, 90, None)
-    assert "low_vpd" in flags.flags
+    assert "lvpd" in flags.flags
 
     # Test optimal conditions
     flags = check_compound_conditions(22, 60, 50)
@@ -195,33 +188,7 @@ def test_calculate_vpd():
     vpd_optimal = calculate_vpd(24, 60)
     assert 0.8 <= vpd_optimal <= 1.5
 
-# Flagger Class Tests
-def test_flagger_initialization(flagger_instance):
-    assert flagger_instance.plant_id == 1
-    assert isinstance(flagger_instance.actual_data_cache, Cache)
-    assert isinstance(flagger_instance.immediate_cache, Cache)
-    assert isinstance(flagger_instance.average_cache, Cache)
-    assert isinstance(flagger_instance.OPTIMAL_STATS, dict)
 
-def test_get_cached_sensor_data(flagger_instance):
-    # Test cache miss
-    mock_data = [
-        {"sensor_type": "temperature", "value": 25.0},
-        {"sensor_type": "humidity", "value": 60.0}
-    ]
-    flagger_instance.db.execute_query.return_value = mock_data
-    
-    cache = Cache(timedelta(minutes=1))
-    result = flagger_instance.get_cached_sensor_data(cache)
-    assert result is not None
-    assert result["temperature"] == 25.0
-    assert result["humidity"] == 60.0
-    
-    # Test cache hit
-    expected_data = {"temperature": 25.0, "humidity": 60.0}
-    cache.set_sensor_data(1, expected_data)
-    result = flagger_instance.get_cached_sensor_data(cache)
-    assert result == expected_data
 
 def test_check_immediate_conditions(flagger_instance):
     # Test normal conditions
@@ -262,7 +229,7 @@ def test_check_environmental_status(flagger_instance):
     assert "th" in flags.flags
     assert "hh" in flags.flags
     assert "vhl" in flags.flags
-    assert "fungal_risk" in flags.flags
+    assert "fr" in flags.flags
 
     # Test optimal conditions
     flagger_instance.get_cached_sensor_data = MagicMock(return_value={
@@ -317,7 +284,7 @@ def test_check_trends(mock_time, flagger_instance):
     ]
     
     flags = flagger_instance.check_trends()
-    assert "temp_unstable" in flags.flags
+    assert "tu" in flags.flags
     assert "dr" in flags.flags
     assert "moisture_stagnant" in flags.flags
     assert "light_unstable" in flags.flags
