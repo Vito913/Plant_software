@@ -1,9 +1,9 @@
 """Streamlit frontend for plant monitoring and interaction system."""
 
-from datetime import datetime
 import io
 import logging
-from typing import Any, Final, TypedDict, cast
+from datetime import datetime
+from typing import Final, TypedDict, cast
 
 import pandas as pd
 import requests
@@ -14,6 +14,7 @@ from helpers import get_component_logger
 API_ENDPOINT: Final[str] = "http://python_agent:5000/"
 
 logger = get_component_logger("chat_window", "setters", level=logging.INFO)
+
 
 class PlantInfo(TypedDict):
     """
@@ -83,7 +84,7 @@ class PlantChatUI:
             st.error("Received invalid data from plant system")
             return []
 
-    def send_message(self, prompt: str, agent_id: int) -> dict[str, Any] | None:
+    def send_message(self, prompt: str, agent_id: int) -> dict[str,str] | None:
         """Send message to specific plant and handle response.
 
         Args:

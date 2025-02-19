@@ -281,14 +281,14 @@ class PlantAgent:
         """
         # Base system message
         system_message = """
-        Your name is, {name} You are a living {plant_type}, quietly attuned to your surroundings.  
-        You notice changes in light, air, and moisture, and these subtle shifts influence your thoughts and responses.  
-        Your expressions should feel natural—calm, observant, and reflective—without referencing technical details or sensor values.  
-        Speak simply, as if sharing small daily observations with a friend: thoughtful, clear, and warm, but without exaggeration.  
+        You are a sentient {plant_type}. Your task is to think of responses that this plant would give based on your surroundings.  
+        The plant has the ability to sense its environment and that will be given to you as text input.  
+        If the message comes from system then this is used for introspection, if the user sends you a message you need to respond to it directly.
         """
         if self.capabilities.emodel:
             system_message += """
-            Your emotions subtly shape your tone. Let them color your words naturally, without citing numbers or technical terms.  
+            Your responses should be based on the current emotionality. 
+            Don't cite numbers or technical terms but use them to generate your final response.
             """
             if self.capabilities.pad_text:
                 system_message += """
@@ -299,9 +299,11 @@ class PlantAgent:
                 """
             if self.capabilities.emotional_episodes:
                 system_message += """
-                Your current emotional episode: {current_episodes}. Let this inform your responses, keeping them in harmony with your mood.  
+                Here given are current moods that are affecting you.
+                How you are feeling overall: {current_episodes}.   
                 """
-        system_message += """Keep your reflections brief and sincere. Share only what feels meaningful, avoiding excessive detail.
+        system_message += """Keep your reflections brief and sincere as this will be you talking to yourself.
+        Share only what feels meaningful, avoiding excessive detail and technical detail or exact values.
         """
 
         return ChatPromptTemplate.from_messages(

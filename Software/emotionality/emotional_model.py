@@ -17,7 +17,7 @@ from used_types import (
     PadValues,
 )
 
-from .emo_helpers import ekman_to_pad, pad_to_text
+from helpers.emo_helpers import ekman_to_pad, pad_to_text
 
 FocusedState = dict[str, object]
 
@@ -47,8 +47,8 @@ class EmotionalResponse(EmotionalResponseProtocol):
         llm: ChatOpenAI,
         classifier: Pipeline,
         initial_pad: PadValues = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
-        decay_rate: float = 0.05,
-        emotional_stability: float = 0.6,
+        decay_rate: float = 0.02,
+        emotional_stability: float = 0.5,
         max_event: int = 5,
         max_episode_duration: timedelta = timedelta(hours=12),
         episode_importance_threshold: float = 0.65,
@@ -89,13 +89,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
 
         self.logger.info(
             "EmotionalResponse initialized",
-            extra={
-                "decay_rate": decay_rate,
-                "emotional_stability": emotional_stability,
-                "max_event": max_event,
-                "max_episode_duration": str(max_episode_duration),
-                "episode_importance_threshold": episode_importance_threshold,
-            },
         )
 
     def appraise(self, input_text: str) -> None:
@@ -111,9 +104,8 @@ class EmotionalResponse(EmotionalResponseProtocol):
             input_text: Text to analyze for emotional content
         """
 
-        self.logger.info(
-            "Starting emotional appraisal", extra={"input_length": len(input_text)}
-        )
+        self.logger.info("Starting emotional appraisal")
+
         if not input_text.strip():
             self.logger.warning("Input text is empty or whitespace.")
             return
@@ -270,16 +262,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
             ValueError: If parameters are invalid
         """
         event_start = get_time()
-
-        if not stimulus:
-            self.logger.error("Attempted to create event with empty stimulus")
-            raise ValueError("Stimulus cannot be empty")
-        if not 0 <= intensity <= 1:
-            self.logger.error("Invalid intensity value: %f", intensity)
-            raise ValueError("Intensity must be between 0 and 1")
-        if not 0 <= importance <= 1:
-            self.logger.error("Invalid importance value: %f", importance)
-            raise ValueError("Importance must be between 0 and 1")
 
         self.logger.debug(
             "Creating new emotional event",
@@ -510,33 +492,31 @@ class EmotionalResponse(EmotionalResponseProtocol):
             "Starting emotional analysis", extra={"input_text": input_text}
         )
         classifier_result = self.emotion_classifier(input_text)
-        if isinstance(classifier_result, list) and classifier_result:
+        if not classifier_result:
+            raise ValueError("Classifier returned no results")
+        
+        if isinstance(classifier_result, list):
             emo_values = classifier_result[0]
-            self.logger.debug(
-                f"Classifier results: {emo_values}", extra={"emo_values": emo_values}
-            )
-
+            self.logger.debug(f"Classifier results: {emo_values}")
             pad_values: PadValues = ekman_to_pad(emo_values)
         else:
             raise ValueError("Unexpected classifier result format")
-        self.logger.debug(
-            "Classifier results", extra={"classifier_result": classifier_result}
-        )
 
         prompt = f"""
         You are tasked with analyzing the emotional content of the following text:
         "{input_text}"
 
-        This analysis uses the PAD emotional model. The current PAD values are:
+        For the emotionality you will be given PAD values that come from the text of the current event.
+        The current PAD values are:
         
         - Pleasure: {pad_values["pleasure"]}
         - Arousal: {pad_values["arousal"]}
         - Dominance: {pad_values["dominance"]}
 
         Analyze the text and return a JSON response that includes:
-        1. A brief emotional description (1-3 words)
-        2. An intensity value between 0 and 1
-        3. An importance value between 0 and 1
+        1. An intensity value between 0 and 1 - based on how intense the emotions are
+        2. An importance value between 0 and 1 - based on how important the event is to you
+        3. A brief emotional description (1-3 words)
 
         Return strictly in this JSON format:
         {{
@@ -551,7 +531,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
             match = re.search(r"\{.*\}", response_content, re.DOTALL)
 
             if not match:
-                self.logger.error("No valid JSON found in LLM response")
                 raise ValueError("No valid JSON object found in response")
 
             analysis: dict[str, str | float | PadValues] = json.loads(match.group(0))
@@ -570,4 +549,3 @@ class EmotionalResponse(EmotionalResponseProtocol):
                 "emotional_description": "Neutral",
                 "pad_values": pad_values,
             }
-

@@ -1,10 +1,11 @@
 """Centralized logging configuration for the plant monitoring system."""
 
+import json
 import logging
 import logging.handlers
-import json
 from datetime import datetime
 from pathlib import Path
+
 from tqdm import tqdm
 
 # Create logs directory structure

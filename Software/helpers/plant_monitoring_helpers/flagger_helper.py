@@ -34,11 +34,6 @@ def check_temperature(temp: float | None, optimal_stats: dict[str, int]) -> Flag
         return FlagList()
 
 
-def check_watered(current_moisture: float, average_moisture: float) -> FlagList:
-    """Check if plant has been watered recently"""
-    if (current_moisture - average_moisture) > 15:
-        return FlagList(["wat"])
-    return FlagList()
 
 
 def check_humidity_shock(
@@ -128,28 +123,28 @@ def check_humidity(humidity: float | None, optimal_stats: dict[str, int]) -> Fla
 
 def check_soil_moisture(
     moisture: float | None,
-    recent_flags: list[tuple[FlagList, datetime]],
     watered_time: datetime,
     optimal_stats: dict[str, int],
 ) -> FlagList:
     """Check soil moisture conditions"""
-    flags: FlagList = FlagList()
+
     if moisture is None:
         logger.warning("Soil moisture reading is missing")
-        return flags
+        return FlagList()
 
-    has_been_watered = (get_time() - watered_time).seconds < 3600
+    has_been_watered = (get_time() - watered_time).seconds < 3600 * 3 # 3 hours
 
     if moisture < optimal_stats["soil_moisture_min"]:
-        flags.add_flag("wl")
+        return FlagList(flags=["wl"])
     elif moisture > optimal_stats["soil_moisture_max"]:
         if has_been_watered:
-            flags.add_flag("wh")
+            return FlagList(flags=["wh"])
         else:
-            if any(isinstance(f, tuple) and f[0] == "wl" for f in recent_flags):
-                flags.add_flag("wat")
-
-    return flags
+            logger.debug("Soil moisture is too high but we watered the plant recently")
+    else:
+        logger.debug("Soil moisture is within optimal range")
+        
+    return FlagList()
 
 
 def check_light_levels(light: float | None) -> FlagList:
@@ -190,15 +185,15 @@ def check_compound_conditions(
 
     if temp:
         if temp > 20 and humidity > 80:
-            all_flags.add_flag("fungal_risk")
+            all_flags.add_flag("fr")
         vpd = calculate_vpd(temp, humidity)
         if vpd < 0.8:
-            all_flags.add_flag("low_vpd")
-        elif vpd > 1.5:
-            all_flags.add_flag("high_vpd")
+            all_flags.add_flag("lvpd")
+        elif vpd > 2:
+            all_flags.add_flag("hvpd")
 
-    if soil_moisture and soil_moisture > 80 and humidity > 80:
-        all_flags.add_flag("overwatering_risk")
+    if soil_moisture and soil_moisture > 70 and humidity > 70:
+        all_flags.add_flag("or")
 
     return all_flags
 

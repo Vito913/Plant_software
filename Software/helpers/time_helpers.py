@@ -16,10 +16,10 @@ def get_time() -> datetime:
     """Return the overridden time if set; otherwise return the real current time.
     If using overridden time, applies time delta since last check."""
     global _current_time_override, _last_time_check
-    
+
     if not _current_time_override:
         return datetime.now()
-        
+
     if _last_time_check:
         # Calculate elapsed time since last check
         now = datetime.now()
@@ -27,7 +27,7 @@ def get_time() -> datetime:
         _last_time_check = now
         # Add elapsed time to the override time
         _current_time_override += elapsed
-        
+
     return _current_time_override
 
 
@@ -54,4 +54,3 @@ def get_time_of_day() -> str:
         return "evening"
     else:
         return "night"
-

@@ -14,8 +14,8 @@ from tqdm import tqdm
 from agent import (
     ToolManager,
     create_agent,
-    get_agent_capabilities,
 )
+from helpers.agent_helpers import get_agent_capabilities
 
 from database import ChromaManager, get_specific_agent_chat
 from emotionality import EmotionalResponse

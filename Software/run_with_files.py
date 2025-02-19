@@ -10,15 +10,13 @@ from typing import Any
 
 from langchain_openai import ChatOpenAI
 
-from agent import create_agent, get_agent_capabilities, PlantAgent, ToolManager
-from database import ChromaManager
-from database.database_getters import get_all_chat_history
+from agent import PlantAgent, ToolManager, create_agent
+from database import ChromaManager, get_all_chat_history
 from emotionality import EmotionalResponse
+from helpers import get_component_logger, initialize_main, set_current_time
+from helpers.agent_helpers import get_agent_capabilities
 from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
-from helpers import initialize_main, get_component_logger
-from helpers.time_helpers import set_current_time
-from used_types import AgentConfig, AgentType
-from used_types.flag_types import FlagList
+from used_types import AgentConfig, AgentType, FlagList
 
 logger = get_component_logger("simulation_simplified", level=logging.INFO)
 
@@ -26,11 +24,11 @@ logger = get_component_logger("simulation_simplified", level=logging.INFO)
 class TestRunner:
     """TestRunner: processes flags from flags.json file by adding them to the
     plant system's shared queue and then calling process_messages."""
-    
+
     def __init__(
         self,
         config_path: str = "./json/agent_config.json",
-        flags_path: str = "./json/flags.json"
+        flags_path: str = "./json/flags.json",
     ) -> None:
         self.config_path = config_path
         self.flags_path = flags_path
@@ -62,7 +60,9 @@ class TestRunner:
             else None
         )
         chroma = (
-            ChromaManager(collection_name=f"agent_interactions_{agent_config['agent_id']}")
+            ChromaManager(
+                collection_name=f"agent_interactions_{agent_config['agent_id']}"
+            )
             if capabilities.memory_enabled
             else None
         )
@@ -99,22 +99,24 @@ class TestRunner:
         try:
             # Process flags from JSON file
             flags_data = self._load_flags()
-            
+
             for flag_entry in flags_data:
                 # Update system time and process flags
                 current_time = datetime.fromisoformat(flag_entry["flag_time"])
                 set_current_time(current_time)
-                
+
                 flags = FlagList(flag_entry["flags"])
                 plant_system.shared_queue.put(flags)
                 response = plant_system.process_messages(return_message=True)
-                
+
                 if response:
                     logger.info("Response for flags %s: %s", flags, response)
 
             # Get final chat history
             messages = get_all_chat_history(db=db, plant_id=plant_id)
-            logger.info("Final chat history downloaded. Total messages: %d", len(messages))
+            logger.info(
+                "Final chat history downloaded. Total messages: %d", len(messages)
+            )
 
         finally:
             # Ensure proper cleanup
@@ -127,6 +129,7 @@ class TestRunner:
         for config in configs:
             logger.info("Running agent %s", config["agent_id"])
             self.run_agent(config)
+
 
 if __name__ == "__main__":
     runner = TestRunner()

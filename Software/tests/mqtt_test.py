@@ -1,38 +1,46 @@
-import json
 import pytest
 from unittest.mock import MagicMock, patch
 from database import Database, MQTTService
 
+
 @pytest.fixture
 def mock_database() -> MagicMock:
     return MagicMock(spec=Database)
+
 
 @pytest.fixture
 def mqtt_service(mock_database: MagicMock) -> MQTTService:
     service = MQTTService(database=mock_database, plant_id=1)
     return service
 
+
 def test_mqtt_service_init(mqtt_service: MQTTService) -> None:
     assert mqtt_service.host == "mqtt"
     assert mqtt_service.mqtt_port == 1883
     assert mqtt_service.keepalive == 60
     assert mqtt_service.connected is False
-    
+
+
 def test_on_connect_success(mqtt_service: MQTTService) -> None:
     client = MagicMock()
     mqtt_service.on_connect(client, None, None, 0)  # type: ignore
     assert mqtt_service.connected is True
-    client.subscribe.assert_called_once_with([("sensors", 1), ("start", 1), ("shock", 1)])
+    client.subscribe.assert_called_once_with(
+        [("sensors", 1), ("start", 1), ("shock", 1)]
+    )
+
 
 def test_on_connect_failure(mqtt_service: MQTTService) -> None:
     client = MagicMock()
-    mqtt_service.on_connect(client, None, None, 1) #type: ignore
+    mqtt_service.on_connect(client, None, None, 1)  # type: ignore
     assert mqtt_service.connected is False
+
 
 def test_on_disconnect(mqtt_service: MQTTService) -> None:
     client = MagicMock()
     mqtt_service.on_disconnect(client, None, 1)
     assert mqtt_service.connected is False
+
 
 def test_handle_start_message(mqtt_service: MQTTService) -> None:
     client = MagicMock()
@@ -41,19 +49,25 @@ def test_handle_start_message(mqtt_service: MQTTService) -> None:
     client.publish.assert_called_once()
 
 
-def test_handle_shock_message(mqtt_service: MQTTService, mock_database: MagicMock) -> None:
+def test_handle_shock_message(
+    mqtt_service: MQTTService, mock_database: MagicMock
+) -> None:
     mock_database.execute_query.return_value = [{"sensor_id": 1}]
     mqtt_service.handle_shock_message()
     mock_database.insert_data.assert_called_once()
 
-@patch('socket.gethostbyname')
-def test_start_service(mock_gethostbyname: MagicMock, mqtt_service: MQTTService) -> None:
+
+@patch("socket.gethostbyname")
+def test_start_service(
+    mock_gethostbyname: MagicMock, mqtt_service: MQTTService
+) -> None:
     mock_gethostbyname.return_value = "127.0.0.1"
     mqtt_service.client = MagicMock()
     mqtt_service.connected = True
     mqtt_service.start()
     mqtt_service.client.connect.assert_called_once()
     mqtt_service.client.loop_start.assert_called_once()
+
 
 def test_stop_service(mqtt_service: MQTTService) -> None:
     mqtt_service.client = MagicMock()

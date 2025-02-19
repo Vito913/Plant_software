@@ -16,9 +16,9 @@ from agent import (
     PlantAgent,
     ToolManager,
     create_agent,
-    get_agent_capabilities,
 )
 
+from helpers.agent_helpers import get_agent_capabilities
 
 from database import Database, MQTTService, ChromaManager
 from frontend.api import setup_routes
