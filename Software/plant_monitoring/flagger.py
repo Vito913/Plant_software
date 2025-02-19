@@ -45,6 +45,12 @@ class Flagger:
         self.recent_flags: list = []
         self.logger = get_component_logger("flagger", level=logging.INFO)
         self.OPTIMAL_STATS: dict[str, int] = self._load_config()
+        
+        # Moved timing variables from PlantMonitoringSystem
+        self.last_immediate = get_time()
+        self.last_environmental = get_time()
+        self.last_trend = get_time()
+        self.last_inactivity = get_time()
 
     def _load_config(self) -> dict[str, int]:
         """Load the plant configuration from JSON file."""
@@ -193,3 +199,32 @@ class Flagger:
             all_flags.add_flag("temp_unstable")
 
         return all_flags
+
+    def check_all(self) -> FlagList:
+        """Checks all flag conditions based on timing thresholds and returns combined flags."""
+        combined = FlagList()
+        current_time = get_time()
+
+        if (current_time - self.last_immediate).seconds > 10:
+            immediate_flags = self.check_immediate_conditions()
+            if immediate_flags.has_flags():
+                combined.merge(immediate_flags)
+            self.last_immediate = current_time
+
+        if (current_time - self.last_environmental).seconds >= 300:
+            env_flags = self.check_environmental_status()
+            if env_flags.has_flags():
+                combined.merge(env_flags)
+            self.last_environmental = current_time
+
+        if (current_time - self.last_trend).seconds > 3600:
+            trend_flags = self.check_trends()
+            if trend_flags.has_flags():
+                combined.merge(trend_flags)
+            self.last_trend = current_time
+
+        if (current_time - self.last_inactivity).seconds >= 1800:
+            combined.add_flag("huh")
+            self.last_inactivity = current_time
+
+        return combined

@@ -243,10 +243,13 @@ def get_specific_agent_chat(
         agent_id: ID of the agent to query
 
     Returns:
-        List of chat messages from the specified agent
+        List of chat messages from the specified agent with all columns:
+        chat_id, agent_id, message_type, content, timestamp, summary,
+        interaction_time, emotionality, pre_emotionality, and tools_used.
     """
     query = """
-        SELECT chat_id, message_type, content, timestamp, emotionality
+        SELECT chat_id, agent_id, message_type, content, timestamp, 
+               summary, interaction_time, emotionality, pre_emotionality, tools_used
         FROM chat_history
         WHERE plant_id = %s AND agent_id = %s
         ORDER BY timestamp DESC

@@ -17,12 +17,13 @@ from langchain_openai import ChatOpenAI
 from database import ChromaManager
 from helpers import get_formatted_time
 from helpers.logging_config import get_component_logger
-from used_types import AgentCapabilities, EmotionalResponseProtocol
+
+from used_types import PadValues
 
 
 UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 
-logger = get_component_logger("agent", "memory", level=logging.INFO, )
+logger = get_component_logger("agent", "memory", level=logging.INFO )
 
 def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
     """
@@ -54,29 +55,25 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> 
 
 def manage_chat_history(
     chat_history: list[BaseMessage],
-    agent_capabilities: AgentCapabilities,
     llm: ChatOpenAI,
     summarized_history: SystemMessage,
     max_history: int = 15,
     keep_history: int = 5,
     chroma_manager: ChromaManager | None = None,
-    emodel: EmotionalResponseProtocol | None = None,
+    highest_pad_event: PadValues | None = None,
 ) -> UpdatedChatHistory:
     """Manages chat history based on agent capabilities with type safety."""
 
     if len(chat_history) >= max_history:
         logger.debug("Chat history length exceeded max_history. Trimming...")
-        if agent_capabilities.memory_enabled:
-            if not chroma_manager:
-                raise ValueError("Chroma manager required for memory management")
-            if not emodel:
-                raise ValueError("Emotional model required for memory management")
+        
+        if chroma_manager and highest_pad_event:
             new_summary: str = summarize_chat_history(
                 chat_history=chat_history, llm=llm
             )
             chroma_manager.add_interaction(
                 time=get_formatted_time(),
-                emotionality=emodel.get_highest_severity_pad_event(),
+                emotionality=highest_pad_event,
                 summary=new_summary,
             )
 

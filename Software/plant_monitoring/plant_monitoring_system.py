@@ -3,7 +3,6 @@
 import logging
 import threading
 import time
-from datetime import datetime, timedelta
 from queue import Empty, Queue
 
 from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage
@@ -41,25 +40,20 @@ class PlantMonitoringSystem:
         max_history: int = 15,
         max_keep: int = 4,
     ):
-        self.agent_id = agent.agent_id
-        self.running = False
-        self.plant_id = plant_id
+        # Agent information
         self.agent = agent
         self.agent_type = agent_type
-        self.logger = get_component_logger("monitoring", "monitor", level=logging.INFO)
+        self.plant_id = plant_id
         # Database
         self.db = db
+
+        # Chroma and Memory Manager
+        self.chroma_manager = chroma_manager
         self.max_history = max_history
         self.max_keep = max_keep
 
-        # Chroma Manager
-        self.chroma_manager = chroma_manager
-
-        # Store agent configuration
-        self.capabilities = agent.capabilities
-
-        self.llm = agent.llm
         self.emotional_model = agent.emotional_model
+        self.llm = agent.llm
 
         # setup data structures
         self.shared_queue: Queue[FlagList] = Queue()
@@ -70,13 +64,11 @@ class PlantMonitoringSystem:
             content="You just awoke from your slumber."
         )
 
-        # Initialize timing variables for flagger
-        self.check_immediate = datetime.now()
-        self.environmental_status = datetime.now() - timedelta(minutes=5)
-        self.nothing_for_thirty = datetime.now()
-        self.last_trend_check = datetime.now()
         # Setup Flagger
         self.flagger = Flagger(db, self.plant_id)
+        # Setup logger
+        self.logger = get_component_logger("monitoring", "monitor", level=logging.INFO)
+        self.running = False
 
     def process_messages(self, return_message: bool = False) -> str | None:
         """Processes messages from the shared queue based on agent capabilities.
@@ -112,38 +104,42 @@ class PlantMonitoringSystem:
     @timing_decorator
     def process_agent(self, flags: FlagList) -> str:
         """Processes a message using the agent, adapting to the agent's capabilities."""
-        
+
         # initialize used variables
         pad_values = None
         new_pad_values = None
         pre_pad_values = None
-        
+        chroma_manager = None
+        highest_pad_event = None
+
         # Get message from flags
         new_message = process_flags(flags=flags, llm=self.llm)
         self.chat_history.append(new_message)
+        full_chat_history = self.chat_history
 
-        # Get emotionality if there
-        if self.capabilities.emodel and self.emotional_model:
-            pad_values = self.emotional_model.get_pad()
+        if self.emotional_model:
+            if self.agent.capabilities.emodel:
+                pad_values = self.emotional_model.get_pad()
+
+        if self.agent.capabilities.memory_enabled:
+            chroma_manager = self.chroma_manager
+            full_chat_history = [self.summarized_history] + self.chat_history
 
         # Save initial message to database
         sender_type = "human" if isinstance(new_message, HumanMessage) else "system"
 
         add_message_to_db(
             db=self.db,
-            agent_id=self.agent_id,
+            agent_id=self.agent.agent_id,
             plant_id=self.plant_id,
             content=str(new_message.content),
             sender=sender_type,
+            pad_values=pad_values,
         )
-
-        # Prepare chat history
-        full_chat_history = self.chat_history
-        if self.capabilities.memory_enabled:
-            full_chat_history = [self.summarized_history] + self.chat_history
 
         # Run agent
         agent_output = self.agent.run(chat_history=full_chat_history)
+
         if not agent_output:
             self.logger.warning("Agent output is empty or invalid")
 
@@ -151,51 +147,45 @@ class PlantMonitoringSystem:
         self.chat_history.append(agent_output["final_message"])
 
         # Update emotional model and get PAD values if applicable
-        if self.capabilities.emodel and self.emotional_model:
-            new_pad_values = self.emotional_model.get_pad()
+        if self.emotional_model:
+            if self.agent.capabilities.emodel:
+                new_pad_values = self.emotional_model.get_pad()
 
-        if self.capabilities.appraisal_type in ["pre", "both"]:
-            pre_pad_values = agent_output["pad_before"]
-
+            if self.agent.capabilities.appraisal_type in ["pre", "both"]:
+                pre_pad_values = agent_output["pad_before"]
 
         # Save agent response to database
         add_message_to_db(
             self.db,
-            self.agent_id,
+            self.agent.agent_id,
             self.plant_id,
             str(agent_output["final_message"].content),
             "ai",
             pre_pad_values=pre_pad_values,
             pad_values=new_pad_values,
         )
-
         previous_summary = self.summarized_history
+
+        if self.agent.capabilities.emodel and self.emotional_model:
+            highest_pad_event = self.emotional_model.get_highest_severity_pad_event()
+
         # Manage chat history
         self.chat_history, self.summarized_history = manage_chat_history(
             chat_history=self.chat_history,
-            agent_capabilities=self.capabilities,
             llm=self.llm,
             summarized_history=self.summarized_history,
-            chroma_manager=(
-                self.chroma_manager if self.capabilities.memory_enabled else None
-            ),
-            emodel=self.emotional_model if self.capabilities.emodel else None,
+            chroma_manager=chroma_manager,
             max_history=self.max_history,
             keep_history=self.max_keep,
+            highest_pad_event=highest_pad_event,
         )
 
         # Save summary if applicable
         if self.summarized_history != previous_summary:
-            if not self.emotional_model:
-                pad_values = None
-            else:
-                pad_values = self.emotional_model.get_highest_severity_pad_event()
-            if not self.summarized_history:
-                raise ValueError("Summarized history is none")
             summarized_content = str(self.summarized_history.content)
             add_message_to_db(
                 db=self.db,
-                agent_id=self.agent_id,
+                agent_id=self.agent.agent_id,
                 content=summarized_content,
                 plant_id=self.plant_id,
                 sender="system",
@@ -206,25 +196,17 @@ class PlantMonitoringSystem:
         return agent_output["final_message"].content
 
     def check_flags(self) -> None:
-        """Monitors plant conditions by checking various sensor flags."""
+        """Monitors plant conditions by checking various sensor flags using Flagger.check_all()."""
         self.logger.info("Starting flag checking")
 
         while self.running:
-            current_time = get_time()
-            # Check immediate conditions every 10 seconds
-            self._check_immediate_conditions(current_time)
-            # Check environmental status every 5 minutes
-            self._check_environmental_status(current_time)
-            # Check trends every hour
-            self._check_trends(current_time)
-            # Check if nothing has happened for 30 minutes
-            self._check_inactivity(current_time)
-
-            time.sleep(1)
+            flags = self.flagger.check_all()
+            if flags.has_flags():
+                self._add_flags(flags)
+            time.sleep(1)  # simple loop delay
 
         self.logger.info("Exiting flag checking")
 
-    # Adjust any references to agent_type and capabilities
     def run(self, started_event: threading.Event | None = None) -> None:
         """Starts the main loop and threads for message processing and flag checking."""
         self.running = True
@@ -232,7 +214,6 @@ class PlantMonitoringSystem:
             started_event.set()
         process_thread = threading.Thread(target=self.process_messages, daemon=True)
         flag_thread = threading.Thread(target=self.check_flags, daemon=True)
-        # Start the threads
         process_thread.start()
         flag_thread.start()
         try:
@@ -243,37 +224,6 @@ class PlantMonitoringSystem:
         finally:
             if process_thread is not None and process_thread.is_alive():
                 process_thread.join()
-
-    def _check_immediate_conditions(self, current_time: datetime) -> None:
-        """Check immediate conditions every 10 seconds."""
-        if (current_time - self.check_immediate).seconds > 10:
-            if immediate_flags := self.flagger.check_immediate_conditions():
-                if immediate_flags.has_flags():
-                    self._add_flags(immediate_flags)
-                    self.check_immediate = current_time
-
-    def _check_environmental_status(self, current_time: datetime) -> None:
-        """Check environmental status every 5 minutes."""
-        if (current_time - self.environmental_status).seconds >= 300:
-            if env_flags := self.flagger.check_environmental_status():
-                if env_flags.has_flags():
-                    self._add_flags(env_flags)
-                    self.environmental_status = current_time
-
-    def _check_trends(self, current_time: datetime) -> None:
-        """Check trends every hour."""
-        if (current_time - self.last_trend_check).seconds > 3600:
-            if trend_flags := self.flagger.check_trends():
-                if trend_flags.has_flags():
-                    self._add_flags(trend_flags)
-                    self.last_trend_check = current_time
-
-    def _check_inactivity(self, current_time: datetime) -> None:
-        """Check for inactivity every 30 minutes."""
-        if (current_time - self.nothing_for_thirty).seconds >= 1800:
-            self.logger.info("Nothing to do for 30 minutes")
-            self.shared_queue.put(FlagList(["huh"]))
-            self.nothing_for_thirty = current_time
 
     def _add_flags(self, flags: FlagList) -> None:
         """Adds flags to the shared queue.
