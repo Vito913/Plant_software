@@ -9,9 +9,13 @@ from langchain.prompts import PromptTemplate
 from langchain.schema.messages import AIMessage
 from langchain_openai import ChatOpenAI
 
-from database.database_getters import get_average_sensor_reading
 from errors import InitializationError
-from database import Database, ChromaManager, get_individual_sensor_reading
+from database import (
+    Database,
+    ChromaManager,
+    get_individual_sensor_reading,
+    get_average_sensor_reading,
+)
 from helpers.logging_config import get_component_logger
 from used_types import AgentCapabilities, EmotionalResponseProtocol
 
@@ -99,7 +103,9 @@ class ToolManager:
                     sensor_data[sensor_type] = f"{value} {unit}"
                 else:
                     sensor_data[sensor_type] = "No data available"
-            soil_moisture_average = get_average_sensor_reading(db=self.database, sensor_type="soil_moisture", plant_id=plant_id)
+            soil_moisture_average = get_average_sensor_reading(
+                db=self.database, sensor_type="soil_moisture", plant_id=plant_id
+            )
             if soil_moisture_average is not None:
                 sensor_data["soil_moisture"] = f"{soil_moisture_average}%"
             return sensor_data

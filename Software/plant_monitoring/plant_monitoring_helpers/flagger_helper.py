@@ -9,11 +9,10 @@ from langchain.schema.messages import BaseMessage, SystemMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 
 from helpers.logging_config import get_component_logger
-from helpers.time_helpers import get_time
 from used_types import FlagList
-from helpers import get_time_of_day
+from helpers import get_time_of_day, get_time
 
-logger =get_component_logger("monitor", "flag_help", level=logging.INFO)
+logger = get_component_logger("monitor", "flag_help", level=logging.INFO)
 
 # Load flag mappings once at module level
 with open("./json/flag_mappings.json", "r", encoding="utf-8") as f:

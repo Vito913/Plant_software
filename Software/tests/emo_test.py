@@ -5,7 +5,8 @@ from unittest.mock import Mock, patch
 
 import pytest
 from langchain_openai import ChatOpenAI
-from transformers import Pipeline
+from transformers.pipelines import Pipeline
+
 
 from emotionality import EmotionalResponse
 

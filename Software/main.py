@@ -9,7 +9,8 @@ import time
 
 from flask import Flask
 from langchain_openai import ChatOpenAI
-from transformers import Pipeline
+from transformers.pipelines import Pipeline
+
 
 from agent import (
     PlantAgent,
@@ -17,8 +18,6 @@ from agent import (
     create_agent,
     get_agent_capabilities,
 )
-
-
 
 
 from database import Database, MQTTService, ChromaManager

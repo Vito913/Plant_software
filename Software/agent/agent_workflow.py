@@ -11,7 +11,7 @@ from langchain_openai import ChatOpenAI
 from langgraph.graph import END, StateGraph
 from langgraph.graph.graph import CompiledGraph
 from langgraph.prebuilt import ToolNode, tools_condition
-from transformers import Pipeline
+from transformers.pipelines import Pipeline
 
 from errors import AgentRuntimeError
 from helpers.logging_config import get_component_logger

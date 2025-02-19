@@ -2,7 +2,6 @@ from typing import TypedDict, NotRequired
 from .emotion_types import PadValues
 
 
-# Custom Types
 class ProcessedInteraction(TypedDict):
     """Type definition for a processed interaction from the database."""
 

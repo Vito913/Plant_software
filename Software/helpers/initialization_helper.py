@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from typing import Any, Final
 
-from transformers import Pipeline, pipeline
+from transformers.pipelines import Pipeline, pipeline
 
 from database import Database, MQTTService
 from errors import DatabaseError, InitializationError

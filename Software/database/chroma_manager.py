@@ -7,7 +7,7 @@ from chromadb.api import ClientAPI
 from chromadb.api.types import GetResult, QueryResult
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
-from helpers.logging_config import get_component_logger  # Direct import
+from helpers.logging_config import get_component_logger 
 
 from used_types import ProcessedInteraction, ProcessedResults, PadValues
 
