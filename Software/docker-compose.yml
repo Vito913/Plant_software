@@ -24,7 +24,7 @@ services:
   python_agent:
     build:
       context: .
-      dockerfile: dockerfiles/Dockerfile.rerun
+      dockerfile: dockerfiles/Dockerfile
     volumes:
       - .:/app
       - ~/.cache/huggingface:/root/.cache/huggingface
