@@ -5,8 +5,6 @@ and flagging conditions of plants based on sensor data.
 import json
 import logging
 from datetime import timedelta
-from database.database_getters import get_average_sensor_reading
-from database.database_setters import update_shock
 from helpers import get_time
 
 from helpers.logging_config import get_component_logger
@@ -17,6 +15,8 @@ from database import (
     get_current_reading,
     get_full_average_reading,
     get_trend_data,
+    get_average_sensor_reading,
+    update_shock,
 )
 
 from .plant_monitoring_helpers import (

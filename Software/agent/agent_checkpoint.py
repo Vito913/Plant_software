@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, TypeVar, cast
 
-from httpx import get
 from langchain_core.messages import (
     AIMessage,
     BaseMessage,
@@ -15,14 +14,20 @@ from langchain_core.messages import (
     ToolMessage,
 )
 from langchain_openai import ChatOpenAI
-from transformers import Pipeline
+from transformers.pipelines import Pipeline
 
-from errors import AgentRuntimeError
-from used_types.agent_types import BasePlantState
-from used_types import EmotionalEpisode, EmotionalEvent, EmotionalPlantState, PadValues
-from used_types.emotion_types import EmotionalResponseProtocol
 from emotionality import EmotionalResponse
+from errors import AgentRuntimeError
 from helpers.logging_config import get_component_logger
+from used_types import (
+    BasePlantState,
+    EmotionalEpisode,
+    EmotionalEvent,
+    EmotionalPlantState,
+    EmotionalResponseProtocol,
+    PadValues,
+)
+
 StateType = TypeVar("StateType", BasePlantState, EmotionalPlantState)
 
 MESSAGE_TYPES = {
@@ -31,7 +36,6 @@ MESSAGE_TYPES = {
     "SystemMessage": SystemMessage,
     "ToolMessage": ToolMessage,
 }
-
 
 
 class AgentCheckpointManager:

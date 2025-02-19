@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from typing import cast
 
 from langchain_openai import ChatOpenAI
-from transformers import Pipeline
+from transformers.pipelines import Pipeline
 
 from helpers import get_component_logger, get_time
 from used_types import (
@@ -528,6 +528,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         "{input_text}"
 
         This analysis uses the PAD emotional model. The current PAD values are:
+        
         - Pleasure: {pad_values["pleasure"]}
         - Arousal: {pad_values["arousal"]}
         - Dominance: {pad_values["dominance"]}
@@ -569,3 +570,4 @@ class EmotionalResponse(EmotionalResponseProtocol):
                 "emotional_description": "Neutral",
                 "pad_values": pad_values,
             }
+

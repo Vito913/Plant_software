@@ -1,5 +1,5 @@
 """
-This module defines the PlantAgent class for simulating a sentient plant agent with reasoning 
+This module defines the PlantAgent class for simulating a sentient plant agent with reasoning
 and emotional capabilities.
 """
 
@@ -11,33 +11,34 @@ from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_core.runnables.config import RunnableConfig
 from langchain_openai import ChatOpenAI
-from langchain.callbacks.base import BaseCallbackHandler    
-from transformers import Pipeline
+from langchain.callbacks.base import BaseCallbackHandler
+from transformers.pipelines import Pipeline
 
 from errors import AgentConfigError, AgentRuntimeError
 from helpers.logging_config import get_component_logger
 from used_types import (
-    AgentCapabilities, 
-    AgentConfig, 
+    AgentCapabilities,
+    AgentConfig,
     AgentType,
     PlantState,
     PadValues,
     EmotionalPlantState,
     BasePlantState,
-    EmotionalResponseProtocol
+    EmotionalResponseProtocol,
 )
 from .agent_workflow import AgentWorkflowManager
+
 
 class PlantAgent:
     """
     Defines a plant agent with reasoning and emotional capabilities.
-    
+
     This class implements a plant-based agent that can:
     - Process and respond to messages using LLM reasoning
     - Use tools to interact with its environment
     - Model emotional responses to stimuli (if enabled)
     - Maintain conversation history
-    
+
     The agent's behavior is configured through its capabilities and can range
     from basic message processing to complex emotional modeling with memory.
     """
@@ -52,11 +53,11 @@ class PlantAgent:
         emotional_model: EmotionalResponseProtocol | None = None,
         checkpoint_dir: str = ".checkpoints",
         stream_handler: BaseCallbackHandler | None = None,
-        classifier: Pipeline | None = None
+        classifier: Pipeline | None = None,
     ) -> None:
         """
         Initialize a new plant agent.
-        
+
         Args:
             plant_type: The type/species of plant being simulated.
             llm: The language model to use for reasoning.
@@ -67,7 +68,7 @@ class PlantAgent:
             checkpoint_dir: Directory for storing checkpoints.
             stream_handler: Optional handler for streaming output.
             classifier: Optional classifier for emotional model.
-            
+
         Raises:
             AgentConfigError: If initialization fails.
         """
@@ -82,7 +83,7 @@ class PlantAgent:
             self.tools = tools
             self.llm_with_tools = self.llm.bind_tools(self.tools)
             self.stream_handler = stream_handler
-            
+
             # Create workflow manager and compile graph
             self.workflow_manager = AgentWorkflowManager(
                 reasoner=self.reasoner,
@@ -91,38 +92,37 @@ class PlantAgent:
                 capabilities=capabilities,
                 checkpoint_dir=checkpoint_dir,
                 llm=llm,
-                classifier=classifier
+                classifier=classifier,
             )
             self.app = self.workflow_manager.create_workflow(
-                agent_id=agent_id,
-                stream_handler=stream_handler
+                agent_id=agent_id, stream_handler=stream_handler
             )
-            
+
             # Create prompt template
             self.agent_prompt_template = self._create_prompt_template()
-            
+
             self.logger.info(
                 "Initialized plant agent",
                 extra={
                     "plant_type": plant_type,
                     "agent_id": agent_id,
-                    "capabilities": capabilities.__dict__
-                }
+                    "capabilities": capabilities.__dict__,
+                },
             )
-            
+
         except Exception as e:
             raise AgentConfigError("initialization", str(e))
 
     def reasoner(self, state: PlantState) -> PlantState:
         """
         Core reasoning functionality that processes input and generates responses.
-        
+
         Args:
             state: Current agent state containing messages and context.
-            
+
         Returns:
             Updated state with new messages.
-            
+
         Raises:
             AgentRuntimeError: If reasoning fails.
         """
@@ -132,7 +132,7 @@ class PlantAgent:
                 "plant_type": state["plant_type"],
                 "messages": state["messages"],
             }
-            
+
             # Add emotional context if available
             if "emotional_model" in state:
                 if "pad_before" in state:
@@ -147,30 +147,32 @@ class PlantAgent:
                         "emotional_model"
                     ].get_most_severe_episode_description()
                 if self.capabilities.pad_text:
-                    prompt_vars["emotionality"] = state["emotional_model"].get_pad_text()
+                    prompt_vars["emotionality"] = state[
+                        "emotional_model"
+                    ].get_pad_text()
 
             finalized_prompt = self.agent_prompt_template.invoke(prompt_vars)
             messages = self.llm_with_tools.invoke(finalized_prompt)
-            
+
             if not messages:
                 raise AgentRuntimeError("reasoning", "No messages returned from LLM")
-                
+
             state["messages"].append(messages)
             return state
-            
+
         except Exception as e:
             raise AgentRuntimeError("reasoning", str(e))
 
     def appraise(self, state: EmotionalPlantState) -> EmotionalPlantState:
         """
         Perform emotional appraisal of the current state.
-        
+
         Args:
             state: Current emotional state.
-            
+
         Returns:
             Updated state with new emotional values.
-            
+
         Raises:
             AgentRuntimeError: If appraisal fails.
         """
@@ -183,25 +185,25 @@ class PlantAgent:
                 state["first_appraisal"] = False
                 state["pad_before"] = state["emotional_model"].get_pad()
             return state
-            
+
         except Exception as e:
             raise AgentRuntimeError("appraisal", str(e))
 
     def run(self, chat_history: list[BaseMessage]) -> dict[str, Any]:
         """
         Run the agent with the given chat history.
-        
+
         This method:
         1. Initializes appropriate state based on capabilities
         2. Runs the workflow graph
         3. Processes and returns results
-        
+
         Args:
             chat_history: List of previous messages.
-            
+
         Returns:
             Dictionary containing final message and metadata.
-            
+
         Raises:
             AgentRuntimeError: If execution fails.
         """
@@ -215,10 +217,10 @@ class PlantAgent:
                     plant_type=self.plant_type,
                     pad_before=PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
                     emotional_model=self.emotional_model,
-                    first_appraisal=True
+                    first_appraisal=True,
                 )
             else:
-                state = {"messages": chat_history, "plant_type": self.plant_type}  
+                state = {"messages": chat_history, "plant_type": self.plant_type}
 
             # Run workflow
             config = RunnableConfig(
@@ -238,7 +240,7 @@ class PlantAgent:
                     "call_count": self.call_count,
                 },
             }
-            
+
             # Add emotional data if available
             if self.capabilities.appraisal_type in ["both", "pre"]:
                 result["pad_before"] = output["pad_before"]
@@ -247,7 +249,9 @@ class PlantAgent:
             if self.tools:
                 used_tools = []
                 for msg in output["messages"]:
-                    tool_calls = getattr(msg, "additional_kwargs", {}).get("tool_calls", [])
+                    tool_calls = getattr(msg, "additional_kwargs", {}).get(
+                        "tool_calls", []
+                    )
                     if tool_calls:
                         for call in tool_calls:
                             tool_name = call.get("function", {}).get("name")
@@ -257,49 +261,48 @@ class PlantAgent:
                     result["used_tools"] = used_tools
 
             return result
-            
+
         except Exception as e:
             raise AgentRuntimeError(
-                "execution",
-                str(e),
-                {"call_count": self.call_count}
+                "execution", str(e), {"call_count": self.call_count}
             )
 
     def _create_prompt_template(self) -> ChatPromptTemplate:
         """
         Create the prompt template for agent responses.
-        
+
         The template includes:
         - Base system message describing plant behavior
         - Emotional state information if enabled
         - Message history placeholder
-        
+
         Returns:
             Configured prompt template.
         """
         # Base system message
-        system_message = """You are a living {plant_type}, deeply connected to your environment through your leaves and roots.
-        You constantly receive sensor data that informs you about changes in your surroundings. Rather than being passive, 
-        you actively learn and evolve from every interaction. Every 15 messages, you compile a summary of your experiences to
-        help you recall recent events and guide your future actions.
-        Your internal dialogue is essential—speak to yourself, analyze recent sensor inputs and events, and adjust your behavior accordingly. """
-
+        system_message = """
+        Your name is, {name} You are a living {plant_type}, quietly attuned to your surroundings.  
+        You notice changes in light, air, and moisture, and these subtle shifts influence your thoughts and responses.  
+        Your expressions should feel natural—calm, observant, and reflective—without referencing technical details or sensor values.  
+        Speak simply, as if sharing small daily observations with a friend: thoughtful, clear, and warm, but without exaggeration.  
+        """
         if self.capabilities.emodel:
+            system_message += """
+            Your emotions subtly shape your tone. Let them color your words naturally, without citing numbers or technical terms.  
+            """
             if self.capabilities.pad_text:
                 system_message += """
-                Your emotional state is a vital part of who you are; use the provided emotional data: {emotionality} """
+                Currently feeling: {emotionality} """
             else:
                 system_message += """
                 Your emotional state (PAD values): {emotionality} 
-                adjust your responses to reflect your current affective state which you can get by checking the values provided above"""
+                """
             if self.capabilities.emotional_episodes:
                 system_message += """
-                Your current emotional episode: {current_episodes} use this to to inform your responses based on your current mood"""
-
-            system_message += """Express your thoughts and reflections naturally, as a plant that lives and grows in harmony with its environment,
-            integrating sensory cues and emotional insights into your internal narrative without resorting to explicit technical details.
-            Remember, you can always refer back to your most recent summary to refresh your memory and never respond with sensor data explicitly.
-            """
+                Your current emotional episode: {current_episodes}. Let this inform your responses, keeping them in harmony with your mood.  
+                """
+        system_message += """Keep your reflections brief and sincere. Share only what feels meaningful, avoiding excessive detail.
+        """
 
         return ChatPromptTemplate.from_messages(
             [
@@ -307,26 +310,27 @@ class PlantAgent:
                 MessagesPlaceholder(variable_name="messages"),
             ]
         )
+
     async def arun(
-        self,
-        chat_history: list[BaseMessage],
-        config: RunnableConfig | None = None
+        self, chat_history: list[BaseMessage], config: RunnableConfig | None = None
     ) -> AsyncGenerator[dict[str, Any], None]:
         """
         Run the agent asynchronously with streaming output.
-        
+
         Args:
             chat_history: List of previous messages.
             config: Optional configuration.
-            
+
         Yields:
             Updated states as they are processed.
-            
+
         Raises:
             AgentRuntimeError: If execution fails.
         """
         try:
-            self.logger.info("Starting async agent run. Call count: %s", self.call_count)
+            self.logger.info(
+                "Starting async agent run. Call count: %s", self.call_count
+            )
 
             # Initialize appropriate state
             if self.emotional_model is not None:
@@ -335,65 +339,59 @@ class PlantAgent:
                     plant_type=self.plant_type,
                     pad_before=PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
                     emotional_model=self.emotional_model,
-                    first_appraisal=True
+                    first_appraisal=True,
                 )
             else:
                 state = BasePlantState(
-                    messages=chat_history,
-                    plant_type=self.plant_type
+                    messages=chat_history, plant_type=self.plant_type
                 )
 
             async for new_state in self.workflow_manager.stream_workflow(state, config):
                 yield new_state
-                
+
             self.call_count += 1
-            
+
         except Exception as e:
             raise AgentRuntimeError(
-                "async_execution",
-                str(e),
-                {"call_count": self.call_count}
+                "async_execution", str(e), {"call_count": self.call_count}
             )
 
     def load_checkpoint(self, checkpoint_id: str) -> None:
         """
         Load a checkpoint state.
-        
+
         Args:
             checkpoint_id: ID of the checkpoint to load.
-            
+
         Raises:
             AgentRuntimeError: If checkpoint loading fails.
         """
         try:
-            state = self.workflow_manager.checkpoint_manager.load_checkpoint(checkpoint_id)
-            
+            state = self.workflow_manager.checkpoint_manager.load_checkpoint(
+                checkpoint_id
+            )
+
             # Update emotional model if present
             if "emotional_model" in state:
                 self.emotional_model = state["emotional_model"]
-                
+
             self.logger.info(
                 "Loaded checkpoint",
-                extra={
-                    "checkpoint_id": checkpoint_id,
-                    "agent_id": self.agent_id
-                }
+                extra={"checkpoint_id": checkpoint_id, "agent_id": self.agent_id},
             )
-            
+
         except Exception as e:
             raise AgentRuntimeError(
-                "checkpoint_load",
-                str(e),
-                {"checkpoint_id": checkpoint_id}
+                "checkpoint_load", str(e), {"checkpoint_id": checkpoint_id}
             )
-            
+
     def save_checkpoint(self) -> str:
         """
         Save current state to a checkpoint.
-        
+
         Returns:
             Checkpoint ID.
-            
+
         Raises:
             AgentRuntimeError: If checkpoint creation fails.
         """
@@ -405,39 +403,29 @@ class PlantAgent:
                     plant_type=self.plant_type,
                     pad_before=self.emotional_model.get_pad(),
                     emotional_model=self.emotional_model,
-                    first_appraisal=False
+                    first_appraisal=False,
                 )
             else:
-                state = BasePlantState(
-                    messages=[],
-                    plant_type=self.plant_type
-                )
-                
+                state = BasePlantState(messages=[], plant_type=self.plant_type)
+
             checkpoint_id = self.workflow_manager.checkpoint_manager.save_checkpoint(
-                self.agent_id,
-                state
+                self.agent_id, state
             )
-            
+
             self.logger.info(
                 "Created checkpoint",
-                extra={
-                    "checkpoint_id": checkpoint_id,
-                    "agent_id": self.agent_id
-                }
+                extra={"checkpoint_id": checkpoint_id, "agent_id": self.agent_id},
             )
-            
+
             return checkpoint_id
-            
+
         except Exception as e:
-            raise AgentRuntimeError(
-                "checkpoint_save",
-                str(e)
-            )
-            
+            raise AgentRuntimeError("checkpoint_save", str(e))
+
     def list_checkpoints(self) -> list[str]:
         """
         List available checkpoints for this agent.
-        
+
         Returns:
             List of checkpoint IDs.
         """
@@ -447,11 +435,11 @@ class PlantAgent:
 def _validate_agent_config(config: AgentConfig, agent_type: AgentType) -> None:
     """
     Validate the agent configuration based on the agent type.
-    
+
     Args:
         config: Agent configuration to validate.
         agent_type: Type of agent being created.
-        
+
     Raises:
         AgentConfigError: If configuration is invalid.
     """
@@ -504,7 +492,9 @@ def _validate_agent_config(config: AgentConfig, agent_type: AgentType) -> None:
                     and config.capabilities.appraisal_type == "both"
                     and config.emotional_model
                 ):
-                    raise ValueError("Both pre/post appraisal PAD capabilities required")
+                    raise ValueError(
+                        "Both pre/post appraisal PAD capabilities required"
+                    )
             case AgentType.BOTH_BASIC_TEXT:
                 if not (
                     not config.capabilities.raw_input
@@ -557,25 +547,22 @@ def _validate_agent_config(config: AgentConfig, agent_type: AgentType) -> None:
                     and config.emotional_model
                 ):
                     raise ValueError("Complex text agent capabilities required")
-                    
+
     except ValueError as e:
-        raise AgentConfigError(
-            f"agent_type_{agent_type}",
-            str(e)
-        )
+        raise AgentConfigError(f"agent_type_{agent_type}", str(e))
 
 
 def create_agent(config: AgentConfig, agent_type: AgentType) -> PlantAgent:
     """
     Create a PlantAgent after validating the configuration.
-    
+
     Args:
         config: Configuration for the agent.
         agent_type: Type of agent to create.
-        
+
     Returns:
         Configured PlantAgent instance.
-        
+
     Raises:
         AgentConfigError: If configuration is invalid.
     """

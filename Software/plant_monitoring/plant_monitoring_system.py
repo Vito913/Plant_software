@@ -9,7 +9,7 @@ from queue import Empty, Queue
 from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage
 
 from agent import PlantAgent
-from helpers.logging_config import get_component_logger
+
 from used_types import AgentType, FlagList
 from database import (
     Database,
@@ -22,7 +22,7 @@ from .plant_monitoring_helpers import (
     process_flags,
 )
 
-from helpers import get_time, timing_decorator
+from helpers import get_time, timing_decorator, get_component_logger
 from .flagger import Flagger
 
 
@@ -46,7 +46,7 @@ class PlantMonitoringSystem:
         self.plant_id = plant_id
         self.agent = agent
         self.agent_type = agent_type
-        self.logger = get_component_logger("monitoring","monitor", level=logging.INFO)
+        self.logger = get_component_logger("monitoring", "monitor", level=logging.INFO)
         # Database
         self.db = db
         self.max_history = max_history
@@ -78,9 +78,7 @@ class PlantMonitoringSystem:
         # Setup Flagger
         self.flagger = Flagger(db, self.plant_id)
 
-    def process_messages(
-        self, return_message: bool = False
-    ) -> str | None:
+    def process_messages(self, return_message: bool = False) -> str | None:
         """Processes messages from the shared queue based on agent capabilities.
         Args:
             return_message: Whether to return the processed message.
@@ -97,10 +95,10 @@ class PlantMonitoringSystem:
 
                 # Process the flags and get response
                 message = self.process_agent(flags=flags)
-                
+
                 if return_message:
                     return message
-                    
+
             except Empty:
                 continue
             except (ValueError, RuntimeError) as e:
@@ -114,30 +112,40 @@ class PlantMonitoringSystem:
     @timing_decorator
     def process_agent(self, flags: FlagList) -> str:
         """Processes a message using the agent, adapting to the agent's capabilities."""
-
+        
+        # initialize used variables
+        pad_values = None
+        new_pad_values = None
+        pre_pad_values = None
+        
+        # Get message from flags
         new_message = process_flags(flags=flags, llm=self.llm)
         self.chat_history.append(new_message)
+
+        # Get emotionality if there
         if self.capabilities.emodel and self.emotional_model:
             pad_values = self.emotional_model.get_pad()
-        else:
-            pad_values = None
 
         # Save initial message to database
         sender_type = "human" if isinstance(new_message, HumanMessage) else "system"
 
         add_message_to_db(
-            self.db, self.agent_id, self.plant_id, str(new_message.content), sender_type
+            db=self.db,
+            agent_id=self.agent_id,
+            plant_id=self.plant_id,
+            content=str(new_message.content),
+            sender=sender_type,
         )
+
         # Prepare chat history
+        full_chat_history = self.chat_history
         if self.capabilities.memory_enabled:
             full_chat_history = [self.summarized_history] + self.chat_history
-        else:
-            full_chat_history = self.chat_history
 
         # Run agent
         agent_output = self.agent.run(chat_history=full_chat_history)
         if not agent_output:
-            self.logger.warning("Agent output is empty or invalid") 
+            self.logger.warning("Agent output is empty or invalid")
 
         # Add agent response to chat history
         self.chat_history.append(agent_output["final_message"])
@@ -145,12 +153,10 @@ class PlantMonitoringSystem:
         # Update emotional model and get PAD values if applicable
         if self.capabilities.emodel and self.emotional_model:
             new_pad_values = self.emotional_model.get_pad()
-        else:
-            new_pad_values = None
+
         if self.capabilities.appraisal_type in ["pre", "both"]:
             pre_pad_values = agent_output["pad_before"]
-        else:
-            pre_pad_values = None
+
 
         # Save agent response to database
         add_message_to_db(

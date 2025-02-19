@@ -18,6 +18,7 @@ from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from helpers import initialize_main, get_component_logger
 from helpers.time_helpers import set_current_time
 from used_types import AgentConfig, AgentType
+from used_types.flag_types import FlagList
 
 logger = get_component_logger("simulation_simplified", level=logging.INFO)
 
@@ -104,7 +105,7 @@ class TestRunner:
                 current_time = datetime.fromisoformat(flag_entry["flag_time"])
                 set_current_time(current_time)
                 
-                flags = flag_entry["flags"]
+                flags = FlagList(flag_entry["flags"])
                 plant_system.shared_queue.put(flags)
                 response = plant_system.process_messages(return_message=True)
                 

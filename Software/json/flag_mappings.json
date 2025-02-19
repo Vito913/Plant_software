@@ -1,170 +1,146 @@
 {
     "wl": {
-        "message": "I'm feeling thirsty; it would be a good idea to get some water in my soil.",
+        "message": "Water scarcity detected; soil moisture is low.",
         "priority": "normal"
-
     },
     "wh": {
-        "message": "I feel like I'm drowning; I don't need any more water.",
+        "message": "High water presence recorded; additional watering is unnecessary.",
         "priority": "normal"
     },
-
     "nlh": {
-        "message": "It's currently night outside, and yet a strong light is shining on me.",
+        "message": "Nighttime conditions with anomalously bright illumination detected.",
         "priority": "normal"
     },
-
     "ll": {
-        "message": "I'm in the dark; I might want to find some light.",
+        "message": "Insufficient light observed; optimal growth conditions may be compromised.",
         "priority": "normal"
     },
-
     "lh": {
-        "message": "The light is too bright; I might want to find some shade.",
+        "message": "Excessive brightness detected; ambient light levels are elevated.",
         "priority": "normal"
     },
-
-
     "th": {
-        "message": "I'm too hot; I should cool down a little bit.",
+        "message": "Elevated ambient temperature recorded; environment is warm.",
         "priority": "normal"
     },
-
     "tl": {
-        "message": "I'm too cold; I might want to find some warmth.",
+        "message": "Low ambient temperature noted; environment is cool.",
         "priority": "normal"
     },
-
     "hl": {
-        "message": "The weather is not humid enough; I might want to find some humidity.",
+        "message": "Low atmospheric humidity detected; moisture levels are low.",
         "priority": "normal"
     },
-
     "hh": {
-        "message": "The weather is too humid; I need to find some dryness.",
+        "message": "Excess humidity observed; moisture levels are high.",
         "priority": "normal"
     },
-
     "hs": {
-        "message": "There was a spike in humidity; either someone watered me or I'm next to an open window and it started raining.",
+        "message": "Sudden humidity spike detected; environmental moisture conditions have changed.",
         "priority": "normal"
     },
-
     "hd": {
-        "message": "There was a drop in humidity; how could that have happened?",
+        "message": "Noticeable drop in humidity; moisture levels are reduced.",
         "priority": "normal"
     },
-    "mv": {"message": "Someone is moving me around.", "priority": "immediate"},
-    "dr": {"message": "I feel a draft.", "priority": "normal"},
-
-    "bl": {
-        "message": "The light that I'm getting is blue dominant, which might not be the best.",
-        "priority": "normal"
-    },
-
-    "rl": {
-        "message": "The light that I'm getting is red, which might not be the best.",
-        "priority": "normal"
-    },
-
-    "huh": {
-        "message": "I feel bored; nothing happened in the past 30 minutes. What should I do?",
-        "priority": "monitoring"
-    },
-
-    "wat": {
-        "message": "I have been watered; I am now good to go.",
-        "priority": "normal"
-    },
-    "test": {"message": "Test works.", "priority": "normal"},
-
-    "lml": {
-        "message": "The light I am getting is at a nice medium.",
-        "priority": "normal"
-    },
-
-    "lmh": {
-        "message": "The light I see is nice, but it might become too much if it keeps going like this.",
-        "priority": "normal"
-    },
-
-    "ct_low": {
-        "message": "The light feels quite warm and yellow.",
-        "priority": "normal"
-    },
-
-    "ct_high": {
-        "message": "The light feels very cool and blue.",
-        "priority": "normal"
-    },
-
-    "red_heavy": {
-        "message": "There's too much red light reaching me.",
-        "priority": "normal"
-    },
-
-    "blue_heavy": {
-        "message": "There's too much blue light reaching me.",
-        "priority": "normal"
-    },
-
-    "green_heavy": {
-        "message": "There's an unusual amount of green light.",
-        "priority": "normal"
-    },
-
-    "poor_light_qual": {
-        "message": "The quality of light doesn't feel right.",
-        "priority": "normal"
-    },
-
-    "fungal_risk": {
-        "message": "These warm and humid conditions make me worried about fungal growth.",
-        "priority": "monitoring"
-    },
-
-    "low_vpd": {
-        "message": "The air feels heavy, making it hard for me to breathe properly.",
-        "priority": "monitoring"
-    },
-
-    "high_vpd": {
-        "message": "The air is making me lose water too quickly.",
-        "priority": "monitoring"
-    },
-
-    "overwatering_risk": {
-        "message": "It's too wet both in my soil and in the air!",
+    "mv": {
+        "message": "Movement event registered in the environment.",
         "priority": "immediate"
     },
-
+    "dr": {
+        "message": "Air draft observed; ventilation conditions are variable.",
+        "priority": "normal"
+    },
+    "bl": {
+        "message": "Blue-dominant light detected; spectral distribution is altered.",
+        "priority": "normal"
+    },
+    "rl": {
+        "message": "Red-dominant light environment registered; light distribution is uneven.",
+        "priority": "normal"
+    },
+    "huh": {
+        "message": "No significant environmental changes detected in the recent period.",
+        "priority": "monitoring"
+    },
+    "wat": {
+        "message": "Watering event recorded; conditions have normalized.",
+        "priority": "normal"
+    },
+    "test": {
+        "message": "Test confirmed.",
+        "priority": "normal"
+    },
+    "lml": {
+        "message": "Optimal light intensity observed; environment appears well-lit.",
+        "priority": "normal"
+    },
+    "lmh": {
+        "message": "Moderately high light intensity detected; light intensity is elevated.",
+        "priority": "normal"
+    },
+    "ct_low": {
+        "message": "Low color temperature detected; ambience is warm.",
+        "priority": "normal"
+    },
+    "ct_high": {
+        "message": "High color temperature detected; ambience appears cool.",
+        "priority": "normal"
+    },
+    "red_heavy": {
+        "message": "Excessive red light exposure registered; red dominance is high.",
+        "priority": "normal"
+    },
+    "blue_heavy": {
+        "message": "Excessive blue light exposure detected; blue dominance is high.",
+        "priority": "normal"
+    },
+    "green_heavy": {
+        "message": "Elevated green light levels observed; green spectral levels are high.",
+        "priority": "normal"
+    },
+    "poor_light_qual": {
+        "message": "Suboptimal light quality recorded.",
+        "priority": "normal"
+    },
+    "fungal_risk": {
+        "message": "Environmental conditions indicate an increased risk for fungal growth.",
+        "priority": "monitoring"
+    },
+    "low_vpd": {
+        "message": "Low vapor pressure deficit observed; transpiration may be reduced.",
+        "priority": "monitoring"
+    },
+    "high_vpd": {
+        "message": "High vapor pressure deficit registered; accelerated water loss may occur.",
+        "priority": "monitoring"
+    },
+    "overwatering_risk": {
+        "message": "Overwatering signals detected; moisture accumulation exceeds optimal levels.",
+        "priority": "immediate"
+    },
     "temp_unstable": {
-        "message": "My temperature has been fluctuating quite a bit lately.",
+        "message": "Ambient temperature fluctuations observed.",
         "priority": "monitoring"
     },
-
     "light_unstable": {
-        "message": "The light conditions have been quite inconsistent.",
+        "message": "Inconsistent light conditions noted.",
         "priority": "monitoring"
     },
-
     "moisture_stagnant": {
-        "message": "My soil moisture hasn't changed much; I might need some attention.",
+        "message": "Static soil moisture readings detected; potential water stagnation present.",
         "priority": "monitoring"
     },
-
     "vpd_low": {
-        "message": "The vapor pressure deficit has been consistently low, which might affect my transpiration.",
+        "message": "Consistently low vapor pressure deficit recorded; potential impact on transpiration efficiency.",
         "priority": "monitoring"
     },
-
     "vpd_high": {
-        "message": "The vapor pressure deficit has been too high for a while, making me lose water faster.",
+        "message": "Consistently high vapor pressure deficit observed; rapid dehydration possible.",
         "priority": "monitoring"
     },
-
     "vhl": {
-        "message": "The light is very high; I might want to find some shade.",
+        "message": "High levels of ambient light detected.",
         "priority": "normal"
     }
 }
