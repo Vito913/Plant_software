@@ -1,9 +1,8 @@
 """LangGraph workflow management for plant agents."""
 
 import logging
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Callable
 from typing import Any
-from collections.abc import Callable
 
 from langchain.callbacks.base import BaseCallbackHandler
 from langchain_core.runnables.config import RunnableConfig
@@ -13,11 +12,11 @@ from langgraph.graph.graph import CompiledGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 from transformers.pipelines import Pipeline
 
+from .agent_checkpoint import AgentCheckpointManager
 from errors import AgentRuntimeError
-from helpers.logging_config import get_component_logger
 from used_types import AgentCapabilities, BasePlantState, EmotionalPlantState
 
-from .agent_checkpoint import AgentCheckpointManager
+from helpers.logging_config import get_component_logger
 # Set up component loggers with debug level
 
 
@@ -85,8 +84,8 @@ class AgentWorkflowManager:
         agent_id: int | None = None,
         checkpoint_interval: int = 10,
         stream_handler: BaseCallbackHandler | None = None,
-        interrupt_before: Sequence[str] | None = None,
-        interrupt_after: Sequence[str] | None = None,
+        interrupt_before: list[str] | None = None,
+        interrupt_after: list[str] | None = None,
         debug: bool = False,
     ) -> CompiledGraph:
         """

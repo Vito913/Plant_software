@@ -206,15 +206,15 @@ def check_compound_conditions(
 def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
     """Process environmental flags into natural language responses."""
     messages = []
-    for flag in flags.get_list():
+    for flag in flags.flags:
         if flag not in flag_mappings:
             raise ValueError(f"Flag not found: {flag}")
         messages.append(
             (flag_mappings[flag]["message"], flag_mappings[flag]["priority"])
         )
 
-    if flags.length == 1:
-        if "hi" in flags.get_list():
+    if len(flags.flags) == 1:
+        if "hi" in flags.flags:
             if flags.message:
                 return HumanMessage(content=flags.message)
             raise ValueError("No message found for 'hi' flag")
@@ -260,16 +260,3 @@ def save_flags_to_file(flags: FlagList, filename: str = "json/flags.json") -> No
         json.dump(existing_data, f, indent=2)
 
 
-def load_flags_from_file(
-    filename: str = "json/flags.json",
-) -> list[tuple[FlagList, datetime]]:
-    """Load flags from a JSON file"""
-    with open(filename, "r", encoding="utf-8") as f:
-        agent_inputs = []
-        data = json.load(f)
-        for row in data:
-            list_flags = FlagList()
-            list_flags.flags = row.get("flags")
-            flag_time = row.get("flag_time")
-            agent_inputs.append((list_flags, flag_time))
-    return agent_inputs

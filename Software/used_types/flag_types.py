@@ -18,30 +18,9 @@ class FlagList:
         if flag not in self.flags:
             self.flags.append(flag)
 
-    def remove_flag(self, flag: str) -> None:
-        """Removes a flag from the list if it exists."""
-        if flag in self.flags:
-            self.flags.remove(flag)
-
-    def has_flag(self, flag: str) -> bool:
-        """Checks if a flag is present in the list."""
-        return flag in self.flags
-
-    def get_list(self) -> list[str]:
-        """Returns the list of flags."""
-        return self.flags
-
     def has_flags(self) -> bool:
         """Checks if the list of flags is empty."""
         return bool(self.flags)
-
-    def length(self) -> int:
-        """Returns the length of the list of flags."""
-        return len(self.flags)
-
-    def get_message(self) -> str | None:
-        """Returns the message associated with the flags."""
-        return self.message
 
     def merge(self, other: "FlagList") -> None:
         """Merges another Flags object into this one."""
