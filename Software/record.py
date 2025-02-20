@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 import pandas as pd
 from flask import Flask
 from langchain_openai import ChatOpenAI
-from tqdm import tqdm
+
 
 from agent import (
     ToolManager,
@@ -169,32 +169,22 @@ def recorder() -> None:
     )
 
     try:
-        # Main monitoring loop with progress bar and metrics
         total_events = 0
         plant_manager.start_all_systems()
-        with tqdm(
-            total=duration * 3600,
-            desc="Monitoring Progress",
-            unit="s",
-            dynamic_ncols=True,
-        ) as pbar:
-            while datetime.now() < end_time:
-                current_time = datetime.now()
-                elapsed = current_time - start_time
+        while datetime.now() < end_time:
+            current_time = datetime.now()
+            elapsed = current_time - start_time
 
-                if elapsed.seconds % 3600 == 0 and elapsed.seconds > 0:
-                    # Get events from emotional model instead
-                    total_events = (
-                        len(agent.emotional_model.get_events())
-                        if agent.emotional_model
-                        else 0
-                    )
-                    logger.info(
-                        "Hourly monitoring status",
-                    )
+            if elapsed.seconds % 3600 == 0 and elapsed.seconds > 0:
+                # Get events from emotional model instead
+                total_events = (
+                    len(agent.emotional_model.get_events())
+                    if agent.emotional_model
+                    else 0
+                )
+                logger.info("Hourly monitoring status")
 
-                time.sleep(1)
-                pbar.update(1)
+            time.sleep(1)
 
         logger.info(
             "Monitoring period complete",
