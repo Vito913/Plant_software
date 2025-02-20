@@ -128,28 +128,28 @@ class PlantAgent:
                 "messages": state["messages"],
             }
 
-            # Add emotional context if available
-            if "emotional_model" in state:
-                if "pad_before" in state:
+            # Add emotional context if available and model is present
+            if "emotional_model" in state and self.emotional_model:
+                if self.capabilities.emodel:
                     if self.capabilities.pad_text:
-                        prompt_vars["emotionality"] = state[
-                            "emotional_model"
-                        ].get_pad_text()
+                        prompt_vars["emotionality"] = (
+                            self.emotional_model.get_pad_text()
+                        )
                     else:
-                        pad_values: PadValues = state["emotional_model"].get_pad()
-                        prompt_vars["emotionality"] = {
-                            pad_values["pleasure"],
-                            pad_values["arousal"],
-                            pad_values["dominance"],
-                        }
-                if self.capabilities.emotional_episodes:
-                    prompt_vars["current_episodes"] = state[
-                        "emotional_model"
-                    ].get_most_severe_episode_description()
+                        pad_values = self.emotional_model.get_pad()
+                        prompt_vars["emotionality"] = (
+                            f"P: {pad_values['pleasure']:.4f}, A: {pad_values['arousal']:.4f}, D: {pad_values['dominance']:.4f}"
+                        )
+
+                    if self.capabilities.emotional_episodes:
+                        prompt_vars["current_episodes"] = (
+                            self.emotional_model.get_most_severe_episode_description()
+                        )
 
             finalized_prompt = self.agent_prompt_template.invoke(prompt_vars)
-            messages = self.llm_with_tools.invoke(finalized_prompt)
-            state["messages"].append(messages)
+            response = self.llm_with_tools.invoke(finalized_prompt)
+            state["messages"].append(response)
+
             return state
 
         except Exception as e:
@@ -397,32 +397,31 @@ class PlantAgent:
         system_message = """
         You are a sentient {plant_type}. Your task is to think of responses that this plant would give based on your surroundings.  
         The plant has the ability to sense its environment and that will be given to you as text input.  
-        If the message comes from system then this is used for introspection, if the user sends you a message you need to respond to it directly.
-        """
+        If the message comes from system then this is used for introspection, if the user sends you a message you need to respond to it directly."""
         if self.capabilities.emodel:
             system_message += """
             Your responses should be based on the current emotionality. 
             Don't cite numbers or technical terms but use them to generate your final response.
-            """
+"""
             if self.capabilities.pad_text:
                 system_message += """
                 Currently feeling: {emotionality} """
             else:
                 system_message += """
                 Your emotional state (PAD values): {emotionality} 
-                """
-            if self.capabilities.emotional_episodes:
-                system_message += """
+"""
+                if self.capabilities.emotional_episodes:
+                    system_message += """
                 Here given are current moods that are affecting you.
-                How you are feeling overall: {current_episodes}.   
-                """
-        system_message += """Keep your reflections brief and sincere as this will be you talking to yourself.
-        Share only what feels meaningful, avoiding excessive detail and technical detail or exact values.
-        """
+                How you are feeling overall: {current_episodes}."""
+
+        system_message += """
+        Keep your reflections brief and sincere as this will be you talking to yourself.
+        Share only what feels meaningful, avoiding excessive detail and technical detail or exact values."""
 
         return ChatPromptTemplate.from_messages(
             [
-                SystemMessage(content=system_message),
+                SystemMessage(content=system_message.strip()),
                 MessagesPlaceholder(variable_name="messages"),
             ]
         )

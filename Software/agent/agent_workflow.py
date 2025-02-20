@@ -83,7 +83,7 @@ class AgentWorkflowManager:
         if self.capabilities.appraisal_type in ["both", "post"] and self.appraiser:
             return "post_appraise"
 
-        return "__END__"
+        return "__end__"
         
 
     def create_workflow(
@@ -139,7 +139,7 @@ class AgentWorkflowManager:
             return new_state
 
         # Add reasoner node with checkpointing
-        workflow.add_node("reasoner", reasoner_with_checkpoint)
+        workflow.add_node("reasoner", self.reasoner)
 
         # Add tool node if tools are provided
         if self.tools:
@@ -150,9 +150,9 @@ class AgentWorkflowManager:
         # Configure appraisal nodes
         if self.capabilities.appraisal_type in ["both", "post"] and self.appraiser:
             workflow.add_node("post_appraise", self.appraiser)
-            workflow.add_edge("post_appraise", "__END__")
+            workflow.add_edge("post_appraise", "__end__")
         else:
-            workflow.add_edge("reasoner", "__END__")
+            workflow.add_edge("reasoner", "__end__")
             
         if self.capabilities.appraisal_type in ["both", "pre"] and self.appraiser:
             workflow.add_node("pre_appraise", self.appraiser)
