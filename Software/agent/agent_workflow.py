@@ -7,9 +7,9 @@ from typing import Any
 from langchain.callbacks.base import BaseCallbackHandler
 from langchain_core.runnables.config import RunnableConfig
 from langchain_openai import ChatOpenAI
-from langgraph.graph import END, StateGraph
+from langgraph.graph import StateGraph
 from langgraph.graph.graph import CompiledGraph
-from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.prebuilt import ToolNode
 from transformers.pipelines import Pipeline
 
 from .agent_checkpoint import AgentCheckpointManager
@@ -17,13 +17,12 @@ from errors import AgentRuntimeError
 from used_types import AgentCapabilities, BasePlantState, EmotionalPlantState
 
 from helpers.logging_config import get_component_logger
-# Set up component loggers with debug level
-
-
 
 
 class AgentWorkflowManager:
-    """Manages the creation and configuration of LangGraph workflows for plant agents."""
+    """Manages the creation and configuration of LangGraph workflows for plant agents.
+    Updated to follow new LangGraph multi-agent workflow standards.
+    """
 
     def __init__(
         self,
@@ -62,8 +61,9 @@ class AgentWorkflowManager:
             return EmotionalPlantState
         return BasePlantState
 
-    def _tool_condition_post(self, state: BasePlantState) -> str:
-        """Determines the next node after tool usage."""
+    def _tool_condition(self, state: BasePlantState) -> str:
+        """Determines the next node based on recent tool calls and appraisal configuration."""
+        # Extract latest message
         if isinstance(state, dict) and (messages := state.get("messages", [])):
             ai_message = messages[-1]
         elif messages := getattr(state, "messages", []):
@@ -73,28 +73,30 @@ class AgentWorkflowManager:
                 "tool_condition",
                 "No messages found in state",
                 {"state_type": type(state).__name__},
-            )
+            ) 
 
-        if hasattr(ai_message, "tool_calls") and len(ai_message.tool_calls) > 0:  # type: ignore
+
+        if hasattr(ai_message, "tool_calls") and len(ai_message.tool_calls) > 0:
             return "tools"
-        return "post_appraise"
+
+        # If post appraisal is enabled, route to it
+        if self.capabilities.appraisal_type in ["both", "post"] and self.appraiser:
+            return "post_appraise"
+
+        return "__END__"
+        
 
     def create_workflow(
         self,
         agent_id: int | None = None,
-        checkpoint_interval: int = 10,
+        checkpoint_interval: int = 5,
         stream_handler: BaseCallbackHandler | None = None,
         interrupt_before: list[str] | None = None,
         interrupt_after: list[str] | None = None,
         debug: bool = False,
     ) -> CompiledGraph:
         """
-        Creates and compiles the agent workflow graph.
-
-        The workflow structure depends on the agent's capabilities:
-        - Basic agents only have a reasoner
-        - Tool-enabled agents add tool nodes
-        - Emotional agents add appraisal nodes
+        Create CompiledGraph and compiles the agent workflow graph.
 
         Args:
             agent_id: Optional agent ID for checkpointing.
@@ -113,60 +115,49 @@ class AgentWorkflowManager:
         try:
             workflow = StateGraph(self._get_state_class())
 
-            # Add base reasoning with optional checkpointing
-            if agent_id is not None:
+            # Define checkpointed reasoner
+            def reasoner_with_checkpoint(state: BasePlantState) -> BasePlantState:
 
-                def checkpoint_reasoner(state: BasePlantState) -> BasePlantState:
-                    """Wrapper to add checkpointing to reasoner."""
-                    state = self.reasoner(state)
-                    if "step_count" not in state:
-                        state["step_count"] = 0  # type: ignore
-                    state["step_count"] += 1  # type: ignore
+                state["step_count"] += 1
+                new_state = self.reasoner(state)
+                if not agent_id:
+                    self.logger.debug("No agent ID provided, skipping checkpoint.")
+                    return new_state
+                
+                if state["step_count"] % checkpoint_interval == 0:
+                    try:
+                        self.checkpoint_manager.save_checkpoint(agent_id, state)
+                    except Exception as e:
+                        self.logger.error(
+                            "Failed to create checkpoint",
+                            extra={
+                                "error": str(e),
+                                "agent_id": agent_id,
+                                "step": state["step_count"],
+                            },
+                        )
+                return new_state
 
-                    # Create checkpoint if interval reached
-                    if state["step_count"] % checkpoint_interval == 0:  # type: ignore
-                        try:
-                            self.checkpoint_manager.save_checkpoint(agent_id, state)
-                        except Exception as e:
-                            self.logger.error(
-                                "Failed to create checkpoint",
-                                extra={
-                                    "error": str(e),
-                                    "agent_id": agent_id,
-                                    "step": state["step_count"],  # type: ignore
-                                },
-                            )
-                    return state
+            # Add reasoner node with checkpointing
+            workflow.add_node("reasoner", reasoner_with_checkpoint)
 
-                workflow.add_node("reasoner", checkpoint_reasoner)
-            else:
-                workflow.add_node("reasoner", self.reasoner)
-
-            # Add tools if available
+            # Add tool node if tools are provided
             if self.tools:
                 workflow.add_node("tools", ToolNode(tools=self.tools))
                 workflow.add_edge("tools", "reasoner")
-                if self.capabilities.appraisal_type in ["both", "post"]:
-                    workflow.add_conditional_edges(
-                        "reasoner", self._tool_condition_post
-                    )
-                else:
-                    workflow.add_conditional_edges("reasoner", tools_condition)
+                workflow.add_conditional_edges("reasoner", self._tool_condition)
 
             # Configure appraisal nodes
             if self.capabilities.appraisal_type in ["both", "post"] and self.appraiser:
                 workflow.add_node("post_appraise", self.appraiser)
+                workflow.add_edge("post_appraise", "__END__")
 
-            if self.capabilities.appraisal_type in ["pre", "both"] and self.appraiser:
+            if self.capabilities.appraisal_type in ["both", "pre"] and self.appraiser:
                 workflow.add_node("pre_appraise", self.appraiser)
-                workflow.set_entry_point("pre_appraise")
                 workflow.add_edge("pre_appraise", "reasoner")
+                workflow.set_entry_point("pre_appraise")
             else:
                 workflow.set_entry_point("reasoner")
-
-            # Set final edges
-            if self.capabilities.appraisal_type in ["both", "post"] and self.appraiser:
-                workflow.add_edge("post_appraise", END)
 
             # Compile with configuration
             compile_config = {

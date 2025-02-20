@@ -120,8 +120,9 @@ class ToolManager:
         tools.append(get_time_tool)
 
         @tool("get_plant_information")
-        def get_plant_information(self, plant_name: str) -> str | dict:
+        def get_plant_information(plant_name: str) -> str | dict:
             """Get detailed care information about a plant when given a latin plant name"""
+            # Using closure variable 'self' from outer scope
             search_result = None
             token = None
 
@@ -215,6 +216,7 @@ class ToolManager:
                     )
                 emotionality_info = self.emotional_model.get_focused_emotional_state()
                 return str(emotionality_info)
+            tools.append(check_how_you_feel)
 
         return tools
 
