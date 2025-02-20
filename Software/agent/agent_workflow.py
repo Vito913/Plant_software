@@ -112,74 +112,69 @@ class AgentWorkflowManager:
         Raises:
             AgentRuntimeError: If workflow creation fails.
         """
-        try:
-            workflow = StateGraph(self._get_state_class())
+        
+        workflow = StateGraph(self._get_state_class())
 
-            # Define checkpointed reasoner
-            def reasoner_with_checkpoint(state: BasePlantState) -> BasePlantState:
+        # Define checkpointed reasoner
+        def reasoner_with_checkpoint(state: BasePlantState) -> BasePlantState:
 
-                state["step_count"] += 1
-                new_state = self.reasoner(state)
-                if not agent_id:
-                    self.logger.debug("No agent ID provided, skipping checkpoint.")
-                    return new_state
-                
-                if state["step_count"] % checkpoint_interval == 0:
-                    try:
-                        self.checkpoint_manager.save_checkpoint(agent_id, state)
-                    except Exception as e:
-                        self.logger.error(
-                            "Failed to create checkpoint",
-                            extra={
-                                "error": str(e),
-                                "agent_id": agent_id,
-                                "step": state["step_count"],
-                            },
-                        )
+            state["step_count"] += 1
+            new_state = self.reasoner(state)
+            if not agent_id:
+                self.logger.debug("No agent ID provided, skipping checkpoint.")
                 return new_state
+            
+            if state["step_count"] % checkpoint_interval == 0:
+                try:
+                    self.checkpoint_manager.save_checkpoint(agent_id, state)
+                except Exception as e:
+                    self.logger.error(
+                        "Failed to create checkpoint",
+                        extra={
+                            "error": str(e),
+                            "agent_id": agent_id,
+                            "step": state["step_count"],
+                        },
+                    )
+            return new_state
 
-            # Add reasoner node with checkpointing
-            workflow.add_node("reasoner", reasoner_with_checkpoint)
+        # Add reasoner node with checkpointing
+        workflow.add_node("reasoner", reasoner_with_checkpoint)
 
-            # Add tool node if tools are provided
-            if self.tools:
-                workflow.add_node("tools", ToolNode(tools=self.tools))
-                workflow.add_edge("tools", "reasoner")
-                workflow.add_conditional_edges("reasoner", self._tool_condition)
+        # Add tool node if tools are provided
+        if self.tools:
+            workflow.add_node("tools", ToolNode(tools=self.tools))
+            workflow.add_edge("tools", "reasoner")
+            workflow.add_conditional_edges("reasoner", self._tool_condition)
 
-            # Configure appraisal nodes
-            if self.capabilities.appraisal_type in ["both", "post"] and self.appraiser:
-                workflow.add_node("post_appraise", self.appraiser)
-                workflow.add_edge("post_appraise", "__END__")
+        # Configure appraisal nodes
+        if self.capabilities.appraisal_type in ["both", "post"] and self.appraiser:
+            workflow.add_node("post_appraise", self.appraiser)
+            workflow.add_edge("post_appraise", "__END__")
+        else:
+            workflow.add_edge("reasoner", "__END__")
+            
+        if self.capabilities.appraisal_type in ["both", "pre"] and self.appraiser:
+            workflow.add_node("pre_appraise", self.appraiser)
+            workflow.add_edge("pre_appraise", "reasoner")
+            workflow.set_entry_point("pre_appraise")
+        else:
+            workflow.set_entry_point("reasoner")
 
-            if self.capabilities.appraisal_type in ["both", "pre"] and self.appraiser:
-                workflow.add_node("pre_appraise", self.appraiser)
-                workflow.add_edge("pre_appraise", "reasoner")
-                workflow.set_entry_point("pre_appraise")
-            else:
-                workflow.set_entry_point("reasoner")
-
-            # Compile with configuration
-            compile_config = {
-                "interrupt_before": interrupt_before,
-                "interrupt_after": interrupt_after,
-                "debug": debug,
-            }
-            if stream_handler:
-                compile_config["callbacks"] = [stream_handler]
-
-            return workflow.compile(**compile_config)
-
+        # Compile with configuration
+        compile_config = {
+            "interrupt_before": interrupt_before,
+            "interrupt_after": interrupt_after,
+            "debug": debug,
+        }
+        if stream_handler:
+            compile_config["callbacks"] = [stream_handler]
+        try:
+           graph = workflow.compile(**compile_config)
         except Exception as e:
-            raise AgentRuntimeError(
-                "workflow_creation",
-                str(e),
-                {
-                    "capabilities": self.capabilities.__dict__,
-                    "has_tools": bool(self.tools),
-                    "has_appraiser": bool(self.appraiser),
-                },
-            ) from e
+            raise AgentRuntimeError("Workflow compilation failed", "Failed to compile workflow graph", {"error": str(e)})
+        return graph
+
 
     async def stream_workflow(
         self, state: BasePlantState, config: RunnableConfig | None = None
