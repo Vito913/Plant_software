@@ -58,15 +58,7 @@ class Flagger:
             return json.load(f)
 
     def check_immediate_conditions(self) -> FlagList:
-        """
-        Check conditions that require immediate attention (e.g., watering, movement, humidity shock, drafts).
-
-        Returns:
-            FlagList: A list of flags representing immediate issues.
-        """
         combined_flags = FlagList()
-
-        # Get current and average readings
         current_data = get_current_reading(self.db, self.plant_id)
         avg_data = get_full_average_reading(self.db, self.plant_id)
 
@@ -80,57 +72,55 @@ class Flagger:
 
         avg_temp = avg_data.get("temperature")
         avg_humidity = avg_data.get("humidity")
-        
-        
-        # Check for humidity shock
-        humidity_flags = check_humidity_shock(avg_humidity, current_humidity)
-        combined_flags.merge(humidity_flags)
 
-        # Check for drafts based on temperature and humidity differences
-        draft_flags = check_draft(
-            current_temp, avg_temp, current_humidity, avg_humidity
-        )
-        combined_flags.merge(draft_flags)
+        if avg_humidity is not None and current_humidity is not None:
+            humidity_flags = check_humidity_shock(avg_humidity, current_humidity)
+            combined_flags.merge(humidity_flags)
 
-        # Check for shock events (indicating movement)
-        if current_shock:
-            if current_shock > 0:
-                update_shock(self.db, self.plant_id)
-                combined_flags.add_flag("mv")
+        if (current_temp is not None and avg_temp is not None 
+                and current_humidity is not None and avg_humidity is not None):
+            draft_flags = check_draft(current_temp, avg_temp, current_humidity, avg_humidity)
+            combined_flags.merge(draft_flags)
+
+        if current_shock and current_shock > 0:
+            update_shock(self.db, self.plant_id)
+            combined_flags.add_flag("mv")
 
         return combined_flags
 
     def check_environmental_status(self) -> FlagList:
         """
-        Monitor current environmental conditions (soil moisture, temperature, humidity, light, and compound conditions).
+        Monitor current environmental conditions (soil moisture, temperature, humidity, light).
+        Returns early if required sensor data is missing.
 
         Returns:
             FlagList: A list of flags representing the current environmental status.
         """
-        optimal_stats: dict[str, int] = self.OPTIMAL_STATS
         combined_flags = FlagList()
+        optimal_stats: dict[str, int] = self.OPTIMAL_STATS
 
+        # Get all required sensor data upfront
         sensor_data = get_current_reading(self.db, self.plant_id)
         avg_soil_moisture = get_average_sensor_reading(
             self.db, "soil_moisture", self.plant_id
         )
 
         if not sensor_data:
-            self.logger.debug("No sensor data available.")
+            self.logger.warning("Missing current sensor data for environmental check")
             return combined_flags
 
+        # Extract all required values
         temperature = sensor_data.get("temperature")
-        humidity = sensor_data.get("humidity")
+        humidity = sensor_data.get("humidity") 
         light_data = sensor_data.get("light")
 
-        if avg_soil_moisture:
-            # Soil moisture check
+        # Handle soil moisture checks if data available
+        if avg_soil_moisture is not None:
             soil_flags = check_soil_moisture(
                 moisture=avg_soil_moisture,
                 watered_time=self.last_watered,
                 optimal_stats=optimal_stats,
             )
-            
             combined_flags.merge(soil_flags)
             if avg_soil_moisture > self.previous_moisture * 1.2:
                 combined_flags.remove_specific_flag("wh")
@@ -139,10 +129,11 @@ class Flagger:
                 self.previous_moisture = avg_soil_moisture
 
         else:
+
             self.logger.debug("Soil moisture reading is missing")
 
-        # Temperature check
-        if temperature:
+        # Handle temperature check if data available
+        if temperature is not None:
             temp_flags = check_temperature(temperature, optimal_stats)
             combined_flags.merge(temp_flags)
         else:
@@ -154,20 +145,21 @@ class Flagger:
         else:
             self.logger.debug("Humidity reading is missing")
 
-        # Light level check
-        if light_data:
+        # Handle light check if data available
+        if light_data is not None:
             light_flags = check_light_levels(light_data)
             combined_flags.merge(light_flags)
         else:
-            self.logger.debug("Light reading is missing")
+            self.logger.debug("Missing light data for environmental check")
 
-        # Check compound environmental conditions
-        if temperature and humidity and avg_soil_moisture:
+        # Check compound conditions only if all required data is present
+        if all(x is not None for x in [temperature, humidity, avg_soil_moisture]):
             compound_flags = check_compound_conditions(
                 temperature, humidity, avg_soil_moisture
             )
             combined_flags.merge(compound_flags)
-
+        else:
+            self.logger.debug("Missing sensor data for compound conditions check")
         return combined_flags
 
     def check_trends(self, hours: int = 1) -> FlagList:

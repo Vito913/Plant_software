@@ -14,10 +14,6 @@ from helpers import get_time_of_day, get_time
 
 logger = get_component_logger("monitor", "flag_help", level=logging.INFO)
 
-# Load flag mappings once at module level
-with open("./json/flag_mappings.json", "r", encoding="utf-8") as f:
-    flag_mappings: dict[str, dict[str, str]] = json.load(f)
-
 
 def check_temperature(temp: float | None, optimal_stats: dict[str, int]) -> FlagList:
     """Check temperature conditions"""
@@ -32,8 +28,6 @@ def check_temperature(temp: float | None, optimal_stats: dict[str, int]) -> Flag
     else:
         logger.debug("Temperature is within optimal range")
         return FlagList()
-
-
 
 
 def check_humidity_shock(
@@ -72,41 +66,53 @@ def check_humidity_shock(
 
 
 def check_draft(
-    cur_temp: float | None,
+    cur_temp: float | None, 
     avg_temp: float | None,
     cur_humidity: float | None,
-    avg_humidity: float | None,
+    avg_humidity: float | None
 ) -> FlagList:
-    """Check for draft conditions based on temperature and humidity changes"""
-    flags: FlagList = FlagList()
+    """
+    Check for draft conditions based on temperature and humidity changes.
+    
+    A draft is detected when there are significant simultaneous changes in both 
+    temperature (>2°C) and humidity (>5%).
 
-    if not cur_temp or cur_humidity in (None, 0):
-        logger.warning(
-            "Invalid or missing current readings: temp=%s, humidity=%s",
-            cur_temp,
-            cur_humidity,
-        )
-        return flags
+    Args:
+        cur_temp: Current temperature reading
+        avg_temp: Average temperature reading
+        cur_humidity: Current humidity reading
+        avg_humidity: Average humidity reading
 
-    effective_avg_temp = (
-        avg_temp if avg_temp is not None and avg_temp != 0 else cur_temp
-    )
-    effective_avg_humidity = (
-        avg_humidity if avg_humidity is not None and avg_humidity != 0 else cur_humidity
-    )
+    Returns:
+        FlagList: Contains 'dr' flag if draft conditions are detected
+    """
+    if cur_temp is None or cur_humidity is None:
+        logger.warning("Missing temperature or humidity reading")
+        return FlagList()
 
-    temp_delta = abs(cur_temp - effective_avg_temp)
-    humidity_delta = abs(cur_humidity - effective_avg_humidity)
+    # Use current values as baseline if no averages available
+    effective_avg_temp = avg_temp if avg_temp is not None else cur_temp
+    effective_avg_humidity = avg_humidity if avg_humidity is not None else cur_humidity
 
-    if temp_delta > 2 and humidity_delta > 5:
+    # Calculate changes in temperature and humidity
+    temp_change = abs(cur_temp - effective_avg_temp)
+    humidity_change = abs(cur_humidity - effective_avg_humidity)
+
+    # Check if changes exceed draft thresholds
+    if temp_change > 2 and humidity_change > 5:
         logger.debug(
-            "Draft detected - Temp delta: %f, Humidity delta: %f",
-            temp_delta,
-            humidity_delta,
+            "Draft detected - Temperature change: %.1f°C, Humidity change: %.1f%%",
+            temp_change,
+            humidity_change,
         )
-        flags.add_flag("dr")
-    return flags
-
+        return FlagList(["dr"])
+    
+    logger.debug(
+        "No draft detected - Temperature change: %.1f°C, Humidity change: %.1f%%",
+        temp_change,
+        humidity_change,
+    )
+    return FlagList()
 
 def check_humidity(humidity: float | None, optimal_stats: dict[str, int]) -> FlagList:
     """Check humidity levels"""
@@ -132,7 +138,7 @@ def check_soil_moisture(
         logger.warning("Soil moisture reading is missing")
         return FlagList()
 
-    has_been_watered = (get_time() - watered_time).seconds < 3600 * 3 # 3 hours
+    has_been_watered = (get_time() - watered_time).seconds < 3600 * 3  # 3 hours
 
     if moisture < optimal_stats["soil_moisture_min"]:
         return FlagList(flags=["wl"])
@@ -143,7 +149,7 @@ def check_soil_moisture(
             logger.debug("Soil moisture is too high but we watered the plant recently")
     else:
         logger.debug("Soil moisture is within optimal range")
-        
+
     return FlagList()
 
 
@@ -200,30 +206,59 @@ def check_compound_conditions(
 
 def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
     """Process environmental flags into natural language responses."""
+
+    flag_mappings = {
+        # Soil moisture
+        "wl": "Soil moisture is low.",
+        "wh": "Soil moisture is high.",
+        "wat": "You have been watered.",
+        # Light levels
+        "ll": "Low light observed.",
+        "lh": "Its bright in here.",
+        "vhl": "High levels of ambient light detected.",
+        "nlh": "Nighttime conditions with anomalously bright illumination detected.",
+        # Temperature
+        "th": "The environment is uncomfortably warm.",
+        "tl": "The environment is uncomfortably cold.",
+        "tu": "Ambient temperature fluctuations observed.",
+        # Humidity
+        "hl": "Low atmospheric humidity in the environment.",
+        "hh": "High atmospheric humidity in the environment.",
+        "hs": "Sudden humidity spike in the environment. Moisture levels are elevated.",
+        "hd": "Noticeable drop in humidity; moisture levels are reduced in the environment.",
+        
+        # Movement sensor
+        "mv": "Someone is moving the pot",
+        
+        # Compound conditions
+        "dr": "You feel a draft in the room.",
+        "lmh": "Moderately high light intensity in the environment.",
+        "fr": "Environmental conditions indicate an increased risk for fungal growth.",
+        "lvpd": "Low vapor pressure deficit observed; transpiration may be reduced.",
+        "hvpd": "High vapor pressure deficit registered; accelerated water loss may occur.",
+        "or": "The environment is too humid and soil moisture is low.",
+        
+        # Misc
+        "huh": "Nothing happened in the last 30 minutes.",
+        
+    }
+
     messages = []
     for flag in flags.flags:
         if flag not in flag_mappings:
             raise ValueError(f"Flag not found: {flag}")
-        messages.append(
-            (flag_mappings[flag]["message"], flag_mappings[flag]["priority"])
-        )
+        messages.append(flag_mappings[flag])
 
     if len(flags.flags) == 1:
         if "hi" in flags.flags:
             if flags.message:
                 return HumanMessage(content=flags.message)
             raise ValueError("No message found for 'hi' flag")
-        return SystemMessage(content=messages[0][0])
+        return SystemMessage(content=messages[0])
 
-    priority_order = {"immediate": 0, "normal": 1, "monitoring": 2}
-    messages.sort(key=lambda x: priority_order.get(x[1], 3))
-
-    message_texts = [
-        f"{msg} (severity: {priority})" for msg, priority in messages if msg
-    ]
     tool_message = SystemMessage(
         content=(
-            f"Given these observations: '{message_texts}', combine them into a natural, "
+            f"Given these observations: '{messages}', combine them into a natural, "
             "concise message. This will be used as an input to an agent to see what it needs to do next."
         )
     )
@@ -253,5 +288,3 @@ def save_flags_to_file(flags: FlagList, filename: str = "json/flags.json") -> No
 
     with open(filename, "w", encoding="utf-8") as f:
         json.dump(existing_data, f, indent=2)
-
-
