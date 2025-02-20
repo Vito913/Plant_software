@@ -1,6 +1,5 @@
 import pytest
 from unittest.mock import MagicMock, patch
-from datetime import datetime, timedelta
 from database import Database
 from used_types import FlagList
 from plant_monitoring import Flagger
@@ -60,8 +59,6 @@ def test_check_light_levels(mock_time):
     assert check_light_levels(600) == FlagList(["nlh"])
     assert check_light_levels(100) == FlagList([])
     
-    # Test missing reading
-    assert check_light_levels(None) == FlagList([])
 
 def test_check_humidity_shock():
     # Test significant humidity increase
@@ -73,11 +70,7 @@ def test_check_humidity_shock():
     # Test edge cases
     assert check_humidity_shock(60.0, 75.0) == FlagList([])  # Just below threshold
     assert check_humidity_shock(60.0, 76.0) == FlagList(["hs"])  # Just above threshold
-    # Test with missing readings
-    assert check_humidity_shock(None, 60.0) == FlagList([])
-    assert check_humidity_shock(60.0, None) == FlagList([])
-    assert check_humidity_shock(None, None) == FlagList([])
-
+    
 def test_check_draft():
     # Test significant changes
     assert check_draft(25.0, 20.0, 60.0, 40.0) == FlagList(["dr"])
@@ -87,10 +80,6 @@ def test_check_draft():
     assert check_draft(22.0, 20.0, 50.0, 44.0) == FlagList(["dr"])  # Exactly at threshold
     assert check_draft(22.0, 20.1, 50.0, 45.1) == FlagList([])  # Just below threshold
     # Test with missing readings
-    assert check_draft(None, 20.0, 60.0, 40.0) == FlagList([])
-    assert check_draft(25.0, None, 60.0, 40.0) == FlagList([])
-    assert check_draft(25.0, 20.0, None, 40.0) == FlagList([])
-    assert check_draft(25.0, 20.0, 60.0, None) == FlagList([])
 
 def test_check_humidity(optimal_stats):
     # Test low humidity
@@ -102,16 +91,12 @@ def test_check_humidity(optimal_stats):
     # Test boundary conditions
     assert check_humidity(40, optimal_stats) == FlagList([])
     assert check_humidity(80, optimal_stats) == FlagList([])
-    # Test missing reading
-    assert check_humidity(None, optimal_stats) == FlagList([])
 
 def test_check_soil_moisture(optimal_stats):
-    current_time = datetime.now()
     
     # Test low moisture
     flags = check_soil_moisture(
         moisture=10,
-        watered_time=current_time - timedelta(hours=2),
         optimal_stats=optimal_stats,
     )
     assert "wl" in flags.flags
@@ -119,7 +104,6 @@ def test_check_soil_moisture(optimal_stats):
     # Test high moisture right after watering
     flags = check_soil_moisture(
         moisture=85,
-        watered_time=current_time,
         optimal_stats=optimal_stats,
     )
     assert "wh" in flags.flags
@@ -127,7 +111,6 @@ def test_check_soil_moisture(optimal_stats):
     # Test watering detection after low moisture
     flags = check_soil_moisture(
         moisture=85,
-        watered_time=current_time - timedelta(hours=2),
         optimal_stats=optimal_stats,
     )
     assert "wh" in flags.flags  # Should get high moisture flag since it's above max
@@ -135,44 +118,21 @@ def test_check_soil_moisture(optimal_stats):
     # Test optimal moisture
     flags = check_soil_moisture(
         moisture=50,
-        watered_time=current_time - timedelta(hours=2),
         optimal_stats=optimal_stats,
     )
     assert len(flags.flags) == 0
 
-    # Test missing moisture reading
-    flags = check_soil_moisture(
-        moisture=None,
-        watered_time=current_time,
-        optimal_stats=optimal_stats,
-    )
-    assert len(flags.flags) == 0
 
 def test_check_compound_conditions():
     # Test fungal risk conditions
-    flags = check_compound_conditions(25, 81, None)
-    assert "fr" in flags.flags
     
     # Test overwatering risk
     flags = check_compound_conditions(25, 85, 85)
     assert "or" in flags.flags
     assert "fr" in flags.flags
 
-    # Test VPD conditions
-    flags = check_compound_conditions(25, 30, None)  
-    assert "hvpd" in flags.flags
-
-    flags = check_compound_conditions(20, 90, None)
-    assert "lvpd" in flags.flags
-
     # Test optimal conditions
     flags = check_compound_conditions(22, 60, 50)
-    assert len(flags.flags) == 0
-
-    # Test missing readings
-    flags = check_compound_conditions(None, None, None)
-    assert len(flags.flags) == 0
-    flags = check_compound_conditions(None, 60, None)
     assert len(flags.flags) == 0
 
 def test_calculate_vpd():

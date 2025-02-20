@@ -9,12 +9,10 @@ import pandas as pd
 import requests
 import streamlit as st
 
-from helpers import get_component_logger
 
 API_ENDPOINT: Final[str] = "http://python_agent:5000/"
 
-logger = get_component_logger("chat_window", "setters", level=logging.INFO)
-
+logger = logging.getLogger(__name__)
 
 class PlantInfo(TypedDict):
     """

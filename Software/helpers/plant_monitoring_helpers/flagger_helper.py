@@ -10,16 +10,13 @@ from langchain_openai import ChatOpenAI
 
 from helpers.logging_config import get_component_logger
 from used_types import FlagList
-from helpers import get_time_of_day, get_time
+from helpers import get_time_of_day
 
 logger = get_component_logger("monitor", "flag_help", level=logging.INFO)
 
 
-def check_temperature(temp: float | None, optimal_stats: dict[str, int]) -> FlagList:
+def check_temperature(temp: float, optimal_stats: dict[str, int]) -> FlagList:
     """Check temperature conditions"""
-    if temp is None:
-        logger.warning("Temperature reading is missing")
-        return FlagList()
 
     if temp < optimal_stats["min_temp"]:
         return FlagList(["tl"])
@@ -30,9 +27,7 @@ def check_temperature(temp: float | None, optimal_stats: dict[str, int]) -> Flag
         return FlagList()
 
 
-def check_humidity_shock(
-    avr_humidity: float | None, cur_humidity: float | None
-) -> FlagList:
+def check_humidity_shock(avr_humidity: float, cur_humidity: float) -> FlagList:
     """Check for sudden humidity changes"""
     flags: FlagList = FlagList()
 
@@ -66,16 +61,13 @@ def check_humidity_shock(
 
 
 def check_draft(
-    cur_temp: float | None, 
-    avg_temp: float | None,
-    cur_humidity: float | None,
-    avg_humidity: float | None
+    cur_temp: float,
+    avg_temp: float,
+    cur_humidity: float,
+    avg_humidity: float,
 ) -> FlagList:
     """
     Check for draft conditions based on temperature and humidity changes.
-    
-    A draft is detected when there are significant simultaneous changes in both 
-    temperature (>2°C) and humidity (>5%).
 
     Args:
         cur_temp: Current temperature reading
@@ -86,39 +78,30 @@ def check_draft(
     Returns:
         FlagList: Contains 'dr' flag if draft conditions are detected
     """
-    if cur_temp is None or cur_humidity is None:
-        logger.warning("Missing temperature or humidity reading")
-        return FlagList()
-
-    # Use current values as baseline if no averages available
-    effective_avg_temp = avg_temp if avg_temp is not None else cur_temp
-    effective_avg_humidity = avg_humidity if avg_humidity is not None else cur_humidity
 
     # Calculate changes in temperature and humidity
-    temp_change = abs(cur_temp - effective_avg_temp)
-    humidity_change = abs(cur_humidity - effective_avg_humidity)
+    temp_change = abs(cur_temp - avg_temp)
+    humidity_change = abs(cur_humidity - avg_humidity)
 
     # Check if changes exceed draft thresholds
     if temp_change > 2 and humidity_change > 5:
         logger.debug(
-            "Draft detected - Temperature change: %.1f°C, Humidity change: %.1f%%",
+            "Draft detected - Temperature change: %.2f°C, Humidity change: %.2f%%",
             temp_change,
             humidity_change,
         )
         return FlagList(["dr"])
-    
+
     logger.debug(
-        "No draft detected - Temperature change: %.1f°C, Humidity change: %.1f%%",
+        "No draft detected - Temperature change: %.2f°C, Humidity change: %.2f%%",
         temp_change,
         humidity_change,
     )
     return FlagList()
 
-def check_humidity(humidity: float | None, optimal_stats: dict[str, int]) -> FlagList:
+
+def check_humidity(humidity: float, optimal_stats: dict[str, int]) -> FlagList:
     """Check humidity levels"""
-    if humidity is None:
-        logger.warning("Humidity reading is missing")
-        return FlagList()
 
     if humidity < optimal_stats["humidity_min"]:
         return FlagList(flags=["hl"])
@@ -128,36 +111,24 @@ def check_humidity(humidity: float | None, optimal_stats: dict[str, int]) -> Fla
 
 
 def check_soil_moisture(
-    moisture: float | None,
-    watered_time: datetime,
+    moisture: float,
     optimal_stats: dict[str, int],
 ) -> FlagList:
     """Check soil moisture conditions"""
 
-    if moisture is None:
-        logger.warning("Soil moisture reading is missing")
-        return FlagList()
-
-    has_been_watered = (get_time() - watered_time).seconds < 3600 * 3  # 3 hours
-
     if moisture < optimal_stats["soil_moisture_min"]:
         return FlagList(flags=["wl"])
     elif moisture > optimal_stats["soil_moisture_max"]:
-        if has_been_watered:
-            return FlagList(flags=["wh"])
-        else:
-            logger.debug("Soil moisture is too high but we watered the plant recently")
+        return FlagList(flags=["wh"])
     else:
         logger.debug("Soil moisture is within optimal range")
 
     return FlagList()
 
 
-def check_light_levels(light: float | None) -> FlagList:
+def check_light_levels(light: float) -> FlagList:
     """Check light level conditions"""
-    if light is None:
-        logger.warning("Light reading is missing")
-        return FlagList()
+
 
     if get_time_of_day() == "night":
         if light > 200:
@@ -180,7 +151,7 @@ def calculate_vpd(temperature: float, relative_humidity: float) -> float:
 
 
 def check_compound_conditions(
-    temp: float | None, humidity: float | None, soil_moisture: float | None
+    temp: float, humidity: float, soil_moisture: float
 ) -> FlagList:
     """Check compound environmental conditions"""
     all_flags: FlagList = FlagList()
@@ -226,10 +197,8 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
         "hh": "High atmospheric humidity in the environment.",
         "hs": "Sudden humidity spike in the environment. Moisture levels are elevated.",
         "hd": "Noticeable drop in humidity; moisture levels are reduced in the environment.",
-        
         # Movement sensor
         "mv": "Someone is moving the pot",
-        
         # Compound conditions
         "dr": "You feel a draft in the room.",
         "lmh": "Moderately high light intensity in the environment.",
@@ -237,10 +206,8 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
         "lvpd": "Low vapor pressure deficit observed; transpiration may be reduced.",
         "hvpd": "High vapor pressure deficit registered; accelerated water loss may occur.",
         "or": "The environment is too humid and soil moisture is low.",
-        
         # Misc
         "huh": "Nothing happened in the last 30 minutes.",
-        
     }
 
     messages = []
