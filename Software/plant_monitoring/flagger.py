@@ -117,7 +117,7 @@ class Flagger:
         # Handle soil moisture checks if data available
         if avg_soil_moisture:
             
-            has_been_watered = (get_time() - self.last_watered).seconds < 3600 * 3  # 3 hours
+            has_been_watered = (get_time() - self.last_watered).seconds > 3600 * 3
 
             soil_flags = check_soil_moisture(
                 moisture=avg_soil_moisture,

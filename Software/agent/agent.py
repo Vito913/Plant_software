@@ -9,7 +9,7 @@ from typing import Any
 
 from langchain.callbacks.base import BaseCallbackHandler
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_core.messages import BaseMessage, SystemMessage
+from langchain_core.messages import BaseMessage
 from langchain_core.runnables.config import RunnableConfig
 from langchain_openai import ChatOpenAI
 from transformers.pipelines import Pipeline
@@ -51,8 +51,8 @@ class PlantAgent:
         agent_id: int,
         tools: list[Callable],
         capabilities: AgentCapabilities,
-        emotional_model: EmotionalResponseProtocol | None = None,
         checkpoint_dir: str = ".checkpoints",
+        emotional_model: EmotionalResponseProtocol | None = None,
         stream_handler: BaseCallbackHandler | None = None,
         classifier: Pipeline | None = None,
     ) -> None:
@@ -99,7 +99,7 @@ class PlantAgent:
         )
 
         # Create prompt template
-        self.agent_prompt_template = self._create_prompt_template()
+        self.agent_prompt_template: ChatPromptTemplate = self._create_prompt_template()
 
         self.logger.info(
             "Initialized plant agent",
@@ -135,7 +135,7 @@ class PlantAgent:
                 else:
                     pad_values = self.emotional_model.get_pad()
                     prompt_vars["emotionality"] = (
-                        f"P: {pad_values['pleasure']:.4f}, A: {pad_values['arousal']:.4f}, D: {pad_values['dominance']:.4f}"
+                        f"Pleasure: {pad_values['pleasure']:.4f},Arousal: {pad_values['arousal']:.4f}, Dominance: {pad_values['dominance']:.4f}"
                     )
 
                 if self.capabilities.emotional_episodes:
@@ -143,7 +143,7 @@ class PlantAgent:
                         self.emotional_model.get_most_severe_episode_description()
                     )
 
-            finalized_prompt = self.agent_prompt_template.format_messages(**prompt_vars)
+            finalized_prompt = self.agent_prompt_template.invoke(prompt_vars)
             response = self.llm_with_tools.invoke(finalized_prompt)
             state["messages"].append(response)
 
@@ -419,9 +419,9 @@ class PlantAgent:
         Keep your reflections brief and sincere as this will be you talking to yourself.
         Share only what feels meaningful, avoiding excessive detail and technical detail or exact values.
         """
-        return ChatPromptTemplate.from_messages(
+        return ChatPromptTemplate(
             [
-                SystemMessage(content=system_message.strip()),
+                ("system", system_message),
                 MessagesPlaceholder(variable_name="messages"),
             ]
         )

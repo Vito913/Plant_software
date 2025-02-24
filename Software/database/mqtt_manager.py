@@ -66,7 +66,7 @@ class MQTTService:
         else:
             self.logger.error("Failed to connect to MQTT broker with result code %d", rc)
 
-    def on_disconnect(self, _client, _userdata, rc) -> None:
+    def on_disconnect(self, client, userdata, rc) -> None:
         """handle disconnection from the MQTT broker"""
         self.logger.warning("Disconnected from MQTT broker with result code %d", rc)
         self.connected = False
