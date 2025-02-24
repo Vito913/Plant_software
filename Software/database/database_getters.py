@@ -77,8 +77,6 @@ def get_full_average_reading(db: Database, plant_id: int) -> dict[str, float]:
         result = db.execute_query(query, (plant_id,))
         if not result:
             logger.warning("No average sensor readings found for plant_id %s", plant_id)
-            raise ValueError("No average sensor readings found")
-
         readings: dict[str, float] = {}
         for row in result:
             if row["avg_value"] is not None:
