@@ -8,13 +8,13 @@ from datetime import datetime, timedelta
 import pandas as pd
 
 from database import get_specific_agent_chat
-from helpers import (
-    LOG_DIR,
+from initialization_helper import (
     initialize_main,
     initialize_agent_from_config,
     setup_monitoring_system,
     initialize_app_and_services,
 )
+from helpers import LOG_DIR
 from plant_monitoring import PlantSystemManager
 from logging_config import get_component_logger
 

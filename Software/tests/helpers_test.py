@@ -5,7 +5,7 @@ import pytest
 
 from database import Database
 from helpers import get_formatted_time, get_time, get_time_of_day
-from helpers.initialization_helper import (
+from initialization_helper import (
     initialize_database,
     initialize_emotion_pipeline,
     initialize_mqtt,
