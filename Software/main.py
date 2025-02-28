@@ -6,7 +6,7 @@ import argparse
 import logging
 import time
 
-from helpers import (
+from initialization_helper import (
     initialize_main,
     initialize_agent_from_config,
     setup_monitoring_system,

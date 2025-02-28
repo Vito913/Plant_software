@@ -13,10 +13,12 @@ from langchain_openai import ChatOpenAI
 from agent import PlantAgent, ToolManager, create_agent
 from database import ChromaManager, get_all_chat_history
 from emotionality import EmotionalResponse
-from helpers import initialize_main, set_current_time
+from helpers import set_current_time
 from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from used_types import AgentProfile, AgentType, FlagList
 from logging_config import get_component_logger
+
+from initialization_helper import initialize_main
 
 logger = get_component_logger("simulation_simplified", level=logging.INFO)
 

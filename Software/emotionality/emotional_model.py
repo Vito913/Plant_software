@@ -261,6 +261,15 @@ class EmotionalResponse(EmotionalResponseProtocol):
         Raises:
             ValueError: If parameters are invalid
         """
+        if not stimulus:
+            raise ValueError("Stimulus cannot be empty")
+        if not isinstance(new_pad, dict):
+            raise ValueError("new_pad must be an instance of PadValues")
+        if not (0.0 <= intensity <= 1.0):
+            raise ValueError("Intensity must be between 0 and 1")
+        if not (0.0 <= importance <= 1.0):
+            raise ValueError("Importance must be between 0 and 1")
+
         event_start = get_time()
 
         self.logger.debug(
@@ -494,7 +503,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         classifier_result = self.emotion_classifier(input_text)
         if not classifier_result:
             raise ValueError("Classifier returned no results")
-        
+
         if isinstance(classifier_result, list):
             emo_values = classifier_result[0]
             self.logger.debug(f"Classifier results: {emo_values}")

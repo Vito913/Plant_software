@@ -11,13 +11,14 @@ from helpers import (
     check_soil_moisture,
     check_light_levels,
     calculate_vpd,
-
 )
+
 
 # Fixtures
 @pytest.fixture
 def mock_db():
     return MagicMock(spec=Database)
+
 
 @pytest.fixture
 def optimal_stats():
@@ -30,10 +31,11 @@ def optimal_stats():
         "soil_moisture_max": 80,
     }
 
+
 @pytest.fixture
 def flagger_instance(mock_db):
-    with patch('plant_monitoring.flagger.open') as mock_open:
-        mock_open.return_value.__enter__.return_value.read.return_value = '''
+    with patch("plant_monitoring.flagger.open") as mock_open:
+        mock_open.return_value.__enter__.return_value.read.return_value = """
         {
             "min_temp": 18,
             "max_temp": 28,
@@ -42,15 +44,16 @@ def flagger_instance(mock_db):
             "soil_moisture_min": 20,
             "soil_moisture_max": 80
         }
-        '''
+        """
         return Flagger(mock_db, plant_id=1)
 
-@patch('plant_monitoring.plant_monitoring_helpers.flagger_helper.get_time_of_day')
+
+@patch("plant_monitoring.plant_monitoring_helpers.flagger_helper.get_time_of_day")
 def test_check_light_levels(mock_time):
     # Test morning conditions
     mock_time.return_value = "morning"
     assert check_light_levels(2) == FlagList(["ll"])
-    assert check_light_levels(20) == FlagList(["lml"]) 
+    assert check_light_levels(20) == FlagList(["lml"])
     assert check_light_levels(100) == FlagList(["lmh"])
     assert check_light_levels(600) == FlagList(["vhl"])
 
@@ -58,28 +61,32 @@ def test_check_light_levels(mock_time):
     mock_time.return_value = "night"
     assert check_light_levels(600) == FlagList(["nlh"])
     assert check_light_levels(100) == FlagList([])
-    
+
 
 def test_check_humidity_shock():
     # Test significant humidity increase
     assert check_humidity_shock(60.0, 80.0) == FlagList(["hs"])
-    # Test significant humidity decrease  
+    # Test significant humidity decrease
     assert check_humidity_shock(60.0, 40.0) == FlagList(["hd"])
     # Test within normal range
     assert check_humidity_shock(60.0, 65.0) == FlagList([])
     # Test edge cases
     assert check_humidity_shock(60.0, 75.0) == FlagList([])  # Just below threshold
     assert check_humidity_shock(60.0, 76.0) == FlagList(["hs"])  # Just above threshold
-    
+
+
 def test_check_draft():
     # Test significant changes
     assert check_draft(25.0, 20.0, 60.0, 40.0) == FlagList(["dr"])
     # Test within normal range
     assert check_draft(20.0, 19.5, 45.0, 42.0) == FlagList([])
     # Test edge cases
-    assert check_draft(22.0, 20.0, 50.0, 44.0) == FlagList(["dr"])  # Exactly at threshold
+    assert check_draft(22.0, 20.0, 50.0, 44.0) == FlagList(
+        ["dr"]
+    )  # Exactly at threshold
     assert check_draft(22.0, 20.1, 50.0, 45.1) == FlagList([])  # Just below threshold
     # Test with missing readings
+
 
 def test_check_humidity(optimal_stats):
     # Test low humidity
@@ -92,8 +99,8 @@ def test_check_humidity(optimal_stats):
     assert check_humidity(40, optimal_stats) == FlagList([])
     assert check_humidity(80, optimal_stats) == FlagList([])
 
+
 def test_check_soil_moisture(optimal_stats):
-    
     # Test low moisture
     flags = check_soil_moisture(
         moisture=10,
@@ -125,7 +132,7 @@ def test_check_soil_moisture(optimal_stats):
 
 def test_check_compound_conditions():
     # Test fungal risk conditions
-    
+
     # Test overwatering risk
     flags = check_compound_conditions(25, 85, 85)
     assert "or" in flags.flags
@@ -134,6 +141,7 @@ def test_check_compound_conditions():
     # Test optimal conditions
     flags = check_compound_conditions(22, 60, 50)
     assert len(flags.flags) == 0
+
 
 def test_calculate_vpd():
     # Test low VPD conditions
@@ -149,21 +157,20 @@ def test_calculate_vpd():
     assert 0.8 <= vpd_optimal <= 1.5
 
 
-
 def test_check_immediate_conditions(flagger_instance):
     # Test normal conditions
-    flagger_instance.get_cached_sensor_data = MagicMock(return_value={
-        "soil_moisture": 70,
-        "humidity": 60,
-        "temperature": 25,
-        "shock": 0
-    })
-    
-    flagger_instance.average_cached_sensor_data = MagicMock(return_value={
-        "soil_moisture": 50,
-        "humidity": 40,
-        "temperature": 22
-    })
+    flagger_instance.get_cached_sensor_data = MagicMock(
+        return_value={
+            "soil_moisture": 70,
+            "humidity": 60,
+            "temperature": 25,
+            "shock": 0,
+        }
+    )
+
+    flagger_instance.average_cached_sensor_data = MagicMock(
+        return_value={"soil_moisture": 50, "humidity": 40, "temperature": 22}
+    )
 
     flags = flagger_instance.check_immediate_conditions()
     assert "wat" in flags.flags
@@ -175,15 +182,18 @@ def test_check_immediate_conditions(flagger_instance):
     flags = flagger_instance.check_immediate_conditions()
     assert len(flags.flags) == 0
 
+
 def test_check_environmental_status(flagger_instance):
     # Test various environmental conditions
-    flagger_instance.get_cached_sensor_data = MagicMock(return_value={
-        "soil_moisture": 10,
-        "temperature": 34,
-        "humidity": 85,
-        "light": 600
-    })
-    
+    flagger_instance.get_cached_sensor_data = MagicMock(
+        return_value={
+            "soil_moisture": 10,
+            "temperature": 34,
+            "humidity": 85,
+            "light": 600,
+        }
+    )
+
     flags = flagger_instance.check_environmental_status()
     assert "wl" in flags.flags
     assert "th" in flags.flags
@@ -192,21 +202,24 @@ def test_check_environmental_status(flagger_instance):
     assert "fr" in flags.flags
 
     # Test optimal conditions
-    flagger_instance.get_cached_sensor_data = MagicMock(return_value={
-        "soil_moisture": 50,
-        "temperature": 22,
-        "humidity": 60,
-        "light": 100
-    })
-    
+    flagger_instance.get_cached_sensor_data = MagicMock(
+        return_value={
+            "soil_moisture": 50,
+            "temperature": 22,
+            "humidity": 60,
+            "light": 100,
+        }
+    )
+
     flags = flagger_instance.check_environmental_status()
     assert len(flags.flags) == 1  # Only lmh flag for medium-high light
     assert "lmh" in flags.flags
 
-@patch('plant_monitoring.flagger.get_time_of_day')
+
+@patch("plant_monitoring.flagger.get_time_of_day")
 def test_check_trends(mock_time, flagger_instance):
     mock_time.return_value = "day"
-    
+
     # Test various trend conditions
     flagger_instance.db.execute_query.return_value = [
         {
@@ -215,7 +228,7 @@ def test_check_trends(mock_time, flagger_instance):
             "std_dev": 2.0,
             "min_value": 20.0,
             "max_value": 30.0,
-            "reading_count": 12
+            "reading_count": 12,
         },
         {
             "sensor_type": "humidity",
@@ -223,7 +236,7 @@ def test_check_trends(mock_time, flagger_instance):
             "std_dev": 3.0,
             "min_value": 50.0,
             "max_value": 70.0,
-            "reading_count": 15
+            "reading_count": 15,
         },
         {
             "sensor_type": "soil_moisture",
@@ -231,7 +244,7 @@ def test_check_trends(mock_time, flagger_instance):
             "std_dev": 0.3,
             "min_value": 49.0,
             "max_value": 51.0,
-            "reading_count": 20
+            "reading_count": 20,
         },
         {
             "sensor_type": "light",
@@ -239,10 +252,10 @@ def test_check_trends(mock_time, flagger_instance):
             "std_dev": 50.0,
             "min_value": 50.0,
             "max_value": 150.0,
-            "reading_count": 10
-        }
+            "reading_count": 10,
+        },
     ]
-    
+
     flags = flagger_instance.check_trends()
     assert "tu" in flags.flags
     assert "dr" in flags.flags
@@ -257,9 +270,9 @@ def test_check_trends(mock_time, flagger_instance):
             "std_dev": 1.0,
             "min_value": 24.0,
             "max_value": 26.0,
-            "reading_count": 12
+            "reading_count": 12,
         }
     ]
-    
+
     flags = flagger_instance.check_trends()
     assert len(flags.flags) == 0

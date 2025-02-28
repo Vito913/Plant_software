@@ -1,10 +1,5 @@
 from pathlib import Path
-from .initialization_helper import (
-    initialize_main,
-    initialize_agent_from_config,
-    setup_monitoring_system,
-    initialize_app_and_services,
-)
+
 from .time_helpers import (
     get_time,
     get_formatted_time,
@@ -31,7 +26,7 @@ from .tool_helper import (
     format_interactions,
 )
 
-from memory_helper import summarize_chat_history, manage_chat_history
+from .memory_helper import summarize_chat_history, manage_chat_history
 
 LOG_DIR = Path("logs")
 
@@ -66,9 +61,4 @@ __all__ = [
     # memory helpers
     "summarize_chat_history",
     "manage_chat_history",
-    # Main initialization function
-    "initialize_main",
-    "initialize_agent_from_config",
-    "setup_monitoring_system",
-    "initialize_app_and_services",
 ]

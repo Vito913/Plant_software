@@ -19,7 +19,7 @@ from database import (
 from logging_config import get_component_logger
 from used_types import AgentProfile, EmotionalResponseProtocol
 
-from helpers import (
+from helpers.tool_helper import (
     get_access_token,
     search_plants,
     get_plant_details,

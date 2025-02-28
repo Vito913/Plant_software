@@ -23,7 +23,7 @@ def test_mqtt_service_init(mqtt_service: MQTTService) -> None:
 
 def test_on_connect_success(mqtt_service: MQTTService) -> None:
     client = MagicMock()
-    mqtt_service.on_connect(client, None, None, 0) #type: ignore
+    mqtt_service.on_connect(client, None, None, 0, None)
     assert mqtt_service.connected is True
     client.subscribe.assert_called_once_with(
         [("sensors", 1), ("start", 1), ("shock", 1)]
@@ -32,7 +32,7 @@ def test_on_connect_success(mqtt_service: MQTTService) -> None:
 
 def test_on_connect_failure(mqtt_service: MQTTService) -> None:
     client = MagicMock()
-    mqtt_service.on_connect(client, None, None, 1) #type: ignore
+    mqtt_service.on_connect(client, None, None, 1, None)
     assert mqtt_service.connected is False
 
 
