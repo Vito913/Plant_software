@@ -11,7 +11,5 @@ chroma_data
 .mypy_cache
 .coverage
 .coverage*
-.cursor
-.cursorrules
 .github
 database/data
