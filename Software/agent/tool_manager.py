@@ -16,10 +16,10 @@ from database import (
     get_individual_sensor_reading,
     get_average_sensor_reading,
 )
-from helpers.logging_config import get_component_logger
-from used_types import AgentCapabilities, EmotionalResponseProtocol
+from logging_config import get_component_logger
+from used_types import AgentProfile, EmotionalResponseProtocol
 
-from helpers.agent_helpers import (
+from helpers import (
     get_access_token,
     search_plants,
     get_plant_details,
@@ -34,16 +34,24 @@ SensorData = dict[str, float | int]
 class ToolManager:
     """Tool manager class to manage tool dependencies"""
 
-    def __init__(self, capabilities: AgentCapabilities) -> None:
+    def __init__(self, profile: AgentProfile) -> None:
+        """
+        Initialize the tool manager with capabilities or an agent profile.
+
+        Args:
+            capabilities_or_profile: Either an AgentCapabilities dict or an AgentProfile object
+        """
         self.logger = get_component_logger("agent", "tools", level=logging.INFO)
-        self.capabilities: AgentCapabilities = capabilities
+        self.profile: AgentProfile = profile
+        self.database: Database | None = None
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: EmotionalResponseProtocol | None = None
         self.llm: ChatOpenAI | None = None
-        self.database: Database | None = None
-        self._initialize_api_keys()
         self.is_initialized: bool = False
         self._tools: list[Callable] | None = None
+        self.api_key: str = ""
+        self.api_secret: str = ""
+        self._initialize_api_keys()
 
     def _initialize_api_keys(self) -> None:
         """Initialize API keys from config files"""
@@ -67,9 +75,9 @@ class ToolManager:
             if llm_instance is not None:
                 self.llm = llm_instance
             return
-        if self.capabilities.memory_enabled:
+        if self.profile.memory_enabled:
             self.chroma_manager = chroma
-        if self.capabilities.emodel:
+        if self.profile.emodel:
             self.emotional_model = emotion_model
         self.llm = llm_instance
         self.database = database
@@ -82,7 +90,18 @@ class ToolManager:
 
         @tool("sensor_information_get")
         def get_sensor_data(plant_id: int) -> SensorData:
-            """Get latest sensor data for the plant"""
+            """Get the latest sensor readings for a specific plant.
+
+            Use this to retrieve current environmental conditions for a plant,
+            including light level, humidity, temperature, and soil moisture.
+
+            Args:
+                plant_id (int): The ID number of the plant to check.
+
+            Returns:
+                A dictionary containing the sensor readings with units.
+                Keys include: 'light' (lux), 'humidity' (%), 'temperature' (°C), 'soil_moisture' (%).
+            """
             if not self.database:
                 raise InitializationError("Database", "Database not initialized")
 
@@ -114,14 +133,33 @@ class ToolManager:
 
         @tool("get_time_now")
         def get_time_tool() -> str:
-            """Return current time in HH:MM:SS format"""
+            """Get the current system time.
+
+            Use this when you need to know the current time, for example when discussing
+            time-based plant care or when mentioning how long it's been since an event.
+
+            Returns:
+                str: Current time in HH:MM:SS format.
+            """
             return get_formatted_time()
 
         tools.append(get_time_tool)
 
         @tool("get_plant_information")
         def get_plant_information(plant_name: str) -> str | dict:
-            """Get detailed care information about a plant when given a latin plant name"""
+            """Get detailed care information about a plant species.
+
+            Use this tool to retrieve plant care instructions, growing conditions,
+            and other botanical information when given a plant name.
+
+            Args:
+                plant_name (str): The name of the plant to look up (common or Latin name).
+
+            Returns:
+                Information about the plant including care instructions, optimal growing
+                conditions, and other relevant details. Returns an error message if
+                the plant could not be found.
+            """
             # Using closure variable 'self' from outer scope
             search_result = None
             token = None
@@ -168,11 +206,21 @@ class ToolManager:
 
         tools.append(get_plant_information)
 
-        if self.capabilities.memory_enabled:
+        if self.profile.memory_enabled:
 
             @tool("check_what_happened_recently")
             def get_recent_interactions(n: int = 5) -> str:
-                """Get information about recent interactions"""
+                """Retrieve recent conversation history and events.
+
+                Use this tool to recall recent interactions or events when you need
+                to reference what was previously discussed or what happened.
+
+                Args:
+                    n (int, optional): Number of recent interactions to retrieve. Defaults to 5.
+
+                Returns:
+                    str: Formatted list of recent interactions in chronological order.
+                """
                 if not self.chroma_manager:
                     raise InitializationError("Chroma", "ChromaManager not initialized")
                 interactions = self.chroma_manager.get_recent_interactions(n)
@@ -180,19 +228,42 @@ class ToolManager:
 
             tools.append(get_recent_interactions)
 
-            @tool("remember_based_on_text")
-            def search_memory(query: str, n: int = 5) -> str:
-                """Search memory by text query"""
+            @tool("lookup_interaction")
+            def remember(query: str, n: int = 5) -> str:
+                """Search memory for specific information based on a text query.
+
+                Use this when trying to recall specific conversations, topics, or events
+                that may have happened in the past. This is more targeted than checking
+                recent interactions.
+
+                Args:
+                    query (str): The text to search for in memory.
+                    n (int, optional): Maximum number of matching interactions to return. Defaults to 5.
+
+                Returns:
+                    str: Formatted list of interactions matching the query.
+                """
                 if not self.chroma_manager:
                     raise InitializationError("Chroma", "ChromaManager not initialized")
                 interactions = self.chroma_manager.search_by_text(query, n)
                 return format_interactions(interactions)
 
-            tools.append(search_memory)
+            tools.append(remember)
 
             @tool("remember_by_emotionality")
             def search_by_emotionality(n: int = 5) -> str:
-                """Search memory by current emotionality"""
+                """Find memories that match your current emotional state.
+
+                Use this tool to recall past interactions that had a similar emotional
+                context to your current state. This can help maintain emotional continuity
+                in conversations.
+
+                Args:
+                    n (int, optional): Maximum number of emotionally similar interactions to return. Defaults to 5.
+
+                Returns:
+                    str: Formatted list of interactions with similar emotional context.
+                """
                 if not self.emotional_model or not self.chroma_manager:
                     raise InitializationError(
                         "Dependencies", "Required models not initialized"
@@ -205,17 +276,27 @@ class ToolManager:
 
             tools.append(search_by_emotionality)
 
-        if self.capabilities.emodel:
+        if self.profile.emodel:
 
             @tool("check_how_you_feel")
             def check_how_you_feel() -> str:
-                """Check how you feel"""
+                """Assess your current emotional state.
+
+                Use this tool to understand and express your current emotional state
+                when responding to the user. This helps in creating emotionally
+                appropriate and consistent responses.
+
+                Returns:
+                    str: Description of your current emotional state including key
+                    dimensions like pleasantness, arousal, and dominance.
+                """
                 if not self.emotional_model:
                     raise InitializationError(
                         "EmotionalModel", "Emotional model not initialized"
                     )
                 emotionality_info = self.emotional_model.get_focused_emotional_state()
                 return str(emotionality_info)
+
             tools.append(check_how_you_feel)
 
         return tools

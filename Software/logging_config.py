@@ -59,17 +59,17 @@ class JSONFormatter(logging.Formatter):
             if k not in logging.LogRecord.__dict__
         }
         if extra_fields:
-            log_obj["extra"] = extra_fields
+            log_obj["extra"] = json.dumps(extra_fields)
 
         # Handle exception info safely
         if record.exc_info and record.exc_info[0] is not None:
             exc_type = record.exc_info[0]
             exc_value = record.exc_info[1]
-            log_obj["exception"] = {
+            log_obj["exception"] = json.dumps({
                 "type": exc_type.__name__,
                 "message": str(exc_value),
                 "stack_trace": self.formatException(record.exc_info),
-            }
+            })
 
         return json.dumps(log_obj)
 

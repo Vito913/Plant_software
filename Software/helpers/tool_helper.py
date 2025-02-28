@@ -11,7 +11,7 @@ from requests import Response
 
 from used_types import PadValues, ProcessedInteraction
 
-from helpers.logging_config import get_component_logger
+from logging_config import get_component_logger
 
     
 logger = get_component_logger("agent", "tool_helper", level=logging.INFO)

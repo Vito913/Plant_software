@@ -2,7 +2,7 @@
 
 import json
 import logging
-from helpers.logging_config import get_component_logger  
+from logging_config import get_component_logger  
 
 from errors import DatabaseError
 from .database_instance import Database
@@ -36,7 +36,7 @@ def add_message_to_db(
     if pad_values is not None:
         data["emotionality"] = json.dumps(pad_values)
     if used_tools is not None:
-        data["tools_used"] = used_tools
+        data["tools_used"] = json.dumps(used_tools)
     if pre_pad_values is not None:
         data["pre_emotionality"] = json.dumps(pre_pad_values)
     try:

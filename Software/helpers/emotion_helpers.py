@@ -1,7 +1,5 @@
 import math
-
 import numpy as np
-
 from used_types import PadValues
 
 EMOTION_PAD_VALUES = {

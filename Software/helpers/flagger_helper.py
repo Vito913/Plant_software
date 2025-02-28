@@ -8,9 +8,9 @@ import json
 from langchain.schema.messages import BaseMessage, SystemMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 
-from helpers.logging_config import get_component_logger
+from logging_config import get_component_logger
 from used_types import FlagList
-from helpers import get_time_of_day
+from .time_helpers import get_time_of_day
 
 logger = get_component_logger("monitor", "flag_help", level=logging.INFO)
 
@@ -128,7 +128,6 @@ def check_soil_moisture(
 
 def check_light_levels(light: float) -> FlagList:
     """Check light level conditions"""
-
 
     if get_time_of_day() == "night":
         if light > 200:

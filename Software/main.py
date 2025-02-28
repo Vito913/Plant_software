@@ -4,29 +4,16 @@ Main module for the Plant Monitoring System.
 
 import argparse
 import logging
-import threading
 import time
 
-from flask import Flask
-from langchain_openai import ChatOpenAI
-from transformers.pipelines import Pipeline
-
-
-from agent import (
-    PlantAgent,
-    ToolManager,
-    create_agent,
+from helpers import (
+    initialize_main,
+    initialize_agent_from_config,
+    setup_monitoring_system,
+    initialize_app_and_services,
 )
-
-from helpers.agent_helpers import get_agent_capabilities
-
-from database import Database, MQTTService, ChromaManager
-from frontend.api import setup_routes
-from helpers import initialize_main
-from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
-from used_types import AgentCapabilities, AgentConfig, AgentType
-from emotionality import EmotionalResponse
-from helpers import get_component_logger
+from plant_monitoring import PlantSystemManager
+from logging_config import get_component_logger
 
 logger = get_component_logger(__name__)
 
@@ -51,80 +38,34 @@ def main() -> None:
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
 
-    db: Database
-    emotion_pipeline: Pipeline
-    mqtt_service: MQTTService
-    chroma: ChromaManager | None
+    # Initialize core components
     db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main()
-    app = Flask(__name__)  # Initialize Flask app
-
-    # Start MQTT service thread
-    mqtt_thread = threading.Thread(target=mqtt_service.start, daemon=True)
-    mqtt_thread.start()
 
     # Initialize PlantSystemManager
     plant_manager = PlantSystemManager()
 
-    for config in configs["agent_config"]:
-
+    for config in configs:
         logger.info(
             "Starting Plant Monitoring System for Agent ID: %s", config["agent_id"]
         )
-        model_name: str = config["model_name"]
-        temperature: float = config["temperature"]
-        agent_id: int = config["agent_id"]
-        plant_type: str = config["plant_type"]
-        llm = ChatOpenAI(
-            model=model_name,
-            temperature=temperature,
+
+        # Initialize agent and related components
+        agent, chroma, _ = initialize_agent_from_config(
+            config, db, emotion_pipeline, plant_id
         )
 
-        agent_type_string = config["agent_type"]
-        agent_type = AgentType(agent_type_string)
-        capabilities: AgentCapabilities = get_agent_capabilities(agent_type=agent_type)
-        tool_instances = ToolManager(capabilities)
+        # Setup monitoring system
+        plant_system = setup_monitoring_system(db, agent, chroma, plant_id)
 
-        if capabilities.emodel:
-            emotional_model = EmotionalResponse(llm=llm, classifier=emotion_pipeline)
-        else:
-            emotional_model = None
-
-        if capabilities.memory_enabled:
-            chroma = ChromaManager(collection_name=f"agent_interactions_{agent_id}")
-        else:
-            chroma = None
-
-        tool_instances.initialize(llm, db, emotional_model, chroma)
-        selected_tools = tool_instances.get_tools()
-        # Create agent configuration
-        agent_config = AgentConfig(
-            agent_id=agent_id,
-            plant_type=plant_type,
-            llm=llm,
-            capabilities=capabilities,
-            emotional_model=emotional_model,
-            tools=selected_tools,
-        )
-        agent: PlantAgent = create_agent(agent_config, agent_type)
-        # Initialize plant monitoring system
-        plant_system = PlantMonitoringSystem(
-            db=db,
-            agent=agent,
-            chroma_manager=chroma,
-            max_history=15,
-            max_keep=5,
-            agent_type=agent_type,
-            plant_id=plant_id,
-        )
+        # Add to plant manager
         plant_manager.add_plant_system(plant_system)
 
-    # Setup API routes with plant_manager and app
-    setup_routes(plant_manager, app)
+    # Initialize app and service threads
+    app, mqtt_thread, api_thread = initialize_app_and_services(
+        db, mqtt_service, plant_manager
+    )
 
     # Start API thread
-    api_thread = threading.Thread(
-        target=app.run, kwargs={"host": "0.0.0.0", "port": 5000}, daemon=True
-    )
     api_thread.start()
 
     # Start all plant systems

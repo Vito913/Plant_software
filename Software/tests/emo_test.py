@@ -10,8 +10,8 @@ from transformers.pipelines import Pipeline
 
 from emotionality import EmotionalResponse
 
-from helpers import get_component_logger
-from helpers.emo_helpers import pad_to_text
+from logging_config import get_component_logger
+from helpers import pad_to_text
 from used_types import EmotionalEpisode, EmotionalEvent, PadValues
 
 logger = get_component_logger("tests", "emotions", level=logging.INFO)

@@ -13,10 +13,10 @@ from langchain_openai import ChatOpenAI
 from agent import PlantAgent, ToolManager, create_agent
 from database import ChromaManager, get_all_chat_history
 from emotionality import EmotionalResponse
-from helpers import get_component_logger, initialize_main, set_current_time
-from helpers.agent_helpers import get_agent_capabilities
+from helpers import initialize_main, set_current_time
 from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
-from used_types import AgentConfig, AgentType, FlagList
+from used_types import AgentProfile, AgentType, FlagList
+from logging_config import get_component_logger
 
 logger = get_component_logger("simulation_simplified", level=logging.INFO)
 
@@ -52,33 +52,36 @@ class TestRunner:
             temperature=agent_config["temperature"],
         )
         agent_type = AgentType(agent_config["agent_type"])
-        capabilities = get_agent_capabilities(agent_type=agent_type)
-        tool_manager = ToolManager(capabilities)
-        emotional_model = (
-            EmotionalResponse(llm=llm, classifier=emotion_pipeline)
-            if capabilities.emodel
-            else None
-        )
-        chroma = (
-            ChromaManager(
-                collection_name=f"agent_interactions_{agent_config['agent_id']}"
-            )
-            if capabilities.memory_enabled
-            else None
-        )
-        tool_manager.initialize(llm, db, emotional_model, chroma)
-        selected_tools = tool_manager.get_tools()
 
-        # Create agent configuration and initialize agent
-        agent_config_obj = AgentConfig(
+        # Create agent profile
+        agent_profile = AgentProfile(
+            agent_type=agent_type,
             agent_id=agent_config["agent_id"],
             plant_type=agent_config["plant_type"],
             llm=llm,
-            capabilities=capabilities,
-            emotional_model=emotional_model,
-            tools=selected_tools,
         )
-        agent: PlantAgent = create_agent(agent_config_obj, agent_type)
+
+        tool_manager = ToolManager(profile=agent_profile)
+
+        # Setup emotional model if needed
+        if agent_profile.emodel:
+            emotional_model = EmotionalResponse(llm=llm, classifier=emotion_pipeline)
+            agent_profile.emotional_model = emotional_model
+
+        # Setup memory if needed
+        chroma = None
+        if agent_profile.memory_enabled:
+            chroma = ChromaManager(
+                collection_name=f"agent_interactions_{agent_config['agent_id']}"
+            )
+
+        # Initialize tools
+        tool_manager.initialize(llm, db, agent_profile.emotional_model, chroma)
+        selected_tools = tool_manager.get_tools()
+        agent_profile.tools = selected_tools
+
+        # Create agent
+        agent: PlantAgent = create_agent(agent_profile)
 
         # Initialize plant monitoring system
         plant_system = PlantMonitoringSystem(
@@ -87,7 +90,6 @@ class TestRunner:
             chroma_manager=chroma,
             max_history=15,
             max_keep=5,
-            agent_type=agent_type,
             plant_id=plant_id,
         )
         plant_manager = PlantSystemManager()

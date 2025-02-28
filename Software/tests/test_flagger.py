@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 from database import Database
 from used_types import FlagList
 from plant_monitoring import Flagger
-from helpers.plant_monitoring_helpers import (
+from helpers import (
     check_compound_conditions,
     check_humidity_shock,
     check_draft,

@@ -3,7 +3,7 @@ import pytest
 from dataclasses import asdict
 from unittest.mock import MagicMock
 from flask import Flask
-from helpers.agent_helpers import get_agent_capabilities
+
 from frontend.api import setup_routes
 from used_types import AgentType
 
@@ -156,9 +156,7 @@ def test_get_plant_info_all(client, app):
     plant_system_mock.agent_id = 1
     plant_system_mock.agent = MagicMock()
     plant_system_mock.agent.plant_type = "Test Plant"
-    plant_system_mock.capabilities = get_agent_capabilities(
-        agent_type=AgentType.COMPLEX
-    )
+
     plant_manager.plant_systems = {1: plant_system_mock}
 
     response = client.get("/plant/info")

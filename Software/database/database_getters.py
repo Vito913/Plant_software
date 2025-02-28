@@ -2,7 +2,7 @@
 
 import logging
 from typing import cast
-from helpers.logging_config import get_component_logger  
+from logging_config import get_component_logger
 
 from used_types import ChatMessage, SensorInfo
 from .database_instance import Database
@@ -77,6 +77,8 @@ def get_full_average_reading(db: Database, plant_id: int) -> dict[str, float]:
         result = db.execute_query(query, (plant_id,))
         if not result:
             logger.warning("No average sensor readings found for plant_id %s", plant_id)
+            return {}
+
         readings: dict[str, float] = {}
         for row in result:
             if row["avg_value"] is not None:
@@ -144,9 +146,7 @@ def get_sensor_id(db: Database, sensor_type: str, plant_id: int) -> int:
         )
 
 
-def get_current_reading(
-    db: Database, plant_id: int, interval: int = 5
-) -> SensorInfo:
+def get_current_reading(db: Database, plant_id: int, interval: int = 5) -> SensorInfo:
     """Get current sensor readings for a given plant.
 
     Args:
@@ -184,18 +184,17 @@ def get_current_reading(
         for row in result:
             sensor_type = row["sensor_type"]
             value = row["value"]
-            
-    
+
             if sensor_type == "shock":
-                readings[sensor_type] = 0  
+                readings[sensor_type] = 0
                 continue
-                
+
             if value is not None:
                 readings[sensor_type] = float(value)
             else:
                 logger.debug("No recent value for sensor type %s", sensor_type)
                 readings[sensor_type] = 0.0  # Set default value
-                
+
         logger.debug("Current readings: %s", readings)
         return cast(SensorInfo, readings)
 

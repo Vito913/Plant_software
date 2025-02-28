@@ -8,8 +8,8 @@ from typing import cast
 
 from langchain_openai import ChatOpenAI
 from transformers.pipelines import Pipeline
-
-from helpers import get_component_logger, get_time
+from logging_config import get_component_logger
+from helpers import get_time
 from used_types import (
     EmotionalEpisode,
     EmotionalEvent,
@@ -17,7 +17,7 @@ from used_types import (
     PadValues,
 )
 
-from helpers.emo_helpers import ekman_to_pad, pad_to_text
+from helpers import ekman_to_pad, pad_to_text
 
 FocusedState = dict[str, object]
 

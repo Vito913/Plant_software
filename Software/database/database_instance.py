@@ -5,7 +5,7 @@ from typing import Any, Self
 
 from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
-from helpers.logging_config import get_component_logger  
+from logging_config import get_component_logger  
 
 from errors import DatabaseError, InitializationError
 
