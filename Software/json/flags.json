@@ -1,1299 +1,842 @@
 [
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T05:54:45.943911"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T05:59:46.903450"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T06:04:46.955135"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T06:09:47.162021"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T06:14:47.380564"
   },
   {
-    "flags": [
-      "wl",
-      "ll"
-    ],
+    "flags": ["wl", "ll"],
     "flag_time": "2025-02-17T06:19:47.738317"
   },
   {
-    "flags": [
-      "wl",
-      "ll"
-    ],
+    "flags": ["wl", "ll"],
     "flag_time": "2025-02-17T06:24:48.168087"
   },
   {
-    "flags": [
-      "wl",
-      "ll"
-    ],
+    "flags": ["wl", "ll"],
     "flag_time": "2025-02-17T06:29:48.645605"
   },
   {
-    "flags": [
-      "wl",
-      "ll"
-    ],
+    "flags": ["wl", "ll"],
     "flag_time": "2025-02-17T06:34:49.246286"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T06:39:49.956948"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T06:44:50.724483"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T06:49:51.674256"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T06:54:51.907996"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T06:59:52.059707"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T07:04:52.180601"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T07:09:52.426174"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T07:14:52.678941"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T07:19:53.075373"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T07:24:53.492941"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T07:29:54.036351"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T07:34:54.671866"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T07:39:55.376455"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T07:44:56.193039"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T07:49:57.144679"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T07:54:58.094112"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T07:59:58.135198"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T08:04:58.186544"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T08:09:58.435308"
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "flag_time": "2025-02-17T08:14:58.650492"
   },
   {
-    "flags": [
-      "wl",
-      "lmh"
-    ],
+    "flags": ["wl", "lmh"],
     "flag_time": "2025-02-17T08:19:59.088606"
   },
   {
-    "flags": [
-      "wl",
-      "lmh"
-    ],
+    "flags": ["wl", "lmh"],
     "flag_time": "2025-02-17T08:24:59.568731"
   },
   {
-    "flags": [
-      "wl",
-      "lmh"
-    ],
+    "flags": ["wl", "lmh"],
     "flag_time": "2025-02-17T08:30:00.097133"
   },
   {
-    "flags": [
-      "wl",
-      "lmh"
-    ],
+    "flags": ["wl", "lmh"],
     "flag_time": "2025-02-17T08:35:00.758543"
   },
   {
-    "flags": [
-      "wl",
-      "lmh"
-    ],
+    "flags": ["wl", "lmh"],
     "flag_time": "2025-02-17T08:40:01.493225"
   },
   {
-    "flags": [
-      "wl",
-      "lmh"
-    ],
+    "flags": ["wl", "lmh"],
     "flag_time": "2025-02-17T08:45:02.367208"
   },
   {
-    "flags": [
-      "wl",
-      "lmh"
-    ],
+    "flags": ["wl", "lmh"],
     "flag_time": "2025-02-17T08:50:03.298244"
   },
   {
-    "flags": [
-      "wl",
-      "lmh"
-    ],
+    "flags": ["wl", "lmh"],
     "flag_time": "2025-02-17T08:55:03.427451"
   },
   {
-    "flags": [
-      "wl",
-      "lmh"
-    ],
+    "flags": ["wl", "lmh"],
     "flag_time": "2025-02-17T09:00:03.654653"
   },
   {
-    "flags": [
-      "wl",
-      "lmh",
-      "high_vpd"
-    ],
+    "flags": ["wl", "lmh", "high_vpd"],
     "flag_time": "2025-02-17T09:05:03.939026"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:07:44.875694"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:07:56.342433"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:08:07.084326"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:08:18.177237"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:08:34.603047"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:08:42.328633"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:08:51.469807"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:09:02.556189"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:09:13.656396"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:09:24.748120"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:09:35.838728"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:09:46.929979"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:09:58.018196"
   },
   {
-    "flags": [
-      "wl",
-      "lmh",
-      "high_vpd"
-    ],
+    "flags": ["wl", "lmh", "high_vpd"],
     "flag_time": "2025-02-17T09:10:06.942355"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:10:14.673103"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:10:22.925175"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:10:36.692327"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:12:47.495876"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:12:58.587764"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:13:09.671189"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:13:20.765075"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:13:31.858683"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:13:42.950181"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:14:17.502640"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:14:43.739594"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:14:51.390184"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:14:57.737103"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:15:05.674794"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:15:14.361119"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:15:21.789410"
   },
   {
-    "flags": [
-      "wl",
-      "lmh",
-      "high_vpd"
-    ],
+    "flags": ["wl", "lmh", "high_vpd"],
     "flag_time": "2025-02-17T09:15:30.170028"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:15:39.641190"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:15:48.289032"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:16:00.063138"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:16:11.262527"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:16:19.678658"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:16:28.013172"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:16:36.130970"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:16:45.062040"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:16:54.411818"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:17:03.632322"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:17:11.977505"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:17:20.322948"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:17:32.116300"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:17:40.466344"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:18:06.860880"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:18:15.579471"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:18:26.331662"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:18:35.414851"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:18:44.896961"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:18:52.680948"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:19:01.040615"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:19:19.045018"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:19:26.925681"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:19:36.539065"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:19:44.912361"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:20:00.903468"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:20:10.303568"
   },
   {
-    "flags": [
-      "wl",
-      "lmh",
-      "high_vpd"
-    ],
+    "flags": ["wl", "lmh", "high_vpd"],
     "flag_time": "2025-02-17T09:20:23.660843"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:20:32.989941"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:20:42.605675"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:20:51.380974"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:21:01.231690"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:21:10.043239"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:21:21.099524"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:21:29.289364"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:21:38.214933"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:21:46.884531"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:21:58.503616"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:22:06.388187"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:22:14.855118"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:22:24.661601"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:22:35.748956"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:22:46.855112"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:22:57.946533"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:23:09.044672"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:23:20.137970"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:23:31.233576"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:23:42.315706"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:23:53.395243"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:24:03.572316"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:24:11.666382"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:24:20.155440"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:24:29.495906"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:24:44.386057"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:24:52.789856"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:25:01.632844"
   },
   {
-    "flags": [
-      "wl",
-      "lmh",
-      "high_vpd"
-    ],
+    "flags": ["wl", "lmh", "high_vpd"],
     "flag_time": "2025-02-17T09:25:11.515873"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:25:22.906785"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:25:32.014883"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:25:40.120358"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:25:49.107915"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:25:57.206259"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:26:07.985549"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:26:16.702642"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:26:27.715631"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:26:38.728616"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:26:49.741665"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:27:00.754547"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:27:17.622206"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:27:29.296423"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:27:38.226688"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:27:47.635013"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:27:58.218111"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:28:06.870818"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:28:17.886917"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:28:28.899916"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:28:39.912712"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:28:50.925806"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:29:01.939113"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:29:12.952258"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:29:23.965331"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:29:34.978436"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:29:46.412636"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:29:57.178745"
   },
   {
-    "flags": [
-      "wl",
-      "lmh",
-      "high_vpd"
-    ],
+    "flags": ["wl", "lmh", "high_vpd"],
     "flag_time": "2025-02-17T09:30:14.681003"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:30:25.539930"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:30:36.007982"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:30:47.207533"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:30:58.109270"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:31:11.715648"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:31:23.344265"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:31:31.740513"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:31:40.504889"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:31:50.319320"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:32:02.219312"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:32:12.663827"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:32:20.859509"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:32:30.397997"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:32:39.895668"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:33:16.175719"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:33:24.205778"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:33:32.280796"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:33:40.206446"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:33:48.892000"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:33:57.627180"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:34:04.676879"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:34:12.270639"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:34:19.654631"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:34:28.052765"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:34:35.726997"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:34:43.546280"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:34:54.504640"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:35:05.529607"
   },
   {
-    "flags": [
-      "wl",
-      "lmh",
-      "high_vpd"
-    ],
+    "flags": ["wl", "lmh", "high_vpd"],
     "flag_time": "2025-02-17T09:35:13.612779"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:35:20.467811"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:35:27.567175"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:35:38.586826"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:35:49.600422"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:36:00.619485"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:36:11.635018"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:36:22.648534"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:36:33.661572"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:36:50.494586"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:37:02.185569"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:37:11.755560"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:37:19.225120"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:37:28.786189"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:37:39.799866"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:37:50.813379"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:38:01.826544"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:38:12.840520"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:38:23.853740"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:38:34.871240"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:38:51.789888"
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "flag_time": "2025-02-17T09:39:01.610736"
   },
   {
-    "flags": [
-      "wl",
-      "lmh",
-      "high_vpd"
-    ],
+    "flags": ["wl", "lmh", "high_vpd"],
     "flag_time": "2025-02-17T09:40:06.999955"
   },
   {
-    "flags": [
-      "wl",
-      "lmh",
-      "high_vpd"
-    ],
+    "flags": ["wl", "lmh", "high_vpd"],
     "flag_time": "2025-02-17T09:45:07.580295"
   },
   {
-    "flags": [
-      "wl",
-      "lmh",
-      "high_vpd"
-    ],
+    "flags": ["wl", "lmh", "high_vpd"],
     "flag_time": "2025-02-17T09:50:08.259151"
   },
   {
-    "flags": [
-      "wl",
-      "lmh",
-      "high_vpd"
-    ],
+    "flags": ["wl", "lmh", "high_vpd"],
     "flag_time": "2025-02-17T09:55:09.047381"
   },
   {
-    "flags": [
-      "wl",
-      "lmh",
-      "high_vpd"
-    ],
+    "flags": ["wl", "lmh", "high_vpd"],
     "flag_time": "2025-02-17T10:00:09.962380"
   }
 ]

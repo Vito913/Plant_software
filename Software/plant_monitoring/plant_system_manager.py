@@ -4,7 +4,7 @@ import logging
 import threading
 import time
 
-from helpers.logging_config import get_component_logger
+from logging_config import get_component_logger
 from used_types import PlantInfo
 
 from .plant_monitoring_system import PlantMonitoringSystem
@@ -31,10 +31,11 @@ class PlantSystemManager:
         """Get all PlantMonitoringSystem instances."""
         systems = []
         for agent_id in self.plant_systems:
+            plant_system = self.plant_systems[agent_id]
             info: PlantInfo = {
                 "agent_id": agent_id,
-                "agent_type": self.plant_systems[agent_id].agent_type.value,
-                "plant_type": self.plant_systems[agent_id].agent.plant_type,
+                "agent_type": plant_system.agent_type.value,
+                "plant_type": plant_system.agent.profile.plant_type,
             }
 
             systems.append(info)
@@ -111,4 +112,3 @@ class PlantSystemManager:
         """Stop all PlantMonitoringSystem instances."""
         for system in self.plant_systems.values():
             system.running = False
-

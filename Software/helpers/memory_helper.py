@@ -11,19 +11,19 @@ Functions:
         summary: bool = False"""
 
 import logging
+
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
 from database import ChromaManager
 from helpers import get_formatted_time
-from helpers.logging_config import get_component_logger
-
+from logging_config import get_component_logger
 from used_types import PadValues
-
 
 UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 
-logger = get_component_logger("agent", "memory", level=logging.INFO )
+logger = get_component_logger("agent", "memory", level=logging.INFO)
+
 
 def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
     """
@@ -70,7 +70,7 @@ def manage_chat_history(
 
     if len(chat_history) >= max_history:
         logger.debug("Chat history length exceeded max_history. Trimming...")
-        
+
         if chroma_manager and highest_pad_event:
             new_summary: str = summarize_chat_history(
                 chat_history=chat_history, llm=llm

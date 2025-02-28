@@ -9,9 +9,8 @@ from langchain_openai import ChatOpenAI
 from agent import PlantAgent
 from database import ChromaManager, Database
 from emotionality import EmotionalResponse
-from helpers.agent_helpers import get_agent_capabilities
 from plant_monitoring import PlantMonitoringSystem
-from used_types import AgentType, FlagList
+from used_types import FlagList
 
 
 @pytest.fixture
@@ -36,7 +35,6 @@ def monitor_setup():
     chroma = Mock(spec=ChromaManager)
 
     agent.agent_id = 1
-    agent.capabilities = get_agent_capabilities(agent_type=AgentType.COMPLEX)
     agent.llm = Mock(spec=ChatOpenAI)
     agent.emotional_model = Mock(spec=EmotionalResponse)
 
@@ -44,7 +42,6 @@ def monitor_setup():
         db=db,
         agent=agent,
         chroma_manager=chroma,
-        agent_type=AgentType.COMPLEX,
         plant_id=1,
     )
 

@@ -4,10 +4,10 @@ from typing import Final, cast
 
 from chromadb import HttpClient
 from chromadb.api import ClientAPI
-from chromadb.api.types import GetResult, QueryResult
+from chromadb.api.types import GetResult, QueryResult, IncludeEnum
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
-from helpers.logging_config import get_component_logger 
+from logging_config import get_component_logger
 
 from used_types import ProcessedInteraction, ProcessedResults, PadValues
 
@@ -105,9 +105,7 @@ class ChromaManager:
 
     def get_recent_interactions(self, n: int = 5) -> ProcessedResults:
         """Get the n most recent interactions."""
-        results: GetResult = self.collection.get(
-            limit=n, include=["metadatas", "documents"]
-        )
+        results: GetResult = self.collection.get(limit=n)
 
         interactions: ProcessedResults = []
         for i in range(len(results["ids"])):
@@ -144,7 +142,6 @@ class ChromaManager:
         results = self.collection.query(
             query_embeddings=query_embedding,
             n_results=n,
-            include=["metadatas", "documents"],
         )
         return self._process_query_results(results)
 
@@ -161,7 +158,7 @@ class ChromaManager:
         results = self.collection.query(
             query_embeddings=query_embedding,
             n_results=n,
-            include=["metadatas", "documents", "distances"],
+            include=[IncludeEnum.metadatas, IncludeEnum.documents, IncludeEnum.distances],
         )
         return self._process_query_results(results)
 
@@ -179,7 +176,7 @@ class ChromaManager:
         results = self.collection.query(
             query_embeddings=query_embedding,
             n_results=n,
-            include=["metadatas", "documents"],
+            include=[IncludeEnum.metadatas, IncludeEnum.documents],
         )
         return self._process_query_results(results)
 

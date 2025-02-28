@@ -7,7 +7,7 @@ import logging
 from datetime import timedelta
 from helpers import get_time
 
-from helpers.logging_config import get_component_logger
+from logging_config import get_component_logger
 from used_types import FlagList
 
 from database import (
@@ -19,7 +19,7 @@ from database import (
     update_shock,
 )
 
-from helpers.plant_monitoring_helpers import (
+from helpers import (
     check_humidity_shock,
     check_draft,
     check_humidity,
@@ -43,8 +43,8 @@ class Flagger:
         self.plant_id: int = plant_id
         self.logger = get_component_logger("flagger", level=logging.INFO)
         self.OPTIMAL_STATS: dict[str, int] = self._load_config()
-        self.previous_moisture:float = 15.0
-        
+        self.previous_moisture: float = 15.0
+
         # Store recent flags for checking
         self.last_immediate = get_time()
         self.last_environmental = get_time()
@@ -79,7 +79,9 @@ class Flagger:
             combined_flags.merge(humidity_flags)
             # Check for draft conditions
             if current_temp and avg_temp:
-                draft_flags = check_draft(current_temp, avg_temp, current_humidity, avg_humidity)
+                draft_flags = check_draft(
+                    current_temp, avg_temp, current_humidity, avg_humidity
+                )
                 combined_flags.merge(draft_flags)
 
         if current_shock and current_shock > 0:
@@ -111,12 +113,11 @@ class Flagger:
 
         # Extract all required values
         temperature = sensor_data.get("temperature")
-        humidity = sensor_data.get("humidity") 
+        humidity = sensor_data.get("humidity")
         light_data = sensor_data.get("light")
 
         # Handle soil moisture checks if data available
         if avg_soil_moisture:
-            
             has_been_watered = (get_time() - self.last_watered).seconds > 3600 * 3
 
             soil_flags = check_soil_moisture(
@@ -124,16 +125,17 @@ class Flagger:
                 optimal_stats=optimal_stats,
             )
             combined_flags.merge(soil_flags)
-            
-            if avg_soil_moisture > self.previous_moisture * 1.4 and not has_been_watered:
-                
+
+            if (
+                avg_soil_moisture > self.previous_moisture * 1.4
+                and not has_been_watered
+            ):
                 combined_flags.remove_specific_flag("wh")
                 combined_flags.add_flag("wat")
             else:
                 self.previous_moisture = avg_soil_moisture
 
         else:
-
             self.logger.debug("Soil moisture reading is missing")
 
         # Handle temperature check if data available
@@ -155,16 +157,16 @@ class Flagger:
             combined_flags.merge(light_flags)
         else:
             self.logger.debug("Missing light data for environmental check")
-            
+
         # Check compound conditions only if all required data is present
         if temperature and humidity and avg_soil_moisture:
             compound_flags = check_compound_conditions(
-            temperature, humidity, avg_soil_moisture
+                temperature, humidity, avg_soil_moisture
             )
             combined_flags.merge(compound_flags)
         else:
             self.logger.debug("Missing sensor data for compound conditions check")
-            
+
         return combined_flags
 
     def check_trends(self, hours: int = 1) -> FlagList:

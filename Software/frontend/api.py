@@ -23,7 +23,7 @@ Routes:
 
 import logging
 from flask import jsonify, request, Response, Flask
-from helpers import get_component_logger
+from logging_config import get_component_logger
 
 from database import Database, get_all_sensor_information, get_all_chat_history
 from plant_monitoring import PlantSystemManager, PlantMonitoringSystem

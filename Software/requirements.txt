@@ -1,6 +1,4 @@
-tf-keras
 transformers
-tensorflow-aarch64
 mysql-connector
 requests
 langchain
@@ -13,11 +11,9 @@ langsmith
 mysql
 mysql-connector-python
 paho-mqtt
-schedule
 Chroma
 flask
 pandas
 scikit-learn
 tqdm
---extra-index-url https://torch.kmtea.eu/whl/stable.html
 torch

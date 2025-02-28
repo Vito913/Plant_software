@@ -3,26 +3,20 @@
 import argparse
 import logging
 import os
-import threading
 import time
 from datetime import datetime, timedelta
 import pandas as pd
-from flask import Flask
-from langchain_openai import ChatOpenAI
 
-
-from agent import (
-    ToolManager,
-    create_agent,
+from database import get_specific_agent_chat
+from helpers import (
+    LOG_DIR,
+    initialize_main,
+    initialize_agent_from_config,
+    setup_monitoring_system,
+    initialize_app_and_services,
 )
-from helpers.agent_helpers import get_agent_capabilities
-
-from database import ChromaManager, get_specific_agent_chat
-from emotionality import EmotionalResponse
-from frontend.api import setup_routes
-from helpers import LOG_DIR, get_component_logger, initialize_main
-from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
-from used_types import AgentConfig, AgentType
+from plant_monitoring import PlantSystemManager
+from logging_config import get_component_logger
 
 # Set up component loggers with debug level
 logger = get_component_logger(
@@ -58,7 +52,9 @@ def recorder() -> None:
     try:
         # Initialize core components
         logger.info("Initializing core components")
-        db, emotion_pipeline, mqtt_service, config, plant_id = initialize_main()
+        db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main()
+        # Use the first config from the list returned by initialize_main
+        config = configs[0] if configs else {}
         logger.info("Core components initialized")
     except Exception as e:
         logger.error(
@@ -71,88 +67,24 @@ def recorder() -> None:
         )
         raise
 
-    # Create Flask app
-    app = Flask(__name__)
+    # Initialize plant manager
     plant_manager = PlantSystemManager()
 
-    # Start MQTT service with logging
-    mqtt_thread = threading.Thread(target=mqtt_service.start, daemon=True)
-    mqtt_thread.start()
-    logger.info("MQTT service started", extra={"thread_id": mqtt_thread.ident})
-
-    logger.info(
-        "Initializing Plant Recording System",
-        extra={"config": config, "start_time": datetime.now().isoformat()},
-    )
-
-    # Initialize agent components with logging
-    llm = ChatOpenAI(
-        model=config["model_name"],
-        temperature=config["temperature"],
-    )
-
-    agent_type = AgentType(config["agent_type"])
-    capabilities = get_agent_capabilities(agent_type=agent_type)
-    tool_instances = ToolManager(capabilities)
-
-    # Initialize optional components based on capabilities
-    emotional_model = EmotionalResponse(
-        llm=llm, classifier=emotion_pipeline, max_episode_duration=timedelta(hours=5)
-    )
-    chroma = ChromaManager(collection_name=f"agent_interactions_{config['agent_id']}")
-
-    # Initialize tools with performance tracking
-
-    tool_instances.initialize(llm, db, emotional_model, chroma)
-    selected_tools = tool_instances.get_tools()
-
-    logger.info(
-        "Tools initialized",
-        extra={
-            "tool_count": len(selected_tools),
-        },
-    )
-
-    # Create agent configuration and instance
-    agent_config = AgentConfig(
-        agent_id=config["agent_id"],
-        plant_type=config["plant_type"],
-        llm=llm,
-        capabilities=capabilities,
-        emotional_model=emotional_model,
-        tools=selected_tools,
-    )
-
-    agent = create_agent(agent_config, agent_type)
-    logger.info(
-        "Agent initialized",
-        extra={
-            "agent_id": config["agent_id"],
-            "agent_type": agent_type.value,
-        },
+    # Initialize agent from config
+    agent, chroma, emotional_model = initialize_agent_from_config(
+        config, db, emotion_pipeline, plant_id
     )
 
     # Setup monitoring system
-    plant_system = PlantMonitoringSystem(
-        db=db,
-        agent=agent,
-        chroma_manager=chroma,
-        max_history=15,
-        max_keep=5,
-        agent_type=agent_type,
-        plant_id=plant_id,
-    )
+    plant_system = setup_monitoring_system(db, agent, chroma, plant_id)
     plant_manager.add_plant_system(plant_system)
 
-    logger.info("Plant monitoring system initialized")
-
-    # Setup API routes
-    setup_routes(plant_manager, app)
+    # Initialize app and service threads
+    app, mqtt_thread, api_thread = initialize_app_and_services(
+        db, mqtt_service, plant_manager
+    )
 
     # Start API thread
-    api_thread = threading.Thread(
-        target=app.run, kwargs={"host": "0.0.0.0", "port": 5000}, daemon=True
-    )
     api_thread.start()
 
     # Calculate monitoring period
@@ -246,8 +178,9 @@ def recorder() -> None:
         # Save chat history with metrics
         try:
             save_start = time.time()
+            agent_id = config.get("agent_id", 0)
             full_chat = get_specific_agent_chat(
-                db=db, plant_id=plant_id, agent_id=config["agent_id"]
+                db=db, plant_id=plant_id, agent_id=agent_id
             )
             if not full_chat:
                 logger.warning("No chat history found for agent")
@@ -257,7 +190,7 @@ def recorder() -> None:
             filename = (
                 LOG_DIR
                 / "agent"
-                / f"chat_history_{config['agent_id']}_{datetime.now():%Y%m%d_%H%M%S}.csv"
+                / f"chat_history_{agent_id}_{datetime.now():%Y%m%d_%H%M%S}.csv"
             )
             df.to_csv(filename, index=False)
 
@@ -271,11 +204,11 @@ def recorder() -> None:
             )
         except Exception as e:
             logger.error(
-                "Error stopping systems",
+                "Error saving chat history",
                 extra={
                     "error": str(e),
                     "error_type": type(e).__name__,
-                    "affected_systems": ["plant_manager", "mqtt_service"],
+                    "operation": "chat_history_save",
                 },
                 exc_info=True,
             )

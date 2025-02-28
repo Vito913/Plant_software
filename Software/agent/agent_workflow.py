@@ -6,33 +6,26 @@ from typing import Any
 
 from langchain.callbacks.base import BaseCallbackHandler
 from langchain_core.runnables.config import RunnableConfig
-from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph
 from langgraph.graph.graph import CompiledGraph
 from langgraph.prebuilt import ToolNode
-from transformers.pipelines import Pipeline
 
-from .agent_checkpoint import AgentCheckpointManager
 from errors import AgentRuntimeError
-from used_types import AgentCapabilities, BasePlantState, EmotionalPlantState
+from used_types import BasePlantState, EmotionalPlantState, AgentProfile
 
-from helpers.logging_config import get_component_logger
+from logging_config import get_component_logger
 
 
 class AgentWorkflowManager:
-    """Manages the creation and configuration of LangGraph workflows for plant agents.
-    Updated to follow new LangGraph multi-agent workflow standards.
-    """
+    """Manages the creation and configuration of LangGraph workflows for plant agents."""
 
     def __init__(
         self,
         reasoner: Callable[[BasePlantState], BasePlantState],
         appraiser: Callable[[EmotionalPlantState], EmotionalPlantState] | None,
         tools: list[Callable] | None,
-        capabilities: AgentCapabilities,
-        checkpoint_dir: str = ".checkpoints",
-        llm: ChatOpenAI | None = None,
-        classifier: Pipeline | None = None,
+        profile: AgentProfile,
+        checkpoint_manager=None,
     ) -> None:
         """
         Initialize the workflow manager.
@@ -41,23 +34,19 @@ class AgentWorkflowManager:
             reasoner: The core reasoning function for the agent.
             appraiser: Optional emotional appraisal function.
             tools: Optional list of tool functions.
-            capabilities: The agent's capability configuration.
-            checkpoint_dir: Directory for storing checkpoints.
-            llm: Optional language model for checkpoint restoration.
-            classifier: Optional classifier for checkpoint restoration.
+            profile: The agent's profile with type and capabilities.
+            checkpoint_manager: Optional manager for state checkpoints.
         """
         self.logger = get_component_logger("agent", "workflow", level=logging.INFO)
         self.reasoner = reasoner
         self.appraiser = appraiser
         self.tools = tools
-        self.capabilities = capabilities
-        self.checkpoint_manager = AgentCheckpointManager(
-            checkpoint_dir=checkpoint_dir, llm=llm, classifier=classifier
-        )
+        self.profile = profile
+        self.checkpoint_manager = checkpoint_manager
 
-    def _get_state_class(self) -> type[BasePlantState]:
+    def _get_state_class(self) -> type:
         """Returns appropriate state class based on capabilities."""
-        if self.capabilities.emodel:
+        if self.profile.emotional_model:
             return EmotionalPlantState
         return BasePlantState
 
@@ -73,18 +62,19 @@ class AgentWorkflowManager:
                 "tool_condition",
                 "No messages found in state",
                 {"state_type": type(state).__name__},
-            ) 
+            )
 
+        # Check for tool calls in additional_kwargs
+        tool_calls = getattr(ai_message, "additional_kwargs", {}).get("tool_calls", [])
 
-        if hasattr(ai_message, "tool_calls") and len(ai_message.tool_calls) > 0:
+        if tool_calls:
             return "tools"
 
         # If post appraisal is enabled, route to it
-        if self.capabilities.appraisal_type in ["both", "post"] and self.appraiser:
+        if self.profile.appraisal_type in ["both", "post"] and self.appraiser:
             return "post_appraise"
 
         return "__end__"
-        
 
     def create_workflow(
         self,
@@ -96,7 +86,7 @@ class AgentWorkflowManager:
         debug: bool = False,
     ) -> CompiledGraph:
         """
-        Create CompiledGraph and compiles the agent workflow graph.
+        Create and compile the agent workflow graph.
 
         Args:
             agent_id: Optional agent ID for checkpointing.
@@ -108,38 +98,37 @@ class AgentWorkflowManager:
 
         Returns:
             A compiled LangGraph workflow.
-
-        Raises:
-            AgentRuntimeError: If workflow creation fails.
         """
-        
+
         workflow = StateGraph(self._get_state_class())
 
-        # Define checkpointed reasoner
-        def reasoner_with_checkpoint(state: BasePlantState) -> BasePlantState:
+        # Define checkpointed reasoner if checkpoint manager exists
+        if self.checkpoint_manager and agent_id:
 
-            state["step_count"] += 1
-            new_state = self.reasoner(state)
-            if not agent_id:
-                self.logger.debug("No agent ID provided, skipping checkpoint.")
+            def reasoner_with_checkpoint(state: BasePlantState) -> BasePlantState:
+                state["step_count"] += 1
+                new_state = self.reasoner(state)
+
+                if (
+                    state["step_count"] % checkpoint_interval == 0
+                    and self.checkpoint_manager is not None
+                ):
+                    try:
+                        self.checkpoint_manager.save_checkpoint(agent_id, state)
+                    except Exception as e:
+                        self.logger.error(
+                            "Failed to create checkpoint",
+                            extra={
+                                "error": str(e),
+                                "agent_id": agent_id,
+                                "step": state["step_count"],
+                            },
+                        )
                 return new_state
-            
-            if state["step_count"] % checkpoint_interval == 0:
-                try:
-                    self.checkpoint_manager.save_checkpoint(agent_id, state)
-                except Exception as e:
-                    self.logger.error(
-                        "Failed to create checkpoint",
-                        extra={
-                            "error": str(e),
-                            "agent_id": agent_id,
-                            "step": state["step_count"],
-                        },
-                    )
-            return new_state
 
-        # Add reasoner node with checkpointing
-        workflow.add_node("reasoner", self.reasoner)
+            workflow.add_node("reasoner", reasoner_with_checkpoint)
+        else:
+            workflow.add_node("reasoner", self.reasoner)
 
         # Add tool node if tools are provided
         if self.tools:
@@ -148,33 +137,38 @@ class AgentWorkflowManager:
             workflow.add_conditional_edges("reasoner", self._tool_condition)
 
         # Configure appraisal nodes
-        if self.capabilities.appraisal_type in ["both", "post"] and self.appraiser:
+        if self.profile.appraisal_type in ["both", "post"] and self.appraiser:
             workflow.add_node("post_appraise", self.appraiser)
             workflow.add_edge("post_appraise", "__end__")
         else:
             workflow.add_edge("reasoner", "__end__")
-            
-        if self.capabilities.appraisal_type in ["both", "pre"] and self.appraiser:
+
+        if self.profile.appraisal_type in ["both", "pre"] and self.appraiser:
             workflow.add_node("pre_appraise", self.appraiser)
             workflow.add_edge("pre_appraise", "reasoner")
             workflow.set_entry_point("pre_appraise")
         else:
             workflow.set_entry_point("reasoner")
 
-        # Compile with configuration
-        compile_config = {
-            "interrupt_before": interrupt_before,
-            "interrupt_after": interrupt_after,
-            "debug": debug,
-        }
+        # Create a separate config for execution with callbacks
+        execution_config = {}
         if stream_handler:
-            compile_config["callbacks"] = [stream_handler]
-        try:
-           graph = workflow.compile(**compile_config)
-        except Exception as e:
-            raise AgentRuntimeError("Workflow compilation failed", "Failed to compile workflow graph", {"error": str(e)})
-        return graph
+            execution_config["callbacks"] = [stream_handler]
 
+        try:
+            graph = workflow.compile(
+                interrupt_before=interrupt_before,
+                interrupt_after=interrupt_after,
+                debug=debug,
+            )
+        except Exception as e:
+            raise AgentRuntimeError(
+                "Workflow compilation failed",
+                "Failed to compile workflow graph",
+                {"error": str(e)},
+            )
+
+        return graph
 
     async def stream_workflow(
         self, state: BasePlantState, config: RunnableConfig | None = None

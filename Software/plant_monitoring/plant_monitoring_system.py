@@ -9,19 +9,20 @@ from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage
 
 from agent import PlantAgent
 
-from used_types import AgentType, FlagList
+from used_types import  FlagList
 from database import (
     Database,
     ChromaManager,
     add_message_to_db,
 )
 
-from helpers.plant_monitoring_helpers import (
+from logging_config import get_component_logger
+from helpers import (
     manage_chat_history,
     process_flags,
 )
 
-from helpers import get_time, timing_decorator, get_component_logger
+from helpers import get_time, timing_decorator
 from .flagger import Flagger
 
 
@@ -35,14 +36,13 @@ class PlantMonitoringSystem:
         db: Database,
         chroma_manager: ChromaManager | None,
         agent: PlantAgent,
-        agent_type: AgentType,
         plant_id: int,
         max_history: int = 15,
         max_keep: int = 4,
     ):
         # Agent information
         self.agent = agent
-        self.agent_type = agent_type
+        self.agent_type = agent.profile.agent_type
         self.plant_id = plant_id
         # Database
         self.db = db
@@ -118,10 +118,10 @@ class PlantMonitoringSystem:
         full_chat_history = self.chat_history
 
         if self.emotional_model:
-            if self.agent.capabilities.emodel:
+            if self.agent.profile.emodel:
                 pad_values = self.emotional_model.get_pad()
 
-        if self.agent.capabilities.memory_enabled:
+        if self.agent.profile.memory_enabled:
             chroma_manager = self.chroma_manager
             full_chat_history = [self.summarized_history] + self.chat_history
 
@@ -148,11 +148,11 @@ class PlantMonitoringSystem:
 
         # Update emotional model and get PAD values if applicable
         if self.emotional_model:
-            if self.agent.capabilities.emodel:
+            if self.agent.profile.emodel:
                 new_pad_values = self.emotional_model.get_pad()
 
-            if self.agent.capabilities.appraisal_type in ["pre", "both"]:
-                pre_pad_values = agent_output["pad_before"]
+            if self.agent.profile.appraisal_type in ["pre", "both"]:
+                pre_pad_values = agent_output.get("pad_before")
 
         # Save agent response to database
         add_message_to_db(
@@ -166,7 +166,7 @@ class PlantMonitoringSystem:
         )
         previous_summary = self.summarized_history
 
-        if self.agent.capabilities.emodel and self.emotional_model:
+        if self.agent.profile.emodel and self.emotional_model:
             highest_pad_event = self.emotional_model.get_highest_severity_pad_event()
 
         # Manage chat history

@@ -1,7 +1,7 @@
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, ClassVar, Literal, TypedDict
 
 from langchain_openai import ChatOpenAI
 from langgraph.graph.message import add_messages
@@ -26,6 +26,207 @@ class AgentType(str, Enum):
     COMPLEX_TEXT = (
         "complex_text"  # Emotional episodes + pre/post appraisal + memory + PAD as text
     )
+
+
+@dataclass
+class AgentProfile:
+    """
+    Combined agent configuration class that handles agent type, capabilities, and configuration.
+
+    This class replaces the separate AgentType, AgentCapabilities, and AgentConfig classes
+    while maintaining backward compatibility.
+
+    Attributes:
+        agent_type: The type of agent to create
+        agent_id: Unique identifier for the agent
+        plant_type: The type/species of the plant
+        llm: The language model to use (optional at initialization)
+        tools: List of tool functions available to the agent (optional at initialization)
+        emotional_model: The emotional model instance if enabled (optional at initialization)
+
+    Properties (derived from agent_type):
+        raw_input: Whether the agent processes raw sensor data
+        emodel: Whether emotional modeling is enabled
+        pad_text: Whether PAD values are represented as text
+        appraisal_type: The type of emotional appraisal used
+        memory_enabled: Whether memory/history is enabled
+        emotional_episodes: Whether emotional episodes are tracked
+    """
+
+    agent_type: AgentType
+    agent_id: int
+    plant_type: str
+    llm: ChatOpenAI
+    tools: list[Callable] = field(default_factory=list)
+    emotional_model: EmotionalResponseProtocol | None = None
+    # Class variable for capability mappings
+    _capabilities_map: ClassVar[dict] = {
+        AgentType.SENSOR_RAW: {
+            "raw_input": True,
+            "emodel": False,
+            "pad_text": False,
+            "appraisal_type": "none",
+            "memory_enabled": False,
+            "emotional_episodes": False,
+        },
+        AgentType.BASIC_AGENT: {
+            "raw_input": False,
+            "emodel": False,
+            "pad_text": False,
+            "appraisal_type": "none",
+            "memory_enabled": False,
+            "emotional_episodes": False,
+        },
+        AgentType.POST_BASIC: {
+            "raw_input": False,
+            "emodel": True,
+            "pad_text": False,
+            "appraisal_type": "post",
+            "memory_enabled": False,
+            "emotional_episodes": False,
+        },
+        AgentType.POST_BASIC_TEXT: {
+            "raw_input": False,
+            "emodel": True,
+            "pad_text": True,
+            "appraisal_type": "post",
+            "memory_enabled": False,
+            "emotional_episodes": False,
+        },
+        AgentType.PRE_BASIC: {
+            "raw_input": False,
+            "emodel": True,
+            "pad_text": False,
+            "appraisal_type": "pre",
+            "memory_enabled": False,
+            "emotional_episodes": False,
+        },
+        AgentType.PRE_BASIC_TEXT: {
+            "raw_input": False,
+            "emodel": True,
+            "pad_text": True,
+            "appraisal_type": "pre",
+            "memory_enabled": False,
+            "emotional_episodes": False,
+        },
+        AgentType.BOTH_BASIC: {
+            "raw_input": False,
+            "emodel": True,
+            "pad_text": False,
+            "appraisal_type": "both",
+            "memory_enabled": False,
+            "emotional_episodes": False,
+        },
+        AgentType.BOTH_BASIC_TEXT: {
+            "raw_input": False,
+            "emodel": True,
+            "pad_text": True,
+            "appraisal_type": "both",
+            "memory_enabled": False,
+            "emotional_episodes": False,
+        },
+        AgentType.ADVANCE_EMOTIONAL: {
+            "raw_input": False,
+            "emodel": True,
+            "pad_text": False,
+            "appraisal_type": "both",
+            "memory_enabled": False,
+            "emotional_episodes": True,
+        },
+        AgentType.ADVANCE_EMOTIONAL_TEXT: {
+            "raw_input": False,
+            "emodel": True,
+            "pad_text": True,
+            "appraisal_type": "both",
+            "memory_enabled": True,
+            "emotional_episodes": True,
+        },
+        AgentType.COMPLEX: {
+            "raw_input": False,
+            "emodel": True,
+            "pad_text": False,
+            "appraisal_type": "both",
+            "memory_enabled": True,
+            "emotional_episodes": True,
+        },
+        AgentType.COMPLEX_TEXT: {
+            "raw_input": False,
+            "emodel": True,
+            "pad_text": True,
+            "appraisal_type": "both",
+            "memory_enabled": True,
+            "emotional_episodes": True,
+        },
+    }
+
+    @property
+    def raw_input(self) -> bool:
+        """Whether the agent processes raw sensor data."""
+        return self._capabilities_map[self.agent_type]["raw_input"]
+
+    @property
+    def emodel(self) -> bool:
+        """Whether emotional modeling is enabled."""
+        return self._capabilities_map[self.agent_type]["emodel"]
+
+    @property
+    def pad_text(self) -> bool:
+        """Whether PAD values are represented as text."""
+        return self._capabilities_map[self.agent_type]["pad_text"]
+
+    @property
+    def appraisal_type(self) -> Literal["none", "pre", "post", "both"]:
+        """The type of emotional appraisal used."""
+        return self._capabilities_map[self.agent_type]["appraisal_type"]
+
+    @property
+    def memory_enabled(self) -> bool:
+        """Whether memory/history is enabled."""
+        return self._capabilities_map[self.agent_type]["memory_enabled"]
+
+    @property
+    def emotional_episodes(self) -> bool:
+        """Whether emotional episodes are tracked."""
+        return self._capabilities_map[self.agent_type]["emotional_episodes"]
+
+    # For backward compatibility with AgentCapabilities
+    @property
+    def capabilities(self):
+        """Return capabilities as a dictionary for compatibility."""
+        return {
+            "raw_input": self.raw_input,
+            "emodel": self.emodel,
+            "pad_text": self.pad_text,
+            "appraisal_type": self.appraisal_type,
+            "memory_enabled": self.memory_enabled,
+            "emotional_episodes": self.emotional_episodes,
+        }
+
+    def to_dict(self):
+        """Convert the agent profile to a dictionary."""
+        return {
+            "agent_type": self.agent_type.value,
+            "agent_id": self.agent_id,
+            "plant_type": self.plant_type,
+            "capabilities": self.capabilities,
+        }
+
+    @classmethod
+    def from_agent_config(cls, config):
+        """Create an AgentProfile from an existing AgentConfig object."""
+        return cls(
+            agent_type=config.agent_type,
+            agent_id=config.agent_id,
+            plant_type=config.plant_type,
+            llm=config.llm,
+            tools=config.tools,
+            emotional_model=config.emotional_model,
+        )
+
+    @classmethod
+    def get_capabilities_for_type(cls, agent_type):
+        """Get capabilities dictionary for a specific agent type."""
+        return cls._capabilities_map[agent_type]
 
 
 @dataclass
@@ -64,6 +265,7 @@ class AgentConfig:
         emotional_model: The emotional model instance if enabled
     """
 
+    agent_type: AgentType
     agent_id: int
     plant_type: str
     llm: ChatOpenAI
@@ -125,16 +327,8 @@ class EmotionalPlantState(TypedDict):
     pad_before: PadValues
     emotional_model: EmotionalResponseProtocol
     first_appraisal: bool
-    step_count: int 
+    step_count: int
 
 
 # Type alias for union of possible plant states
 PlantState = BasePlantState | EmotionalPlantState
-
-
-class PlantInformation(TypedDict):
-    """Type definition for plant information sent to the microcontroller."""
-
-    plant_id: int
-    plant_name: str
-    plant_species: str
