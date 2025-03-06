@@ -466,8 +466,15 @@ def initialize_agent_from_config(
         agent_type = AgentType(agent_type_str)
 
         # Create agent profile
+        if agent_id is None:
+            raise ValueError("agent_id cannot be None")
+        if plant_type is None:
+            raise ValueError("plant_type cannot be None")
         agent_profile = AgentProfile(
-            agent_type=agent_type, agent_id=agent_id, plant_type=plant_type, llm=llm
+            agent_type=agent_type,
+            agent_id=int(agent_id),
+            plant_type=plant_type,
+            llm=llm,
         )
 
         # Initialize emotional model if needed
