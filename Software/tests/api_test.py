@@ -4,7 +4,7 @@ from dataclasses import asdict
 from unittest.mock import MagicMock
 from flask import Flask
 
-from frontend.api import setup_routes
+from api.api import setup_routes
 from used_types import AgentType
 
 # from plant_monitoring.flags_types import Flags
