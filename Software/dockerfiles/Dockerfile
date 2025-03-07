@@ -26,4 +26,4 @@ EXPOSE 5000
 # Set default duration to 24 hours if not provided
 ENV DURATION=5
 
-CMD ["python", "src/record.py", "--duration", "${DURATION}"]
+CMD python src/record.py --duration ${DURATION}
