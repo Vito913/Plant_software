@@ -4,20 +4,20 @@ Helper functions for interacting with the Plant API.
 This module provides a set of functions to interact with the Plant API,
 including authentication, plant search, and data retrieval operations.
 """
+
 import logging
 from typing import Any
+
 import requests
 from requests import Response
 
-from used_types import PadValues, ProcessedInteraction
+from utils.logging_config import get_component_logger
+from used_types import ProcessedInteraction
 
-from logging_config import get_component_logger
-
-    
 logger = get_component_logger("agent", "tool_helper", level=logging.INFO)
 
-def get_access_token(client_id: str, client_secret: str) -> str:
 
+def get_access_token(client_id: str, client_secret: str) -> str:
     """
 
     Get access token for plant API.
@@ -33,28 +33,26 @@ def get_access_token(client_id: str, client_secret: str) -> str:
         ValueError: If the API request fails or returns invalid data
     """
     url = "https://open.plantbook.io/api/v1/token/"
-    credentials: dict[str,str] = {
+    credentials: dict[str, str] = {
         "grant_type": "client_credentials",
         "client_id": client_id,
         "client_secret": client_secret,
         "scope": "read",
     }
-    
+
     try:
         response: Response = requests.post(url, data=credentials, timeout=10)
         response.raise_for_status()
-        
+
         logger.info("Successfully obtained access token for plant API")
         return str(response.json()["access_token"])
     except requests.exceptions.RequestException as e:
         logger.error("Failed to get access token: %s", str(e))
         raise ValueError(f"Failed to get access token: {str(e)}") from e
 
+
 def search_plants(
-    access_token: str, 
-    alias: str, 
-    limit: int = 10, 
-    offset: int = 0
+    access_token: str, alias: str, limit: int = 10, offset: int = 0
 ) -> dict[str, Any] | str:
     """
     Search for plants using the provided alias.
@@ -71,16 +69,17 @@ def search_plants(
     """
     url = f"https://open.plantbook.io/api/v1/plant/search?alias={alias}&limit={limit}&offset={offset}"
     headers = {"Authorization": f"Bearer {access_token}"}
-    
+
     try:
         response: Response = requests.get(url, headers=headers, timeout=10)
         response.raise_for_status()
-        
+
         logger.info("Successfully searched for plants with name: %s", alias)
         return dict(response.json())
     except requests.exceptions.RequestException as e:
         logger.error("Failed to search plants: %s", str(e))
         return "No plants found with that name. Try using the Latin name for better results."
+
 
 def get_plant_details(access_token: str, pid: str) -> dict[str, Any] | None:
     """
@@ -95,11 +94,11 @@ def get_plant_details(access_token: str, pid: str) -> dict[str, Any] | None:
     """
     url = f"https://open.plantbook.io/api/v1/plant/detail/{pid}"
     headers = {"Authorization": f"Bearer {access_token}"}
-    
+
     try:
         response: Response = requests.get(url, headers=headers, timeout=15)
         response.raise_for_status()
-        
+
         return dict(response.json())
     except requests.exceptions.RequestException as e:
         logger.error("Failed to get plant details: %s", str(e))
@@ -107,6 +106,7 @@ def get_plant_details(access_token: str, pid: str) -> dict[str, Any] | None:
     except ValueError as e:
         logger.error("Invalid JSON response received for plant details: %s", str(e))
         return None
+
 
 def format_interactions(interactions: list[ProcessedInteraction]) -> str:
     """
@@ -118,16 +118,29 @@ def format_interactions(interactions: list[ProcessedInteraction]) -> str:
     Returns:
         Formatted string containing interaction details
     """
-    formatted: list[str] = []
-    
+    if not interactions:
+        return "No interactions to display."
+
+    formatted_entries = []
+    # Iterate through each interaction and format the details
     for interaction in interactions:
-        emotionality: PadValues | dict[Any, Any] = interaction.get('emotionality', {})
-        formatted.append(
-            f"Time: {interaction.get('time', '')}\n"
-            f"Emotionality: Pleasure={emotionality.get('pleasure', 0):.2f}, "
-            f"Arousal={emotionality.get('arousal', 0):.2f}, "
-            f"Dominance={emotionality['dominance']:.2f}\n"
-            f"Summary: {interaction['summary']}\n"
-        )
-    
-    return "\n\n".join(formatted)
+        entry = ""
+        if time_str := interaction.get("time"):
+            entry += f"Time: {time_str}\n"
+
+        if summary := interaction.get("summary"):
+            entry += f"Summary: {summary}\n"
+
+        # Get emotionality values with defaults
+        if emotionality := interaction.get("emotionality"):
+            pleasure = emotionality.get("pleasure")
+            arousal = emotionality.get("arousal")
+            dominance = emotionality.get("dominance")
+            entry += (
+                f"Emotionality: Pleasure={pleasure}, Arousal={arousal}, "
+                f"Dominance={dominance}\n"
+            )
+
+        formatted_entries.append(entry.strip())
+    # Join all formatted entries with double newlines
+    return "\n\n".join(formatted_entries)

@@ -1,8 +1,9 @@
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Final, TypedDict
+from typing import Final, NotRequired, TypedDict
 
 
+# Enhanced TypedDict definitions with NotRequired for optional fields
 class ChatMessage(TypedDict):
     chat_id: int
     agent_id: int
@@ -10,6 +11,10 @@ class ChatMessage(TypedDict):
     content: str
     timestamp: datetime
     emotionality: float | None
+    summary: NotRequired[str | None]
+    interaction_time: NotRequired[float | None]
+    pre_emotionality: NotRequired[float | None]
+    tools_used: NotRequired[str | None]
 
 
 class SensorInfo(TypedDict):
@@ -23,10 +28,30 @@ class SensorResults(TypedDict):
     value: float
 
 
+class SensorTrend(TypedDict):
+    sensor_type: str
+    avg_value: float
+    std_dev: float | None
+    min_value: float
+    max_value: float
+    reading_count: int
+
+
+class SensorReadings(TypedDict):
+    """Dictionary mapping sensor types to their current values"""
+
+    light: NotRequired[float]
+    humidity: NotRequired[float]
+    temperature: NotRequired[float]
+    soil_moisture: NotRequired[float]
+    shock: NotRequired[int]
+
+
 class TableSchema(TypedDict):
     name: str
     required_columns: set[str]
     column_types: dict[str, str]
+
 
 @dataclass
 class SensorConfig:
@@ -58,7 +83,6 @@ class SensorConfig:
     def validate_sensor_type(self, sensor_type: str) -> bool:
         """Validate if a sensor type is supported."""
         return sensor_type in self.types
-
 
 
 class DatabaseSchemaValidator:
@@ -109,20 +133,16 @@ class DatabaseSchemaValidator:
             List of validation errors if any
         """
         errors = []
-    
+
         for table_name, schema in self.SCHEMAS.items():
             # Check table existence
-            result = self.db.execute_query(
-                f"SHOW TABLES LIKE '{table_name}'", params=()
-            )
+            result = self.db.execute_query(f"SHOW TABLES LIKE '{table_name}'", params=())
             if not result:
                 errors.append(f"Missing required table: {table_name}")
                 continue
 
             # Check columns
-            columns_result = self.db.execute_query(
-                f"SHOW COLUMNS FROM {table_name}", params=()
-            )
+            columns_result = self.db.execute_query(f"SHOW COLUMNS FROM {table_name}", params=())
             if not columns_result:
                 errors.append(f"Could not retrieve columns for table: {table_name}")
                 continue
@@ -131,17 +151,12 @@ class DatabaseSchemaValidator:
             missing_columns = schema["required_columns"] - existing_columns
 
             if missing_columns:
-                errors.append(
-                    f"Table {table_name} missing required columns: {missing_columns}"
-                )
+                errors.append(f"Table {table_name} missing required columns: {missing_columns}")
 
             # Validate column types
             for col in columns_result:
                 expected_type = schema["column_types"].get(col["Field"])
                 if expected_type and not col["Type"].upper().startswith(expected_type):
-                    errors.append(
-                        f"Column {table_name}.{col['Field']} has incorrect type: "
-                        f"expected {expected_type}, got {col['Type']}"
-                    )
+                    errors.append(f"Column {table_name}.{col['Field']} has incorrect type: " f"expected {expected_type}, got {col['Type']}")
 
         return errors

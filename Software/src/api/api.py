@@ -22,17 +22,18 @@ Routes:
 """
 
 import logging
-from flask import jsonify, request, Response, Flask
-from logging_config import get_component_logger
 
-from database import Database, get_all_sensor_information, get_all_chat_history
-from plant_monitoring import PlantSystemManager, PlantMonitoringSystem
+from flask import Flask, Response, jsonify, request
+
+from database import Database, get_all_chat_history, get_all_sensor_information
+from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from used_types import FlagList
+from utils.logging_config import get_component_logger
+
+type AgentValidation = tuple[PlantMonitoringSystem | None, tuple[Response, int] | None]
 
 
-def validate_agent(
-    plant_manager: PlantSystemManager, agent_id: int
-) -> tuple[PlantMonitoringSystem | None, tuple[Response, int] | None]:
+def validate_agent(plant_manager: PlantSystemManager, agent_id: int) -> AgentValidation:
     """Validates agent and returns plant system or error response."""
     try:
         plant_system = plant_manager.get_plant_system(agent_id)
@@ -72,9 +73,7 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
 
             plant_system = plant_manager.get_plant_system(agent_id=agent_id)
             if not plant_system:
-                return jsonify(
-                    {"error": "No plant system found for the given Agent ID"}
-                ), 404
+                return jsonify({"error": "No plant system found for the given Agent ID"}), 404
 
             # Ensure message has the correct format
             if isinstance(message, str):

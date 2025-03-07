@@ -5,14 +5,14 @@ from unittest.mock import Mock, patch
 
 import pytest
 from langchain_openai import ChatOpenAI
-from transformers.pipelines import Pipeline
+from transformers.pipelines import Pipeline  # type: ignore
 
 
-from emotionality import EmotionalResponse
+from src.emotionality import EmotionalResponse
 
-from logging_config import get_component_logger
-from helpers import pad_to_text
-from used_types import EmotionalEpisode, EmotionalEvent, PadValues
+from src.utils.logging_config import get_component_logger
+from src.helpers import pad_to_text
+from src.used_types import EmotionalEpisode, EmotionalEvent, PadValues
 
 logger = get_component_logger("tests", "emotions", level=logging.INFO)
 
@@ -20,9 +20,7 @@ logger = get_component_logger("tests", "emotions", level=logging.INFO)
 @pytest.fixture
 def mock_llm() -> Mock:
     mock = Mock(spec=ChatOpenAI)
-    mock.invoke.return_value = Mock(
-        content={"intensity": 0.5, "importance": 0.7, "emotional_description": "Happy"}
-    )
+    mock.invoke.return_value = Mock(content={"intensity": 0.5, "importance": 0.7, "emotional_description": "Happy"})
     return mock
 
 
@@ -77,9 +75,7 @@ def emotional_response(mock_llm: Mock, mock_classifier: Mock) -> EmotionalRespon
 
 
 def test_initialization(emotional_response: EmotionalResponse) -> None:
-    assert emotional_response.current_pad == PadValues(
-        pleasure=0.0, arousal=0.0, dominance=0.0
-    )
+    assert emotional_response.current_pad == PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
     assert emotional_response.emotional_events == []
     assert emotional_response.emotional_episodes == []
 
@@ -96,14 +92,10 @@ def test_create_event_valid_input(emotional_response: EmotionalResponse) -> None
 
 def test_create_event_invalid_input(emotional_response: EmotionalResponse) -> None:
     with pytest.raises(ValueError):
-        emotional_response._create_event(
-            "", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.5, 0.5
-        )
+        emotional_response._create_event("", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.5, 0.5)
 
     with pytest.raises(ValueError):
-        emotional_response._create_event(
-            "test", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 1.5, 0.5
-        )
+        emotional_response._create_event("test", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 1.5, 0.5)
 
 
 def test_appraise(emotional_response: EmotionalResponse, mock_llm: Mock) -> None:
@@ -115,9 +107,7 @@ def test_appraise(emotional_response: EmotionalResponse, mock_llm: Mock) -> None
 
 
 def test_get_episodes_with_data(emotional_response: EmotionalResponse) -> None:
-    emotional_response._create_event(
-        "test stimulus", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.8, 0.7
-    )
+    emotional_response._create_event("test stimulus", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.8, 0.7)
 
     episodes = emotional_response.emotional_episodes
     assert len(episodes) > 0
@@ -132,9 +122,7 @@ def test_get_pad(emotional_response: EmotionalResponse) -> None:
 
 def test_get_focused_emotional_state(emotional_response: EmotionalResponse) -> None:
     # Create an event first
-    emotional_response._create_event(
-        "test stimulus", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.8, 0.7
-    )
+    emotional_response._create_event("test stimulus", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.8, 0.7)
 
     state: dict[str, Any] = emotional_response.get_focused_emotional_state()
 

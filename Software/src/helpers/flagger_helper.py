@@ -9,7 +9,7 @@ from datetime import datetime
 from langchain.schema.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-from logging_config import get_component_logger
+from utils.logging_config import get_component_logger
 from used_types import FlagList
 
 from .time_helpers import get_time_of_day
@@ -22,7 +22,7 @@ def check_temperature(temp: float, optimal_stats: dict[str, int]) -> FlagList:
 
     if temp < optimal_stats["min_temp"]:
         return FlagList(["tl"])
-    elif temp > optimal_stats["max_temp"]:
+    if temp > optimal_stats["max_temp"]:
         return FlagList(["th"])
     else:
         logger.debug("Temperature is within optimal range")
@@ -107,7 +107,7 @@ def check_humidity(humidity: float, optimal_stats: dict[str, int]) -> FlagList:
 
     if humidity < optimal_stats["humidity_min"]:
         return FlagList(flags=["hl"])
-    elif humidity > optimal_stats["humidity_max"]:
+    if humidity > optimal_stats["humidity_max"]:
         return FlagList(flags=["hh"])
     return FlagList()
 
@@ -120,7 +120,7 @@ def check_soil_moisture(
 
     if moisture < optimal_stats["soil_moisture_min"]:
         return FlagList(flags=["wl"])
-    elif moisture > optimal_stats["soil_moisture_max"]:
+    if moisture > optimal_stats["soil_moisture_max"]:
         return FlagList(flags=["wh"])
     else:
         logger.debug("Soil moisture is within optimal range")
@@ -137,9 +137,9 @@ def check_light_levels(light: float) -> FlagList:
     else:
         if light < 3:
             return FlagList(["ll"])
-        elif light >= 200:
+        if light >= 200:
             return FlagList(["lmh"])
-        elif light > 500:
+        if light > 500:
             return FlagList(["vhl"])
     return FlagList()
 
@@ -151,9 +151,7 @@ def calculate_vpd(temperature: float, relative_humidity: float) -> float:
     return vpd
 
 
-def check_compound_conditions(
-    temp: float, humidity: float, soil_moisture: float
-) -> FlagList:
+def check_compound_conditions(temp: float, humidity: float, soil_moisture: float) -> FlagList:
     """Check compound environmental conditions"""
     all_flags: FlagList = FlagList()
 
@@ -225,32 +223,49 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
             " This will be used as an input to an agent to see what it needs to do next."
         )
     )
+    response = llm.invoke([tool_message])
 
-    return llm.invoke([tool_message])
+    return SystemMessage(content=response.content)
 
 
 def save_flags_to_file(flags: FlagList, filename: str = "json/flags.json") -> None:
-    """Save flags to a JSON file with timestamp"""
+    """Save flags to a JSON file with timestamp.
+
+    Args:
+        flags (FlagList): The flags to be saved.
+        filename (str, optional): The path where the flags should be saved. Defaults to "json/flags.json".
+    """
     new_data = {
         "flags": flags.flags,
         "flag_time": datetime.now().isoformat(),
     }
 
     try:
-        with open(filename, "r", encoding="utf-8") as f:
-            try:
-                existing_data = json.load(f)
-                if not isinstance(existing_data, list):
-                    existing_data = [existing_data]
-            except json.JSONDecodeError:
-                existing_data = []
+        with open(filename, "r+", encoding="utf-8") as f:
+            existing_data = json.load(f)
+            if not isinstance(existing_data, list):
+                existing_data = [existing_data]
+
+            existing_data.append(new_data)
+            json.dump(existing_data, f, indent=2)
+
     except FileNotFoundError:
-        existing_data = []
-
-    existing_data.append(new_data)
-
-    with open(filename, "w", encoding="utf-8") as f:
-        json.dump(existing_data, f, indent=2)
+        logger.error("Flags file not found at path: %s", filename)
+        # Create the file with initial empty list
+        with open(filename, "w", encoding="utf-8") as f:
+            json.dump([new_data], f, indent=2)
+        logger.info("Created new flags file at: %s", filename)
+        return
+    except json.JSONDecodeError as e:
+        logger.error("Invalid JSON format in %s: %s", filename, str(e))
+        # Backup the corrupted file and create a new one
+        backup_file = f"{filename}.bak"
+        shutil.copy2(filename, backup_file)
+        logger.info("Backed up corrupted file to %s", backup_file)
+        with open(filename, "w", encoding="utf-8") as f:
+            json.dump([new_data], f, indent=2)
+        logger.info("Created new flags file with current data at: %s", filename)
+        return
 
 
 def save_data_to_file(data: dict, filename: str = "json/data.json"):
@@ -261,28 +276,26 @@ def save_data_to_file(data: dict, filename: str = "json/data.json"):
         filename (str, optional): The path where the data should be saved. Defaults to "json/data.json".
     """
     try:
-        with open(filename, "rw", encoding="utf-8") as f:
+        with open(filename, "r+", encoding="utf-8") as f:
             existing_data = json.load(f)
-            if not isinstance(existing_data, list):
-                existing_data = [existing_data]
 
             existing_data.append(data)
             json.dump(existing_data, f, indent=2)
 
     except FileNotFoundError:
-        logger.error(f"Data file not found at path: {filename}")
+        logger.error("Data file not found at path: %s", filename)
         # Create the file with initial empty list
         with open(filename, "w", encoding="utf-8") as f:
             json.dump([data], f, indent=2)
-        logger.info(f"Created new data file at: {filename}")
+        logger.info("Created new data file at: %s", filename)
         return
     except json.JSONDecodeError as e:
-        logger.error(f"Invalid JSON format in {filename}: {str(e)}")
+        logger.error("Invalid JSON format in %s: %s", filename, str(e))
         # Backup the corrupted file and create a new one
         backup_file = f"{filename}.bak"
         shutil.copy2(filename, backup_file)
-        logger.info(f"Backed up corrupted file to {backup_file}")
+        logger.info("Backed up corrupted file to %s", backup_file)
         with open(filename, "w", encoding="utf-8") as f:
             json.dump([data], f, indent=2)
-        logger.info(f"Created new data file with current data at: {filename}")
+        logger.info("Created new data file with current data at: %s", filename)
         return

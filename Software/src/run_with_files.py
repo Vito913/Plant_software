@@ -14,11 +14,10 @@ from agent import PlantAgent, ToolManager
 from database import ChromaManager, get_all_chat_history
 from emotionality import EmotionalResponse
 from helpers import set_current_time
+from init import initialize_main
 from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from used_types import AgentProfile, AgentType, FlagList
-from logging_config import get_component_logger
-
-from initialization_helper import initialize_main
+from utils.logging_config import get_component_logger
 
 logger = get_component_logger("simulation_simplified", level=logging.INFO)
 
@@ -73,14 +72,13 @@ class TestRunner:
         # Setup memory if needed
         chroma = None
         if agent_profile.memory_enabled:
-            chroma = ChromaManager(
-                collection_name=f"agent_interactions_{agent_config['agent_id']}"
-            )
+            chroma = ChromaManager(collection_name=f"agent_interactions_{agent_config['agent_id']}")
 
         # Initialize tools
         tool_manager.initialize(llm, db, agent_profile.emotional_model, chroma)
         selected_tools = tool_manager.get_tools()
-        agent_profile.tools = selected_tools
+
+        agent_profile.tools = [tool.run for tool in selected_tools]
 
         # Create agent
         agent: PlantAgent = PlantAgent(agent_profile)
@@ -119,9 +117,7 @@ class TestRunner:
 
             # Get final chat history
             messages = get_all_chat_history(db=db, plant_id=plant_id)
-            logger.info(
-                "Final chat history downloaded. Total messages: %d", len(messages)
-            )
+            logger.info("Final chat history downloaded. Total messages: %d", len(messages))
 
         finally:
             # Ensure proper cleanup

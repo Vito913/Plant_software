@@ -4,8 +4,8 @@ import logging
 import threading
 import time
 
-from logging_config import get_component_logger
 from used_types import PlantInfo
+from utils.logging_config import get_component_logger
 
 from .plant_monitoring_system import PlantMonitoringSystem
 
@@ -30,8 +30,7 @@ class PlantSystemManager:
     def get_all_systems(self) -> list[PlantInfo]:
         """Get all PlantMonitoringSystem instances."""
         systems = []
-        for agent_id in self.plant_systems:
-            plant_system = self.plant_systems[agent_id]
+        for agent_id, plant_system in self.plant_systems.items():
             info: PlantInfo = {
                 "agent_id": agent_id,
                 "agent_type": plant_system.agent_type.value,
@@ -40,7 +39,7 @@ class PlantSystemManager:
 
             systems.append(info)
         if not systems:
-            self.logger.warning("No PlantMonitoringSystems found.")
+            raise ValueError("No PlantMonitoringSystem instances found.")
         return systems
 
     def get_plant_system(self, agent_id: int) -> PlantMonitoringSystem:
@@ -61,9 +60,7 @@ class PlantSystemManager:
         plant_system.running = True
 
         # Create and start thread
-        thread = threading.Thread(
-            target=plant_system.run, name=f"PlantThread-{agent_id}", daemon=True
-        )
+        thread = threading.Thread(target=plant_system.run, name=f"PlantThread-{agent_id}", daemon=True)
         # Store thread before starting it
         self.threads[agent_id] = thread
         thread.start()

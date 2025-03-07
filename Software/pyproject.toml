@@ -1,0 +1,50 @@
+[tool.black]
+line-length = 140
+
+[tool.isort]
+profile = "black"
+
+[tool.pylint.main]
+ignore = [
+    ".vscode",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".git",
+    "pycache",
+    "script.py",
+    "dev_testing.py",
+]
+recursive = true
+
+[tool.pylint.messages_control]
+max-line-length = 140
+disable = [
+    "missing-module-docstring",
+    "missing-class-docstring",
+    "missing-function-docstring",
+    "missing-timeout",
+    "too-few-public-methods",
+    "too-many-instance-attributes",
+    "too-many-arguments",
+    "unnecessary-ellipsis",
+    "wrong-import-position",
+    "duplicate-code",
+    "unused-argument",
+    "fixme",
+    "arguments-differ",
+    "arguments-renamed",
+    "invalid-name",
+    "too-many-locals",
+    "line-too-long",
+    "broad-exception-caught",
+    "import-outside-toplevel",
+    "attribute-defined-outside-init",
+    "cyclic-import",
+    "redefined-outer-name",
+    "abstract-method",
+    "pointless-statement",
+    "inconsistent-return-statements",
+    "too-many-public-methods",
+    # This is super weird, why its suddenly happening
+    "not-an-iterable",
+]

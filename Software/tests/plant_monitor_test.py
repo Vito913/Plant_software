@@ -6,11 +6,11 @@ import pytest
 from langchain_core.messages import SystemMessage
 from langchain_openai import ChatOpenAI
 
-from agent import PlantAgent
-from database import ChromaManager, Database
-from emotionality import EmotionalResponse
-from plant_monitoring import PlantMonitoringSystem
-from used_types import FlagList
+from src.agent import PlantAgent
+from src.database import ChromaManager, Database
+from src.emotionality import EmotionalResponse
+from src.plant_monitoring import PlantMonitoringSystem
+from src.used_types import FlagList
 
 
 @pytest.fixture

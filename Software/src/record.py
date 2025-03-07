@@ -9,15 +9,15 @@ from datetime import datetime, timedelta
 import pandas as pd
 
 from database import get_specific_agent_chat
-from initialization_helper import (
-    initialize_main,
-    initialize_agent_from_config,
-    setup_monitoring_system,
-    initialize_app_and_services,
-)
 from helpers import LOG_DIR
+from init.main_initialization import (
+    initialize_agent_from_config,
+    initialize_app_and_services,
+    initialize_main,
+    setup_monitoring_system,
+)
 from plant_monitoring import PlantSystemManager
-from logging_config import get_component_logger
+from utils.logging_config import get_component_logger
 
 # Set up component loggers with debug level
 logger = get_component_logger("monitoring", "recorder", level=logging.INFO)
@@ -27,9 +27,7 @@ def recorder() -> None:
     """Record agent behavior and plant monitoring."""
     start_time = datetime.now()
 
-    parser = argparse.ArgumentParser(
-        description="Record agent behavior and plant monitoring."
-    )
+    parser = argparse.ArgumentParser(description="Record agent behavior and plant monitoring.")
     parser.add_argument(
         "--duration",
         type=int,
@@ -41,9 +39,7 @@ def recorder() -> None:
     try:
         duration = int(os.getenv("DURATION", args.duration))
     except ValueError:
-        logger.error(
-            "Invalid duration value in environment variable. Using default value."
-        )
+        logger.error("Invalid duration value in environment variable. Using default value.")
         duration = args.duration
 
     logger.info(
@@ -77,18 +73,14 @@ def recorder() -> None:
     plant_manager = PlantSystemManager()
 
     # Initialize agent from config
-    agent, chroma, emotional_model = initialize_agent_from_config(
-        config, db, emotion_pipeline
-    )
+    agent, chroma = initialize_agent_from_config(config, db, emotion_pipeline)
 
     plant_system = setup_monitoring_system(db, agent, chroma, plant_id)
     # Setup monitoring system
     plant_manager.add_plant_system(plant_system)
 
     # Initialize app and service threads
-    app, mqtt_thread, api_thread = initialize_app_and_services( #remake
-        mqtt_service, plant_manager
-    )
+    mqtt_thread, api_thread = initialize_app_and_services(mqtt_service=mqtt_service, plant_manager=plant_manager)
 
     # Start API thread
     api_thread.start()
@@ -115,11 +107,7 @@ def recorder() -> None:
 
             if elapsed.seconds % 3600 == 0 and elapsed.seconds > 0:
                 # Get events from emotional model instead
-                total_events = (
-                    len(agent.emotional_model.get_events())
-                    if agent.emotional_model
-                    else 0
-                )
+                total_events = len(agent.emotional_model.get_events()) if agent.emotional_model else 0
                 logger.info("Hourly monitoring status")
 
             time.sleep(1)
@@ -159,9 +147,7 @@ def recorder() -> None:
 
         # Wait for threads with timeout tracking
         thread_timeout = 5
-        logger.info(
-            "Waiting for threads to complete", extra={"timeout": thread_timeout}
-        )
+        logger.info("Waiting for threads to complete", extra={"timeout": thread_timeout})
 
         for thread, name in [(mqtt_thread, "MQTT"), (api_thread, "API")]:
             thread_start = time.time()
@@ -185,19 +171,12 @@ def recorder() -> None:
         try:
             save_start = time.time()
             agent_id = config.get("agent_id", 0)
-            full_chat = get_specific_agent_chat(
-                db=db, plant_id=plant_id, agent_id=agent_id
-            )
+            full_chat = get_specific_agent_chat(db=db, plant_id=plant_id, agent_id=agent_id)
             if not full_chat:
                 logger.warning("No chat history found for agent")
-                return
 
             df = pd.DataFrame(full_chat)
-            filename = (
-                LOG_DIR
-                / "agent"
-                / f"chat_history_{agent_id}_{datetime.now():%Y%m%d_%H%M%S}.csv"
-            )
+            filename = LOG_DIR / "agent" / f"chat_history_{agent_id}_{datetime.now():%Y%m%d_%H%M%S}.csv"
             df.to_csv(filename, index=False)
 
             save_time = time.time() - save_start

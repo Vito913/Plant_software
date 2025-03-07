@@ -1,7 +1,8 @@
-import pytest
-from unittest.mock import patch, Mock
-import requests
 from datetime import datetime
+from unittest.mock import Mock, patch
+
+import pytest
+import requests
 
 # Mock data
 mock_plants = [
@@ -57,9 +58,7 @@ def test_get_available_plants_success(mock_get, app_test):
 
     plants = app_test.run("get_available_plants")
     assert len(plants) == 3
-    assert all(
-        key in plants[0] for key in ["agent_id", "plant_type", "capabilities", "status"]
-    )
+    assert all(key in plants[0] for key in ["agent_id", "plant_type", "capabilities", "status"])
     assert plants[0]["moisture_level"] == 75
     assert plants[1]["status"] == "needs_water"
 
@@ -80,9 +79,7 @@ def test_get_plant_capabilities(mock_get, app_test):
     mock_get.return_value.raise_for_status = lambda: None
 
     plant = app_test.run("get_plant_by_id", 1)
-    assert all(
-        cap in plant["capabilities"] for cap in ["water", "light", "temperature"]
-    )
+    assert all(cap in plant["capabilities"] for cap in ["water", "light", "temperature"])
     assert plant["capabilities"]["water"] is True
 
 
@@ -95,9 +92,7 @@ def test_send_message_moisture_alert(mock_post, app_test, mock_session_state):
     }
     mock_post.return_value.raise_for_status = lambda: None
 
-    response = app_test.run(
-        "send_message", "Check moisture", 2, session_state=mock_session_state
-    )
+    response = app_test.run("send_message", "Check moisture", 2, session_state=mock_session_state)
     assert "moisture level critical" in response.lower()
 
 
@@ -139,9 +134,7 @@ def test_get_plants_sort_by_moisture(mock_get, app_test):
 def test_send_message_invalid_plant_id(mock_post, app_test, mock_session_state):
     mock_post.side_effect = requests.exceptions.HTTPError("Plant not found")
 
-    response = app_test.run(
-        "send_message", "Hello", 999, session_state=mock_session_state
-    )
+    response = app_test.run("send_message", "Hello", 999, session_state=mock_session_state)
     assert "error" in response.lower()
     assert 999 not in mock_session_state["plant_messages"]
 

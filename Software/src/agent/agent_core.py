@@ -11,7 +11,6 @@ from langchain_core.messages import BaseMessage
 from langchain_core.runnables.config import RunnableConfig
 
 from errors import AgentRuntimeError
-from logging_config import get_component_logger
 from used_types import (
     AgentProfile,
     BasePlantState,
@@ -19,6 +18,7 @@ from used_types import (
     PadValues,
     PlantState,
 )
+from utils.logging_config import get_component_logger
 
 from .agent_workflow import AgentWorkflowManager
 
@@ -70,9 +70,7 @@ class PlantAgent:
             profile=profile,
             # checkpoint_manager=self.checkpoint_manager,
         )
-        self.app = self.workflow_manager.create_workflow(
-            agent_id=self.agent_id, stream_handler=stream_handler
-        )
+        self.app = self.workflow_manager.create_workflow(agent_id=self.agent_id, stream_handler=stream_handler)
 
         # Create prompt template
         self.agent_prompt_template = self._create_prompt_template()
@@ -117,9 +115,7 @@ class PlantAgent:
                     )
 
                 if self.profile.emotional_episodes:
-                    prompt_vars["current_episodes"] = (
-                        self.emotional_model.get_most_severe_episode_description() or ""
-                    )
+                    prompt_vars["current_episodes"] = self.emotional_model.get_most_severe_episode_description() or ""
 
             finalized_prompt = self.agent_prompt_template.invoke(prompt_vars)
             response = self.llm_with_tools.invoke(finalized_prompt)
@@ -128,7 +124,7 @@ class PlantAgent:
             return state
 
         except Exception as e:
-            raise AgentRuntimeError("reasoning", e)
+            raise AgentRuntimeError("reasoning", e) from e
 
     def appraise(self, state: EmotionalPlantState) -> EmotionalPlantState:
         """
@@ -143,7 +139,7 @@ class PlantAgent:
         try:
             self.logger.info("Performing appraisal")
             input_text: str = state["messages"][-1].content
-            
+
             state["emotional_model"].appraise(input_text)
 
             if state["first_appraisal"]:
@@ -152,7 +148,7 @@ class PlantAgent:
             return state
 
         except Exception as e:
-            raise AgentRuntimeError("appraisal", e)
+            raise AgentRuntimeError("appraisal", e) from e
 
     def run(self, chat_history: list[BaseMessage]) -> dict[str, Any]:
         """
@@ -184,13 +180,11 @@ class PlantAgent:
             }
 
         # Run workflow
-        config = RunnableConfig(
-            configurable={"thread_id": f"{self.agent_id}_{self.call_count}"}
-        )
+        config = RunnableConfig(configurable={"thread_id": f"{self.agent_id}_{self.call_count}"})
         try:
             output = self.app.invoke(input=state, config=config)
         except Exception as e:
-            raise AgentRuntimeError("execution", e)
+            raise AgentRuntimeError("execution", e) from e
 
         self.call_count += 1
 
@@ -221,18 +215,6 @@ class PlantAgent:
                 result["used_tools"] = used_tools
 
         return result
-
-    # def save_checkpoint(self, state: PlantState) -> str:
-    #     """Save current agent state as a checkpoint."""
-    #     return self.checkpoint_manager.save_checkpoint(self.agent_id, state)
-
-    # def load_checkpoint(self, checkpoint_id: str) -> PlantState:
-    #     """Load agent state from a checkpoint."""
-    #     return self.checkpoint_manager.load_checkpoint(checkpoint_id)
-
-    # def list_checkpoints(self) -> list[str]:
-    #     """List available checkpoints for this agent."""
-    #     return self.checkpoint_manager.list_checkpoints(self.agent_id)
 
     def _create_prompt_template(self) -> ChatPromptTemplate:
         """Create the prompt template for agent responses."""
@@ -272,4 +254,14 @@ class PlantAgent:
             ]
         )
 
+    # def save_checkpoint(self, state: PlantState) -> str:
+    #     """Save current agent state as a checkpoint."""
+    #     return self.checkpoint_manager.save_checkpoint(self.agent_id, state)
 
+    # def load_checkpoint(self, checkpoint_id: str) -> PlantState:
+    #     """Load agent state from a checkpoint."""
+    #     return self.checkpoint_manager.load_checkpoint(checkpoint_id)
+
+    # def list_checkpoints(self) -> list[str]:
+    #     """List available checkpoints for this agent."""
+    #     return self.checkpoint_manager.list_checkpoints(self.agent_id)

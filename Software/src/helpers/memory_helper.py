@@ -17,7 +17,7 @@ from langchain_openai import ChatOpenAI
 
 from database import ChromaManager
 from helpers import get_formatted_time
-from logging_config import get_component_logger
+from utils.logging_config import get_component_logger
 from used_types import PadValues
 
 type UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
@@ -29,9 +29,7 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> 
     """
     Summarize the chat history to a shorter form for memory.
     """
-    chat_str = "\n".join(
-        [f"{msg.__class__.__name__}: {msg.content}" for msg in chat_history]
-    )
+    chat_str = "\n".join([f"{msg.__class__.__name__}: {msg.content}" for msg in chat_history])
     prompt = f"""
     Reflect on the following chat history and summarize it in a few concise sentences.
     Use the first person to describe key events, emotions, and actions that occurred during the conversation, as if you're recounting your own participation.

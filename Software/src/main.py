@@ -6,14 +6,14 @@ import argparse
 import logging
 import time
 
-from initialization_helper import (
+from init.main_initialization import (
     initialize_main,
     initialize_agent_from_config,
     setup_monitoring_system,
     initialize_app_and_services,
 )
 from plant_monitoring import PlantSystemManager
-from logging_config import get_component_logger
+from utils.logging_config import get_component_logger
 
 logger = get_component_logger(__name__)
 
@@ -27,9 +27,7 @@ def main() -> None:
         prog="Plant Monitoring System",
         description="Runs the agent and handles interactions with the server",
     )
-    parser.add_argument(
-        "--verbose", "-v", help="enable debug logging", action="store_true"
-    )
+    parser.add_argument("--verbose", "-v", help="enable debug logging", action="store_true")
 
     args: argparse.Namespace = parser.parse_args()
 
@@ -45,25 +43,19 @@ def main() -> None:
     plant_manager = PlantSystemManager()
 
     for config in configs:
-        logger.info(
-            "Starting Plant Monitoring System for Agent ID: %s", config["agent_id"]
-        )
+        logger.info("Starting Plant Monitoring System for Agent ID: %s", config["agent_id"])
 
         # Initialize agent and related components
-        agent, chroma, emotional_response = initialize_agent_from_config(
-            config, db, emotion_pipeline
-        )
+        agent, chroma = initialize_agent_from_config(config=config, db=db, emotion_pipeline=emotion_pipeline)
 
         # Setup monitoring system
-        plant_system = setup_monitoring_system(db, agent, chroma, plant_id)
+        plant_system = setup_monitoring_system(db=db, agent=agent, chroma_manager=chroma, plant_id=plant_id)
 
         # Add to plant manager
-        plant_manager.add_plant_system(plant_system)
+        plant_manager.add_plant_system(plant_system=plant_system)
 
     # Initialize app and service threads
-    app, mqtt_thread, api_thread = initialize_app_and_services(
-        db, mqtt_service, plant_manager
-    )
+    mqtt_thread, api_thread = initialize_app_and_services(mqtt_service=mqtt_service, plant_manager=plant_manager)
 
     # Start API thread
     api_thread.start()
