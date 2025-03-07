@@ -25,10 +25,10 @@ import logging
 
 from flask import Flask, Response, jsonify, request
 
-from database import Database, get_all_chat_history, get_all_sensor_information
-from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
-from used_types import FlagList
-from utils.logging_config import get_component_logger
+from src.database import Database, get_all_chat_history, get_all_sensor_information
+from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
+from src.used_types import FlagList
+from src.utils.logging_config import get_component_logger
 
 type AgentValidation = tuple[PlantMonitoringSystem | None, tuple[Response, int] | None]
 

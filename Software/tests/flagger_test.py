@@ -36,7 +36,7 @@ def optimal_stats():
 
 @pytest.fixture
 def flagger_instance(mock_db):
-    with patch("plant_monitoring.flagger.open") as mock_open:
+    with patch("src.plant_monitoring.flagger.open") as mock_open:
         mock_open.return_value.__enter__.return_value.read.return_value = """
         {
             "min_temp": 18,
@@ -50,7 +50,7 @@ def flagger_instance(mock_db):
         return Flagger(mock_db, plant_id=1)
 
 
-@patch("plant_monitoring.plant_monitoring_helpers.flagger_helper.get_time_of_day")
+@patch("src.helpers.time_helper.get_time_of_day")
 def test_check_light_levels(mock_time):
     # Test morning conditions
     mock_time.return_value = "morning"
@@ -214,7 +214,7 @@ def test_check_environmental_status(flagger_instance):
     assert "lmh" in flags.flags
 
 
-@patch("plant_monitoring.flagger.get_time_of_day")
+@patch("src.plant_monitoring.flagger.get_time_of_day")
 def test_check_trends(mock_time, flagger_instance):
     mock_time.return_value = "day"
 

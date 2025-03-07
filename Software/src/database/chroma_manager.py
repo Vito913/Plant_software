@@ -8,8 +8,8 @@ from chromadb.api.types import GetResult, IncludeEnum, QueryResult
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
 
-from used_types import PadValues, ProcessedInteraction, ProcessedResults
-from utils.logging_config import get_component_logger
+from src.used_types import PadValues, ProcessedInteraction, ProcessedResults
+from src.utils.logging_config import get_component_logger
 
 type Embedding = list[float]
 

@@ -6,14 +6,14 @@ import argparse
 import logging
 import time
 
-from init.main_initialization import (
+from src.init import (
     initialize_main,
     initialize_agent_from_config,
     setup_monitoring_system,
     initialize_app_and_services,
 )
-from plant_monitoring import PlantSystemManager
-from utils.logging_config import get_component_logger
+from src.plant_monitoring import PlantSystemManager
+from src.utils.logging_config import get_component_logger
 
 logger = get_component_logger(__name__)
 

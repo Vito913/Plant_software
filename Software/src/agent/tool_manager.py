@@ -10,22 +10,22 @@ from langchain.schema.messages import AIMessage
 from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI
 
-from database import (
+from src.database import (
     ChromaManager,
     Database,
     get_average_sensor_reading,
     get_individual_sensor_reading,
 )
-from errors import InitializationError
-from helpers import (
+from src.errors import InitializationError
+from src.helpers import (
     format_interactions,
     get_access_token,
     get_formatted_time,
     get_plant_details,
     search_plants,
 )
-from used_types import AgentProfile, EmotionalResponseProtocol, SensorData
-from utils.logging_config import get_component_logger
+from src.used_types import AgentProfile, EmotionalResponseProtocol, SensorData
+from src.utils.logging_config import get_component_logger
 
 
 class ToolManager:

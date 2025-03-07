@@ -6,7 +6,7 @@ import json
 import logging
 from datetime import timedelta
 
-from database import (
+from src.database import (
     Database,
     get_average_sensor_reading,
     get_full_average_reading,
@@ -14,7 +14,7 @@ from database import (
     update_shock,
     get_current_readings,
 )
-from helpers import (
+from src.helpers import (
     check_compound_conditions,
     check_draft,
     check_humidity,
@@ -24,8 +24,8 @@ from helpers import (
     check_temperature,
     get_time,
 )
-from utils.logging_config import get_component_logger
-from used_types import FlagList
+from src.utils.logging_config import get_component_logger
+from src.used_types import FlagList
 
 
 class Flagger:

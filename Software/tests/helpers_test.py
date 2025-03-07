@@ -3,14 +3,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from database import Database
-from helpers import get_formatted_time, get_time, get_time_of_day
-from init.main_initialization import (
+from src.database import Database
+from src.helpers import get_formatted_time, get_time, get_time_of_day
+from src.init.main_initialization import (
     initialize_database,
     initialize_emotion_pipeline,
     initialize_mqtt,
 )
-from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
+from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 
 
 @pytest.fixture
@@ -44,7 +44,7 @@ def test_get_formatted_time():
     assert len(formatted) == 19
 
 
-@patch("helpers.time_helpers.get_time")
+@patch("src.helpers.time_helpers.get_time")
 def test_get_time_of_day(mock_time):
     test_times = [
         (8, "morning"),
@@ -59,7 +59,7 @@ def test_get_time_of_day(mock_time):
         assert get_time_of_day() == expected
 
 
-@patch("helpers.initialization_helper.Database")
+@patch("src.helpers.initialization_helper.Database")
 def test_initialize_database(mock_db_pool):
     mock_db_instance = MagicMock()
     mock_db_pool.get_instance.return_value = mock_db_instance
@@ -69,17 +69,15 @@ def test_initialize_database(mock_db_pool):
     mock_db_pool.get_instance.assert_called()
 
 
-@patch("helpers.initialization_helper.MQTTService")
+@patch("src.helpers.initialization_helper.MQTTService")
 def test_initialize_mqtt(mock_mqtt_service, mock_db):
     mqtt = initialize_mqtt(mock_db, 1)
     mock_mqtt_service.assert_called_once_with(mock_db, 1)
     assert mqtt == mock_mqtt_service.return_value
 
 
-@patch("helpers.initialization_helper.pipeline")
+@patch("src.helpers.initialization_helper.pipeline")
 def test_initialize_emotion_pipeline(mock_pipeline):
     pipeline = initialize_emotion_pipeline()
-    mock_pipeline.assert_called_once_with(
-        "text-classification", model="j-hartmann/emotion-english-distilroberta-base"
-    )
+    mock_pipeline.assert_called_once_with("text-classification", model="j-hartmann/emotion-english-distilroberta-base")
     assert pipeline == mock_pipeline.return_value

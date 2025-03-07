@@ -15,10 +15,11 @@ import logging
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-from database import ChromaManager
-from helpers import get_formatted_time
-from utils.logging_config import get_component_logger
-from used_types import PadValues
+from src.database import ChromaManager
+from src.used_types import PadValues
+from src.utils.logging_config import get_component_logger
+
+from .time_helpers import get_formatted_time
 
 type UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 

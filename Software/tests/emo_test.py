@@ -174,7 +174,7 @@ def test_apply_decay(emotional_response: EmotionalResponse) -> None:
     emotional_response.current_pad = PadValues(pleasure=1.0, arousal=1.0, dominance=1.0)
     initial_pad = emotional_response.current_pad.copy()
     # Simulate passage of time
-    with patch("emotionality.emotional_model.datetime") as mock_datetime:
+    with patch("src.emotionality.emotional_model.datetime") as mock_datetime:
         # Assume 2 hours have passed
         mock_datetime.now.return_value = datetime.now() + timedelta(hours=2)
         # Apply decay

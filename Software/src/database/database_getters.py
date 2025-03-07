@@ -2,14 +2,14 @@
 
 import logging
 
-from errors import DatabaseError
-from used_types import (
+from src.errors import DatabaseError
+from src.used_types import (
     ChatMessage,
     SensorInfo,
     SensorReadings,
     SensorTrend,
 )
-from utils.logging_config import get_component_logger
+from src.utils.logging_config import get_component_logger
 
 from .database_instance import Database
 

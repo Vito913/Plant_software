@@ -1,6 +1,3 @@
-from typing import Any
-
-
 class InitializationError(Exception):
     """Custom exception for initialization errors"""
 
@@ -13,17 +10,13 @@ class InitializationError(Exception):
 class DatabaseError(Exception):
     """Custom exception for database errors"""
 
-    def __init__(
-        self, message: str, error_code: str | None = None, query: str | None = None
-    ) -> None:
+    def __init__(self, message: str, error_code: str | None = None, query: str | None = None) -> None:
         self.message = message
         self.error_code = error_code
         self.query = query
         error_details = f"Error code: {self.error_code}" if self.error_code else ""
         query_details = f"Query: {self.query}" if self.query else ""
-        super().__init__(
-            f"DatabaseError: {self.message}\n{error_details}\n{query_details}"
-        )
+        super().__init__(f"DatabaseError: {self.message}\n{error_details}\n{query_details}")
 
 
 class MQTTError(Exception):
@@ -39,7 +32,7 @@ class MQTTError(Exception):
 class ChromaError(Exception):
     """Custom exception for Chroma errors"""
 
-    def __init__(self, message: str, details: Any | None = None) -> None:
+    def __init__(self, message: str, details: dict | None = None) -> None:
         self.message = message
         self.details = details
         details_info = f"Details: {self.details}" if self.details else ""
