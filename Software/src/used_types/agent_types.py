@@ -1,5 +1,5 @@
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from enum import Enum
 from typing import Annotated, ClassVar, Literal, TypedDict
 
@@ -57,7 +57,7 @@ class AgentProfile:
     agent_id: int
     plant_type: str
     llm: ChatOpenAI
-    tools: list[Callable] = field(default_factory=list)
+    tools: Sequence[Callable] = []
     emotional_model: EmotionalResponseProtocol | None = None
     # Class variable for capability mappings
     _capabilities_map: ClassVar[dict] = {
