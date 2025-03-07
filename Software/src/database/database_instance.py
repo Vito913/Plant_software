@@ -5,9 +5,9 @@ from typing import Any, Self
 
 from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
-from logging_config import get_component_logger
 
 from errors import DatabaseError, InitializationError
+from utils.logging_config import get_component_logger
 
 # Type alias for query results
 type QueryResult = list[dict[str, Any]] | None
@@ -42,7 +42,7 @@ class Database:
         """
         self.logger = get_component_logger("database", "instance", level=logging.INFO)
         self.credentials: dict[str, Any] = credentials
-        self._create_pool()
+        self.create_pool()
 
     @classmethod
     def get_instance(cls, credentials: dict[str, str]) -> Self:
@@ -59,11 +59,11 @@ class Database:
         """
         if cls._instance is None:
             cls._instance = cls(credentials)
-        if cls._instance._pool is None:
-            cls._instance._create_pool()
+        if cls._instance.is_pool_none():
+            cls._instance.create_pool()
         return cls._instance
 
-    def _create_pool(self) -> None:
+    def create_pool(self) -> None:
         """Create a connection pool to the database.
 
         Raises:
@@ -83,7 +83,15 @@ class Database:
             )
             self.logger.info("Connection pool created successfully")
         except Error as e:
-            raise DatabaseError(f"Failed to create connection pool: {e}")
+            raise DatabaseError(f"Failed to create connection pool: {e}") from e
+
+    def is_pool_none(self) -> bool:
+        """Check if the pool is None.
+
+        Returns:
+            True if the pool is None, False otherwise
+        """
+        return self._pool is None
 
     def get_connection(self) -> PooledMySQLConnection:
         """Get a connection from the pool.
@@ -139,8 +147,7 @@ class Database:
         except Error as e:
             if connection:
                 connection.rollback()
-            self.logger.error("Database error: %s", str(e))
-            raise DatabaseError(f"Query failed: {str(e)}", query=query)
+            raise DatabaseError(f"Query failed: {str(e)}", query=query) from e
         finally:
             if connection:
                 connection.close()

@@ -11,8 +11,8 @@ from langgraph.graph.graph import CompiledGraph
 from langgraph.prebuilt import ToolNode
 
 from errors import AgentConfigError, AgentRuntimeError
-from logging_config import get_component_logger
 from used_types import AgentProfile, BasePlantState, EmotionalPlantState
+from utils.logging_config import get_component_logger
 
 
 class AgentWorkflowManager:
@@ -22,7 +22,7 @@ class AgentWorkflowManager:
         self,
         reasoner: Callable[[BasePlantState], BasePlantState],
         appraiser: Callable[[EmotionalPlantState], EmotionalPlantState] | None,
-        tools: list[Callable] | None,
+        tools: list[Callable],
         profile: AgentProfile,
         checkpoint_manager=None,
     ) -> None:
@@ -32,7 +32,7 @@ class AgentWorkflowManager:
         Args:
             reasoner: The core reasoning function for the agent.
             appraiser: Optional emotional appraisal function.
-            tools: Optional list of tool functions.
+            tools: List of tool functions.
             profile: The agent's profile with type and capabilities.
             checkpoint_manager: Optional manager for state checkpoints.
         """
@@ -60,7 +60,7 @@ class AgentWorkflowManager:
             raise AgentRuntimeError(
                 "Checking tool condition",
                 Exception("No messages found in state"),
-                {"messages": messages},
+                {"messages": str(messages)},
             )
 
         # Check for tool calls in additional_kwargs
@@ -108,10 +108,7 @@ class AgentWorkflowManager:
                 state["step_count"] += 1
                 new_state = self.reasoner(state)
 
-                if (
-                    state["step_count"] % checkpoint_interval == 0
-                    and self.checkpoint_manager is not None
-                ):
+                if state["step_count"] % checkpoint_interval == 0 and self.checkpoint_manager is not None:
                     try:
                         self.checkpoint_manager.save_checkpoint(agent_id, state)
                     except Exception as e:
@@ -161,12 +158,10 @@ class AgentWorkflowManager:
                 debug=debug,
             )
         except Exception as e:
-            raise AgentConfigError("Workflow compilation", e)
+            raise AgentConfigError("Workflow compilation", e) from e
         return graph
 
-    async def stream_workflow(
-        self, state: BasePlantState, config: RunnableConfig | None = None
-    ) -> AsyncGenerator[dict[str, Any], None]:
+    async def stream_workflow(self, state: BasePlantState, config: RunnableConfig | None = None) -> AsyncGenerator[dict[str, Any], None]:
         """
         Stream the workflow execution.
 

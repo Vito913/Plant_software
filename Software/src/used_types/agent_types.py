@@ -8,6 +8,8 @@ from langgraph.graph.message import add_messages
 
 from .emotion_types import EmotionalResponseProtocol, PadValues
 
+type SensorData = dict[str, str]
+
 
 class AgentType(str, Enum):
     """Used to determine the type of agent to create."""
@@ -23,9 +25,7 @@ class AgentType(str, Enum):
     ADVANCE_EMOTIONAL = "advance_emotional"  # Emotional episodes + pre/post appraisal
     ADVANCE_EMOTIONAL_TEXT = "advance_emotional_text"  # Emotional episodes + PAD values + pre/post appraisal + memory
     COMPLEX = "complex"  # Emotional episodes + pre/post appraisal + memory
-    COMPLEX_TEXT = (
-        "complex_text"  # Emotional episodes + pre/post appraisal + memory + PAD as text
-    )
+    COMPLEX_TEXT = "complex_text"  # Emotional episodes + pre/post appraisal + memory + PAD as text
 
 
 @dataclass

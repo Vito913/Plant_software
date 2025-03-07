@@ -53,11 +53,7 @@ class JSONFormatter(logging.Formatter):
         }
 
         # Handle extra attributes safely using __dict__
-        extra_fields = {
-            k: v
-            for k, v in record.__dict__.items()
-            if k not in logging.LogRecord.__dict__
-        }
+        extra_fields = {k: v for k, v in record.__dict__.items() if k not in logging.LogRecord.__dict__}
         if extra_fields:
             log_obj["extra"] = json.dumps(extra_fields)
 
@@ -65,11 +61,13 @@ class JSONFormatter(logging.Formatter):
         if record.exc_info and record.exc_info[0] is not None:
             exc_type = record.exc_info[0]
             exc_value = record.exc_info[1]
-            log_obj["exception"] = json.dumps({
-                "type": exc_type.__name__,
-                "message": str(exc_value),
-                "stack_trace": self.formatException(record.exc_info),
-            })
+            log_obj["exception"] = json.dumps(
+                {
+                    "type": exc_type.__name__,
+                    "message": str(exc_value),
+                    "stack_trace": self.formatException(record.exc_info),
+                }
+            )
 
         return json.dumps(log_obj)
 
@@ -79,7 +77,7 @@ def setup_logger(
     level: int = logging.DEBUG,
     component: str | None = None,
     console: bool = True,
-    file: bool = False,
+    file: bool = True,
     tqdm_compatible: bool = False,
     json_format: bool = False,
 ) -> logging.Logger:
@@ -104,18 +102,19 @@ def setup_logger(
     logger.handlers = []
 
     # Console formatter with more detailed output
-    console_formatter = logging.Formatter(
-        "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-    )
+    console_formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 
     if console:
         if tqdm_compatible:
             console_handler = TqdmLoggingHandler()
+            console_handler.setLevel(level)
+            console_handler.setFormatter(console_formatter)
+            logger.addHandler(console_handler)
         else:
-            console_handler = logging.StreamHandler()
-        console_handler.setLevel(level)
-        console_handler.setFormatter(console_formatter)
-        logger.addHandler(console_handler)
+            stream_handler = logging.StreamHandler()
+            stream_handler.setLevel(level)
+            stream_handler.setFormatter(console_formatter)
+            logger.addHandler(stream_handler)
 
     if file:
         if component:
@@ -129,7 +128,7 @@ def setup_logger(
 
         file_handler = logging.handlers.RotatingFileHandler(
             log_path,
-            maxBytes=10_000_000,  # 10MB
+            maxBytes=10_000_000,
             backupCount=5,
             encoding="utf-8",
         )
@@ -160,7 +159,12 @@ def get_component_logger(
         **kwargs: Additional arguments for setup_logger
 
     Returns:
-        Configured logger instance
+    return setup_logger(
+        name=logger_name,
+        level=level,
+        component=component,
+        **kwargs
+    )
     """
     if name:
         logger_name = f"{component}.{name}"

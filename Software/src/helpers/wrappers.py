@@ -1,6 +1,6 @@
+import logging
 import time
 from functools import wraps
-import logging
 
 
 def timing_decorator(func):
@@ -10,7 +10,9 @@ def timing_decorator(func):
         result = func(*args, **kwargs)
         end = time.time()
         duration = end - start
-        logging.debug(f"Function '{func.__name__}' executed in {duration:.4f} seconds.")
+        logging.debug(
+            "Function '%s' executed in %.4f seconds.", func.__name__, duration
+        )
         return result
 
     return wrapper

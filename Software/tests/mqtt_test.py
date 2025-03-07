@@ -1,6 +1,8 @@
-import pytest
 from unittest.mock import MagicMock, patch
-from database import Database, MQTTService
+
+import pytest
+
+from src.database import Database, MQTTService
 
 
 @pytest.fixture
@@ -25,9 +27,7 @@ def test_on_connect_success(mqtt_service: MQTTService) -> None:
     client = MagicMock()
     mqtt_service.on_connect(client, None, None, 0, None)
     assert mqtt_service.connected is True
-    client.subscribe.assert_called_once_with(
-        [("sensors", 1), ("start", 1), ("shock", 1)]
-    )
+    client.subscribe.assert_called_once_with([("sensors", 1), ("start", 1), ("shock", 1)])
 
 
 def test_on_connect_failure(mqtt_service: MQTTService) -> None:
@@ -49,18 +49,14 @@ def test_handle_start_message(mqtt_service: MQTTService) -> None:
     client.publish.assert_called_once()
 
 
-def test_handle_shock_message(
-    mqtt_service: MQTTService, mock_database: MagicMock
-) -> None:
+def test_handle_shock_message(mqtt_service: MQTTService, mock_database: MagicMock) -> None:
     mock_database.execute_query.return_value = [{"sensor_id": 1}]
     mqtt_service.handle_shock_message()
     mock_database.insert_data.assert_called_once()
 
 
 @patch("socket.gethostbyname")
-def test_start_service(
-    mock_gethostbyname: MagicMock, mqtt_service: MQTTService
-) -> None:
+def test_start_service(mock_gethostbyname: MagicMock, mqtt_service: MQTTService) -> None:
     mock_gethostbyname.return_value = "127.0.0.1"
     mqtt_service.client = MagicMock()
     mqtt_service.connected = True

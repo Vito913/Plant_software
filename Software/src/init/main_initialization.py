@@ -21,21 +21,22 @@ from typing import Any, Final
 
 from flask import Flask
 from langchain_openai import ChatOpenAI
-from transformers.pipelines import Pipeline, pipeline
+from transformers.pipelines import Pipeline, pipeline  # type: ignore
 
 from agent import PlantAgent
 from database import ChromaManager, Database, MQTTService
 from emotionality import EmotionalResponse
 from errors import DatabaseError, InitializationError
-from logging_config import get_component_logger
 from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from used_types import AgentProfile, AgentType, DatabaseSchemaValidator, SensorConfig
+from utils.logging_config import get_component_logger
 
 # Type definitions
-AgentConfig = dict[str, Any]
-InitializedServices = tuple[Database, Pipeline, MQTTService, list[AgentConfig], int]
-DbCredentials = dict[str, str]
-
+type AgentConfig = dict[str, Any]
+type InitializedServices = tuple[Database, Pipeline, MQTTService, list[AgentConfig], int]
+type DbCredentials = dict[str, str]
+type AgentInitialization = tuple[PlantAgent, ChromaManager | None]
+type AppThreads = tuple[threading.Thread, threading.Thread]
 
 # Constants
 SECRETS_DIR: Final[Path] = Path("./.secrets")
@@ -80,15 +81,11 @@ def initialize_main() -> InitializedServices:
 
         # Use the first config for plant initialization
         one_config = configs[0]
-        logger.debug(
-            f"Using plant type '{one_config.get('plant_type')}' from first config"
-        )
+        logger.debug("Using plant type '%s' from first config", one_config.get("plant_type"))
 
         # Initialize database and plant configuration
         db = initialize_database()
-        plant_id = initialize_plant(
-            db, str(one_config.get("plant_type", "default_plant"))
-        )
+        plant_id = initialize_plant(db, str(one_config.get("plant_type", "default_plant")))
 
         # Configure sensors
         sensor_config = SensorConfig()
@@ -98,7 +95,8 @@ def initialize_main() -> InitializedServices:
         mqtt_service = initialize_mqtt(db, plant_id)
 
         logger.info(
-            f"System initialization completed successfully with {len(configs)} agent configs"
+            "System initialization completed successfully with %s agent configs",
+            len(configs),
         )
         return db, emotion_pipeline, mqtt_service, configs, plant_id
 
@@ -173,19 +171,13 @@ def initialize_database() -> Database:
     try:
         with open(SECRETS_DIR / "credentials.json", "r", encoding="utf-8") as f:
             raw_credentials = json.load(f)
-            db_credentials: dict[str, str] = {
-                str(k): str(v) for k, v in raw_credentials.items()
-            }
+            db_credentials: dict[str, str] = {str(k): str(v) for k, v in raw_credentials.items()}
 
         # Validate required credentials
         required_fields = ["host", "user", "password", "database"]
-        missing_fields = [
-            field for field in required_fields if field not in db_credentials
-        ]
+        missing_fields = [field for field in required_fields if field not in db_credentials]
         if missing_fields:
-            raise DatabaseError(
-                f"Missing required database credentials: {missing_fields}"
-            )
+            raise DatabaseError(f"Missing required database credentials: {missing_fields}")
 
         # Check database connection
         check_database(db_credentials)
@@ -193,8 +185,7 @@ def initialize_database() -> Database:
         # Initialize database instance
         db = Database.get_instance(credentials=db_credentials)
 
-        # Validate schema using the new validator
-
+        # Validate schema using the validator
         validator = DatabaseSchemaValidator(db)
         validation_errors = validator.validate_schema()
 
@@ -206,10 +197,10 @@ def initialize_database() -> Database:
         logger.info("Database initialized and schema validated successfully")
         return db
 
-    except FileNotFoundError:
-        raise FileNotFoundError("Database credentials file not found")
+    except FileNotFoundError as exc:
+        raise FileNotFoundError("Database credentials file not found") from exc
     except Exception as e:
-        raise DatabaseError(f"Database initialization failed: {e}")
+        raise DatabaseError("Database initialization failed") from e
 
 
 def check_database(
@@ -228,9 +219,7 @@ def check_database(
         DatabaseError: If validation fails after max retries
     """
     for attempt in range(max_retries):
-        logger.info(
-            "Checking database connection (Attempt %d/%d)", attempt + 1, max_retries
-        )
+        logger.info("Checking database connection (Attempt %d/%d)", attempt + 1, max_retries)
         try:
             db = Database.get_instance(db_credentials)
             conn = db.get_connection()
@@ -247,7 +236,7 @@ def check_database(
             if attempt < max_retries - 1:
                 time.sleep(delay)
             else:
-                raise DatabaseError("Database validation failed after maximum retries")
+                raise DatabaseError("Database validation failed after maximum retries") from e
 
 
 def initialize_plant(db: Database, plant_name: str) -> int:
@@ -268,15 +257,11 @@ def initialize_plant(db: Database, plant_name: str) -> int:
 
     try:
         # Check for existing plant
-        result = db.execute_query(
-            "SELECT plant_id FROM plants WHERE plant_name = %s", (plant_name,)
-        )
+        result = db.execute_query("SELECT plant_id FROM plants WHERE plant_name = %s", (plant_name,))
         if result:
             plant_id = int(result[0]["plant_id"])
             if plant_id < 1:
-                raise ValueError(
-                    f"Invalid plant ID {plant_id} retrieved for '{plant_name}'"
-                )
+                raise ValueError(f"Invalid plant ID {plant_id} retrieved for '{plant_name}'")
             return plant_id
 
         db.execute_query("INSERT INTO plants (plant_name) VALUES (%s)", (plant_name,))
@@ -290,7 +275,7 @@ def initialize_plant(db: Database, plant_name: str) -> int:
         return plant_id
 
     except Exception as e:
-        raise DatabaseError(f"Failed to initialize plant: {e}")
+        raise DatabaseError(f"Failed to initialize plant: {e}") from e
 
 
 def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -> None:
@@ -309,9 +294,7 @@ def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -
 
     try:
         # Validate plant exists
-        plant_result = db.execute_query(
-            "SELECT plant_id FROM plants WHERE plant_id = %s", (plant_id,)
-        )
+        plant_result = db.execute_query("SELECT plant_id FROM plants WHERE plant_id = %s", (plant_id,))
         if not plant_result:
             raise ValueError(f"Plant with ID {plant_id} does not exist")
 
@@ -329,9 +312,7 @@ def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -
             raise ValueError(f"Invalid sensor types: {invalid_sensors}")
 
         # Check existing sensors
-        existing_result = db.execute_query(
-            "SELECT sensor_type FROM sensor WHERE plant_id = %s", (plant_id,)
-        )
+        existing_result = db.execute_query("SELECT sensor_type FROM sensor WHERE plant_id = %s", (plant_id,))
         existing_sensors = [row["sensor_type"] for row in (existing_result or [])]
 
         # Add new sensors
@@ -351,12 +332,10 @@ def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -
 
         logger.info("Sensor configuration completed for plant %d", plant_id)
 
-    except ValueError as e:
-        logger.error("Validation error while adding sensors: %s", e)
-        raise
+    except ValueError as err:
+        raise InitializationError("SensorConfig", f"Invalid sensor configuration: {err}") from err
     except Exception as e:
-        logger.error("Failed to add sensors: %s", e)
-        raise DatabaseError(f"Failed to add sensors: {e}")
+        raise DatabaseError(f"Failed to add sensors: {e}") from e
 
 
 def get_config() -> list[AgentConfig]:
@@ -380,23 +359,22 @@ def get_config() -> list[AgentConfig]:
         # Validate each config has required fields
         for i, config in enumerate(configs):
             if not isinstance(config, dict):
-                raise InitializationError(
-                    "Config", f"Configuration at index {i} is not a dictionary"
-                )
+                raise InitializationError("Config", f"Configuration at index {i} is not a dictionary")
             # Check for minimum required fields
             if "agent_type" not in config:
                 logger.warning(
-                    f"Configuration at index {i} is missing 'agent_type', using default"
+                    "Configuration at index %s is missing 'agent_type', using default",
+                    i,
                 )
                 config["agent_type"] = "default"
 
-        logger.info(f"Loaded {len(configs)} agent configurations")
+        logger.info("Loaded %s agent configurations", len(configs))
         return configs
 
-    except FileNotFoundError:
-        raise FileNotFoundError("Agent configuration file not found")
+    except FileNotFoundError as err:
+        raise FileNotFoundError("Agent configuration file not found") from err
     except json.JSONDecodeError as e:
-        raise InitializationError("Config", f"Invalid JSON in agent_config.json: {e}")
+        raise InitializationError("Config", f"Invalid JSON in agent_config.json: {e}") from e
 
 
 def initialize_mqtt(database: Database, plant_id: int) -> MQTTService:
@@ -416,12 +394,10 @@ def initialize_mqtt(database: Database, plant_id: int) -> MQTTService:
         logger.info("MQTT service initialized")
         return mqtt_service
     except Exception as e:
-        raise InitializationError("MQTT", e.__str__())
+        raise InitializationError("MQTT", f"Failed to initialize MQTT service: {e}") from e
 
 
-def initialize_agent_from_config(
-    config: dict[str, Any], db: Database, emotion_pipeline: Pipeline
-) -> tuple[PlantAgent, ChromaManager | None, EmotionalResponse | None]:
+def initialize_agent_from_config(config: dict[str, Any], db: Database, emotion_pipeline: Pipeline) -> AgentInitialization:
     """Initialize agent and related components from configuration.
 
     Args:
@@ -434,13 +410,15 @@ def initialize_agent_from_config(
         Tuple containing:
             - Initialized agent
             - ChromaManager instance (or None if memory disabled)
-            - EmotionalResponse instance (or None if emotions disabled)
 
     Raises:
         ValueError: If configuration is invalid
         InitializationError: If agent initialization fails
     """
     from agent import ToolManager
+
+    chroma = None
+    emotional_model = None
 
     try:
         logger.info("Initializing agent with ID: %s", config.get("agent_id"))
@@ -452,13 +430,15 @@ def initialize_agent_from_config(
         plant_type = config.get("plant_type")
         agent_type_str = config.get("agent_type")
 
-        # Validate critical values
-        if not isinstance(model_name, str) or not model_name:
-            raise ValueError("Invalid model_name: must be a non-empty string.")
-
+        if not model_name:
+            raise ValueError("model_name cannot be None")
+        if agent_id is None:
+            raise ValueError("agent_id cannot be None")
+        if plant_type is None:
+            raise ValueError("plant_type cannot be None")
         # Initialize LLM
         llm = ChatOpenAI(
-            model=model_name,
+            model=str(model_name),
             temperature=temperature,
         )
 
@@ -466,29 +446,24 @@ def initialize_agent_from_config(
         agent_type = AgentType(agent_type_str)
 
         # Create agent profile
-        if agent_id is None:
-            raise ValueError("agent_id cannot be None")
-        if plant_type is None:
-            raise ValueError("plant_type cannot be None")
         agent_profile = AgentProfile(
             agent_type=agent_type,
-            agent_id=int(agent_id),
+            agent_id=agent_id,
             plant_type=plant_type,
             llm=llm,
         )
 
         # Initialize emotional model if needed
-        emotional_model = None
+
         if AgentProfile.get_capabilities_for_type(agent_type)["emodel"]:
             emotional_model = EmotionalResponse(
                 llm=llm,
                 classifier=emotion_pipeline,
-                max_episode_duration=config.get("episode_duration", None),
             )
             agent_profile.emotional_model = emotional_model
 
         # Initialize memory if needed
-        chroma = None
+
         if AgentProfile.get_capabilities_for_type(agent_type)["memory_enabled"]:
             chroma = ChromaManager(collection_name=f"agent_interactions_{agent_id}")
 
@@ -496,8 +471,7 @@ def initialize_agent_from_config(
         tool_manager = ToolManager(agent_profile)
         tool_manager.initialize(llm, db, emotional_model, chroma)
         selected_tools = tool_manager.get_tools()
-        agent_profile.tools = selected_tools
-
+        agent_profile.tools = [tool.run for tool in selected_tools]
         # Create the agent
         agent = PlantAgent(agent_profile)
 
@@ -510,10 +484,10 @@ def initialize_agent_from_config(
             },
         )
 
-        return agent, chroma, emotional_model
+        return agent, chroma
 
     except Exception as e:
-        raise InitializationError("Agent", f"Failed to initialize agent: {e}")
+        raise InitializationError("Agent", f"Failed to initialize agent: {e}") from e
 
 
 def setup_monitoring_system(
@@ -551,14 +525,10 @@ def setup_monitoring_system(
         return plant_system
 
     except Exception as e:
-        raise InitializationError(
-            "Monitoring", f"Failed to setup monitoring system: {e}"
-        )
+        raise InitializationError("Monitoring", f"Failed to setup monitoring system: {e}") from e
 
 
-def initialize_app_and_services(
-    mqtt_service: MQTTService, plant_manager: PlantSystemManager
-) -> tuple[Flask, threading.Thread, threading.Thread]:
+def initialize_app_and_services(mqtt_service: MQTTService, plant_manager: PlantSystemManager) -> AppThreads:
     """Initialize Flask app and service threads.
 
     Args:
@@ -568,7 +538,6 @@ def initialize_app_and_services(
 
     Returns:
         Tuple containing:
-            - Flask application instance
             - MQTT service thread
             - API thread
     """
@@ -584,18 +553,12 @@ def initialize_app_and_services(
         # Start MQTT service thread
         mqtt_thread = threading.Thread(target=mqtt_service.start, daemon=True)
         mqtt_thread.start()
-        logger.info(
-            "MQTT service thread started", extra={"thread_id": mqtt_thread.ident}
-        )
+        logger.info("MQTT service thread started", extra={"thread_id": mqtt_thread.ident})
 
         # Create API thread
-        api_thread = threading.Thread(
-            target=app.run, kwargs={"host": "0.0.0.0", "port": 5000}, daemon=True
-        )
+        api_thread = threading.Thread(target=app.run, kwargs={"host": "0.0.0.0", "port": 5000}, daemon=True)
 
-        return app, mqtt_thread, api_thread
+        return mqtt_thread, api_thread
 
     except Exception as e:
-        raise InitializationError(
-            "AppServices", f"Failed to initialize app and services: {e}"
-        )
+        raise InitializationError("AppServices", f"Failed to initialize app and services: {e}") from e

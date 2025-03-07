@@ -1,17 +1,19 @@
-import pytest
 from unittest.mock import MagicMock, patch
-from database import Database
-from used_types import FlagList
-from plant_monitoring import Flagger
-from helpers import (
+
+import pytest
+
+from src.database import Database
+from src.helpers import (
+    calculate_vpd,
     check_compound_conditions,
-    check_humidity_shock,
     check_draft,
     check_humidity,
-    check_soil_moisture,
+    check_humidity_shock,
     check_light_levels,
-    calculate_vpd,
+    check_soil_moisture,
 )
+from src.plant_monitoring import Flagger
+from src.used_types import FlagList
 
 
 # Fixtures
@@ -81,9 +83,7 @@ def test_check_draft():
     # Test within normal range
     assert check_draft(20.0, 19.5, 45.0, 42.0) == FlagList([])
     # Test edge cases
-    assert check_draft(22.0, 20.0, 50.0, 44.0) == FlagList(
-        ["dr"]
-    )  # Exactly at threshold
+    assert check_draft(22.0, 20.0, 50.0, 44.0) == FlagList(["dr"])  # Exactly at threshold
     assert check_draft(22.0, 20.1, 50.0, 45.1) == FlagList([])  # Just below threshold
     # Test with missing readings
 
@@ -168,9 +168,7 @@ def test_check_immediate_conditions(flagger_instance):
         }
     )
 
-    flagger_instance.average_cached_sensor_data = MagicMock(
-        return_value={"soil_moisture": 50, "humidity": 40, "temperature": 22}
-    )
+    flagger_instance.average_cached_sensor_data = MagicMock(return_value={"soil_moisture": 50, "humidity": 40, "temperature": 22})
 
     flags = flagger_instance.check_immediate_conditions()
     assert "wat" in flags.flags

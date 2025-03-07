@@ -5,13 +5,16 @@ from .agent_types import (
     EmotionalPlantState,
     PlantInfo,
     PlantState,
+    SensorData,
 )
 from .database_types import (
     ChatMessage,
     DatabaseSchemaValidator,
     SensorConfig,
     SensorInfo,
+    SensorReadings,
     SensorResults,
+    SensorTrend,
     TableSchema,
 )
 from .emotion_types import (
@@ -50,4 +53,7 @@ __all__ = [
     "ChatMessage",
     "SensorInfo",
     "SensorResults",
+    "SensorData",
+    "SensorReadings",
+    "SensorTrend",
 ]

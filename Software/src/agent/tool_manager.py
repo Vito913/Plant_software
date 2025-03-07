@@ -1,34 +1,31 @@
 """File that returns the tools that the agent can use"""
 
-import logging
-from collections.abc import Callable
 import json
+import logging
+from collections.abc import Sequence
 
 from langchain.agents import tool
 from langchain.prompts import PromptTemplate
 from langchain.schema.messages import AIMessage
+from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI
 
-from errors import InitializationError, ToolError
 from database import (
-    Database,
     ChromaManager,
-    get_individual_sensor_reading,
+    Database,
     get_average_sensor_reading,
+    get_individual_sensor_reading,
 )
-from logging_config import get_component_logger
-from used_types import AgentProfile, EmotionalResponseProtocol
-
+from errors import InitializationError
 from helpers import (
-    get_access_token,
-    search_plants,
-    get_plant_details,
     format_interactions,
+    get_access_token,
     get_formatted_time,
+    get_plant_details,
+    search_plants,
 )
-
-
-type SensorData = dict[str, float | int]
+from used_types import AgentProfile, EmotionalResponseProtocol, SensorData
+from utils.logging_config import get_component_logger
 
 
 class ToolManager:
@@ -46,7 +43,7 @@ class ToolManager:
         self.database: Database
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: EmotionalResponseProtocol | None = None
-        self._tools: list[Callable] = []
+        self._tools: list[BaseTool] = []
         self._initialize_api_keys()
         self.logger = get_component_logger("agent", "tools", level=logging.INFO)
 
@@ -84,9 +81,9 @@ class ToolManager:
         self.database = database
         self.logger.info("Tool manager initialized with new dependencies")
 
-    def _create_tools(self) -> list[Callable]:
+    def _create_tools(self) -> list[BaseTool]:
         """Create tool instances bound to this manager instance"""
-        tools = []
+        tools_list: list[BaseTool] = []
 
         @tool("sensor_information_get")
         def get_sensor_data(plant_id: int) -> SensorData:
@@ -109,9 +106,7 @@ class ToolManager:
             sensor_data = {}
 
             for sensor_type in sensor_types:
-                value = get_individual_sensor_reading(
-                    self.database, sensor_type=sensor_type, plant_id=plant_id
-                )
+                value = get_individual_sensor_reading(self.database, sensor_type=sensor_type, plant_id=plant_id)
                 if value is not None:
                     if sensor_type == "temperature":
                         unit = "°C"
@@ -122,14 +117,12 @@ class ToolManager:
                     sensor_data[sensor_type] = f"{value} {unit}"
                 else:
                     sensor_data[sensor_type] = "No data available"
-            soil_moisture_average = get_average_sensor_reading(
-                db=self.database, sensor_type="soil_moisture", plant_id=plant_id
-            )
+            soil_moisture_average = get_average_sensor_reading(db=self.database, sensor_type="soil_moisture", plant_id=plant_id)
             if soil_moisture_average is not None:
                 sensor_data["soil_moisture"] = f"{soil_moisture_average}%"
             return sensor_data
 
-        tools.append(get_sensor_data)
+        tools_list.append(get_sensor_data)
 
         @tool("get_time_now")
         def get_time_tool() -> str:
@@ -143,7 +136,7 @@ class ToolManager:
             """
             return get_formatted_time()
 
-        tools.append(get_time_tool)
+        tools_list.append(get_time_tool)
 
         @tool("get_plant_information")
         def get_plant_information(plant_name: str) -> str | dict:
@@ -172,39 +165,27 @@ class ToolManager:
             except (KeyError, ValueError) as e:
                 self.logger.error("Error in get_plant_information: %s", e)
             if search_result:
-                if (
-                    not isinstance(search_result, dict)
-                    or "results" not in search_result
-                    or not search_result["results"]
-                ):
+                if not isinstance(search_result, dict) or "results" not in search_result or not search_result["results"]:
                     return "No plants found for the given name."
 
-                pid_list = [
-                    result["pid"].lower() for result in search_result["results"]
-                ]
+                pid_list = [result["pid"].lower() for result in search_result["results"]]
 
                 tool_template = PromptTemplate.from_template(
                     "Given the plant name '{plant_name}', select the most relevant plant ID (Latin name) and return just the latin name and nothing else from the following list: {pid_list}"
                 )
-                plant_id_str = tool_template.format(
-                    plant_name=plant_name, pid_list=", ".join(pid_list)
-                )
+                plant_id_str = tool_template.format(plant_name=plant_name, pid_list=", ".join(pid_list))
 
                 selected_plant_id = self.llm.invoke([AIMessage(content=plant_id_str)])
                 plant_latin = str(selected_plant_id.content).lower()
 
                 if plant_latin in pid_list and token:
                     plant_details = get_plant_details(token, plant_latin)
-                    return (
-                        plant_details
-                        if plant_details
-                        else f"No details found for plant ID '{plant_latin}'."
-                    )
+                    return plant_details if plant_details else f"No details found for plant ID '{plant_latin}'."
 
                 return "No plant found with that name"
             return "No plants found for the given name."
 
-        tools.append(get_plant_information)
+        tools_list.append(get_plant_information)
 
         if self.profile.memory_enabled:
 
@@ -226,7 +207,7 @@ class ToolManager:
                 interactions = self.chroma_manager.get_recent_interactions(n)
                 return format_interactions(interactions)
 
-            tools.append(get_recent_interactions)
+            tools_list.append(get_recent_interactions)
 
             @tool("lookup_interaction")
             def remember(query: str, n: int = 5) -> str:
@@ -248,7 +229,7 @@ class ToolManager:
                 interactions = self.chroma_manager.search_by_text(query, n)
                 return format_interactions(interactions)
 
-            tools.append(remember)
+            tools_list.append(remember)
 
             @tool("remember_by_emotionality")
             def search_by_emotionality(n: int = 5) -> str:
@@ -265,16 +246,12 @@ class ToolManager:
                     str: Formatted list of interactions with similar emotional context.
                 """
                 if not self.emotional_model or not self.chroma_manager:
-                    raise InitializationError(
-                        "Dependencies", "Required models not initialized"
-                    )
+                    raise InitializationError("Dependencies", "Required models not initialized")
                 emotionality_dict = self.emotional_model.get_pad()
-                interactions = self.chroma_manager.search_by_emotionality(
-                    emotionality_dict, n
-                )
+                interactions = self.chroma_manager.search_by_emotionality(emotionality_dict, n)
                 return format_interactions(interactions)
 
-            tools.append(search_by_emotionality)
+            tools_list.append(search_by_emotionality)
 
         if self.profile.emodel:
 
@@ -291,17 +268,28 @@ class ToolManager:
                     dimensions like pleasantness, arousal, and dominance.
                 """
                 if not self.emotional_model:
-                    raise InitializationError(
-                        "EmotionalModel", "Emotional model not initialized"
-                    )
+                    raise InitializationError("EmotionalModel", "Emotional model not initialized")
                 emotionality_info = self.emotional_model.get_focused_emotional_state()
                 return str(emotionality_info)
 
-            tools.append(check_how_you_feel)
+            tools_list.append(check_how_you_feel)
 
-        return tools
+        # Convert the list of functions into actual BaseTool objects
+        from langchain.tools.base import Tool
 
-    def get_tools(self) -> list[Callable]:
+        final_tools: list[BaseTool] = []
+        for t in tools_list:
+            if isinstance(t, BaseTool):
+                final_tools.append(t)
+            elif hasattr(t, "get_tool") and callable(t.get_tool):
+                final_tools.append(t.get_tool())
+            elif isinstance(t, Tool):
+                final_tools.append(t)
+
+        self._tools = final_tools
+        return self._tools
+
+    def get_tools(self) -> Sequence[BaseTool]:
         """Get tools appropriate for the agent's capabilities."""
         if not self._tools:
             self._tools = self._create_tools()

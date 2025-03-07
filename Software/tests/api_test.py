@@ -1,14 +1,15 @@
 import json
-import pytest
 from dataclasses import asdict
 from unittest.mock import MagicMock
+
+import pytest
 from flask import Flask
 
-from api.api import setup_routes
-from used_types import AgentType
+from src.api.api import setup_routes
 
 # from plant_monitoring.flags_types import Flags
-from plant_monitoring import PlantSystemManager
+from src.plant_monitoring import PlantSystemManager
+from src.used_types import AgentType
 
 
 @pytest.fixture
@@ -48,9 +49,7 @@ def test_chat_invalid_agent(client, app):
     plant_manager.get_plant_system.return_value = None
     response = client.post("/chat", json={"agent_id": 1, "message": "Hello"})
     assert response.status_code == 404
-    assert response.get_json() == {
-        "error": "No plant system found for the given Agent ID"
-    }
+    assert response.get_json() == {"error": "No plant system found for the given Agent ID"}
 
 
 def test_chat_success(client, app):
@@ -140,12 +139,8 @@ def test_get_sensor_data_success(client, app):
     assert response.status_code == 200
     assert response.get_json() == {
         "data": {
-            "temperature": [
-                {"value": 25.0, "timestamp": "2023-01-01T00:00:00", "comment": None}
-            ],
-            "humidity": [
-                {"value": 60.0, "timestamp": "2023-01-01T00:05:00", "comment": None}
-            ],
+            "temperature": [{"value": 25.0, "timestamp": "2023-01-01T00:00:00", "comment": None}],
+            "humidity": [{"value": 60.0, "timestamp": "2023-01-01T00:05:00", "comment": None}],
         }
     }
 
@@ -179,6 +174,4 @@ def test_get_plant_info_missing_agent(client, app):
     plant_manager.get_plant_system.return_value = None
     response = client.get("/plant/info?agent_id=1")
     assert response.status_code == 404
-    assert response.get_json() == {
-        "error": "No plant system found for the given Agent ID"
-    }
+    assert response.get_json() == {"error": "No plant system found for the given Agent ID"}

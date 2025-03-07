@@ -5,25 +5,21 @@ import threading
 import time
 from queue import Empty, Queue
 
-from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
-from helpers.flagger_helper import save_flags_to_file
 from agent import PlantAgent
-
-from used_types import FlagList
-from database import (
-    Database,
-    ChromaManager,
-    add_message_to_db,
-)
-
-from logging_config import get_component_logger
+from database import ChromaManager, Database, add_message_to_db
 from helpers import (
+    get_time,
     manage_chat_history,
     process_flags,
+    save_data_to_file,
+    save_flags_to_file,
+    timing_decorator,
 )
+from used_types import FlagList
+from utils.logging_config import get_component_logger
 
-from helpers import get_time, timing_decorator
 from .flagger import Flagger
 
 
@@ -61,9 +57,7 @@ class PlantMonitoringSystem:
 
         self.chat_history: list[BaseMessage] = []
 
-        self.summarized_history = SystemMessage(
-            content="You just awoke from your slumber."
-        )
+        self.summarized_history = SystemMessage(content="You just awoke from your slumber.")
 
         # Setup Flagger
         self.flagger = Flagger(db, self.plant_id)
@@ -71,12 +65,12 @@ class PlantMonitoringSystem:
         self.logger = get_component_logger("monitoring", "monitor", level=logging.INFO)
         self.running = False
 
-    def process_messages(self, return_message: bool = False) -> str | None:
+    def process_messages(self, return_message: bool = False, save_to_file: bool = False) -> str | None:
         """Processes messages from the shared queue based on agent capabilities.
         Args:
             return_message: Whether to return the processed message.
         Returns:
-            The processed message if return_message is True, otherwise None.
+            The processed message if return_message is True, otherwise an empty string.
         """
         self.logger.info("Starting message processing")
 
@@ -84,13 +78,13 @@ class PlantMonitoringSystem:
             try:
                 # Get flags from queue or continue if empty
                 flags = self.shared_queue.get(timeout=1)
-
-                # save flag to file
-                save_flags_to_file(flags=flags)
-                self.logger.debug("Processing flags: %s", flags)
+                if save_to_file:
+                    # Save flags to file if requested
+                    save_flags_to_file(flags=flags)
 
                 # Process the flags and get response
-                message = self.process_agent(flags=flags)
+                self.logger.debug("Processing flags: %s", flags)
+                message = self.process_agent(flags=flags, save_to_file=save_to_file)
 
                 if return_message:
                     return message
@@ -102,14 +96,13 @@ class PlantMonitoringSystem:
                 if return_message:
                     return f"Error: {e}"
                 raise
-
-        self.logger.info("Exiting message processing")
+        return None
 
     @timing_decorator
-    def process_agent(self, flags: FlagList) -> str:
+    def process_agent(self, flags: FlagList, save_to_file: bool) -> str:
         """Processes a message using the agent, adapting to the agent's capabilities."""
-
         # initialize used variables
+        collection: dict = {}
         pad_values = None
         new_pad_values = None
         pre_pad_values = None
@@ -121,9 +114,8 @@ class PlantMonitoringSystem:
         self.chat_history.append(new_message)
         full_chat_history = self.chat_history
 
-        if self.emotional_model:
-            if self.agent.profile.emodel:
-                pad_values = self.emotional_model.get_pad()
+        if self.emotional_model and self.agent.profile.emodel:
+            pad_values = self.emotional_model.get_pad()
 
         if self.agent.profile.memory_enabled:
             chroma_manager = self.chroma_manager
@@ -140,6 +132,9 @@ class PlantMonitoringSystem:
             sender=sender_type,
             pad_values=pad_values,
         )
+        if save_to_file:
+            collection["initial_message"] = str(new_message.content)
+            collection["pad_initial_message"] = pad_values
 
         # Run agent
         agent_output = self.agent.run(chat_history=full_chat_history)
@@ -168,11 +163,17 @@ class PlantMonitoringSystem:
             pre_pad_values=pre_pad_values,
             pad_values=new_pad_values,
         )
+        if save_to_file:
+            collection["agent_response"] = str(agent_output["final_message"].content)
+            collection["pad_agent_response"] = new_pad_values
+            collection["pad_before"] = pre_pad_values
+
         previous_summary = self.summarized_history
 
         if self.agent.profile.emodel and self.emotional_model:
             highest_pad_event = self.emotional_model.get_highest_severity_pad_event()
-
+            if save_to_file:
+                collection["highest_pad_event"] = highest_pad_event
         # Manage chat history
         self.chat_history, self.summarized_history = manage_chat_history(
             chat_history=self.chat_history,
@@ -196,7 +197,11 @@ class PlantMonitoringSystem:
                 pad_values=pad_values,
                 summary=True,
             )
+            if save_to_file:
+                collection["summary"] = summarized_content
 
+        if save_to_file:
+            save_data_to_file(collection)
         return agent_output["final_message"].content
 
     def check_flags(self) -> None:
@@ -206,8 +211,9 @@ class PlantMonitoringSystem:
         while self.running:
             flags = self.flagger.check_all()
             if flags.has_flags():
-                self._add_flags(flags)
-            time.sleep(1)  # simple loop delay
+                self.nothing_for_thirty = get_time()
+                self.shared_queue.put(flags)
+            time.sleep(1)
 
         self.logger.info("Exiting flag checking")
 
@@ -228,13 +234,3 @@ class PlantMonitoringSystem:
         finally:
             if process_thread is not None and process_thread.is_alive():
                 process_thread.join()
-
-    def _add_flags(self, flags: FlagList) -> None:
-        """Adds flags to the shared queue.
-        Args:
-            flags: list of flags to process.
-        """
-        if not flags:
-            raise ValueError("No flags provided")
-        self.nothing_for_thirty = get_time()
-        self.shared_queue.put(flags)

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Protocol, Any, runtime_checkable, TypedDict
+from typing import Any, Protocol, TypedDict, runtime_checkable
 
 
 class PadValues(TypedDict):
@@ -78,5 +78,5 @@ class EmotionalResponseProtocol(Protocol):
         ...
 
     def get_highest_severity_pad_event(self) -> PadValues:
-        """Returns PAD values of most severe emotional event."""
+        """Returns PAD values of current most severe emotional event."""
         ...

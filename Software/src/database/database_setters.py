@@ -2,11 +2,12 @@
 
 import json
 import logging
-from logging_config import get_component_logger  
 
 from errors import DatabaseError
-from .database_instance import Database
 from used_types import PadValues
+from utils.logging_config import get_component_logger
+
+from .database_instance import Database
 
 logger = get_component_logger("database", "setters", level=logging.INFO)
 
@@ -23,7 +24,6 @@ def add_message_to_db(
     summary: bool = False,
 ) -> None:
     """Add a message to the chat history database with optional metadata."""
-    # Build data dictionary with required fields
     data = {
         "agent_id": agent_id,
         "message_type": sender,
@@ -32,7 +32,6 @@ def add_message_to_db(
         "summary": summary,
     }
 
-    # Add optional fields if provided
     if pad_values is not None:
         data["emotionality"] = json.dumps(pad_values)
     if used_tools is not None:
@@ -40,11 +39,8 @@ def add_message_to_db(
     if pre_pad_values is not None:
         data["pre_emotionality"] = json.dumps(pre_pad_values)
     try:
-        # Use generic insert method that handles dynamic fields
         db.insert_data("chat_history", data)
-        logger.info(
-            "Added message to database: sender=%s, content=%s...", sender, content[:50]
-        )
+        logger.info("Added message to database: sender=%s, content=%s...", sender, content[:50])
     except Exception as e:
         logger.error("Error adding message to database: %s", e)
         raise DatabaseError(f"Error adding message to database: {e}") from e

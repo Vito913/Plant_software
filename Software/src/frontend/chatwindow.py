@@ -9,10 +9,10 @@ import pandas as pd
 import requests
 import streamlit as st
 
-
 API_ENDPOINT: Final[str] = "http://python_agent:5000/"
 
 logger = logging.getLogger(__name__)
+
 
 class PlantInfo(TypedDict):
     """
@@ -60,9 +60,7 @@ class PlantChatUI:
             # Validate each plant entry
             valid_plants = []
             for plant in data:
-                if isinstance(plant, dict) and all(
-                    key in plant for key in ["agent_id", "plant_type", "agent_type"]
-                ):
+                if isinstance(plant, dict) and all(key in plant for key in ["agent_id", "plant_type", "agent_type"]):
                     valid_plants.append(cast(PlantInfo, plant))
                 else:
                     logger.warning("Invalid plant entry: %s", plant)
@@ -82,7 +80,7 @@ class PlantChatUI:
             st.error("Received invalid data from plant system")
             return []
 
-    def send_message(self, prompt: str, agent_id: int) -> dict[str,str] | None:
+    def send_message(self, prompt: str, agent_id: int) -> dict[str, str] | None:
         """Send message to specific plant and handle response.
 
         Args:
@@ -95,9 +93,7 @@ class PlantChatUI:
         if agent_id not in st.session_state.plant_messages:
             st.session_state.plant_messages[agent_id] = []
 
-        st.session_state.plant_messages[agent_id].append(
-            {"role": "user", "content": prompt}
-        )
+        st.session_state.plant_messages[agent_id].append({"role": "user", "content": prompt})
 
         with st.spinner("Generating Response..."):
             try:
@@ -111,9 +107,7 @@ class PlantChatUI:
 
                 if response_data.get("response"):
                     plant_response = response_data["response"]
-                    st.session_state.plant_messages[agent_id].append(
-                        {"role": "assistant", "content": plant_response}
-                    )
+                    st.session_state.plant_messages[agent_id].append({"role": "assistant", "content": plant_response})
                     return plant_response
                 return None
             except requests.RequestException as e:
@@ -203,13 +197,9 @@ class PlantChatUI:
             df["timestamp"] = pd.to_datetime(df["timestamp"])
 
             # Create pivoted dataframes for values and comments
-            df_values = df.pivot(
-                index="timestamp", columns="sensor_type", values="value"
-            )
+            df_values = df.pivot(index="timestamp", columns="sensor_type", values="value")
 
-            df_comments = df.pivot(
-                index="timestamp", columns="sensor_type", values="comment"
-            ).add_suffix("_comment")
+            df_comments = df.pivot(index="timestamp", columns="sensor_type", values="comment").add_suffix("_comment")
 
             # Combine and format final dataframe
             final_df = pd.concat([df_values, df_comments], axis=1)
@@ -254,9 +244,7 @@ class PlantChatUI:
                 st.markdown(msg["content"])
 
         # Chat input
-        if prompt := st.chat_input(
-            placeholder=f"Message to {plant_type}", key=f"chat_input_{agent_id}"
-        ):
+        if prompt := st.chat_input(placeholder=f"Message to {plant_type}", key=f"chat_input_{agent_id}"):
             if response := self.send_message(prompt, agent_id):
                 with st.chat_message("assistant"):
                     st.markdown(response)

@@ -1,5 +1,5 @@
 import pytest
-from errors import InitializationError, DatabaseError, MQTTError, ChromaError
+from src.errors import InitializationError, DatabaseError, MQTTError, ChromaError
 
 
 def test_initialization_error():

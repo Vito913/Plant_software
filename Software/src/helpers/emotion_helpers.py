@@ -1,5 +1,7 @@
 import math
+
 import numpy as np
+
 from used_types import PadValues
 
 EMOTION_PAD_VALUES = {
@@ -36,7 +38,7 @@ def ekman_to_pad(emotions: list[dict[str, float | str]]) -> PadValues:
     pad = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
 
     for emotion in emotions:
-        label = emotion["label"]
+        label = str(emotion["label"])
         score = float(emotion["score"])
         if label in emo_mapping:
             pad["pleasure"] += emo_mapping[label][0] * score
@@ -67,12 +69,10 @@ def pad_to_text(pad: PadValues) -> str:
     closest_emotion = "neutral"
 
     for emotion, values in EMOTION_PAD_VALUES.items():
-        emotion_vector = np.array(
-            [values["pleasure"], values["arousal"], values["dominance"]]
-        )
+        emotion_vector = np.array([values["pleasure"], values["arousal"], values["dominance"]])
         distance = np.linalg.norm(pad_vector - emotion_vector)
         if distance < min_distance:
-            min_distance = distance
+            min_distance = float(distance)
             closest_emotion = emotion
 
     max_distance = math.sqrt(3)  # Maximum possible distance in 3D space
