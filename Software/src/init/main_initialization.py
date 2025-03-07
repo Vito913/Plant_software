@@ -39,10 +39,10 @@ type AgentInitialization = tuple[PlantAgent, ChromaManager | None]
 type AppThreads = tuple[threading.Thread, threading.Thread]
 
 # Constants
-SECRETS_DIR: Final[Path] = Path("./.secrets")
+SECRETS_DIR: Final[Path] = Path(__file__).resolve().parent.parent / ".secrets"
 DB_RETRY_DELAY: Final[int] = 15
 MAX_DB_RETRIES: Final[int] = 5
-CONFIG_DIR: Final[Path] = Path("./json")
+CONFIG_DIR: Final[Path] = Path(__file__).resolve().parent.parent / "json"
 
 
 # Configure module logger
@@ -352,8 +352,12 @@ def get_config() -> list[AgentConfig]:
         with open(CONFIG_DIR / "agent_config.json", "r", encoding="utf-8") as f:
             configs = json.load(f)
 
+        # Check if the configs are wrapped in a key like "agent_config"
+        if isinstance(configs, dict) and "agent_config" in configs:
+            configs = configs["agent_config"]
+
+        # Ensure configs is now a list
         if not isinstance(configs, list):
-            # If the config isn't a list, wrap it in a list for consistency
             configs = [configs]
 
         # Validate each config has required fields
