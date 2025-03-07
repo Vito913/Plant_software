@@ -474,8 +474,7 @@ def initialize_agent_from_config(config: dict[str, Any], db: Database, emotion_p
         # Initialize tools
         tool_manager = ToolManager(agent_profile)
         tool_manager.initialize(llm, db, emotional_model, chroma)
-        selected_tools = tool_manager.get_tools()
-        agent_profile.tools = [tool.run for tool in selected_tools]
+        agent_profile.tools = tool_manager.get_tools()
         # Create the agent
         agent = PlantAgent(agent_profile)
 
@@ -484,7 +483,7 @@ def initialize_agent_from_config(config: dict[str, Any], db: Database, emotion_p
             extra={
                 "agent_id": agent_id,
                 "agent_type": agent_type.value,
-                "tool_count": len(selected_tools) if selected_tools else 0,
+                "tool_count": len(agent_profile.tools) if agent_profile.tools else 0,
             },
         )
 

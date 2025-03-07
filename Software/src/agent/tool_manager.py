@@ -2,12 +2,11 @@
 
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from langchain.agents import tool
 from langchain.prompts import PromptTemplate
 from langchain.schema.messages import AIMessage
-from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI
 
 from src.database import (
@@ -43,7 +42,7 @@ class ToolManager:
         self.database: Database
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: EmotionalResponseProtocol | None = None
-        self._tools: list[BaseTool] = []
+        self._tools: list[Callable] = []
         self._initialize_api_keys()
         self.logger = get_component_logger("agent", "tools", level=logging.INFO)
 
@@ -81,9 +80,9 @@ class ToolManager:
         self.database = database
         self.logger.info("Tool manager initialized with new dependencies")
 
-    def _create_tools(self) -> list[BaseTool]:
+    def _create_tools(self) -> list[Callable]:
         """Create tool instances bound to this manager instance"""
-        tools_list: list[BaseTool] = []
+        tools_list: list[Callable] = []
 
         @tool("sensor_information_get")
         def get_sensor_data(plant_id: int) -> SensorData:
@@ -274,22 +273,15 @@ class ToolManager:
 
             tools_list.append(check_how_you_feel)
 
-        # Convert the list of functions into actual BaseTool objects
-        from langchain.tools.base import Tool
-
-        final_tools: list[BaseTool] = []
+        final_tools: list[Callable] = []
         for t in tools_list:
-            if isinstance(t, BaseTool):
-                final_tools.append(t)
-            elif hasattr(t, "get_tool") and callable(t.get_tool):
-                final_tools.append(t.get_tool())
-            elif isinstance(t, Tool):
-                final_tools.append(t)
+
+            final_tools.append(t)
 
         self._tools = final_tools
         return self._tools
 
-    def get_tools(self) -> Sequence[BaseTool]:
+    def get_tools(self) -> Sequence[Callable]:
         """Get tools appropriate for the agent's capabilities."""
         if not self._tools:
             self._tools = self._create_tools()
