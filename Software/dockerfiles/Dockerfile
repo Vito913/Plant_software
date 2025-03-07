@@ -1,4 +1,4 @@
-FROM python:3.11-slim-bookworm
+FROM python:3.13.2-slim-bookworm
 
 WORKDIR /app
 
@@ -7,9 +7,10 @@ COPY requirements.txt .
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
-    gcc \
+    gcc \ 
+    g++ \
     default-libmysqlclient-dev \
-    pkg-config
+    pkg-config 
 
 # Install Python dependencies with increased timeout and retry
 RUN pip install --no-cache-dir --timeout 100 --retries 3 \
