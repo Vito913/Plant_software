@@ -55,7 +55,7 @@ def recorder() -> None:
         # Initialize core components
         db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main()
         # Use the first config from the list returned by initialize_main
-        config = configs[0] if configs else {}
+
         logger.info("Core components initialized")
     except Exception as e:
         logger.error(
@@ -68,11 +68,12 @@ def recorder() -> None:
         )
         raise
 
+    config = configs[0]
+
     # Initialize plant manager
     plant_manager = PlantSystemManager()
-
     # Initialize agent from config
-    agent, chroma = initialize_agent_from_config(config, db, emotion_pipeline)
+    agent, chroma = initialize_agent_from_config(config=config, db=db, emotion_pipeline=emotion_pipeline)
 
     plant_system = setup_monitoring_system(db, agent, chroma, plant_id)
     # Setup monitoring system

@@ -1,11 +1,8 @@
 -- Create the database
 CREATE DATABASE IF NOT EXISTS plant;
 USE plant;
--- Add these lines at the beginning of your server.sql
-CREATE USER IF NOT EXISTS 'Vito' @'%' IDENTIFIED BY 'Ayylmao69!';
-GRANT ALL PRIVILEGES ON *.* TO 'Vito' @'%';
+GRANT ALL PRIVILEGES ON plant.* TO 'Vito' @'%';
 FLUSH PRIVILEGES;
--- Create the plants table
 CREATE TABLE IF NOT EXISTS plants (
     plant_id INT AUTO_INCREMENT PRIMARY KEY,
     plant_name VARCHAR(255) NOT NULL,
