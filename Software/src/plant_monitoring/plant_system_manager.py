@@ -4,8 +4,8 @@ import logging
 import threading
 import time
 
-from used_types import PlantInfo
-from utils.logging_config import get_component_logger
+from src.used_types import PlantInfo
+from src.utils.logging_config import get_component_logger
 
 from .plant_monitoring_system import PlantMonitoringSystem
 

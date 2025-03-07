@@ -11,9 +11,9 @@ RUN apt-get update && apt-get install -y \
 RUN pip install streamlit requests pandas asyncio httpx
 
 # Copy only the Streamlit app file
-COPY frontend/chatwindow.py .
+COPY src/frontend/chatwindow.py .
 
 # Expose port for Streamlit
 EXPOSE 8501
 
-CMD ["streamlit", "run", "chatwindow.py"]
+CMD ["streamlit", "run", "src/frontend/chatwindow.py"]

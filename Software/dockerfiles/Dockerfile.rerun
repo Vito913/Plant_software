@@ -23,7 +23,7 @@ COPY . .
 EXPOSE 5000
 
 # Set default duration to 24 hours if not provided
-ENV DURATION=6
+ENV DURATION=5
 
 # Use shell form to allow environment variable expansion
-CMD python run_with_files.py
+CMD python src/run_with_files.py

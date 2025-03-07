@@ -11,8 +11,8 @@ from typing import Any
 import requests
 from requests import Response
 
-from utils.logging_config import get_component_logger
-from used_types import ProcessedInteraction
+from src.utils.logging_config import get_component_logger
+from src.used_types import ProcessedInteraction
 
 logger = get_component_logger("agent", "tool_helper", level=logging.INFO)
 

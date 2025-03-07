@@ -1,7 +1,5 @@
 """Custom exceptions for agent-related errors."""
 
-
-
 class AgentError(Exception):
     """Base exception class for agent-related errors."""
 

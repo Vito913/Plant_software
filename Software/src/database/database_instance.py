@@ -6,8 +6,8 @@ from typing import Any, Self
 from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
 
-from errors import DatabaseError, InitializationError
-from utils.logging_config import get_component_logger
+from src.errors import DatabaseError, InitializationError
+from src.utils.logging_config import get_component_logger
 
 # Type alias for query results
 type QueryResult = list[dict[str, Any]] | None

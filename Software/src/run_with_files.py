@@ -10,14 +10,14 @@ from typing import Any
 
 from langchain_openai import ChatOpenAI
 
-from agent import PlantAgent, ToolManager
-from database import ChromaManager, get_all_chat_history
-from emotionality import EmotionalResponse
-from helpers import set_current_time
-from init import initialize_main
-from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
-from used_types import AgentProfile, AgentType, FlagList
-from utils.logging_config import get_component_logger
+from src.agent import PlantAgent, ToolManager
+from src.database import ChromaManager, get_all_chat_history
+from src.emotionality import EmotionalResponse
+from src.helpers import set_current_time
+from src.init import initialize_main
+from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
+from src.used_types import AgentProfile, AgentType, FlagList
+from src.utils.logging_config import get_component_logger
 
 logger = get_component_logger("simulation_simplified", level=logging.INFO)
 

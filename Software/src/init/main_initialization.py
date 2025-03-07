@@ -23,13 +23,13 @@ from flask import Flask
 from langchain_openai import ChatOpenAI
 from transformers.pipelines import Pipeline, pipeline  # type: ignore
 
-from agent import PlantAgent
-from database import ChromaManager, Database, MQTTService
-from emotionality import EmotionalResponse
-from errors import DatabaseError, InitializationError
-from plant_monitoring import PlantMonitoringSystem, PlantSystemManager
-from used_types import AgentProfile, AgentType, DatabaseSchemaValidator, SensorConfig
-from utils.logging_config import get_component_logger
+from src.agent import PlantAgent
+from src.database import ChromaManager, Database, MQTTService
+from src.emotionality import EmotionalResponse
+from src.errors import DatabaseError, InitializationError
+from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
+from src.used_types import AgentProfile, AgentType, DatabaseSchemaValidator, SensorConfig
+from src.utils.logging_config import get_component_logger
 
 # Type definitions
 type AgentConfig = dict[str, Any]

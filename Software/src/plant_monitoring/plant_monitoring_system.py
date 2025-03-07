@@ -7,9 +7,9 @@ from queue import Empty, Queue
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
-from agent import PlantAgent
-from database import ChromaManager, Database, add_message_to_db
-from helpers import (
+from src.agent import PlantAgent
+from src.database import ChromaManager, Database, add_message_to_db
+from src.helpers import (
     get_time,
     manage_chat_history,
     process_flags,
@@ -17,8 +17,8 @@ from helpers import (
     save_flags_to_file,
     timing_decorator,
 )
-from used_types import FlagList
-from utils.logging_config import get_component_logger
+from src.used_types import FlagList
+from src.utils.logging_config import get_component_logger
 
 from .flagger import Flagger
 
@@ -65,7 +65,7 @@ class PlantMonitoringSystem:
         self.logger = get_component_logger("monitoring", "monitor", level=logging.INFO)
         self.running = False
 
-    def process_messages(self, return_message: bool = False, save_to_file: bool = False) -> str | None:
+    def process_messages(self, return_message: bool = False, save_to_file: bool = True) -> str | None:
         """Processes messages from the shared queue based on agent capabilities.
         Args:
             return_message: Whether to return the processed message.
