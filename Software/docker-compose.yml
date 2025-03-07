@@ -20,7 +20,7 @@ services:
       - ./src/database/mosquitto.conf:/mosquitto/config/mosquitto.conf
     networks:
       - app-network
-    
+
   python_agent:
     build:
       context: .
@@ -28,7 +28,7 @@ services:
     volumes:
       - .:/app
       - ~/.cache/huggingface:/root/.cache/huggingface
-      - ./logs:/app/logs  
+      - ./logs:/app/logs
     ports:
       - "5000:5000"
     depends_on:
@@ -38,8 +38,8 @@ services:
     environment:
       - HF_HUB_DOWNLOAD_TIMEOUT=500
       - HF_HUB_DOWNLOAD_RETRY_COUNT=5
-      - DURATION=${DURATION:-8}  # Default 6 hours, can be overridden
-      
+      - DURATION=${DURATION:-8} # Default 6 hours, can be overridden
+      - PYTHONPATH=/app # Set Python path to recognize the project root
     networks:
       - app-network
 
@@ -63,7 +63,8 @@ services:
     networks:
       - app-network
     volumes:
-      - ./src/frontend:/app  
+      - ./src/frontend:/app
+    working_dir: /app
 
 networks:
   app-network:
