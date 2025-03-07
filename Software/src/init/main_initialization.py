@@ -39,10 +39,10 @@ type AgentInitialization = tuple[PlantAgent, ChromaManager | None]
 type AppThreads = tuple[threading.Thread, threading.Thread]
 
 # Constants
-SECRETS_DIR: Final[Path] = Path(__file__).resolve().parent.parent / ".secrets"
+SECRETS_DIR: Final[Path] = Path("./.secrets")
 DB_RETRY_DELAY: Final[int] = 15
 MAX_DB_RETRIES: Final[int] = 5
-CONFIG_DIR: Final[Path] = Path(__file__).resolve().parent.parent / "json"
+CONFIG_DIR: Final[Path] = Path("./json")
 
 
 # Configure module logger
