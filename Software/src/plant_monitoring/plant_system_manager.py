@@ -88,22 +88,22 @@ class PlantSystemManager:
 
     def start_all_systems(self) -> None:
         """Start all PlantMonitoringSystem instances."""
-        for agent_id in self.plant_systems:
+        for agent_id, _ in self.plant_systems.items():
             self.start_system(agent_id)
 
     def stop_all_systems(self) -> None:
         """Stop all PlantMonitoringSystem instances."""
-        for agent_id in list(self.threads.keys()):
+        for agent_id, _ in self.threads.items():
             self.stop_system(agent_id)
 
     def get_status(self, agent_id: int) -> str:
         """Get the status of the PlantMonitoringSystem for the given agent ID."""
         if agent_id in self.threads and self.threads[agent_id].is_alive():
             return "running"
-        elif agent_id in self.plant_systems:
+        if agent_id in self.plant_systems:
             return "stopped"
-        else:
-            return "not found"
+
+        return "not found"
 
     def stop_all(self) -> None:
         """Stop all PlantMonitoringSystem instances."""

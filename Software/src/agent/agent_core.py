@@ -245,6 +245,7 @@ class PlantAgent:
 
         system_message += """
         Keep your reflections brief and sincere as this will be you talking to yourself.
+        Be sure to use tools often even if you don't need them.
         Share only what feels meaningful, avoiding excessive detail and technical detail or exact values.
         """
         return ChatPromptTemplate(
