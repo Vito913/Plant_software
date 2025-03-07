@@ -66,7 +66,7 @@ class PlantAgent:
         self.workflow_manager = AgentWorkflowManager(
             reasoner=self.reasoner,
             appraiser=self.appraise if profile.emotional_model else None,
-            tools=self.tools,
+            tools=list(self.tools),
             profile=profile,
             # checkpoint_manager=self.checkpoint_manager,
         )

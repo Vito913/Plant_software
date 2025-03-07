@@ -76,9 +76,8 @@ class TestRunner:
 
         # Initialize tools
         tool_manager.initialize(llm, db, agent_profile.emotional_model, chroma)
-        selected_tools = tool_manager.get_tools()
 
-        agent_profile.tools = [tool.run for tool in selected_tools]
+        agent_profile.tools = tool_manager.get_tools()
 
         # Create agent
         agent: PlantAgent = PlantAgent(agent_profile)
