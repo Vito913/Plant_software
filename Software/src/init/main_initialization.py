@@ -415,7 +415,7 @@ def initialize_agent_from_config(config: dict[str, Any], db: Database, emotion_p
         ValueError: If configuration is invalid
         InitializationError: If agent initialization fails
     """
-    from agent import ToolManager
+    from src.agent import ToolManager
 
     chroma = None
     emotional_model = None
@@ -546,7 +546,7 @@ def initialize_app_and_services(mqtt_service: MQTTService, plant_manager: PlantS
         app = Flask(__name__)
 
         # Import here to avoid circular imports
-        from api.api import setup_routes
+        from src.api.api import setup_routes
 
         setup_routes(plant_manager, app)
 

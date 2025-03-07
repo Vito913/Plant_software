@@ -27,4 +27,4 @@ EXPOSE 5000
 ENV DURATION=5
 
 # Use shell form to allow environment variable expansion
-CMD ["python", "src/record.py", "--duration", "${DURATION}"]
+CMD ["python", "src/record.py"]
