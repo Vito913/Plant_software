@@ -23,7 +23,7 @@ COPY . .
 EXPOSE 5000
 
 # Set default duration to 24 hours if not provided
-ENV DURATION=24
+ENV DURATION=5
 
 # Use shell form to allow environment variable expansion
-CMD python record.py --duration ${DURATION}
+CMD ["python", "src/record.py", "--duration", "${DURATION}"]

@@ -16,4 +16,4 @@ COPY src/frontend/chatwindow.py .
 # Expose port for Streamlit
 EXPOSE 8501
 
-CMD ["streamlit", "run", "src/frontend/chatwindow.py"]
+CMD ["streamlit", "run", "./src/frontend/chatwindow.py"]
