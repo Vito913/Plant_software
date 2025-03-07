@@ -77,7 +77,7 @@ def setup_logger(
     level: int = logging.DEBUG,
     component: str | None = None,
     console: bool = True,
-    file: bool = True,
+    file: bool = False,
     tqdm_compatible: bool = False,
     json_format: bool = False,
 ) -> logging.Logger:
