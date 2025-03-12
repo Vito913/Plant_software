@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from queue import Queue
+from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
@@ -24,7 +25,7 @@ def test_flags() -> FlagList:
 
 
 @pytest.fixture
-def monitor_setup():
+def monitor_setup() -> dict[str, Any]:
     db = Mock(spec=Database)
     db.execute_query.return_value = [
         {"sensor_type": "temperature", "avg_value": 25.0},
@@ -48,7 +49,7 @@ def monitor_setup():
     return {"monitor": monitor, "db": db, "agent": agent, "chroma": chroma}
 
 
-def test_initialization(monitor_setup):
+def test_initialization(monitor_setup: dict[str, Any]) -> None:
     monitor = monitor_setup["monitor"]
     assert monitor.plant_id == 1
     assert monitor.agent.agent_id == 1
@@ -59,7 +60,7 @@ def test_initialization(monitor_setup):
     assert monitor.summarized_history.content == "You just awoke from your slumber."
 
 
-def test_flag_cleanup(monitor_setup, current_time, test_flags):
+def test_flag_cleanup(monitor_setup: dict[str, Any], current_time: datetime, test_flags: FlagList) -> None:
     monitor = monitor_setup["monitor"]
     old_time = current_time - timedelta(hours=2)
     recent_time = current_time - timedelta(minutes=30)
@@ -72,7 +73,7 @@ def test_flag_cleanup(monitor_setup, current_time, test_flags):
     assert monitor.recent_flags[0][1] == recent_time
 
 
-def test_add_flags(monitor_setup, current_time, test_flags):
+def test_add_flags(monitor_setup: dict[str, Any], current_time: datetime, test_flags: FlagList) -> None:
     monitor = monitor_setup["monitor"]
     monitor._add_flags(test_flags, current_time)
     assert monitor.shared_queue.qsize() == 1
@@ -80,7 +81,7 @@ def test_add_flags(monitor_setup, current_time, test_flags):
     assert len(monitor.recent_flags) == 1
 
 
-def test_check_immediate_conditions(monitor_setup, current_time):
+def test_check_immediate_conditions(monitor_setup: dict[str, Any], current_time: datetime) -> None:
     monitor = monitor_setup["monitor"]
     monitor.check_immediate = current_time - timedelta(seconds=11)
     monitor.flagger.check_immediate_conditions = Mock(return_value=FlagList(["test"]))
@@ -95,7 +96,7 @@ def test_check_immediate_conditions(monitor_setup, current_time):
     "input_type,expected_message_type",
     [("raw", SystemMessage), ("processed", SystemMessage)],
 )
-def test_process_agent_message_types(monitor_setup, input_type, expected_message_type):
+def test_process_agent_message_types(monitor_setup: dict[str, Any], input_type: str, expected_message_type: type) -> None:
     monitor = monitor_setup["monitor"]
     monitor.capabilities.input_type = input_type
     monitor.agent.run.return_value = {
@@ -119,7 +120,7 @@ def test_process_agent_message_types(monitor_setup, input_type, expected_message
 #         mock_thread.return_value.start.assert_called()
 
 
-def test_check_environmental_status(monitor_setup, current_time):
+def test_check_environmental_status(monitor_setup: dict[str, Any], current_time: datetime) -> None:
     monitor = monitor_setup["monitor"]
     monitor.environmental_status = current_time - timedelta(minutes=6)
     monitor.flagger.check_environmental_status = Mock(return_value=FlagList(["wat"]))
@@ -129,7 +130,7 @@ def test_check_environmental_status(monitor_setup, current_time):
     assert monitor.shared_queue.qsize() == 1
 
 
-def test_check_trends(monitor_setup, current_time):
+def test_check_trends(monitor_setup: dict[str, Any], current_time: datetime) -> None:
     monitor = monitor_setup["monitor"]
     monitor.last_trend_check = current_time - timedelta(hours=2)
     monitor.flagger.check_trends = Mock(return_value=FlagList(["trend"]))
@@ -139,7 +140,7 @@ def test_check_trends(monitor_setup, current_time):
     assert monitor.shared_queue.qsize() == 1
 
 
-def test_check_inactivity(monitor_setup, current_time):
+def test_check_inactivity(monitor_setup: dict[str, Any], current_time: datetime) -> None:
     monitor = monitor_setup["monitor"]
     monitor.nothing_for_thirty = current_time - timedelta(minutes=31)
 
@@ -148,7 +149,7 @@ def test_check_inactivity(monitor_setup, current_time):
     assert monitor.shared_queue.get() == FlagList(["huh"])
 
 
-def test_timestamp_management(monitor_setup, current_time):
+def test_timestamp_management(monitor_setup: dict[str, Any], current_time: datetime) -> None:
     monitor = monitor_setup["monitor"]
 
     monitor.environmental_status = current_time - timedelta(minutes=10)

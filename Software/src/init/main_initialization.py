@@ -114,13 +114,12 @@ def initialize_language_model() -> None:
     """
     try:
         # Load API keys
-        with open(SECRETS_DIR / "key2", "r", encoding="utf-8") as f:
+        with open(SECRETS_DIR / "key2", encoding="utf-8") as f:
             langsmith_key = f.read().strip()
 
-        with open(SECRETS_DIR / "key", "r", encoding="utf-8") as f:
+        with open(SECRETS_DIR / "key", encoding="utf-8") as f:
             openai_key = f.read().strip()
 
-        # Configure environment
         os.environ.update(
             {
                 "LANGCHAIN_TRACING_V2": "true",
@@ -169,7 +168,7 @@ def initialize_database() -> Database:
         FileNotFoundError: If credentials file is missing
     """
     try:
-        with open(SECRETS_DIR / "credentials.json", "r", encoding="utf-8") as f:
+        with open(SECRETS_DIR / "credentials.json", encoding="utf-8") as f:
             raw_credentials = json.load(f)
             db_credentials: dict[str, str] = {str(k): str(v) for k, v in raw_credentials.items()}
 
@@ -186,7 +185,7 @@ def initialize_database() -> Database:
         db = Database.get_instance(credentials=db_credentials)
 
         # Validate schema using the validator
-        validator = DatabaseSchemaValidator(db)
+        validator = DatabaseSchemaValidator.create(db)
         validation_errors = validator.validate_schema()
 
         if validation_errors:
@@ -349,7 +348,7 @@ def get_config() -> list[AgentConfig]:
         InitializationError: If config file has invalid format
     """
     try:
-        with open(CONFIG_DIR / "agent_config.json", "r", encoding="utf-8") as f:
+        with open(CONFIG_DIR / "agent_config.json", encoding="utf-8") as f:
             configs = json.load(f)
 
         # Check if the configs are wrapped in a key like "agent_config"
@@ -361,19 +360,13 @@ def get_config() -> list[AgentConfig]:
             configs = [configs]
 
         # Validate each config has required fields
+        result: list[AgentConfig] = []
         for i, config in enumerate(configs):
             if not isinstance(config, dict):
                 raise InitializationError("Config", f"Configuration at index {i} is not a dictionary")
-            # Check for minimum required fields
-            if "agent_type" not in config:
-                logger.warning(
-                    "Configuration at index %s is missing 'agent_type', using default",
-                    i,
-                )
-                config["agent_type"] = "default"
-
-        logger.info("Loaded %s agent configurations", len(configs))
-        return configs
+            result.append(config)  # Explicit casting through the typed list
+        logger.info("Loaded %s agent configurations", len(result))
+        return result
 
     except FileNotFoundError as err:
         raise FileNotFoundError("Agent configuration file not found") from err
@@ -458,8 +451,9 @@ def initialize_agent_from_config(config: dict[str, Any], db: Database, emotion_p
         )
 
         # Initialize emotional model if needed
+        capabilities = AgentProfile.get_capabilities_for_type(agent_type)
 
-        if AgentProfile.get_capabilities_for_type(agent_type)["emodel"]:
+        if capabilities["emodel"]:
             emotional_model = EmotionalResponse(
                 llm=llm,
                 classifier=emotion_pipeline,
@@ -467,8 +461,7 @@ def initialize_agent_from_config(config: dict[str, Any], db: Database, emotion_p
             agent_profile.emotional_model = emotional_model
 
         # Initialize memory if needed
-
-        if AgentProfile.get_capabilities_for_type(agent_type)["memory_enabled"]:
+        if capabilities["memory_enabled"]:
             chroma = ChromaManager(collection_name=f"agent_interactions_{agent_id}")
 
         # Initialize tools

@@ -16,8 +16,7 @@ class Cache:
             data, timestamp = self.sensor_data[plant_id]
             if get_time() - timestamp < self.duration:
                 return data
-            else:
-                del self.sensor_data[plant_id]
+            del self.sensor_data[plant_id]
         return None
 
     def set_sensor_data(self, plant_id: int, data: SensorData) -> None:

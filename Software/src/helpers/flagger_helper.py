@@ -5,6 +5,7 @@ import logging
 import math
 import shutil
 from datetime import datetime
+from typing import Any
 
 from langchain.schema.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
@@ -228,7 +229,7 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
     return SystemMessage(content=response.content)
 
 
-def save_flags_to_file(flags: FlagList, filename: str = "json/flags.json") -> None:
+def save_flags_to_file(flags: FlagList, filename: str = "./json/flags.json") -> None:
     """Save flags to a JSON file with timestamp.
 
     Args:
@@ -241,12 +242,15 @@ def save_flags_to_file(flags: FlagList, filename: str = "json/flags.json") -> No
     }
 
     try:
-        with open(filename, "r+", encoding="utf-8") as f:
+        # Read the file first
+        with open(filename, encoding="utf-8") as f:
             existing_data = json.load(f)
             if not isinstance(existing_data, list):
                 existing_data = [existing_data]
 
-            existing_data.append(new_data)
+        # Then write back the updated data
+        existing_data.append(new_data)
+        with open(filename, "w", encoding="utf-8") as f:
             json.dump(existing_data, f, indent=2)
 
     except FileNotFoundError:
@@ -268,16 +272,17 @@ def save_flags_to_file(flags: FlagList, filename: str = "json/flags.json") -> No
         return
 
 
-def save_data_to_file(data: dict, filename: str = "json/data.json"):
-    """Saves data from the run of Agent to a JSON file.
-
-    Args:
-        data (dict): Information to save that will be retrieved from AgentRun.
-        filename (str, optional): The path where the data should be saved. Defaults to "json/data.json".
-    """
+def save_data_to_file(data: dict[str, Any], filename: str = "./json/data.json") -> None:
+    """Saves data from the run of Agent to a JSON file"""
     try:
-        with open(filename, "r+", encoding="utf-8") as f:
+        # Read the file first
+        with open(filename, encoding="utf-8") as f:
             existing_data = json.load(f)
+
+        # Then write back the updated data
+        existing_data.append(data)
+        with open(filename, "w", encoding="utf-8") as f:
+            json.dump(existing_data, f, indent=2)
 
             existing_data.append(data)
             json.dump(existing_data, f, indent=2)
@@ -288,7 +293,6 @@ def save_data_to_file(data: dict, filename: str = "json/data.json"):
         with open(filename, "w", encoding="utf-8") as f:
             json.dump([data], f, indent=2)
         logger.info("Created new data file at: %s", filename)
-        return
     except json.JSONDecodeError as e:
         logger.error("Invalid JSON format in %s: %s", filename, str(e))
         # Backup the corrupted file and create a new one
@@ -298,4 +302,3 @@ def save_data_to_file(data: dict, filename: str = "json/data.json"):
         with open(filename, "w", encoding="utf-8") as f:
             json.dump([data], f, indent=2)
         logger.info("Created new data file with current data at: %s", filename)
-        return

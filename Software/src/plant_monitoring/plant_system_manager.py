@@ -33,7 +33,7 @@ class PlantSystemManager:
         for agent_id, plant_system in self.plant_systems.items():
             info: PlantInfo = {
                 "agent_id": agent_id,
-                "agent_type": plant_system.agent_type.value,
+                "agent_type": plant_system.agent.profile.agent_type.value,
                 "plant_type": plant_system.agent.profile.plant_type,
             }
 

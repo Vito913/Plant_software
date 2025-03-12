@@ -18,21 +18,15 @@ from src.utils.logging_config import get_component_logger
 logger = get_component_logger(__name__)
 
 
-def main() -> None:
+def main(verbose: bool = False) -> None:
     """
     Main function to run the Plant Monitoring System.
+
+    Args:
+        verbose: Whether to enable verbose logging
     """
-
-    parser = argparse.ArgumentParser(
-        prog="Plant Monitoring System",
-        description="Runs the agent and handles interactions with the server",
-    )
-    parser.add_argument("--verbose", "-v", help="enable debug logging", action="store_true")
-
-    args: argparse.Namespace = parser.parse_args()
-
     logging.basicConfig(
-        level=logging.DEBUG if args.verbose else logging.INFO,
+        level=logging.DEBUG if verbose else logging.INFO,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
 
@@ -78,4 +72,11 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(
+        prog="Plant Monitoring System",
+        description="Runs the agent and handles interactions with the server",
+    )
+    parser.add_argument("--verbose", "-v", help="enable debug logging", action="store_true")
+    args: argparse.Namespace = parser.parse_args()
+
+    main(verbose=args.verbose)

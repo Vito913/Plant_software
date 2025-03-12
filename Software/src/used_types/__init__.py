@@ -16,6 +16,8 @@ from .database_types import (
     SensorResults,
     SensorTrend,
     TableSchema,
+    QueryResult,
+    DatabaseProtocol,
 )
 from .emotion_types import (
     EmotionalEpisode,
@@ -32,25 +34,36 @@ from .tool_types import (
 )
 
 __all__ = [
+    # Flag types
     "FlagList",
+    # Database related types
     "SensorConfig",
     "TableSchema",
     "DatabaseSchemaValidator",
+    "QueryResult",
+    "DatabaseProtocol",
+    # Agent related types
     "AgentProfile",
     "AgentType",
+    # Emotion related types
     "EmotionalEpisode",
     "EmotionalEvent",
-    "PlantInfo",
     "PadValues",
+    "EmotionalResponseProtocol",
+    # Plant related types
+    "PlantInfo",
     "BasePlantState",
     "EmotionalPlantState",
+    "PlantState",
+    # Interaction and processing types
     "ProcessedInteraction",
     "ProcessedResults",
-    "EmotionalResponseProtocol",
-    "PlantState",
     "PlantInteraction",
+    # Credential types
     "ApiCredentials",
+    # Message types
     "ChatMessage",
+    # Sensor related types
     "SensorInfo",
     "SensorResults",
     "SensorData",

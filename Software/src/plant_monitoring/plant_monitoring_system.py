@@ -15,10 +15,11 @@ from src.helpers import (
     process_flags,
     save_data_to_file,
     save_flags_to_file,
-    timing_decorator,
 )
-from src.used_types import FlagList
+
+from src.used_types import FlagList, PadValues
 from src.utils.logging_config import get_component_logger
+from src.utils import timing_decorator
 
 from .flagger import Flagger
 
@@ -39,30 +40,26 @@ class PlantMonitoringSystem:
     ):
         # Agent information
         self.agent = agent
-        self.agent_type = agent.profile.agent_type
         self.plant_id = plant_id
         # Database
         self.db = db
+
+        # Setup logger
+        self.logger = get_component_logger("monitoring", "monitor", level=logging.INFO)
 
         # Chroma and Memory Manager
         self.chroma_manager = chroma_manager
         self.max_history = max_history
         self.max_keep = max_keep
 
-        self.emotional_model = agent.emotional_model
-        self.llm = agent.llm
-
         # setup data structures
         self.shared_queue: Queue[FlagList] = Queue()
-
         self.chat_history: list[BaseMessage] = []
-
         self.summarized_history = SystemMessage(content="You just awoke from your slumber.")
 
         # Setup Flagger
         self.flagger = Flagger(db, self.plant_id)
-        # Setup logger
-        self.logger = get_component_logger("monitoring", "monitor", level=logging.INFO)
+        # set running to False
         self.running = False
 
     def process_messages(self, return_message: bool = False, save_to_file: bool = True) -> str | None:
@@ -100,26 +97,34 @@ class PlantMonitoringSystem:
 
     @timing_decorator
     def process_agent(self, flags: FlagList, save_to_file: bool) -> str:
-        """Processes a message using the agent, adapting to the agent's capabilities."""
-        # initialize used variables
-        collection: dict = {}
-        pad_values = None
-        new_pad_values = None
-        pre_pad_values = None
-        chroma_manager = None
-        highest_pad_event = None
+        """Processes a message using the agent, adapting to the agent's capabilities.
+
+        Args:
+            flags: The flag list containing sensor or event flags to process
+            save_to_file: Whether to save the processed data to a file
+
+        Returns:
+            The agent's response as a string
+        """
+        # Initialize used variables with proper typing
+        collection: dict[str, object] = {}
+        pad_values: PadValues | None = None
+        new_pad_values: PadValues | None = None
+        pre_pad_values: PadValues | None = None
+        chroma_manager: ChromaManager | None = None
+        highest_pad_event: PadValues | None = None
 
         # Get message from flags
-        new_message = process_flags(flags=flags, llm=self.llm)
+        new_message = process_flags(flags=flags, llm=self.agent.llm)
         self.chat_history.append(new_message)
-        full_chat_history = self.chat_history
+        full_chat_history = list(self.chat_history)
 
-        if self.emotional_model and self.agent.profile.emodel:
-            pad_values = self.emotional_model.get_pad()
+        if self.agent.emotional_model is not None and self.agent.profile.emodel:
+            pad_values = self.agent.emotional_model.get_pad()
 
         if self.agent.profile.memory_enabled:
             chroma_manager = self.chroma_manager
-            full_chat_history = [self.summarized_history] + self.chat_history
+            full_chat_history = [self.summarized_history] + full_chat_history
 
         # Save initial message to database
         sender_type = "human" if isinstance(new_message, HumanMessage) else "system"
@@ -141,25 +146,30 @@ class PlantMonitoringSystem:
 
         if not agent_output:
             self.logger.warning("Agent output is empty or invalid")
+            return "No response from agent"  # Provide fallback return value
 
         # Add agent response to chat history
+        if "final_message" not in agent_output:
+            self.logger.error("Agent output missing final_message key")
+            return "Error: Agent response format invalid"
+
         self.chat_history.append(agent_output["final_message"])
 
         # Update emotional model and get PAD values if applicable
-        if self.emotional_model:
+        if self.agent.emotional_model is not None:
             if self.agent.profile.emodel:
-                new_pad_values = self.emotional_model.get_pad()
+                new_pad_values = self.agent.emotional_model.get_pad()
 
             if self.agent.profile.appraisal_type in ["pre", "both"]:
                 pre_pad_values = agent_output.get("pad_before")
 
         # Save agent response to database
         add_message_to_db(
-            self.db,
-            self.agent.agent_id,
-            self.plant_id,
-            str(agent_output["final_message"].content),
-            "ai",
+            db=self.db,
+            agent_id=self.agent.agent_id,
+            plant_id=self.plant_id,
+            content=str(agent_output["final_message"].content),
+            sender="ai",
             pre_pad_values=pre_pad_values,
             pad_values=new_pad_values,
         )
@@ -170,20 +180,23 @@ class PlantMonitoringSystem:
 
         previous_summary = self.summarized_history
 
-        if self.agent.profile.emodel and self.emotional_model:
-            highest_pad_event = self.emotional_model.get_highest_severity_pad_event()
+        if self.agent.profile.emodel and self.agent.emotional_model is not None:
+            highest_pad_event = self.agent.emotional_model.get_highest_severity_event_pad()
             if save_to_file:
                 collection["highest_pad_event"] = highest_pad_event
+
         # Manage chat history
-        self.chat_history, self.summarized_history = manage_chat_history(
+        new_history, new_summary = manage_chat_history(
             chat_history=self.chat_history,
-            llm=self.llm,
+            llm=self.agent.llm,
             summarized_history=self.summarized_history,
             chroma_manager=chroma_manager,
             max_history=self.max_history,
             keep_history=self.max_keep,
             highest_pad_event=highest_pad_event,
         )
+        self.chat_history = new_history
+        self.summarized_history = new_summary
 
         # Save summary if applicable
         if self.summarized_history != previous_summary:
@@ -202,11 +215,16 @@ class PlantMonitoringSystem:
 
         if save_to_file:
             save_data_to_file(collection)
-        return agent_output["final_message"].content
+
+        return str(agent_output["final_message"].content)
 
     def check_flags(self) -> None:
         """Monitors plant conditions by checking various sensor flags using Flagger.check_all()."""
         self.logger.info("Starting flag checking")
+
+        # Ensure nothing_for_thirty attribute exists
+        if not hasattr(self, "nothing_for_thirty"):
+            self.nothing_for_thirty = get_time()
 
         while self.running:
             flags = self.flagger.check_all()

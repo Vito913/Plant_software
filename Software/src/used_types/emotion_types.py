@@ -39,8 +39,11 @@ class EmotionalEpisode:
     duration: timedelta
     severity: float = 0.0
 
-    def __lt__(self, other) -> bool:
-        return self.severity < other.severity
+    def __lt__(self, other: "EmotionalEpisode") -> bool:
+        return bool(self.severity < other.severity)
+
+    def __mt__(self, other: "EmotionalEpisode") -> bool:
+        return bool(self.severity > other.severity)
 
 
 @runtime_checkable
@@ -77,6 +80,10 @@ class EmotionalResponseProtocol(Protocol):
         """Returns PAD values of current most severe emotional episode."""
         ...
 
-    def get_highest_severity_pad_event(self) -> PadValues:
+    def get_highest_severity_event_pad(self) -> PadValues:
         """Returns PAD values of current most severe emotional event."""
+        ...
+
+    def get_highest_severity_event(self) -> EmotionalEvent | None:
+        """Returns the most severe emotional event."""
         ...

@@ -5,6 +5,7 @@ from typing import Annotated, ClassVar, Literal, TypedDict
 
 from langchain_openai import ChatOpenAI
 from langgraph.graph.message import add_messages
+from langchain_core.messages import BaseMessage
 
 from .emotion_types import EmotionalResponseProtocol, PadValues
 
@@ -28,6 +29,17 @@ class AgentType(str, Enum):
     COMPLEX_TEXT = "complex_text"  # Emotional episodes + pre/post appraisal + memory + PAD as text
 
 
+class AgentCapabilityDict(TypedDict):
+    """TypedDict defining the capability structure for agents."""
+
+    raw_input: bool
+    emodel: bool
+    pad_text: bool
+    appraisal_type: Literal["none", "pre", "post", "both"]
+    memory_enabled: bool
+    emotional_episodes: bool
+
+
 @dataclass
 class AgentProfile:
     """
@@ -43,24 +55,19 @@ class AgentProfile:
         llm: The language model to use (optional at initialization)
         tools: List of tool functions available to the agent (optional at initialization)
         emotional_model: The emotional model instance if enabled (optional at initialization)
-
-    Properties (derived from agent_type):
-        raw_input: Whether the agent processes raw sensor data
-        emodel: Whether emotional modeling is enabled
-        pad_text: Whether PAD values are represented as text
-        appraisal_type: The type of emotional appraisal used
-        memory_enabled: Whether memory/history is enabled
-        emotional_episodes: Whether emotional episodes are tracked
+        capabilities: Dictionary containing all capability flags
     """
 
     agent_type: AgentType
     agent_id: int
     plant_type: str
     llm: ChatOpenAI
-    tools: Sequence[Callable] = field(default_factory=list) 
+    tools: Sequence[Callable[..., object]] = field(default_factory=list)
     emotional_model: EmotionalResponseProtocol | None = None
+    _capabilities: AgentCapabilityDict = field(init=False)
+
     # Class variable for capability mappings
-    _capabilities_map: ClassVar[dict] = {
+    _capabilities_map: ClassVar[dict[AgentType, AgentCapabilityDict]] = {
         AgentType.SENSOR_RAW: {
             "raw_input": True,
             "emodel": False,
@@ -159,39 +166,47 @@ class AgentProfile:
         },
     }
 
+    def __post_init__(self) -> None:
+        """Initialize capabilities based on agent_type after instance creation."""
+        self._capabilities = self._get_capabilities(self.agent_type)
+
+    def _get_capabilities(self, agent_type: AgentType) -> AgentCapabilityDict:
+        """Get capabilities dictionary for a specific agent type."""
+        return self._capabilities_map[agent_type].copy()
+
     @property
     def raw_input(self) -> bool:
         """Whether the agent processes raw sensor data."""
-        return self._capabilities_map[self.agent_type]["raw_input"]
+        return self._capabilities["raw_input"]
 
     @property
     def emodel(self) -> bool:
         """Whether emotional modeling is enabled."""
-        return self._capabilities_map[self.agent_type]["emodel"]
+        return self._capabilities["emodel"]
 
     @property
     def pad_text(self) -> bool:
         """Whether PAD values are represented as text."""
-        return self._capabilities_map[self.agent_type]["pad_text"]
+        return self._capabilities["pad_text"]
 
     @property
     def appraisal_type(self) -> Literal["none", "pre", "post", "both"]:
         """The type of emotional appraisal used."""
-        return self._capabilities_map[self.agent_type]["appraisal_type"]
+        return self._capabilities["appraisal_type"]
 
     @property
     def memory_enabled(self) -> bool:
         """Whether memory/history is enabled."""
-        return self._capabilities_map[self.agent_type]["memory_enabled"]
+        return self._capabilities["memory_enabled"]
 
     @property
     def emotional_episodes(self) -> bool:
         """Whether emotional episodes are tracked."""
-        return self._capabilities_map[self.agent_type]["emotional_episodes"]
+        return self._capabilities["emotional_episodes"]
 
     # For backward compatibility with AgentCapabilities
     @property
-    def capabilities(self):
+    def capabilities(self) -> AgentCapabilityDict:
         """Return capabilities as a dictionary for compatibility."""
         return {
             "raw_input": self.raw_input,
@@ -202,7 +217,7 @@ class AgentProfile:
             "emotional_episodes": self.emotional_episodes,
         }
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, str | int | AgentCapabilityDict]:
         """Convert the agent profile to a dictionary."""
         return {
             "agent_type": self.agent_type.value,
@@ -212,21 +227,9 @@ class AgentProfile:
         }
 
     @classmethod
-    def from_agent_config(cls, config):
-        """Create an AgentProfile from an existing AgentConfig object."""
-        return cls(
-            agent_type=config.agent_type,
-            agent_id=config.agent_id,
-            plant_type=config.plant_type,
-            llm=config.llm,
-            tools=config.tools,
-            emotional_model=config.emotional_model,
-        )
-
-    @classmethod
-    def get_capabilities_for_type(cls, agent_type):
+    def get_capabilities_for_type(cls, agent_type: AgentType) -> AgentCapabilityDict:
         """Get capabilities dictionary for a specific agent type."""
-        return cls._capabilities_map[agent_type]
+        return cls._capabilities_map[agent_type].copy()
 
 
 @dataclass
@@ -270,7 +273,7 @@ class AgentConfig:
     plant_type: str
     llm: ChatOpenAI
     capabilities: AgentCapabilities
-    tools: list[Callable]
+    tools: list[Callable[..., object]]
     emotional_model: EmotionalResponseProtocol | None
 
 
@@ -303,7 +306,7 @@ class BasePlantState(TypedDict):
     """
 
     plant_type: str
-    messages: Annotated[list, add_messages]
+    messages: Annotated[list[BaseMessage], add_messages]
     step_count: int
 
 
@@ -323,7 +326,7 @@ class EmotionalPlantState(TypedDict):
     """
 
     plant_type: str
-    messages: Annotated[list, add_messages]
+    messages: Annotated[list[BaseMessage], add_messages]
     pad_before: PadValues
     emotional_model: EmotionalResponseProtocol
     first_appraisal: bool

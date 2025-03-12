@@ -5,7 +5,7 @@ import logging
 import logging.handlers
 from datetime import datetime
 from pathlib import Path
-
+from typing import Any
 from tqdm import tqdm
 
 # Create logs directory structure
@@ -148,7 +148,7 @@ def get_component_logger(
     component: str,
     name: str | None = None,
     level: int = logging.DEBUG,
-    **kwargs,
+    **kwargs: Any,
 ) -> logging.Logger:
     """Get a logger for a specific component.
 
@@ -166,9 +166,6 @@ def get_component_logger(
         **kwargs
     )
     """
-    if name:
-        logger_name = f"{component}.{name}"
-    else:
-        logger_name = component
+    logger_name = f"{component}.{name}" if name else component
 
     return setup_logger(name=logger_name, component=component, level=level, **kwargs)
