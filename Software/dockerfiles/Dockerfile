@@ -26,4 +26,5 @@ EXPOSE 5000
 # Set default duration to 24 hours if not provided
 ENV DURATION=5
 
-CMD python src/record.py --duration ${DURATION}
+# Command to run the recorder with the specified duration
+CMD python plant_monitor.py record --duration ${DURATION}
