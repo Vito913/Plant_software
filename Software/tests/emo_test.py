@@ -135,7 +135,7 @@ def test_get_focused_emotional_state(emotional_response: EmotionalResponse) -> N
 def test_get_highest_severity_pad_no_episodes(
     emotional_response: EmotionalResponse,
 ) -> None:
-    highest_severity_pad = emotional_response.get_highest_severity_pad_event()
+    highest_severity_pad = emotional_response.get_highest_severity_event_pad()
     assert highest_severity_pad == emotional_response.current_pad
 
 

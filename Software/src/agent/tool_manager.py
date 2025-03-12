@@ -42,13 +42,13 @@ class ToolManager:
         self.database: Database
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: EmotionalResponseProtocol | None = None
-        self._tools: list[Callable] = []
+        self._tools: list[Callable[..., object]] = []
         self._initialize_api_keys()
         self.logger = get_component_logger("agent", "tools", level=logging.INFO)
 
     def _initialize_api_keys(self) -> None:
         """Initialize API keys from config files"""
-        with open("./.secrets/plant_keys.json", "r", encoding="utf-8") as f:
+        with open("./.secrets/plant_keys.json", encoding="utf-8") as f:
             template = json.load(f)
             self.api_key = template["API_KEY"]
             self.api_secret = template["API_SECRET"]
@@ -80,9 +80,9 @@ class ToolManager:
         self.database = database
         self.logger.info("Tool manager initialized with new dependencies")
 
-    def _create_tools(self) -> list[Callable]:
+    def _create_tools(self) -> list[Callable[..., object]]:
         """Create tool instances bound to this manager instance"""
-        tools_list: list[Callable] = []
+        tools_list: list[Callable[..., object]] = []
 
         @tool("sensor_information_get")
         def get_sensor_data(plant_id: int) -> SensorData:
@@ -138,7 +138,7 @@ class ToolManager:
         tools_list.append(get_time_tool)
 
         @tool("get_plant_information")
-        def get_plant_information(plant_name: str) -> str | dict:
+        def get_plant_information(plant_name: str) -> str | dict[str, str]:
             """Get detailed care information about a plant species.
 
             Use this tool to retrieve plant care instructions, growing conditions,
@@ -273,7 +273,7 @@ class ToolManager:
 
             tools_list.append(check_how_you_feel)
 
-        final_tools: list[Callable] = []
+        final_tools: list[Callable[..., object]] = []
         for t in tools_list:
 
             final_tools.append(t)
@@ -281,7 +281,7 @@ class ToolManager:
         self._tools = final_tools
         return self._tools
 
-    def get_tools(self) -> Sequence[Callable]:
+    def get_tools(self) -> Sequence[Callable[..., object]]:
         """Get tools appropriate for the agent's capabilities."""
         if not self._tools:
             self._tools = self._create_tools()

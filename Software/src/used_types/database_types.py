@@ -1,9 +1,13 @@
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Final, NotRequired, TypedDict
+from typing import Any, Final, NotRequired, Protocol, Self, TypedDict
+
+from mysql.connector.pooling import PooledMySQLConnection
 
 
-# Enhanced TypedDict definitions with NotRequired for optional fields
+type QueryResult = list[dict[str, Any]] | None
+
+
 class ChatMessage(TypedDict):
     chat_id: int
     agent_id: int
@@ -51,6 +55,35 @@ class TableSchema(TypedDict):
     name: str
     required_columns: set[str]
     column_types: dict[str, str]
+
+
+class DatabaseProtocol(Protocol):
+    """Used as a protocol for the database instance.
+    This protocol defines the expected methods and attributes for the database instance.
+    It is used to ensure that the database instance passed to other components
+    conforms to the expected interface.
+    """
+
+    @classmethod
+    def get_instance(cls, credentials: dict[str, str]) -> Self:
+        """Get or create the singleton instance of the database manager."""
+        ...
+
+    def create_pool(self) -> None:
+        """Create a connection pool to the database."""
+        ...
+
+    def execute_query(self, query: str, params: tuple[Any, ...] | None = None) -> QueryResult:
+        """Execute a query and return the result."""
+        ...
+
+    def insert_data(self, table: str, data: dict[str, Any]) -> None:
+        """Insert data into a table and return the inserted ID."""
+        ...
+
+    def get_connection(self) -> PooledMySQLConnection:
+        """Get a connection from the pool."""
+        ...
 
 
 @dataclass
@@ -123,8 +156,25 @@ class DatabaseSchemaValidator:
         },
     }
 
-    def __init__(self, db):
-        self.db = db
+    @classmethod
+    def create(cls, db: DatabaseProtocol) -> "DatabaseSchemaValidator":
+        """Create a new DatabaseSchemaValidator instance.
+
+        Args:
+            db: Database connection object implementing DatabaseProtocol
+
+        Returns:
+            A new DatabaseSchemaValidator instance
+        """
+        return cls(db)
+
+    def __init__(self, db: DatabaseProtocol) -> None:
+        """Initialize the database schema validator.
+
+        Args:
+            db: Database connection object implementing DatabaseProtocol
+        """
+        self.db: DatabaseProtocol = db
 
     def validate_schema(self) -> list[str]:
         """Validate database schema against expected structure.

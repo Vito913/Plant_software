@@ -171,8 +171,16 @@ def get_current_readings(db: Database, plant_id: int, interval: int = 5) -> Sens
             if value is not None:
                 if sensor_type == "shock":
                     readings["shock"] = value
+                elif sensor_type == "light":
+                    readings["light"] = value
+                elif sensor_type == "humidity":
+                    readings["humidity"] = value
+                elif sensor_type == "temperature":
+                    readings["temperature"] = value
+                elif sensor_type == "soil_moisture":
+                    readings["soil_moisture"] = value
                 else:
-                    readings[sensor_type] = float(value)  # type: ignore
+                    logger.warning("Ignoring unknown sensor type: %s", sensor_type)
 
         return readings
     except Exception as e:

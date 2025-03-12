@@ -4,15 +4,30 @@ line-length = 140
 [tool.isort]
 profile = "black"
 
+[tool.mypy]
+plugins = ["pydantic.mypy"]
+exclude = [
+    "__pycache__/*",
+    ".mypy_cache/*",
+    ".pytest_cache/*",
+    ".ruff_cache/*",
+    ".vscode/*",
+    ".git/*",
+    ".github/*",
+    ".secrets/*",
+]
+strict = true
+
 [tool.pylint.main]
 ignore = [
-    ".vscode",
-    ".pytest_cache",
-    ".mypy_cache",
-    ".git",
-    "pycache",
-    "script.py",
-    "dev_testing.py",
+    "__pycache__/*",
+    ".mypy_cache/*",
+    ".pytest_cache/*",
+    ".ruff_cache/*",
+    ".vscode/*",
+    ".git/*",
+    ".github/*",
+    ".secrets/*",
 ]
 recursive = true
 
@@ -45,6 +60,36 @@ disable = [
     "pointless-statement",
     "inconsistent-return-statements",
     "too-many-public-methods",
-    # This is super weird, why its suddenly happening
     "not-an-iterable",
+    "too-many-branches",
+    "trailing-whitespace",
 ]
+
+[tool.ruff]
+line-length = 140
+
+[tool.coverage.run]
+omit = [
+    "__pycache__/*",
+    ".mypy_cache/*",
+    ".pytest_cache/*",
+    ".ruff_cache/*",
+    ".vscode/*",
+    ".git/*",
+    ".github/*",
+    ".secrets/*",
+]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle
+    "F",   # Pyflakes
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "SIM", # flake8-simplify
+    "I",   # isort
+]
+ignore = ["F401", "F403", "E501", "I001", "E226", "SIM105", "SIM118"]

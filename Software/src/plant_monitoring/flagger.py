@@ -52,8 +52,19 @@ class Flagger:
 
     def _load_config(self) -> dict[str, int]:
         """Load the plant configuration from JSON file."""
-        with open("./json/plant.json", "r", encoding="utf-8") as f:
-            return json.load(f)
+        with open("./json/plant.json", encoding="utf-8") as f:
+            config_data = json.load(f)
+
+        # Ensure all values are integers
+        typed_config: dict[str, int] = {}
+        for key, value in config_data.items():
+            try:
+                typed_config[key] = int(value)
+            except (ValueError, TypeError) as exc:
+                self.logger.error("Invalid value in config for key '%s': %s. Must be convertible to int.", key, value)
+                raise ValueError(f"Config value for '{key}' must be an integer, error:", exc) from exc
+
+        return typed_config
 
     def check_immediate_conditions(self) -> FlagList:
         """Check for immediate conditions that require attention.
@@ -132,11 +143,12 @@ class Flagger:
 
             # Detect watering events by comparing with previous moisture value
             if soil_moisture_value > self.previous_moisture * 1.4 and not has_been_watered:
-                combined_flags.remove_specific_flag("wh")  # Remove water hint flag
-                combined_flags.add_flag("wat")  # Add watered flag
+                combined_flags.remove_specific_flag("wh")
+                combined_flags.add_flag("wat")
                 self.last_watered = get_time()
             else:
                 self.previous_moisture = soil_moisture_value
+
         else:
             self.logger.debug("Soil moisture reading is missing")
 

@@ -5,7 +5,6 @@ Core agent functionality including plant agent implementation and checkpoint man
 import logging
 from typing import Any, TypeVar
 
-from langchain.callbacks.base import BaseCallbackHandler
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import BaseMessage
 from langchain_core.runnables.config import RunnableConfig
@@ -40,7 +39,6 @@ class PlantAgent:
     def __init__(
         self,
         profile: AgentProfile,
-        stream_handler: BaseCallbackHandler | None = None,
     ) -> None:
         """
         Initialize a new plant agent.
@@ -58,7 +56,6 @@ class PlantAgent:
         self.tools = profile.tools
         self.llm_with_tools = self.llm.bind_tools(self.tools)
         self.emotional_model = profile.emotional_model
-        self.stream_handler = stream_handler
 
         self.logger = get_component_logger("agent", level=logging.INFO)
 
@@ -68,9 +65,8 @@ class PlantAgent:
             appraiser=self.appraise if profile.emotional_model else None,
             tools=list(self.tools),
             profile=profile,
-            # checkpoint_manager=self.checkpoint_manager,
         )
-        self.app = self.workflow_manager.create_workflow(agent_id=self.agent_id, stream_handler=stream_handler)
+        self.app = self.workflow_manager.create_workflow()
 
         # Create prompt template
         self.agent_prompt_template = self._create_prompt_template()
@@ -138,9 +134,9 @@ class PlantAgent:
         """
         try:
             self.logger.info("Performing appraisal")
-            input_text: str = state["messages"][-1].content
+            input_text = state["messages"][-1].content
 
-            state["emotional_model"].appraise(input_text)
+            state["emotional_model"].appraise(input_text=str(input_text))
 
             if state["first_appraisal"]:
                 state["first_appraisal"] = False

@@ -9,11 +9,10 @@ from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
 from src.errors import DatabaseError, InitializationError
 from src.utils.logging_config import get_component_logger
 
-# Type alias for query results
-type QueryResult = list[dict[str, Any]] | None
+from src.used_types import QueryResult, DatabaseProtocol
 
 
-class Database:
+class Database(DatabaseProtocol):
     """A singleton database connection manager that provides a connection pool and query execution methods.
 
     This class manages database connections using a connection pool and provides methods
@@ -41,7 +40,7 @@ class Database:
             DatabaseError: If connection pool creation fails
         """
         self.logger = get_component_logger("database", "instance", level=logging.INFO)
-        self.credentials: dict[str, Any] = credentials
+        self.credentials: dict[str, str] = credentials
         self.create_pool()
 
     @classmethod
@@ -59,9 +58,12 @@ class Database:
         """
         if cls._instance is None:
             cls._instance = cls(credentials)
-        if cls._instance.is_pool_none():
+        if cls._pool is None:
             cls._instance.create_pool()
-        return cls._instance
+
+        # This assertion helps type checking understand that _instance is not None
+        assert cls._instance is not None
+        return cls._instance  # type: ignore
 
     def create_pool(self) -> None:
         """Create a connection pool to the database.
@@ -70,28 +72,18 @@ class Database:
             DatabaseError: If pool creation fails
         """
         try:
-            if not all(
-                key in self.credentials
-                for key in ["host", "user", "password", "database"]
-            ):
+            if not all(key in self.credentials for key in ["host", "user", "password", "database"]):
                 raise DatabaseError("Missing required credentials")
 
             self._pool = MySQLConnectionPool(
                 pool_name="pool",
                 pool_size=10,
+                pool_reset_session=True,
                 **self.credentials,
             )
             self.logger.info("Connection pool created successfully")
         except Error as e:
             raise DatabaseError(f"Failed to create connection pool: {e}") from e
-
-    def is_pool_none(self) -> bool:
-        """Check if the pool is None.
-
-        Returns:
-            True if the pool is None, False otherwise
-        """
-        return self._pool is None
 
     def get_connection(self) -> PooledMySQLConnection:
         """Get a connection from the pool.
@@ -106,9 +98,7 @@ class Database:
             raise InitializationError("Database", "Connection pool is not initialized")
         return self._pool.get_connection()
 
-    def execute_query(
-        self, query: str, params: tuple[Any, ...] | None = None
-    ) -> QueryResult:
+    def execute_query(self, query: str, params: tuple[Any, ...] | None = None) -> QueryResult:
         """Execute a SQL query and return results for SELECT queries.
 
         Args:
@@ -134,15 +124,13 @@ class Database:
                 cursor.execute(query, params)
 
                 if query.strip().upper().startswith(("SELECT", "SHOW")):
-                    results = cursor.fetchall()
-                    self.logger.debug(
-                        "Query returned %d results", len(results) if results else 0
-                    )
+                    results: list[dict[str, Any]] = cursor.fetchall()
+                    self.logger.debug("Query returned %d results", len(results) if results else 0)
                     return results
-                else:
-                    connection.commit()
-                    self.logger.debug("Query executed successfully (non-SELECT)")
-                    return None
+
+                connection.commit()
+                self.logger.debug("Query executed successfully (non-SELECT)")
+                return None
 
         except Error as e:
             if connection:

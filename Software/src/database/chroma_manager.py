@@ -39,29 +39,24 @@ class ChromaManager:
 
     def combine_embeddings(self, emotion_embedding: Embedding, text_embedding: Embedding) -> Embedding:
         """Combine emotion and text embeddings into a single vector."""
-        # Ensure emotion embedding is exactly 3 dimensions
         if len(emotion_embedding) != self.emotion_dim:
             raise ValueError(f"Emotion embedding must be exactly {self.emotion_dim} dimensions")
-
-        # Ensure text embedding is the correct dimension
         if len(text_embedding) != self.text_embedding_dim:
             raise ValueError(f"Text embedding must be exactly {self.text_embedding_dim} dimensions")
-
         final_embedding = emotion_embedding + text_embedding
         if len(final_embedding) != self.total_dim:
             raise ValueError(f"Combined embedding must be exactly {self.total_dim} dimensions")
-        # Combine embeddings: emotion first, then text
+
         return final_embedding
 
     def add_interaction(self, time: str, emotionality: PadValues, summary: str) -> None:
         """Add an interaction with combined emotion and text embeddings."""
 
         # Generate embeddings
-        emotion_embedding = self.emotionality_to_embedding(emotionality)
-        text_embedding = self.embeddings.embed_query(summary)
-
-        # Combine embeddings
-        combined_embedding = self.combine_embeddings(emotion_embedding, text_embedding)
+        combined_embedding = self.combine_embeddings(
+            emotion_embedding=self.emotionality_to_embedding(emotionality=emotionality),
+            text_embedding=self.embeddings.embed_query(text=summary),
+        )
 
         # Add to collection
         self.collection.add(

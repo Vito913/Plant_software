@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from flask import Flask
+from flask.testing import FlaskClient
 
 from src.api.api import setup_routes
 
@@ -13,7 +14,7 @@ from src.used_types import AgentType
 
 
 @pytest.fixture
-def app():
+def app() -> tuple[Flask, MagicMock]:
     app = Flask(__name__)
     plant_manager = MagicMock(spec=PlantSystemManager)
     setup_routes(plant_manager=plant_manager, app=app)
@@ -21,30 +22,30 @@ def app():
 
 
 @pytest.fixture
-def client(app):
-    app, _ = app
-    return app.test_client()
+def client(app: tuple[Flask, MagicMock]) -> FlaskClient:
+    flask, _ = app
+    return flask.test_client()
 
 
-def test_health_check(client):
+def test_health_check(client: FlaskClient) -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.get_json() == {"status": "healthy"}
 
 
-def test_chat_missing_agent_id(client):
+def test_chat_missing_agent_id(client: FlaskClient) -> None:
     response = client.post("/chat", json={"message": "Hello"})
     assert response.status_code == 400
     assert response.get_json() == {"error": "Agent ID is required"}
 
 
-def test_chat_missing_message(client):
+def test_chat_missing_message(client: FlaskClient) -> None:
     response = client.post("/chat", json={"agent_id": 1})
     assert response.status_code == 400
     assert response.get_json() == {"error": "Message is required"}
 
 
-def test_chat_invalid_agent(client, app):
+def test_chat_invalid_agent(client: FlaskClient, app: tuple[Flask, MagicMock]) -> None:
     _, plant_manager = app
     plant_manager.get_plant_system.return_value = None
     response = client.post("/chat", json={"agent_id": 1, "message": "Hello"})
@@ -52,7 +53,7 @@ def test_chat_invalid_agent(client, app):
     assert response.get_json() == {"error": "No plant system found for the given Agent ID"}
 
 
-def test_chat_success(client, app):
+def test_chat_success(client: FlaskClient, app: tuple[Flask, MagicMock]) -> None:
     _, plant_manager = app
     plant_system_mock = MagicMock()
     plant_system_mock.shared_queue = MagicMock()
@@ -65,13 +66,13 @@ def test_chat_success(client, app):
     plant_system_mock.shared_queue.put.assert_called_once()
 
 
-def test_get_chat_history_missing_agent_id(client):
+def test_get_chat_history_missing_agent_id(client: FlaskClient) -> None:
     response = client.get("/chat/history")
     assert response.status_code == 400
     assert response.get_json() == {"error": "Agent ID is required"}
 
 
-def test_get_chat_history_success(client, app):
+def test_get_chat_history_success(client: FlaskClient, app: tuple[Flask, MagicMock]) -> None:
     _, plant_manager = app
     plant_system_mock = MagicMock()
     db_mock = MagicMock()
@@ -108,13 +109,13 @@ def test_get_chat_history_success(client, app):
     }
 
 
-def test_get_sensor_data_missing_agent_id(client):
+def test_get_sensor_data_missing_agent_id(client: FlaskClient) -> None:
     response = client.get("/sensor/data")
     assert response.status_code == 400
     assert response.get_json() == {"error": "Agent ID is required"}
 
 
-def test_get_sensor_data_success(client, app):
+def test_get_sensor_data_success(client: FlaskClient, app: tuple[Flask, MagicMock]) -> None:
     _, plant_manager = app
     plant_system_mock = MagicMock()
     db_mock = MagicMock()
@@ -145,11 +146,12 @@ def test_get_sensor_data_success(client, app):
     }
 
 
-def test_get_plant_info_all(client, app):
+def test_get_plant_info_all(client: FlaskClient, app: tuple[Flask, MagicMock]) -> None:
     _, plant_manager = app
     plant_system_mock = MagicMock()
     plant_system_mock.agent_id = 1
     plant_system_mock.agent = MagicMock()
+    plant_system_mock.agent.plant_type = "Test Plant"
     plant_system_mock.agent.plant_type = "Test Plant"
 
     plant_manager.plant_systems = {1: plant_system_mock}
@@ -169,7 +171,7 @@ def test_get_plant_info_all(client, app):
     plant_manager.get_plant_system.assert_not_called()
 
 
-def test_get_plant_info_missing_agent(client, app):
+def test_get_plant_info_missing_agent(client: FlaskClient, app: tuple[Flask, MagicMock]) -> None:
     _, plant_manager = app
     plant_manager.get_plant_system.return_value = None
     response = client.get("/plant/info?agent_id=1")

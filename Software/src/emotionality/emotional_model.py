@@ -19,7 +19,8 @@ from src.used_types import (
     PadValues,
 )
 
-FocusedState = dict[str, object]
+type FocusedState = dict[str, object]
+type LLMOutputDict = dict[str, str | float | PadValues]
 
 
 class EmotionalResponse(EmotionalResponseProtocol):
@@ -46,7 +47,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self,
         llm: ChatOpenAI,
         classifier: Pipeline,
-        initial_pad: PadValues = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
+        initial_pad: PadValues | None = None,
         decay_rate: float = 0.02,
         emotional_stability: float = 0.5,
         max_event: int = 5,
@@ -65,9 +66,15 @@ class EmotionalResponse(EmotionalResponseProtocol):
             max_episode_duration: Maximum episode duration
             episode_importance_threshold: Minimum importance threshold for creating episodes (0-1)
         """
+
         self.start_time = get_time()
+
+        if initial_pad is None:
+            self.current_pad = self._get_initial_pad()
+        else:
+            self.current_pad = initial_pad
+
         self.logger = get_component_logger("emotional", "model")
-        self.current_pad: PadValues = initial_pad
         self.decay_rate: float = decay_rate
         self.emotional_stability: float = emotional_stability
         self.max_episode_duration: timedelta = max_episode_duration
@@ -79,12 +86,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.emotion_classifier: Pipeline = classifier
         self.last_update: datetime = get_time()
         self.episode_importance_threshold: float = max(0.0, min(1.0, episode_importance_threshold))
-
-        # Performance metrics
-        self.total_appraisals: int = 0
-        self.total_episodes: int = 0
-        self.last_metrics_log: datetime = self.start_time
-
         self.logger.info(
             "EmotionalResponse initialized",
         )
@@ -115,25 +116,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
             importance=importance,
         )
 
-        self.total_appraisals += 1
-
-        # Log performance metrics every 5 minutes
-        current_time = get_time()
-        if (current_time - self.last_metrics_log).total_seconds() >= 300:
-            uptime = (current_time - self.start_time).total_seconds()
-            self.logger.info(
-                "Emotional system metrics",
-                extra={
-                    "uptime_hours": uptime / 3600,
-                    "total_appraisals": self.total_appraisals,
-                    "appraisals_per_hour": ((self.total_appraisals * 3600) / uptime if uptime > 0 else 0),
-                    "total_episodes": self.total_episodes,
-                    "current_episodes": len(self.emotional_episodes),
-                    "current_events": len(self.emotional_events),
-                },
-            )
-            self.last_metrics_log = current_time
-
         self.logger.debug(
             "Appraisal complete",
             extra={
@@ -162,9 +144,9 @@ class EmotionalResponse(EmotionalResponseProtocol):
             return self.current_pad
         return current_episode.event.pad_values
 
-    def get_highest_severity_pad_event(self) -> PadValues:
+    def get_highest_severity_event_pad(self) -> PadValues:
         """Returns PAD values of most severe emotional event."""
-        highest_pad_values = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
+        highest_pad_values = self._get_initial_pad()
         if self.latest_event is None:
             self.logger.info("No active events found, returning current pad")
             return self.current_pad
@@ -175,7 +157,15 @@ class EmotionalResponse(EmotionalResponseProtocol):
 
             if current_sum > highest_sum:
                 highest_pad_values = event.pad_values
-
+        self.logger.debug(
+            "Highest severity event found",
+            extra={
+                "highest_pad_values": highest_pad_values,
+                "highest_sum": abs(highest_pad_values["pleasure"])
+                + abs(highest_pad_values["arousal"])
+                + abs(highest_pad_values["dominance"]),
+            },
+        )
         return highest_pad_values
 
     def get_pad_text(self) -> str:
@@ -223,6 +213,12 @@ class EmotionalResponse(EmotionalResponseProtocol):
 
         return state
 
+    def get_highest_severity_event(self) -> EmotionalEvent | None:
+        """Returns the most severe emotional event."""
+        if not self.emotional_events:
+            return None
+        return max(self.emotional_events, key=lambda event: event.intensity * event.importance)
+
     def _create_event(
         self,
         stimulus: str,
@@ -241,8 +237,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
         Raises:
             ValueError: If parameters are invalid
         """
-        if not stimulus:
-            raise ValueError("Stimulus cannot be empty")
         if not 0.0 <= intensity <= 1.0:
             raise ValueError("Intensity must be between 0 and 1")
         if not 0.0 <= importance <= 1.0:
@@ -381,7 +375,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
         if event.importance >= self.episode_importance_threshold:
             new_episode = self._create_episode(event, current_time)
             self.emotional_episodes.append(new_episode)
-            self.total_episodes += 1
 
             self.logger.info(
                 "Created new emotional episode",
@@ -390,7 +383,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
                     "importance": event.importance,
                     "severity": new_episode.severity,
                     "duration": str(new_episode.duration),
-                    "total_episodes": self.total_episodes,
                     "active_episodes": len(self.emotional_episodes),
                 },
             )
@@ -435,35 +427,22 @@ class EmotionalResponse(EmotionalResponseProtocol):
         """Applies emotional decay based on time elapsed."""
         current_time = get_time()
         time_delta = (current_time - self.last_update).total_seconds()
+        decay_factor = math.exp(-self.decay_rate * time_delta / 3600)
 
-        if time_delta > 0:
-            # Calculate decay factor based on time passed
-            decay_factor = math.exp(-self.decay_rate * time_delta / 3600)
-            # Apply decay to all dimensions while ensuring values stay in [-1, 1] range
-            for dimension in ["pleasure", "arousal", "dominance"]:
-                # Decay toward neutral (0)
-                if dimension == "pleasure":
-                    self.current_pad["pleasure"] = self.current_pad["pleasure"] * decay_factor
-                    # Ensure value stays in valid range
-                    self.current_pad["pleasure"] = max(-1.0, min(1.0, self.current_pad["pleasure"]))
-                elif dimension == "arousal":
-                    self.current_pad["arousal"] = self.current_pad["arousal"] * decay_factor
-                    # Ensure value stays in valid range
-                    self.current_pad["arousal"] = max(-1.0, min(1.0, self.current_pad["arousal"]))
-                elif dimension == "dominance":
-                    self.current_pad["dominance"] = self.current_pad["dominance"] * decay_factor
-                    # Ensure value stays in valid range
-                    self.current_pad["dominance"] = max(-1.0, min(1.0, self.current_pad["dominance"]))
+        # Apply decay to current PAD values
+        self.current_pad["pleasure"] *= decay_factor
+        self.current_pad["arousal"] *= decay_factor
+        self.current_pad["dominance"] *= decay_factor
 
-            self.last_update = current_time
-            self.logger.debug(
-                "Applied emotional decay",
-                extra={
-                    "time_delta": time_delta,
-                    "decay_factor": decay_factor,
-                    "new_pad": dict(self.current_pad),
-                },
-            )
+        self.last_update = current_time
+        self.logger.debug(
+            "Applied emotional decay",
+            extra={
+                "time_delta": time_delta,
+                "decay_factor": decay_factor,
+                "new_pad": dict(self.current_pad),
+            },
+        )
 
     def _get_most_severe_episode(self) -> EmotionalEpisode | None:
         """Returns most severe active emotional episode."""
@@ -527,7 +506,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
             if not match:
                 raise ValueError("No valid JSON object found in response")
 
-            analysis: dict[str, str | float | PadValues] = json.loads(match.group(0))
+            analysis: LLMOutputDict = json.loads(match.group(0))
             analysis["pad_values"] = pad_values
 
             self.logger.info("Emotional analysis complete", extra={"analysis": analysis})
@@ -541,3 +520,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
                 "emotional_description": "Neutral",
                 "pad_values": pad_values,
             }
+
+    def _get_initial_pad(self) -> PadValues:
+        """Returns initial PAD values."""
+        return PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)

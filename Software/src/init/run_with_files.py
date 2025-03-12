@@ -34,14 +34,25 @@ class TestRunner:
         self.config_path = config_path
         self.flags_path = flags_path
 
-    def _load_config(self) -> list[dict[str, Any]]:
-        with open(self.config_path, "r", encoding="utf-8") as f:
-            config = json.load(f)
-        return config["agent_config"]
+    def load_config(self) -> list[dict[str, Any]]:
+        """Load agent configuration from the specified file.
 
-    def _load_flags(self) -> list[dict[str, Any]]:
-        with open(self.flags_path, "r", encoding="utf-8") as f:
-            return json.load(f)
+        Returns:
+            list[dict[str, Any]]: List of agent configuration dictionaries.
+        """
+        with open(self.config_path, encoding="utf-8") as f:
+            config_data: dict[str, list[dict[str, Any]]] = json.load(f)
+        return list(config_data["agent_config"])
+
+    def load_flags(self) -> list[dict[str, Any]]:
+        """Load flag entries from the specified file.
+
+        Returns:
+            list[dict[str, Any]]: List of flag entries with timestamps and flags.
+        """
+        with open(self.flags_path, encoding="utf-8") as f:
+            flags_data: list[dict[str, Any]] = json.load(f)
+        return list(flags_data)
 
     def run_agent(self, agent_config: dict[str, Any]) -> None:
         # Initialize common components
@@ -100,7 +111,7 @@ class TestRunner:
 
         try:
             # Process flags from JSON file
-            flags_data = self._load_flags()
+            flags_data = self.load_flags()
 
             for flag_entry in flags_data:
                 # Update system time and process flags
@@ -125,10 +136,12 @@ class TestRunner:
 
     def run_all_agents(self) -> None:
         """Run all agents in sequence using flags from flags.json."""
-        configs = self._load_config()
+        configs = self.load_config()
         for config in configs:
             logger.info("Running agent %s", config["agent_id"])
             self.run_agent(config)
+
+        logger.info("All agents have been executed.")
 
 
 if __name__ == "__main__":

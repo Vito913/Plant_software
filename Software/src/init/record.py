@@ -2,44 +2,52 @@
 
 import argparse
 import logging
-import os
 import time
 from datetime import datetime, timedelta
 
 import pandas as pd
+
 from src.database import get_specific_agent_chat
 from src.helpers import LOG_DIR
-from src.init.main_initialization import (
+from src.plant_monitoring import PlantSystemManager
+from src.utils.logging_config import get_component_logger
+
+from .main_initialization import (
     initialize_agent_from_config,
     initialize_app_and_services,
     initialize_main,
     setup_monitoring_system,
 )
-from src.plant_monitoring import PlantSystemManager
-from src.utils.logging_config import get_component_logger
 
 # Set up component loggers with debug level
 logger = get_component_logger("monitoring", "recorder", level=logging.INFO)
 
 
-def recorder() -> None:
-    """Record agent behavior and plant monitoring."""
+def recorder(duration: int | None = None) -> None:
+    """
+    Record agent behavior and plant monitoring.
+
+    Args:
+        duration: Duration of the monitoring session in hours. If None, will try
+                 to parse from command line arguments.
+    """
     start_time = datetime.now()
 
-    parser = argparse.ArgumentParser(description="Record agent behavior and plant monitoring.")
-    parser.add_argument(
-        "--duration",
-        type=int,
-        required=True,
-        help="Duration of the monitoring session in hours",
-    )
-    args = parser.parse_args()
-    # Allow duration override from environment
-    try:
-        duration = int(os.getenv("DURATION", args.duration))
-    except ValueError:
-        logger.error("Invalid duration value in environment variable. Using default value.")
+    # If duration is not provided directly, try to get from args or env
+    if duration is None:
+        parser = argparse.ArgumentParser(description="Record agent behavior and plant monitoring.")
+        parser.add_argument(
+            "--duration",
+            type=int,
+            required=True,
+            help="Duration of the monitoring session in hours",
+        )
+        args = parser.parse_args()
         duration = args.duration
+
+    if duration is None or duration <= 0:
+        logger.error("Invalid duration value: %s", duration)
+        raise ValueError("Duration must be a positive integer")
 
     logger.info(
         "Starting recording session",
@@ -145,8 +153,8 @@ def recorder() -> None:
                 exc_info=True,
             )
 
-        # Wait for threads with timeout tracking
-        thread_timeout = 5
+        thread_timeout = 10
+        # Wait for threads to complete
         logger.info("Waiting for threads to complete", extra={"timeout": thread_timeout})
 
         for thread, name in [(mqtt_thread, "MQTT"), (api_thread, "API")]:
