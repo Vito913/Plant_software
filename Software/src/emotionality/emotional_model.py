@@ -68,7 +68,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         """
 
         self.start_time = get_time()
-        self.logger = get_component_logger("emotional", "model")
+        self.logger = get_component_logger("emotional_model")
         self.logger.debug(
             "Initializing EmotionalResponse with decay_rate=%f, stability=%f, max_events=%d, episode_threshold=%f",
             decay_rate,

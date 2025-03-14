@@ -28,7 +28,7 @@ class Database(DatabaseProtocol):
 
     _instance: Self | None = None
     _pool: MySQLConnectionPool | None = None
-    logger = get_component_logger("database", "instance", level=logging.INFO)
+    logger = get_component_logger("database")
 
     def __init__(self, credentials: dict[str, str]) -> None:
         """Initialize the database manager with connection credentials.

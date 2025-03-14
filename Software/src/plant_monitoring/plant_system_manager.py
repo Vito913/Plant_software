@@ -17,7 +17,7 @@ class PlantSystemManager:
     """Manages multiple PlantMonitoringSystem instances."""
 
     def __init__(self) -> None:
-        self.logger = get_component_logger("agent", "workflow", level=logging.INFO)
+        self.logger = get_component_logger("monitor", "manager", level=logging.INFO)
         self.logger.info("Initializing Plant System Manager", extra={"component": "manager"})
         self.plant_systems: PlantSystems = {}
         self.threads: Threads = {}

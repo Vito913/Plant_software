@@ -502,13 +502,13 @@ def initialize_agent_from_config(config: dict[str, Any], db: Database, emotion_p
         # Create agent profile
         agent_profile = AgentProfile(
             agent_type=agent_type,
-            agent_id=agent_id,
-            plant_type=plant_type,
+            agent_id=int(agent_id),
+            plant_type=str(plant_type),
             llm=llm,
         )
 
         # Initialize emotional model if needed
-        capabilities = AgentProfile.get_capabilities_for_type(agent_type)
+        capabilities = agent_profile.capabilities
 
         if capabilities["emodel"]:
             emotional_model = EmotionalResponse(

@@ -1,11 +1,7 @@
 """Environmental monitoring and flag processing module for plant monitoring system."""
 
-import json
 import logging
 import math
-import shutil
-from datetime import datetime
-from typing import Any
 
 from langchain.schema.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
@@ -25,9 +21,9 @@ def check_temperature(temp: float, optimal_stats: dict[str, int]) -> FlagList:
         return FlagList(["tl"])
     if temp > optimal_stats["max_temp"]:
         return FlagList(["th"])
-    else:
-        logger.debug("Temperature is within optimal range")
-        return FlagList()
+
+    logger.debug("Temperature is within optimal range")
+    return FlagList()
 
 
 def check_humidity_shock(avr_humidity: float, cur_humidity: float) -> FlagList:
@@ -123,9 +119,7 @@ def check_soil_moisture(
         return FlagList(flags=["wl"])
     if moisture > optimal_stats["soil_moisture_max"]:
         return FlagList(flags=["wh"])
-    else:
-        logger.debug("Soil moisture is within optimal range")
-
+    logger.debug("Soil moisture is within optimal range")
     return FlagList()
 
 
@@ -227,78 +221,3 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
     response = llm.invoke([tool_message])
 
     return SystemMessage(content=response.content)
-
-
-def save_flags_to_file(flags: FlagList, filename: str = "./json/flags.json") -> None:
-    """Save flags to a JSON file with timestamp.
-
-    Args:
-        flags (FlagList): The flags to be saved.
-        filename (str, optional): The path where the flags should be saved. Defaults to "json/flags.json".
-    """
-    new_data = {
-        "flags": flags.flags,
-        "flag_time": datetime.now().isoformat(),
-    }
-
-    try:
-        # Read the file first
-        with open(filename, encoding="utf-8") as f:
-            existing_data = json.load(f)
-            if not isinstance(existing_data, list):
-                existing_data = [existing_data]
-
-        # Then write back the updated data
-        existing_data.append(new_data)
-        with open(filename, "w", encoding="utf-8") as f:
-            json.dump(existing_data, f, indent=2)
-
-    except FileNotFoundError:
-        logger.error("Flags file not found at path: %s", filename)
-        # Create the file with initial empty list
-        with open(filename, "w", encoding="utf-8") as f:
-            json.dump([new_data], f, indent=2)
-        logger.info("Created new flags file at: %s", filename)
-        return
-    except json.JSONDecodeError as e:
-        logger.error("Invalid JSON format in %s: %s", filename, str(e))
-        # Backup the corrupted file and create a new one
-        backup_file = f"{filename}.bak"
-        shutil.copy2(filename, backup_file)
-        logger.info("Backed up corrupted file to %s", backup_file)
-        with open(filename, "w", encoding="utf-8") as f:
-            json.dump([new_data], f, indent=2)
-        logger.info("Created new flags file with current data at: %s", filename)
-        return
-
-
-def save_data_to_file(data: dict[str, Any], filename: str = "./json/data.json") -> None:
-    """Saves data from the run of Agent to a JSON file"""
-    try:
-        # Read the file first
-        with open(filename, encoding="utf-8") as f:
-            existing_data = json.load(f)
-
-        # Then write back the updated data
-        existing_data.append(data)
-        with open(filename, "w", encoding="utf-8") as f:
-            json.dump(existing_data, f, indent=2)
-
-            existing_data.append(data)
-            json.dump(existing_data, f, indent=2)
-
-    except FileNotFoundError:
-        logger.error("Data file not found at path: %s", filename)
-        # Create the file with initial empty list
-        with open(filename, "w", encoding="utf-8") as f:
-            json.dump([data], f, indent=2)
-        logger.info("Created new data file at: %s", filename)
-    except json.JSONDecodeError as e:
-        logger.error("Invalid JSON format in %s: %s", filename, str(e))
-        # Backup the corrupted file and create a new one
-        backup_file = f"{filename}.bak"
-        shutil.copy2(filename, backup_file)
-        logger.info("Backed up corrupted file to %s", backup_file)
-        with open(filename, "w", encoding="utf-8") as f:
-            json.dump([data], f, indent=2)
-        logger.info("Created new data file with current data at: %s", filename)

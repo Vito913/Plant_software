@@ -96,7 +96,12 @@ def setup_logger(
         Configured logger instance
     """
     logger = logging.getLogger(name)
+
+    # Explicitly set the logger level to the provided level
     logger.setLevel(level)
+
+    # Set the propagate attribute to False to prevent double logging
+    logger.propagate = False
 
     # Clear any existing handlers
     logger.handlers = []

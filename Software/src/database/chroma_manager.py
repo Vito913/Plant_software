@@ -21,7 +21,7 @@ class ChromaManager:
         host: str = "chroma",
         port: int = 8000,
     ) -> None:
-        self.logger = get_component_logger("database", "chroma", level=logging.INFO)
+        self.logger = get_component_logger("chroma")
         self.logger.debug("Initializing ChromaManager with collection '%s' at %s:%d", collection_name, host, port)
         self.client: ClientAPI = HttpClient(host=host, port=port, settings=Settings(allow_reset=True))
 

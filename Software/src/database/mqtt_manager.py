@@ -64,7 +64,7 @@ class MQTTService:
         self.keepalive = keepalive
         self.database = database
         self.plant_id = plant_id
-        self.logger = get_component_logger("database", "mqtt", level=logging.INFO)
+        self.logger = get_component_logger(component="mqtt")
         self.processed_messages: deque[str] = deque(maxlen=20)
         self.connected = False
         self.lock = Lock()

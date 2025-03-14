@@ -11,22 +11,18 @@ from .record import recorder as record_module
 from .regular_run import main as live_main_module
 from .run_with_files import TestRunner
 
-# Use CLI as the component name for consistent logging
-logger = get_component_logger("system", "command_router", level=logging.INFO)
 
-
-def run_recorder(duration: int, verbose: bool = False) -> None:
+def run_recorder(logger: logging.Logger, duration: int, verbose: bool = False) -> None:
     """
     Run the recorder for the specified duration.
 
     Args:
+        logger: Logger instance for this function
         duration: Recording duration in hours
         verbose: Whether to enable verbose logging
     """
     try:
         if verbose:
-            logging.getLogger().setLevel(logging.DEBUG)
-            logger.setLevel(logging.DEBUG)
             logger.debug("Verbose mode enabled for recorder")
 
         logger.info("Starting recording session for %s hours", duration)
@@ -36,11 +32,12 @@ def run_recorder(duration: int, verbose: bool = False) -> None:
         sys.exit(1)
 
 
-def run_live_system(verbose: bool = False) -> None:
+def run_live_system(logger: logging.Logger, verbose: bool = False) -> None:
     """
     Run the live plant monitoring system.
 
     Args:
+        logger: Logger instance for this function
         verbose: Whether to enable verbose logging
     """
     try:
@@ -51,7 +48,9 @@ def run_live_system(verbose: bool = False) -> None:
         sys.exit(1)
 
 
-def run_simulation(config_path: str | Path, flags_path: str | Path, agent_id: int | None = None, verbose: bool = False) -> None:
+def run_simulation(
+    logger: logging.Logger, config_path: str | Path, flags_path: str | Path, agent_id: int | None = None, verbose: bool = False
+) -> None:
     """
     Run the simulation with the specified parameters.
 
@@ -59,6 +58,7 @@ def run_simulation(config_path: str | Path, flags_path: str | Path, agent_id: in
     a specific agent or all agents as specified.
 
     Args:
+        logger: Logger instance for this function
         config_path: Path to agent configuration file (default: None, uses TestRunner default)
         flags_path: Path to flags file (default: None, uses TestRunner default)
         agent_id: Specific agent ID to run (default: None, runs all agents)
@@ -141,13 +141,17 @@ def main() -> NoReturn:
     # Parse arguments
     args = parser.parse_args()
 
+    # Initialize logger with the appropriate level based on verbose flag
+    log_level = logging.DEBUG if getattr(args, "verbose", False) else logging.INFO
+    logger = get_component_logger("system", "command_router", level=log_level)
+
     # Command routing
     if args.command == "record":
-        run_recorder(duration=args.duration, verbose=args.verbose)
+        run_recorder(logger=logger, duration=args.duration, verbose=args.verbose)
     elif args.command == "live":
-        run_live_system(verbose=args.verbose)
+        run_live_system(logger=logger, verbose=args.verbose)
     elif args.command == "simulate":
-        run_simulation(config_path=args.config, flags_path=args.flags, agent_id=args.agent_id, verbose=args.verbose)
+        run_simulation(logger=logger, config_path=args.config, flags_path=args.flags, agent_id=args.agent_id, verbose=args.verbose)
     else:
         parser.print_help()
         sys.exit(1)
