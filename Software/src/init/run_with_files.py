@@ -19,7 +19,8 @@ from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from src.used_types import AgentProfile, AgentType, FlagList
 from src.utils.logging_config import get_component_logger
 
-logger = get_component_logger("simulation_simplified", level=logging.INFO)
+# Update the logger to use consistent component naming
+logger = get_component_logger(component="simulation", name="test_runner", level=logging.INFO)
 
 
 class TestRunner:
@@ -35,16 +36,16 @@ class TestRunner:
         self.config_path = config_path
         self.flags_path = flags_path
         self.verbose = verbose
-        self.set_verbose(verbose)
+        self.set_verbose()
 
-    def set_verbose(self, verbose: bool) -> None:
+    def set_verbose(self) -> None:
         """Configure logging based on verbose flag.
 
         Args:
             verbose: Whether to enable verbose logging
         """
-        self.verbose = verbose
-        if verbose:
+
+        if self.verbose:
             # Set root logger to DEBUG for verbose output
             logging.getLogger().setLevel(logging.DEBUG)
             logger.setLevel(logging.DEBUG)
@@ -163,14 +164,3 @@ class TestRunner:
             self.run_agent(config)
 
         logger.info("All agents have been executed.")
-
-
-if __name__ == "__main__":
-    import argparse
-
-    parser = argparse.ArgumentParser(description="Run simulation with test flags")
-    parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
-    args = parser.parse_args()
-
-    runner = TestRunner(verbose=args.verbose)
-    runner.run_all_agents()

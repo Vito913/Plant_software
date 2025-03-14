@@ -1,3 +1,14 @@
+[project]
+name = "plant_runner"
+version = "0.1.2"
+description = "A runner tool for emotional plant automation."
+readme = "README.md"
+keywords = ["plant", "automation", "runner"]
+classifiers = [
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: POSIX :: Linux",
+]
+
 [tool.black]
 line-length = 140
 
@@ -68,18 +79,6 @@ disable = [
 [tool.ruff]
 line-length = 140
 
-[tool.coverage.run]
-omit = [
-    "__pycache__/*",
-    ".mypy_cache/*",
-    ".pytest_cache/*",
-    ".ruff_cache/*",
-    ".vscode/*",
-    ".git/*",
-    ".github/*",
-    ".secrets/*",
-]
-
 [tool.ruff.format]
 quote-style = "double"
 
@@ -93,3 +92,20 @@ select = [
     "I",   # isort
 ]
 ignore = ["F401", "F403", "E501", "I001", "E226", "SIM105", "SIM118"]
+
+[tool.coverage.run]
+omit = [
+    "__pycache__/*",
+    ".mypy_cache/*",
+    ".pytest_cache/*",
+    ".ruff_cache/*",
+    ".vscode/*",
+    ".git/*",
+    ".github/*",
+    ".secrets/*",
+]
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "--strict-markers"
+testpaths = ["tests"]

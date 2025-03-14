@@ -11,7 +11,8 @@ from .record import recorder as record_module
 from .regular_run import main as live_main_module
 from .run_with_files import TestRunner
 
-logger = get_component_logger("cli", level=logging.INFO)
+# Use CLI as the component name for consistent logging
+logger = get_component_logger("system", "command_router", level=logging.INFO)
 
 
 def run_recorder(duration: int, verbose: bool = False) -> None:
@@ -25,6 +26,9 @@ def run_recorder(duration: int, verbose: bool = False) -> None:
     try:
         if verbose:
             logging.getLogger().setLevel(logging.DEBUG)
+            logger.setLevel(logging.DEBUG)
+            logger.debug("Verbose mode enabled for recorder")
+
         logger.info("Starting recording session for %s hours", duration)
         record_module(duration=duration, verbose=verbose)
     except Exception as e:

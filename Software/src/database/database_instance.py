@@ -28,6 +28,7 @@ class Database(DatabaseProtocol):
 
     _instance: Self | None = None
     _pool: MySQLConnectionPool | None = None
+    logger = get_component_logger("database", "instance", level=logging.INFO)
 
     def __init__(self, credentials: dict[str, str]) -> None:
         """Initialize the database manager with connection credentials.
@@ -39,8 +40,13 @@ class Database(DatabaseProtocol):
         Raises:
             DatabaseError: If connection pool creation fails
         """
-        self.logger = get_component_logger("database", "instance", level=logging.INFO)
+        self.logger = Database.logger
         self.credentials: dict[str, str] = credentials
+        self.logger.debug(
+            "Database instance initializing with host: %s, db: %s",
+            credentials.get("host", "unknown"),
+            credentials.get("database", "unknown"),
+        )
         self.create_pool()
 
     @classmethod
@@ -58,8 +64,10 @@ class Database(DatabaseProtocol):
         """
         if cls._instance is None:
             cls._instance = cls(credentials)
+            cls.logger.debug("Created new Database singleton instance")
         if cls._pool is None:
             cls._instance.create_pool()
+            cls.logger.debug("Created new connection pool for existing instance")
 
         # This assertion helps type checking understand that _instance is not None
         assert cls._instance is not None
@@ -73,8 +81,14 @@ class Database(DatabaseProtocol):
         """
         try:
             if not all(key in self.credentials for key in ["host", "user", "password", "database"]):
+                self.logger.error(
+                    "Missing required credentials: %s", {key: key in self.credentials for key in ["host", "user", "password", "database"]}
+                )
                 raise DatabaseError("Missing required credentials")
 
+            self.logger.debug(
+                "Attempting to create pool with size=10, host=%s, db=%s", self.credentials.get("host"), self.credentials.get("database")
+            )
             self._pool = MySQLConnectionPool(
                 pool_name="pool",
                 pool_size=10,
@@ -95,7 +109,9 @@ class Database(DatabaseProtocol):
             InitializationError: If the connection pool is not initialized
         """
         if not self._pool:
+            self.logger.error("Connection pool not initialized during get_connection() call")
             raise InitializationError("Database", "Connection pool is not initialized")
+        self.logger.debug("Getting connection from pool")
         return self._pool.get_connection()
 
     def execute_query(self, query: str, params: tuple[Any, ...] | None = None) -> QueryResult:
@@ -113,6 +129,7 @@ class Database(DatabaseProtocol):
             DatabaseError: If query execution fails
         """
         if not query.strip():
+            self.logger.error("Empty query string provided to execute_query")
             raise DatabaseError("Empty query string")
 
         connection = None
@@ -129,16 +146,18 @@ class Database(DatabaseProtocol):
                     return results
 
                 connection.commit()
-                self.logger.debug("Query executed successfully (non-SELECT)")
+                self.logger.debug("Query executed successfully (non-SELECT), affected rows: %d", cursor.rowcount)
                 return None
 
         except Error as e:
             if connection:
                 connection.rollback()
+                self.logger.debug("Query failed, transaction rolled back")
             raise DatabaseError(f"Query failed: {str(e)}", query=query) from e
         finally:
             if connection:
                 connection.close()
+                self.logger.debug("Database connection returned to pool")
 
     def insert_data(self, table: str, data: dict[str, Any]) -> None:
         """Add data to a specified table.
@@ -154,4 +173,5 @@ class Database(DatabaseProtocol):
         columns = ", ".join(data.keys())
         placeholders = ", ".join(["%s"] * len(data))
         query = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"
+        self.logger.debug("Generated INSERT query: %s", query)
         self.execute_query(query, tuple(data.values()))

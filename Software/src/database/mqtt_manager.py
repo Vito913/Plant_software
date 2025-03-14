@@ -70,6 +70,7 @@ class MQTTService:
         self.lock = Lock()
 
         # Setup client
+        self.logger.debug("Initializing MQTT service for plant_id=%d with broker=%s:%d", plant_id, host, mqtt_port)
         self.client = self._set_client(client_class)
         self._setup_callbacks()
         self.client.enable_logger(self.logger)
@@ -84,6 +85,7 @@ class MQTTService:
         Returns:
             The configured MQTT client
         """
+        self.logger.debug("Setting up MQTT client instance")
         if client is None:
             return mqtt.Client(
                 protocol=mqtt.MQTTv311,
@@ -93,6 +95,7 @@ class MQTTService:
 
     def _setup_callbacks(self) -> None:
         """Set up the callback functions for the MQTT client."""
+        self.logger.debug("Registering MQTT callback functions")
         # Using correct type signatures based on the MQTT client API version
         self.client.on_connect = self._on_connect
         self.client.on_disconnect = self._on_disconnect
@@ -113,8 +116,9 @@ class MQTTService:
             self.logger.info("Connected to MQTT broker")
             self.connected = True
             client.subscribe([("sensors", 1), ("start", 1), ("shock", 1)])
-            self.logger.info("Subscribed to sensors, start, and shock topics")
+            self.logger.debug("Subscribed to topics: sensors, start, shock")
         else:
+            self.connected = False
             self.logger.error("Failed to connect to MQTT broker with result code %d", rc)
 
     def _on_disconnect(self, client: mqtt.Client, userdata: Any, rc: int, properties: Any = None) -> None:
@@ -143,10 +147,14 @@ class MQTTService:
 
         try:
             if msg.topic == "start":
+                self.logger.debug("Processing 'start' message")
                 self.handle_start_message(client)
             elif msg.topic == "sensors":
+                payload_size = len(msg.payload)
+                self.logger.debug("Processing 'sensors' message with payload size: %d bytes", payload_size)
                 self.handle_sensor_message(msg.payload)
             elif msg.topic == "shock":
+                self.logger.debug("Processing 'shock' message")
                 self.handle_shock_message()
             else:
                 self.logger.warning("Received message on unknown topic: %s", msg.topic)
@@ -166,13 +174,15 @@ class MQTTService:
         self.logger.info("Received start message. Preparing to send init message.")
 
         init_data = {"plant_id": self.plant_id}
-        self.logger.info("Sending init message: %s", init_data)
+        self.logger.debug("Preparing init message with data: %s", init_data)
 
         result: mqtt.MQTTMessageInfo = client.publish("init", json.dumps(init_data), qos=1)
 
         if result.rc == mqtt.MQTT_ERR_SUCCESS:
             self.logger.info("Successfully published init message")
+            self.logger.debug("Init message published with message ID: %d", result.mid)
         else:
+            self.logger.error("Failed to publish init message with result code: %d", result.rc)
             raise MQTTError(f"Failed to publish init message. Result code: {result.rc}", topic="init")
 
     def handle_sensor_message(self, payload: bytes) -> None:
@@ -188,6 +198,7 @@ class MQTTService:
         try:
             sensor_data = json.loads(payload)
             self.logger.info("Processing sensor data")
+            self.logger.debug("Parsed sensor data: %s", sensor_data)
 
             sensor_config = SensorConfig()
 
@@ -207,6 +218,8 @@ class MQTTService:
 
                     # Validate sensor value against configured ranges
                     value_float = float(value)
+                    self.logger.debug("Processing %s sensor value: %f (range: %f-%f)", sensor_type, value_float, min_val, max_val)
+
                     if not min_val <= value_float <= max_val:
                         self.logger.warning(
                             "Sensor %s value %f outside valid range (%f, %f)",
@@ -254,6 +267,7 @@ class MQTTService:
             self.logger.debug("Completed processing sensor data")
 
         except json.JSONDecodeError as e:
+            self.logger.error("Failed to decode JSON: %s, raw payload: %s", e, payload)
             raise MQTTError(f"Invalid sensor data format: {e}", topic="sensors") from e
         except Exception as e:
             raise MQTTError(f"Error processing sensor data: {e}", topic="sensors") from e
@@ -263,8 +277,11 @@ class MQTTService:
         Process a shock detection event and log it to the database.
         """
         self.logger.info("Shock detected")
+        self.logger.debug("Getting sensor_id for shock sensor, plant_id=%d", self.plant_id)
+
         sensor_id: int = get_sensor_id(self.database, sensor_type="shock", plant_id=self.plant_id)
 
+        self.logger.debug("Inserting shock reading with value=1.0 for sensor_id=%d", sensor_id)
         self.database.insert_data(
             table="reading",
             data={
@@ -290,40 +307,39 @@ class MQTTService:
 
             # Connect to broker
             self.logger.info("Connecting MQTT client...")
+            self.logger.debug("Attempting connection to %s:%d with keepalive=%d", self.host, self.mqtt_port, self.keepalive)
             self.client.connect(self.host, self.mqtt_port, self.keepalive)
             self.client.loop_start()
 
             # Wait for connection with timeout
             timeout = 10
             start_time = time.time()
+            self.logger.debug("Waiting for connection confirmation with %ds timeout", timeout)
             while not self.connected and time.time() - start_time < timeout:
                 time.sleep(0.1)
 
             if not self.connected:
+                self.logger.error("Connection timeout after %d seconds", timeout)
                 raise MQTTError("Failed to connect to MQTT broker within timeout period")
 
             self.logger.info("MQTT client connected and loop started")
 
         except socket.gaierror as e:
+            self.logger.error("DNS resolution failure: %s", e)
             raise MQTTError(f"Failed to resolve hostname {self.host}: {e}") from e
         except ConnectionRefusedError as e:
+            self.logger.error("Connection refused by broker: %s", e)
             raise MQTTError(f"Connection to MQTT broker at {self.host}:{self.mqtt_port} was refused: {e}") from e
         except Exception as e:
+            self.logger.error("Unexpected error during MQTT startup: %s", e)
             raise MQTTError(f"Error starting MQTT service: {e}") from e
 
     def stop(self) -> None:
         """Stop the MQTT service and disconnect from the broker."""
+        self.logger.debug("Stopping MQTT service and disconnecting client")
         if hasattr(self, "client"):
             self.client.loop_stop()
-            if self.is_connected():
+            if self.connected:
+                self.logger.debug("Disconnecting active MQTT connection")
                 self.client.disconnect()
             self.logger.info("MQTT connection closed")
-
-    def is_connected(self) -> bool:
-        """
-        Check if the MQTT client is connected.
-
-        Returns:
-            True if connected, False otherwise
-        """
-        return self.connected

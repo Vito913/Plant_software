@@ -27,7 +27,7 @@ class FlagList:
         if flag in self.flags:
             self.flags.remove(flag)
 
-    #check for specific flag and return boolean
+    # check for specific flag and return boolean
     def has_flag(self, flag: str) -> bool:
         """Checks if a specific flag is present in the list."""
         return flag in self.flags
