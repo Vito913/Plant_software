@@ -27,4 +27,4 @@ EXPOSE 5000
 ENV DURATION=5
 
 # Command to run the recorder with the specified duration
-CMD python plant_monitor.py record --duration ${DURATION}
+CMD python -m src.main record --duration ${DURATION} -v

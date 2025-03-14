@@ -147,7 +147,8 @@ class Flagger:
                 combined_flags.add_flag("wat")
                 self.last_watered = get_time()
             else:
-                self.previous_moisture = soil_moisture_value
+                if soil_moisture_value > 0:
+                    self.previous_moisture = soil_moisture_value
 
         else:
             self.logger.debug("Soil moisture reading is missing")

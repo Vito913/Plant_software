@@ -30,9 +30,27 @@ class TestRunner:
         self,
         config_path: str = "./json/agent_config.json",
         flags_path: str = "./json/flags.json",
+        verbose: bool = False,
     ) -> None:
         self.config_path = config_path
         self.flags_path = flags_path
+        self.verbose = verbose
+        self.set_verbose(verbose)
+
+    def set_verbose(self, verbose: bool) -> None:
+        """Configure logging based on verbose flag.
+
+        Args:
+            verbose: Whether to enable verbose logging
+        """
+        self.verbose = verbose
+        if verbose:
+            # Set root logger to DEBUG for verbose output
+            logging.getLogger().setLevel(logging.DEBUG)
+            logger.setLevel(logging.DEBUG)
+            logger.debug("Verbose logging enabled for TestRunner")
+        else:
+            logger.setLevel(logging.INFO)
 
     def load_config(self) -> list[dict[str, Any]]:
         """Load agent configuration from the specified file.
@@ -57,6 +75,9 @@ class TestRunner:
     def run_agent(self, agent_config: dict[str, Any]) -> None:
         # Initialize common components
         db, emotion_pipeline, _, _, plant_id = initialize_main()
+
+        if self.verbose:
+            logger.debug("Initialized main components for agent %s", agent_config["agent_id"])
 
         # Setup agent components
         llm = ChatOpenAI(
@@ -145,5 +166,11 @@ class TestRunner:
 
 
 if __name__ == "__main__":
-    runner = TestRunner()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run simulation with test flags")
+    parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
+    args = parser.parse_args()
+
+    runner = TestRunner(verbose=args.verbose)
     runner.run_all_agents()
