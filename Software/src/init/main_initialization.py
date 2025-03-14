@@ -218,23 +218,80 @@ def check_database(
         DatabaseError: If validation fails after max retries
     """
     for attempt in range(max_retries):
-        logger.info("Checking database connection (Attempt %d/%d)", attempt + 1, max_retries)
+        logger.info(
+            "Checking database connection",
+            extra={
+                "attempt": attempt + 1,
+                "max_retries": max_retries,
+                "host": db_credentials.get("host", "unknown"),
+                "database": db_credentials.get("database", "unknown"),
+                "operation": "connection_check",
+            },
+        )
+        start_time = time.time()
         try:
             db = Database.get_instance(db_credentials)
             conn = db.get_connection()
 
             if conn.is_connected():
-                logger.info("Database connection established")
+                elapsed = time.time() - start_time
+                logger.info(
+                    "Database connection established",
+                    extra={
+                        "elapsed_ms": round(elapsed * 1000, 2),
+                        "host": db_credentials.get("host", "unknown"),
+                        "database": db_credentials.get("database", "unknown"),
+                        "status": "success",
+                    },
+                )
+
+                # Query for tables with timing
+                query_start = time.time()
                 tables = db.execute_query("SHOW TABLES", params=())
-                logger.debug("Database tables: %s", tables)
+                query_elapsed = time.time() - query_start
+
+                table_count = len(tables) if tables else 0
+                logger.debug(
+                    "Retrieved database tables",
+                    extra={
+                        "table_count": table_count,
+                        "tables": [t.get("Tables_in_" + db_credentials.get("database", "db"), "unknown") for t in (tables or [])],
+                        "query_time_ms": round(query_elapsed * 1000, 2),
+                    },
+                )
                 conn.close()
                 return
 
         except (DatabaseError, InitializationError) as e:
-            logger.warning("Database connection attempt failed: %s", e)
+            elapsed = time.time() - start_time
+            logger.warning(
+                "Database connection attempt failed",
+                extra={
+                    "error": str(e),
+                    "error_type": type(e).__name__,
+                    "attempt": attempt + 1,
+                    "max_retries": max_retries,
+                    "elapsed_ms": round(elapsed * 1000, 2),
+                    "host": db_credentials.get("host", "unknown"),
+                    "database": db_credentials.get("database", "unknown"),
+                    "will_retry": attempt < max_retries - 1,
+                },
+            )
             if attempt < max_retries - 1:
+                logger.info(
+                    "Retrying database connection",
+                    extra={"retry_delay_sec": delay, "next_attempt": attempt + 2, "max_retries": max_retries},
+                )
                 time.sleep(delay)
             else:
+                logger.error(
+                    "Database connection failed permanently after maximum retries",
+                    extra={
+                        "max_retries": max_retries,
+                        "total_elapsed_sec": round((time.time() - start_time) + (attempt * delay), 2),
+                        "error_type": type(e).__name__,
+                    },
+                )
                 raise DatabaseError("Database validation failed after maximum retries") from e
 
 

@@ -22,6 +22,7 @@ class ChromaManager:
         port: int = 8000,
     ) -> None:
         self.logger = get_component_logger("database", "chroma", level=logging.INFO)
+        self.logger.debug("Initializing ChromaManager with collection '%s' at %s:%d", collection_name, host, port)
         self.client: ClientAPI = HttpClient(host=host, port=port, settings=Settings(allow_reset=True))
 
         # Get the embedding dimension from OpenAI model
@@ -31,7 +32,9 @@ class ChromaManager:
         self.total_dim: Final[int] = self.text_embedding_dim + self.emotion_dim
 
         # Create collection with combined dimension size
+        self.logger.debug("Creating or retrieving collection '%s' with dimension %d", collection_name, self.total_dim)
         self.collection = self.client.get_or_create_collection(name=collection_name, metadata={"dimension": self.total_dim})
+        self.logger.debug("ChromaManager initialization complete")
 
     def emotionality_to_embedding(self, emotionality: PadValues) -> Embedding:
         """Convert PAD values to a normalized embedding."""
@@ -40,22 +43,29 @@ class ChromaManager:
     def combine_embeddings(self, emotion_embedding: Embedding, text_embedding: Embedding) -> Embedding:
         """Combine emotion and text embeddings into a single vector."""
         if len(emotion_embedding) != self.emotion_dim:
+            self.logger.error("Invalid emotion embedding dimension: %d (expected %d)", len(emotion_embedding), self.emotion_dim)
             raise ValueError(f"Emotion embedding must be exactly {self.emotion_dim} dimensions")
         if len(text_embedding) != self.text_embedding_dim:
+            self.logger.error("Invalid text embedding dimension: %d (expected %d)", len(text_embedding), self.text_embedding_dim)
             raise ValueError(f"Text embedding must be exactly {self.text_embedding_dim} dimensions")
         final_embedding = emotion_embedding + text_embedding
         if len(final_embedding) != self.total_dim:
+            self.logger.error("Invalid combined embedding dimension: %d (expected %d)", len(final_embedding), self.total_dim)
             raise ValueError(f"Combined embedding must be exactly {self.total_dim} dimensions")
 
         return final_embedding
 
     def add_interaction(self, time: str, emotionality: PadValues, summary: str) -> None:
         """Add an interaction with combined emotion and text embeddings."""
+        self.logger.debug("Adding interaction at time %s with summary: %s", time, summary)
 
         # Generate embeddings
+        text_embedding = self.embeddings.embed_query(text=summary)
+        emotion_embedding = self.emotionality_to_embedding(emotionality=emotionality)
+
         combined_embedding = self.combine_embeddings(
-            emotion_embedding=self.emotionality_to_embedding(emotionality=emotionality),
-            text_embedding=self.embeddings.embed_query(text=summary),
+            emotion_embedding=emotion_embedding,
+            text_embedding=text_embedding,
         )
 
         # Add to collection
@@ -82,6 +92,8 @@ class ChromaManager:
             metadata = results["metadatas"][i] if results["metadatas"] else {}
             emotionality = metadata.get("emotionality", "{}")
             time_value = metadata.get("time")
+            self.logger.debug("Processing interaction %d with ID: %s, time: %s", i, results["ids"][i], time_value)
+
             interaction: ProcessedInteraction = {
                 "id": results["ids"][i],
                 "summary": results["documents"][i] if results["documents"] else None,
@@ -89,15 +101,17 @@ class ChromaManager:
             }
             if emotionality != "{}":
                 interaction["emotionality"] = cast(PadValues, json.loads(str(emotionality)))
+                self.logger.debug("Added emotionality data to interaction: %s", emotionality)
             interactions.append(interaction)
+
         return interactions
 
     def search_by_emotionality(self, emotionality: PadValues, n: int = 3) -> ProcessedResults:
         """Search for similar interactions by emotional state."""
+        self.logger.debug("Searching for %d interactions by emotionality: %s", n, emotionality)
+
         # Create query vector with emotion values and zero-padded text embedding
-
         emotion_embedding = self.emotionality_to_embedding(emotionality=emotionality)
-
         text_padding = [0.0] * self.text_embedding_dim
         query_embedding = self.combine_embeddings(emotion_embedding=emotion_embedding, text_embedding=text_padding)
 
@@ -105,13 +119,16 @@ class ChromaManager:
             query_embeddings=query_embedding,
             n_results=n,
         )
+        self.logger.debug("Query returned %d results", len(results["ids"][0]) if results["ids"] else 0)
+
         return self._process_query_results(results)
 
     def search_by_text(self, query_text: str, n: int = 3) -> ProcessedResults:
         """Search for similar interactions by text content."""
+        self.logger.debug("Searching for %d interactions by text: %s", n, query_text)
+
         # Create query vector with zero emotion values and text embedding
         emotion_padding = [0.0] * self.emotion_dim
-
         text_embedding = self.embeddings.embed_query(query_text)
         query_embedding = self.combine_embeddings(emotion_embedding=emotion_padding, text_embedding=text_embedding)
 
@@ -120,11 +137,16 @@ class ChromaManager:
             n_results=n,
             include=[IncludeEnum.metadatas, IncludeEnum.documents, IncludeEnum.distances],
         )
+        self.logger.debug("Query returned %d results", len(results["ids"][0]) if results["ids"] else 0)
+
         return self._process_query_results(results)
 
     def search_by_text_and_emotion(self, query_text: str, emotionality: PadValues, n: int = 3) -> ProcessedResults:
         """Search for similar interactions by both text and emotional state."""
+        self.logger.debug("Searching for %d interactions by text and emotion: %s, %s", n, query_text, emotionality)
+
         emotion_embedding = self.emotionality_to_embedding(emotionality)
+
         text_embedding = self.embeddings.embed_query(query_text)
 
         query_embedding = self.combine_embeddings(emotion_embedding, text_embedding)
@@ -134,6 +156,8 @@ class ChromaManager:
             n_results=n,
             include=[IncludeEnum.metadatas, IncludeEnum.documents],
         )
+        self.logger.debug("Query returned %d results", len(results["ids"][0]) if results["ids"] else 0)
+
         return self._process_query_results(results)
 
     def _process_query_results(self, results: QueryResult) -> ProcessedResults:
@@ -145,24 +169,31 @@ class ChromaManager:
         Returns:
             list[dict[str, Any]]: List of processed interaction dictionaries
         """
+        self.logger.debug("Processing query results")
         interactions: ProcessedResults = []
         if not results or not results["ids"]:
+            self.logger.debug("No results to process")
             return interactions
 
-        for i in range(len(results["ids"][0])):
+        results_count = len(results["ids"][0])
+
+        for i in range(results_count):
             metadata = results["metadatas"][0][i] if results["metadatas"] else {}
             emotionality = metadata.get("emotionality")
             time_value = metadata.get("time")
+            doc_id = results["ids"][0][i]
 
             interaction: ProcessedInteraction = {
-                "id": results["ids"][0][i],
+                "id": doc_id,
                 "summary": results["documents"][0][i] if results["documents"] else None,
                 "time": cast(str | None, time_value),
             }
 
             # Add distance if it was included in the query results
             if "distances" in results and results["distances"]:
-                interaction["distance"] = results["distances"][0][i]
+                distance = results["distances"][0][i]
+                interaction["distance"] = distance
+                self.logger.debug("Added distance %f to result", distance)
 
             # Parse emotionality JSON if present
             if emotionality:
@@ -172,6 +203,8 @@ class ChromaManager:
                     self.logger.warning("Error decoding emotionality metadata: %s", emotionality)
             else:
                 self.logger.warning("Emotionality metadata not found in query results")
+
             interactions.append(interaction)
 
+        self.logger.debug("Processed %d interactions from query results", len(interactions))
         return interactions

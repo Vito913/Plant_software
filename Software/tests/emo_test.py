@@ -91,11 +91,13 @@ def test_create_event_valid_input(emotional_response: EmotionalResponse) -> None
 
 
 def test_create_event_invalid_input(emotional_response: EmotionalResponse) -> None:
-    with pytest.raises(ValueError):
-        emotional_response._create_event("", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.5, 0.5)
-
+    # Test intensity validation separately
     with pytest.raises(ValueError):
         emotional_response._create_event("test", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 1.5, 0.5)
+
+    # Test importance validation separately
+    with pytest.raises(ValueError):
+        emotional_response._create_event("test", PadValues(pleasure=0.5, arousal=0.5, dominance=0.5), 0.5, 1.5)
 
 
 def test_appraise(emotional_response: EmotionalResponse, mock_llm: Mock) -> None:

@@ -66,6 +66,17 @@ class PlantAgent:
             tools=list(self.tools),
             profile=profile,
         )
+
+        self.logger.info(
+            "Creating agent workflow",
+            extra={
+                "agent_id": self.agent_id,
+                "emotional_model": bool(profile.emotional_model),
+                "appraisal_type": profile.appraisal_type,
+                "tool_count": len(self.tools) if self.tools else 0,
+            },
+        )
+
         self.app = self.workflow_manager.create_workflow()
 
         # Create prompt template
@@ -78,6 +89,9 @@ class PlantAgent:
                 "plant_type": self.plant_type,
                 "agent_type": self.profile.agent_type.value,
                 "emodel": bool(self.profile.emotional_model),
+                "model_name": getattr(self.llm, "model_name", "unknown"),
+                "memory_enabled": bool(self.profile.memory_enabled),
+                "tool_count": len(self.tools) if self.tools else 0,
             },
         )
 
@@ -92,7 +106,16 @@ class PlantAgent:
             Updated state with new messages
         """
         try:
-            self.logger.info("Performing reasoning")
+            msg_count = len(state["messages"]) if "messages" in state else 0
+            self.logger.info(
+                "Performing reasoning",
+                extra={
+                    "message_count": msg_count,
+                    "agent_id": self.agent_id,
+                    "step_count": state.get("step_count", 0),
+                },
+            )
+
             prompt_vars = {
                 "plant_type": state["plant_type"],
                 "messages": state["messages"],
@@ -101,7 +124,9 @@ class PlantAgent:
             # Add emotional context if available
             if self.emotional_model and self.profile.emodel:
                 if self.profile.pad_text:
-                    prompt_vars["emotionality"] = self.emotional_model.get_pad_text()
+                    emotional_text = self.emotional_model.get_pad_text()
+                    prompt_vars["emotionality"] = emotional_text
+                    self.logger.debug("Adding emotional text to prompt", extra={"emotional_text": emotional_text})
                 else:
                     pad_values = self.emotional_model.get_pad()
                     prompt_vars["emotionality"] = (
@@ -109,17 +134,42 @@ class PlantAgent:
                         f"Arousal: {pad_values['arousal']:.4f}, "
                         f"Dominance: {pad_values['dominance']:.4f}"
                     )
+                    self.logger.debug("Adding PAD values to prompt", extra={"pad_values": pad_values})
 
                 if self.profile.emotional_episodes:
-                    prompt_vars["current_episodes"] = self.emotional_model.get_most_severe_episode_description() or ""
+                    episode = self.emotional_model.get_most_severe_episode_description()
+                    prompt_vars["current_episodes"] = episode or ""
+                    if episode:
+                        self.logger.debug(
+                            "Adding emotional episode to prompt", extra={"episode": episode[:100] + ("..." if len(episode) > 100 else "")}
+                        )
 
+            self.logger.debug("Finalizing prompt template")
             finalized_prompt = self.agent_prompt_template.invoke(prompt_vars)
+
+            self.logger.debug("Invoking LLM with tools")
             response = self.llm_with_tools.invoke(finalized_prompt)
+
+            self.logger.info(
+                "Generated response",
+                extra={
+                    "response_length": len(response.content) if hasattr(response, "content") else 0,
+                    "has_tool_calls": bool(getattr(response, "additional_kwargs", {}).get("tool_calls", [])),
+                },
+            )
+
             state["messages"].append(response)
 
             return state
 
         except Exception as e:
+            self.logger.error(
+                "Reasoning failed",
+                extra={
+                    "error_type": type(e).__name__,
+                    "error_message": str(e),
+                },
+            )
             raise AgentRuntimeError("reasoning", e) from e
 
     def appraise(self, state: EmotionalPlantState) -> EmotionalPlantState:
@@ -133,17 +183,47 @@ class PlantAgent:
             Updated state with new emotional values
         """
         try:
-            self.logger.info("Performing appraisal")
-            input_text = state["messages"][-1].content
+            input_text = str(state["messages"][-1].content)
+            input_preview = input_text[:50] + ("..." if len(input_text) > 50 else "")
+
+            self.logger.info(
+                "Performing appraisal",
+                extra={
+                    "input_length": len(input_text),
+                    "agent_id": self.agent_id,
+                    "step_count": state.get("step_count", 0),
+                    "input_preview": input_preview,
+                    "first_appraisal": state.get("first_appraisal", False),
+                },
+            )
+
+            # Get PAD values before appraisal if it's not the first appraisal
+            if not state.get("first_appraisal", True) and "emotional_model" in state:
+                pad_before = state["emotional_model"].get_pad()
+                self.logger.debug("PAD values before appraisal", extra={"pad_before": pad_before})
 
             state["emotional_model"].appraise(input_text=str(input_text))
 
-            if state["first_appraisal"]:
+            # Get PAD values after appraisal
+            if "emotional_model" in state:
+                pad_after = state["emotional_model"].get_pad()
+                self.logger.debug("PAD values after appraisal", extra={"pad_after": pad_after})
+
+            if state.get("first_appraisal", False):
                 state["first_appraisal"] = False
                 state["pad_before"] = state["emotional_model"].get_pad()
+                self.logger.debug("Recorded initial PAD values", extra={"pad_before": state["pad_before"]})
+
             return state
 
         except Exception as e:
+            self.logger.error(
+                "Appraisal failed",
+                extra={
+                    "error_type": type(e).__name__,
+                    "error_message": str(e),
+                },
+            )
             raise AgentRuntimeError("appraisal", e) from e
 
     def run(self, chat_history: list[BaseMessage]) -> dict[str, Any]:
@@ -156,7 +236,16 @@ class PlantAgent:
         Returns:
             Dictionary containing final message and metadata
         """
-        self.logger.info("Starting agent run. Call count: %s", self.call_count)
+        thread_id = f"{self.agent_id}_{self.call_count}"
+        self.logger.info(
+            "Starting agent run",
+            extra={
+                "agent_id": self.agent_id,
+                "call_count": self.call_count,
+                "thread_id": thread_id,
+                "history_length": len(chat_history),
+            },
+        )
 
         # Initialize appropriate state
         if self.emotional_model:
@@ -168,18 +257,30 @@ class PlantAgent:
                 "first_appraisal": True,
                 "step_count": 1,
             }
+            self.logger.debug("Initialized emotional state")
         else:
             state = {
                 "messages": chat_history,
                 "plant_type": self.plant_type,
                 "step_count": 1,
             }
+            self.logger.debug("Initialized basic state")
 
         # Run workflow
-        config = RunnableConfig(configurable={"thread_id": f"{self.agent_id}_{self.call_count}"})
+        config = RunnableConfig(configurable={"thread_id": thread_id})
         try:
+            self.logger.debug("Invoking agent workflow")
             output = self.app.invoke(input=state, config=config)
+            self.logger.debug("Workflow completed successfully", extra={"step_count": output.get("step_count", 1)})
         except Exception as e:
+            self.logger.error(
+                "Agent workflow execution failed",
+                extra={
+                    "error_type": type(e).__name__,
+                    "error_message": str(e),
+                    "thread_id": thread_id,
+                },
+            )
             raise AgentRuntimeError("execution", e) from e
 
         self.call_count += 1
@@ -188,7 +289,7 @@ class PlantAgent:
         result = {
             "final_message": output["messages"][-1],
             "metadata": {
-                "thread_id": f"{self.agent_id}_{self.call_count}",
+                "thread_id": thread_id,
                 "call_count": self.call_count,
             },
         }
@@ -209,6 +310,16 @@ class PlantAgent:
                             used_tools.append(tool_name)
             if used_tools:
                 result["used_tools"] = used_tools
+                self.logger.info("Tools used in this run", extra={"tools_used": used_tools, "tool_count": len(used_tools)})
+
+        self.logger.info(
+            "Agent run completed",
+            extra={
+                "agent_id": self.agent_id,
+                "thread_id": thread_id,
+                "response_length": len(result["final_message"].content) if hasattr(result["final_message"], "content") else 0,
+            },
+        )
 
         return result
 
@@ -244,21 +355,19 @@ class PlantAgent:
         Be sure to use tools often even if you don't need them.
         Share only what feels meaningful, avoiding excessive detail and technical detail or exact values.
         """
+
+        self.logger.debug(
+            "Created prompt template",
+            extra={
+                "has_emotional_content": self.profile.emodel,
+                "has_pad_text": self.profile.pad_text if self.profile.emodel else False,
+                "has_episodes": self.profile.emotional_episodes if self.profile.emodel else False,
+            },
+        )
+
         return ChatPromptTemplate(
             [
                 ("system", system_message),
                 MessagesPlaceholder(variable_name="messages"),
             ]
         )
-
-    # def save_checkpoint(self, state: PlantState) -> str:
-    #     """Save current agent state as a checkpoint."""
-    #     return self.checkpoint_manager.save_checkpoint(self.agent_id, state)
-
-    # def load_checkpoint(self, checkpoint_id: str) -> PlantState:
-    #     """Load agent state from a checkpoint."""
-    #     return self.checkpoint_manager.load_checkpoint(checkpoint_id)
-
-    # def list_checkpoints(self) -> list[str]:
-    #     """List available checkpoints for this agent."""
-    #     return self.checkpoint_manager.list_checkpoints(self.agent_id)

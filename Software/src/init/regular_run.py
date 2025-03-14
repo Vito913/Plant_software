@@ -15,7 +15,8 @@ from src.init import (
 from src.plant_monitoring import PlantSystemManager
 from src.utils.logging_config import get_component_logger
 
-logger = get_component_logger(__name__)
+# Set up component logger with the appropriate component/subcomponent structure
+logger = get_component_logger("system", "regular_run", level=logging.INFO)
 
 
 def main(verbose: bool = False) -> None:
@@ -25,10 +26,13 @@ def main(verbose: bool = False) -> None:
     Args:
         verbose: Whether to enable verbose logging
     """
-    logging.basicConfig(
-        level=logging.DEBUG if verbose else logging.INFO,
-        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    )
+    if verbose:
+        # Set up detailed logging when verbose flag is enabled
+        logging.getLogger().setLevel(logging.DEBUG)
+        logger.setLevel(logging.DEBUG)
+        logger.debug("Verbose logging enabled for regular run")
+
+    logger.info("Starting regular run of Plant Monitoring System")
 
     # Initialize core components
     db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main()
