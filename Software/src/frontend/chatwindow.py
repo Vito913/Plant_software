@@ -106,7 +106,7 @@ class PlantChatUI:
                 response_data = response.json()
 
                 if response_data.get("response"):
-                    plant_response = response_data["response"]
+                    plant_response = cast(dict[str, str], response_data["response"])
                     st.session_state.plant_messages[agent_id].append({"role": "assistant", "content": plant_response})
                     return plant_response
                 return None
@@ -244,10 +244,11 @@ class PlantChatUI:
                 st.markdown(msg["content"])
 
         # Chat input
-        if prompt := st.chat_input(placeholder=f"Message to {plant_type}", key=f"chat_input_{agent_id}"):
-            if response := self.send_message(prompt, agent_id):
-                with st.chat_message("assistant"):
-                    st.markdown(response)
+        if (prompt := st.chat_input(placeholder=f"Message to {plant_type}", key=f"chat_input_{agent_id}")) and (
+            response := self.send_message(prompt, agent_id)
+        ):
+            with st.chat_message("assistant"):
+                st.markdown(response)
 
     def setup_sidebar(self) -> PlantInfo | None:
         """Set up the sidebar with plant selection and download options.
@@ -287,23 +288,22 @@ class PlantChatUI:
         # Download options
         st.sidebar.header("Download Data")
         with st.sidebar.expander("Download Options"):
-            if st.button("Download Chat History"):
-                if csv_data := self.download_chat_history():
-                    st.download_button(
-                        "Download Chat CSV",
-                        csv_data,
-                        file_name=f"chat_history_{datetime.now()}.csv",
-                        mime="text/csv",
-                    )
+            if st.button("Download Chat History") and (csv_data := self.download_chat_history()):
 
-            if st.button("Download Sensor Data"):
-                if csv_data := self.download_sensor_data():
-                    st.download_button(
-                        "Download Sensor CSV",
-                        csv_data,
-                        file_name=f"sensor_data_{datetime.now()}.csv",
-                        mime="text/csv",
-                    )
+                st.download_button(
+                    "Download Chat CSV",
+                    csv_data,
+                    file_name=f"chat_history_{datetime.now()}.csv",
+                    mime="text/csv",
+                )
+
+            if st.button("Download Sensor Data") and (csv_data := self.download_sensor_data()):
+                st.download_button(
+                    "Download Sensor CSV",
+                    csv_data,
+                    file_name=f"sensor_data_{datetime.now()}.csv",
+                    mime="text/csv",
+                )
 
         return selected_plant_info
 

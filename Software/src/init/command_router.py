@@ -1,4 +1,5 @@
 import argparse
+import json
 import logging
 import sys
 from pathlib import Path
@@ -13,16 +14,19 @@ from .run_with_files import TestRunner
 logger = get_component_logger("cli", level=logging.INFO)
 
 
-def run_recorder(duration: int) -> None:
+def run_recorder(duration: int, verbose: bool = False) -> None:
     """
     Run the recorder for the specified duration.
 
     Args:
         duration: Recording duration in hours
+        verbose: Whether to enable verbose logging
     """
     try:
+        if verbose:
+            logging.getLogger().setLevel(logging.DEBUG)
         logger.info("Starting recording session for %s hours", duration)
-        record_module(duration=duration)
+        record_module(duration=duration, verbose=verbose)
     except Exception as e:
         logger.error("Error running recorder: %s", e, exc_info=True)
         sys.exit(1)
@@ -43,34 +47,58 @@ def run_live_system(verbose: bool = False) -> None:
         sys.exit(1)
 
 
-def run_simulation(config_path: str | Path | None = None, flags_path: str | Path | None = None, agent_id: int | None = None) -> None:
+def run_simulation(config_path: str | Path, flags_path: str | Path, agent_id: int | None = None, verbose: bool = False) -> None:
     """
     Run the simulation with the specified parameters.
 
+    This function initializes a TestRunner with the provided paths and runs either
+    a specific agent or all agents as specified.
+
     Args:
-        config_path: Path to agent configuration file
-        flags_path: Path to flags file
-        agent_id: Specific agent ID to run (None runs all agents)
+        config_path: Path to agent configuration file (default: None, uses TestRunner default)
+        flags_path: Path to flags file (default: None, uses TestRunner default)
+        agent_id: Specific agent ID to run (default: None, runs all agents)
+        verbose: Whether to enable verbose logging (default: False)
     """
     try:
+        # Convert path strings to Path objects if provided
+        config_path_arg = Path(config_path) if config_path else None
+        flags_path_arg = Path(flags_path) if flags_path else None
 
-        logger.info("Starting simulation with agent_id=%s", agent_id)
+        # Log the paths being used
+        if verbose:
+            logger.debug("Using config path: %s", config_path_arg or "default")
+            logger.debug("Using flags path: %s", flags_path_arg or "default")
 
-        runner = TestRunner()
+        # Initialize the TestRunner with resolved paths
+        runner = TestRunner(
+            config_path=str(config_path_arg) if config_path_arg else "./json/agent_config.json",
+            flags_path=str(flags_path_arg) if flags_path_arg else "./json/flags.json",
+            verbose=verbose,
+        )
 
         if agent_id is not None:
             # Run a specific agent if agent_id is provided
+            logger.info("Running simulation for agent ID: %s", agent_id)
             configs = runner.load_config()
-            for config in configs:
-                if config["agent_id"] == agent_id:
-                    runner.run_agent(config)
-                    break
+            target_config = next((config for config in configs if config["agent_id"] == agent_id), None)
+
+            if target_config:
+                runner.run_agent(target_config)
             else:
-                logger.error("Agent ID %s not found in config", agent_id)
+                logger.error("Agent ID %s not found in config file", agent_id)
                 sys.exit(1)
         else:
             # Run all agents
+            logger.info("Running simulation for all agents")
             runner.run_all_agents()
+
+    except FileNotFoundError as e:
+        logger.error("File not found: %s", str(e))
+        sys.exit(1)
+    except json.JSONDecodeError as e:
+        logger.error("Invalid JSON file: %s", str(e))
+        sys.exit(1)
     except Exception as e:
         logger.error("Error running simulation: %s", e, exc_info=True)
         sys.exit(1)
@@ -93,6 +121,7 @@ def main() -> NoReturn:
     # Create parser for the "record" command
     record_parser = subparsers.add_parser("record", help="Record agent behavior and plant monitoring")
     record_parser.add_argument("--duration", "-d", type=int, required=True, help="Duration of the monitoring session in hours")
+    record_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
 
     # Create parser for the "live" command
     live_parser = subparsers.add_parser("live", help="Run the live monitoring system")
@@ -103,17 +132,18 @@ def main() -> NoReturn:
     simulate_parser.add_argument("--config", "-c", type=str, help="Path to agent configuration file (default: ./json/agent_config.json)")
     simulate_parser.add_argument("--flags", "-f", type=str, help="Path to flags file (default: ./json/flags.json)")
     simulate_parser.add_argument("--agent-id", "-a", type=int, help="Specific agent ID to run (runs all agents if not specified)")
+    simulate_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
 
     # Parse arguments
     args = parser.parse_args()
 
     # Command routing
     if args.command == "record":
-        run_recorder(duration=args.duration)
+        run_recorder(duration=args.duration, verbose=args.verbose)
     elif args.command == "live":
         run_live_system(verbose=args.verbose)
     elif args.command == "simulate":
-        run_simulation(config_path=args.config, flags_path=args.flags, agent_id=args.agent_id)
+        run_simulation(config_path=args.config, flags_path=args.flags, agent_id=args.agent_id, verbose=args.verbose)
     else:
         parser.print_help()
         sys.exit(1)

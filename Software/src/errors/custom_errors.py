@@ -1,3 +1,6 @@
+from typing import Any
+
+
 class InitializationError(Exception):
     """Custom exception for initialization errors"""
 
@@ -32,7 +35,7 @@ class MQTTError(Exception):
 class ChromaError(Exception):
     """Custom exception for Chroma errors"""
 
-    def __init__(self, message: str, details: dict | None = None) -> None:
+    def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
         self.message = message
         self.details = details
         details_info = f"Details: {self.details}" if self.details else ""

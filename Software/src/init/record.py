@@ -23,14 +23,21 @@ from .main_initialization import (
 logger = get_component_logger("monitoring", "recorder", level=logging.INFO)
 
 
-def recorder(duration: int | None = None) -> None:
+def recorder(duration: int | None = None, verbose: bool = False) -> None:
     """
     Record agent behavior and plant monitoring.
 
     Args:
         duration: Duration of the monitoring session in hours. If None, will try
                  to parse from command line arguments.
+        verbose: Whether to enable verbose logging
     """
+    if verbose:
+        # Enable debug logging across all loggers when verbose is True
+        logging.getLogger().setLevel(logging.DEBUG)
+        logger.setLevel(logging.DEBUG)
+        logger.debug("Verbose logging enabled")
+
     start_time = datetime.now()
 
     # If duration is not provided directly, try to get from args or env
@@ -42,8 +49,14 @@ def recorder(duration: int | None = None) -> None:
             required=True,
             help="Duration of the monitoring session in hours",
         )
+        parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
         args = parser.parse_args()
         duration = args.duration
+        if args.verbose:
+            # Enable debug logging if verbose flag is set via CLI
+            logging.getLogger().setLevel(logging.DEBUG)
+            logger.setLevel(logging.DEBUG)
+            logger.debug("Verbose logging enabled through CLI")
 
     if duration is None or duration <= 0:
         logger.error("Invalid duration value: %s", duration)
@@ -217,4 +230,19 @@ def recorder(duration: int | None = None) -> None:
 
 
 if __name__ == "__main__":
-    recorder()
+    parser = argparse.ArgumentParser(description="Record agent behavior and plant monitoring.")
+    parser.add_argument(
+        "--duration",
+        type=int,
+        required=True,
+        help="Duration of the monitoring session in hours",
+    )
+    parser.add_argument(
+        "--verbose",
+        "-v",
+        action="store_true",
+        help="Enable verbose logging",
+    )
+    args = parser.parse_args()
+
+    recorder(duration=args.duration, verbose=args.verbose)

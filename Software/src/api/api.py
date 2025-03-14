@@ -1,26 +1,3 @@
-"""API routes for the plant management system.
-This module provides Flask API endpoints for managing plant systems, including chat functionality,
-health checks, chat history retrieval, sensor data access, and plant information queries.
-Routes:
-    /chat (POST):
-        Handles chat messages for agents.
-        Requires agent_id and message in request body.
-        Returns chat response or processing status.
-    /health (GET):
-        Simple health check endpoint.
-        Returns service health status.
-    /chat/history (GET):
-        Retrieves chat history for all agents.
-        Returns chronological chat messages.
-    /sensor/data (GET):
-        Gets sensor readings for all agents.
-        Returns sensor data organized by sensor type.
-    /plant/info (GET):
-        Retrieves plant system information and capabilities.
-        Query params: agent_id (optional)
-        Returns plant details including type and capabilities.
-"""
-
 import logging
 
 from flask import Flask, Response, jsonify, request
