@@ -45,7 +45,7 @@ class PlantMonitoringSystem:
         self.db = db
 
         # Setup logger
-        self.logger = get_component_logger("monitoring", "monitor", level=logging.INFO)
+        self.logger = get_component_logger("monitor", "system", level=logging.INFO)
         self.logger.info(
             "Initializing Plant Monitoring System",
             extra={

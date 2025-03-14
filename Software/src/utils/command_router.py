@@ -9,7 +9,7 @@ from src.init.record import recorder as record_module
 from src.init.regular_run import main as live_main_module
 from src.init.run_with_files import TestRunner
 
-logger = get_component_logger("cli", level=logging.INFO)
+logger = get_component_logger("cli")
 
 
 def run_recorder(duration: int) -> None:
