@@ -1,14 +1,17 @@
+"""Used types for the database module."""
+
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Final, NotRequired, Protocol, Self, TypedDict
 
 from mysql.connector.pooling import PooledMySQLConnection
 
-
 type QueryResult = list[dict[str, Any]] | None
 
 
 class ChatMessage(TypedDict):
+    """Dictionary representing a chat message."""
+
     chat_id: int
     agent_id: int
     message_type: str
@@ -22,17 +25,23 @@ class ChatMessage(TypedDict):
 
 
 class SensorInfo(TypedDict):
+    """Information about a sensor gotten from the database."""
+
     sensor_id: int
     sensor_type: str
     value: float
 
 
 class SensorResults(TypedDict):
+    """Dictionary representing the result of a sensor reading."""
+
     sensor_type: str
     value: float
 
 
 class SensorTrend(TypedDict):
+    """Dictionary representing the trend of a sensor reading."""
+
     sensor_type: str
     avg_value: float
     std_dev: float | None
@@ -42,7 +51,7 @@ class SensorTrend(TypedDict):
 
 
 class SensorReadings(TypedDict):
-    """Dictionary mapping sensor types to their current values"""
+    """Dictionary mapping sensor types to their current values."""
 
     light: NotRequired[float]
     humidity: NotRequired[float]
@@ -52,6 +61,8 @@ class SensorReadings(TypedDict):
 
 
 class TableSchema(TypedDict):
+    """Schema for a database table."""
+
     name: str
     required_columns: set[str]
     column_types: dict[str, str]
@@ -59,6 +70,7 @@ class TableSchema(TypedDict):
 
 class DatabaseProtocol(Protocol):
     """Used as a protocol for the database instance.
+
     This protocol defines the expected methods and attributes for the database instance.
     It is used to ensure that the database instance passed to other components
     conforms to the expected interface.
@@ -207,6 +219,6 @@ class DatabaseSchemaValidator:
             for col in columns_result:
                 expected_type = schema["column_types"].get(col["Field"])
                 if expected_type and not col["Type"].upper().startswith(expected_type):
-                    errors.append(f"Column {table_name}.{col['Field']} has incorrect type: " f"expected {expected_type}, got {col['Type']}")
+                    errors.append(f"Column {table_name}.{col['Field']} has incorrect type: expected {expected_type}, got {col['Type']}")
 
         return errors

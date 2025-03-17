@@ -1,19 +1,18 @@
-"""This module provides functionality for monitoring
-and flagging conditions of plants based on sensor data.
-"""
+"""This module provides functionality for monitoring and flagging conditions of plants based on sensor data."""
 
 import json
 import logging
-from datetime import timedelta
 import time
+from datetime import timedelta
+from pathlib import Path
 
 from src.database import (
     Database,
     get_average_sensor_reading,
+    get_current_readings,
     get_full_average_reading,
     get_trend_data,
     update_shock,
-    get_current_readings,
 )
 from src.helpers import (
     check_compound_conditions,
@@ -25,14 +24,15 @@ from src.helpers import (
     check_temperature,
     get_time,
 )
-from src.utils.logging_config import get_component_logger
 from src.used_types import FlagList
+from src.utils.logging_config import get_component_logger
 
 
 class Flagger:
+    """Flagger class for monitoring plant conditions."""
+
     def __init__(self, db: Database, plant_id: int) -> None:
-        """
-        Initialize a Flagger instance.
+        """Initialize a Flagger instance.
 
         Args:
             db (Database): The database connection.
@@ -41,7 +41,12 @@ class Flagger:
         self.db: Database = db
         self.plant_id: int = plant_id
         self.logger = get_component_logger("flagger", level=logging.INFO)
-        self.logger.info("Initializing Flagger for plant", extra={"plant_id": plant_id, "component": "flagger"})
+        self.logger.info(
+            "Initializing Flagger for plant",
+            extra={
+                "plant_id": plant_id,
+            },
+        )
         self.OPTIMAL_STATS: dict[str, int] = self._load_config()
         self.previous_moisture: float = 15.0
 
@@ -59,7 +64,6 @@ class Flagger:
                 "optimal_temp": self.OPTIMAL_STATS.get("temp", None),
                 "optimal_humidity": self.OPTIMAL_STATS.get("humidity", None),
                 "optimal_moisture": self.OPTIMAL_STATS.get("moisture", None),
-                "component": "flagger",
             },
         )
 
@@ -67,7 +71,8 @@ class Flagger:
         """Load the plant configuration from JSON file."""
         try:
             start_time = time.time()
-            with open("./json/plant.json", encoding="utf-8") as f:
+            config = Path("./json/plant.json")
+            with config.open(encoding="utf-8") as f:
                 config_data = json.load(f)
 
             # Ensure all values are integers
@@ -76,42 +81,38 @@ class Flagger:
                 try:
                     typed_config[key] = int(value)
                 except (ValueError, TypeError) as exc:
-                    self.logger.error(
+                    self.logger.exception(
                         "Invalid configuration value",
                         extra={
                             "key": key,
                             "value": value,
-                            "expected_type": "int",
                             "actual_type": type(value).__name__,
                             "error": str(exc),
-                            "component": "flagger",
                         },
                     )
-                    raise ValueError(f"Config value for '{key}' must be an integer, error:", exc) from exc
+                    msg = f"Config value for '{key}' must be an integer, error:"
+                    raise ValueError(msg, exc) from exc
 
             elapsed = time.time() - start_time
             self.logger.debug(
                 "Configuration loaded successfully",
                 extra={
                     "config_keys": list(typed_config.keys()),
-                    "config_file": "./json/plant.json",
                     "elapsed_ms": round(elapsed * 1000, 2),
-                    "component": "flagger",
                 },
             )
-            return typed_config
 
-        except FileNotFoundError as e:
-            self.logger.error(
-                "Configuration file not found", extra={"file_path": "./json/plant.json", "error": str(e), "component": "flagger"}
-            )
+        except FileNotFoundError:
+            self.logger.exception("Configuration file not found")
             raise
         except json.JSONDecodeError as e:
-            self.logger.error(
+            self.logger.exception(
                 "Invalid JSON in configuration file",
-                extra={"file_path": "./json/plant.json", "error": str(e), "line": e.lineno, "column": e.colno, "component": "flagger"},
+                extra={"file_path": "./json/plant.json", "error": str(e)},
             )
             raise
+        else:
+            return typed_config
 
     def check_immediate_conditions(self) -> FlagList:
         """Check for immediate conditions that require attention.
@@ -121,7 +122,7 @@ class Flagger:
         """
         start_time = time.time()
         combined_flags = FlagList()
-        self.logger.debug("Checking immediate conditions", extra={"plant_id": self.plant_id, "component": "flagger"})
+        self.logger.debug("Checking immediate conditions")
 
         try:
             current_data = get_current_readings(self.db, self.plant_id)
@@ -131,10 +132,8 @@ class Flagger:
                 self.logger.warning(
                     "Missing sensor data for immediate conditions check",
                     extra={
-                        "plant_id": self.plant_id,
                         "current_data_available": bool(current_data),
                         "avg_data_available": bool(avg_data),
-                        "component": "flagger",
                     },
                 )
                 return combined_flags
@@ -149,13 +148,11 @@ class Flagger:
             self.logger.debug(
                 "Sensor data retrieved",
                 extra={
-                    "plant_id": self.plant_id,
                     "current_temp": current_temp,
                     "current_humidity": current_humidity,
                     "current_shock": current_shock,
                     "avg_temp": avg_temp,
                     "avg_humidity": avg_humidity,
-                    "component": "flagger",
                 },
             )
 
@@ -166,11 +163,9 @@ class Flagger:
                     self.logger.info(
                         "Humidity shock detected",
                         extra={
-                            "plant_id": self.plant_id,
                             "current_humidity": current_humidity,
                             "avg_humidity": avg_humidity,
                             "flags": humidity_flags.flags,
-                            "component": "flagger",
                         },
                     )
                 combined_flags.merge(humidity_flags)
@@ -182,19 +177,22 @@ class Flagger:
                         self.logger.info(
                             "Draft condition detected",
                             extra={
-                                "plant_id": self.plant_id,
                                 "current_temp": current_temp,
                                 "avg_temp": avg_temp,
                                 "current_humidity": current_humidity,
                                 "avg_humidity": avg_humidity,
                                 "flags": draft_flags.flags,
-                                "component": "flagger",
                             },
                         )
                     combined_flags.merge(draft_flags)
 
             if current_shock and current_shock > 0:
-                self.logger.info("Shock detected", extra={"plant_id": self.plant_id, "shock_value": current_shock, "component": "flagger"})
+                self.logger.info(
+                    "Shock detected",
+                    extra={
+                        "shock_value": current_shock,
+                    },
+                )
                 update_shock(self.db, self.plant_id)
                 combined_flags.add_flag("mv")
 
@@ -202,24 +200,23 @@ class Flagger:
             self.logger.debug(
                 "Immediate condition check complete",
                 extra={
-                    "plant_id": self.plant_id,
                     "flags": combined_flags.flags,
                     "elapsed_ms": round(elapsed * 1000, 2),
-                    "component": "flagger",
                 },
             )
-            return combined_flags
 
         except Exception as e:
-            self.logger.error(
+            self.logger.exception(
                 "Error checking immediate conditions",
-                extra={"plant_id": self.plant_id, "error": str(e), "error_type": type(e).__name__, "component": "flagger"},
+                extra={
+                    "error": str(e),
+                    "error_type": type(e).__name__,
+                },
             )
-            return combined_flags
+        return combined_flags
 
     def check_environmental_status(self) -> FlagList:
-        """
-        Monitor current environmental conditions (soil moisture, temperature, humidity, light).
+        """Monitor current environmental conditions (soil moisture, temperature, humidity, light).
 
         Analyzes sensor readings and identifies conditions that require attention based on
         predefined optimal values and thresholds.
@@ -235,8 +232,8 @@ class Flagger:
         try:
             sensor_data = get_current_readings(self.db, self.plant_id)
             avg_soil_moisture = get_average_sensor_reading(self.db, "soil_moisture", self.plant_id)
-        except Exception as e:
-            self.logger.error("Failed to retrieve sensor data: %s", e)
+        except Exception:
+            self.logger.exception("Failed to retrieve sensor data")
             return combined_flags
 
         # Extract required values (may be None if sensors not available)
@@ -261,9 +258,8 @@ class Flagger:
                 combined_flags.remove_specific_flag("wh")
                 combined_flags.add_flag("wat")
                 self.last_watered = get_time()
-            else:
-                if soil_moisture_value > 0:
-                    self.previous_moisture = soil_moisture_value
+            elif soil_moisture_value > 0:
+                self.previous_moisture = soil_moisture_value
 
         else:
             self.logger.debug("Soil moisture reading is missing")
@@ -299,8 +295,7 @@ class Flagger:
         return combined_flags
 
     def check_trends(self, hours: int = 1) -> FlagList:
-        """
-        Analyze sensor data trends over a given time period and flag anomalies.
+        """Analyze sensor data trends over a given time period and flag anomalies.
 
         Args:
             hours (int, optional): The timeframe in hours for trend analysis. Defaults to 1.
@@ -325,30 +320,20 @@ class Flagger:
 
     def check_all(self) -> FlagList:
         """Checks all flag conditions based on timing thresholds and returns combined flags."""
-        start_time = time.time()
         combined = FlagList()
         current_time = get_time()
 
-        self.logger.debug(
-            "Starting comprehensive flag check",
-            extra={
-                "plant_id": self.plant_id,
-                "time_since_immediate": (current_time - self.last_immediate).seconds,
-                "time_since_environmental": (current_time - self.last_environmental).seconds,
-                "time_since_trend": (current_time - self.last_trend).seconds,
-                "time_since_inactivity": (current_time - self.last_inactivity).seconds,
-                "component": "flagger",
-            },
-        )
+        self.logger.debug("Starting comprehensive flag check")
 
         if (current_time - self.last_immediate).seconds > 10:
             immediate_flags = self.check_immediate_conditions()
             if immediate_flags.has_flags():
                 self.logger.info(
                     "Immediate flags detected",
-                    extra={"plant_id": self.plant_id, "flags": immediate_flags.flags, "component": "flagger"},
+                    extra={"flags": immediate_flags.flags},
                 )
                 combined.merge(immediate_flags)
+                self.last_inactivity = current_time
             self.last_immediate = current_time
 
         if (current_time - self.last_environmental).seconds >= 300:
@@ -356,16 +341,18 @@ class Flagger:
             if env_flags.has_flags():
                 self.logger.info(
                     "Environmental flags detected",
-                    extra={"plant_id": self.plant_id, "flags": env_flags.flags, "component": "flagger"},
+                    extra={"flags": env_flags.flags},
                 )
                 combined.merge(env_flags)
+                self.last_inactivity = current_time
             self.last_environmental = current_time
 
         if (current_time - self.last_trend).seconds > 3600:
             trend_flags = self.check_trends()
             if trend_flags.has_flags():
                 self.logger.info(
-                    "Trend flags detected", extra={"plant_id": self.plant_id, "flags": trend_flags.flags, "component": "flagger"}
+                    "Trend flags detected",
+                    extra={"flags": trend_flags.flags},
                 )
                 combined.merge(trend_flags)
             self.last_trend = current_time
@@ -374,24 +361,10 @@ class Flagger:
             self.logger.info(
                 "Inactivity flag added",
                 extra={
-                    "plant_id": self.plant_id,
-                    "flag": "huh",
                     "inactive_seconds": (current_time - self.last_inactivity).seconds,
-                    "component": "flagger",
                 },
             )
             combined.add_flag("huh")
             self.last_inactivity = current_time
 
-        elapsed = time.time() - start_time
-        self.logger.debug(
-            "Comprehensive flag check complete",
-            extra={
-                "plant_id": self.plant_id,
-                "total_flags": len(combined.flags),
-                "flags": combined.flags,
-                "elapsed_ms": round(elapsed * 1000, 2),
-                "component": "flagger",
-            },
-        )
         return combined

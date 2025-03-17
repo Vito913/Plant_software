@@ -6,8 +6,8 @@ import math
 from langchain.schema.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-from src.utils.logging_config import get_component_logger
 from src.used_types import FlagList
+from src.utils.logging_config import get_component_logger
 
 from .time_helpers import get_time_of_day
 
@@ -15,8 +15,7 @@ logger = get_component_logger("monitor", "flag_help", level=logging.INFO)
 
 
 def check_temperature(temp: float, optimal_stats: dict[str, int]) -> FlagList:
-    """Check temperature conditions"""
-
+    """Check temperature conditions."""
     if temp < optimal_stats["min_temp"]:
         return FlagList(["tl"])
     if temp > optimal_stats["max_temp"]:
@@ -27,7 +26,7 @@ def check_temperature(temp: float, optimal_stats: dict[str, int]) -> FlagList:
 
 
 def check_humidity_shock(avr_humidity: float, cur_humidity: float) -> FlagList:
-    """Check for sudden humidity changes"""
+    """Check for sudden humidity changes."""
     flags: FlagList = FlagList()
 
     if cur_humidity in (None, 0) or avr_humidity in (None, 0):
@@ -65,8 +64,7 @@ def check_draft(
     cur_humidity: float,
     avg_humidity: float,
 ) -> FlagList:
-    """
-    Check for draft conditions based on temperature and humidity changes.
+    """Check for draft conditions based on temperature and humidity changes.
 
     Args:
         cur_temp: Current temperature reading
@@ -77,7 +75,6 @@ def check_draft(
     Returns:
         FlagList: Contains 'dr' flag if draft conditions are detected
     """
-
     # Calculate changes in temperature and humidity
     temp_change = abs(cur_temp - avg_temp)
     humidity_change = abs(cur_humidity - avg_humidity)
@@ -100,8 +97,7 @@ def check_draft(
 
 
 def check_humidity(humidity: float, optimal_stats: dict[str, int]) -> FlagList:
-    """Check humidity levels"""
-
+    """Check humidity levels."""
     if humidity < optimal_stats["humidity_min"]:
         return FlagList(flags=["hl"])
     if humidity > optimal_stats["humidity_max"]:
@@ -113,8 +109,7 @@ def check_soil_moisture(
     moisture: float,
     optimal_stats: dict[str, int],
 ) -> FlagList:
-    """Check soil moisture conditions"""
-
+    """Check soil moisture conditions."""
     if moisture < optimal_stats["soil_moisture_min"]:
         return FlagList(flags=["wl"])
     if moisture > optimal_stats["soil_moisture_max"]:
@@ -124,8 +119,7 @@ def check_soil_moisture(
 
 
 def check_light_levels(light: float) -> FlagList:
-    """Check light level conditions"""
-
+    """Check light level conditions."""
     if get_time_of_day() == "night":
         if light > 200:
             return FlagList(["nlh"])
@@ -140,14 +134,13 @@ def check_light_levels(light: float) -> FlagList:
 
 
 def calculate_vpd(temperature: float, relative_humidity: float) -> float:
-    """Calculate Vapor Pressure Deficit (VPD) in kPa"""
+    """Calculate Vapor Pressure Deficit (VPD) in kPa."""
     svp = 0.61078 * math.exp(17.27 * temperature / (temperature + 237.3))
-    vpd = svp * (1 - relative_humidity / 100)
-    return vpd
+    return svp * (1 - relative_humidity / 100)
 
 
 def check_compound_conditions(temp: float, humidity: float, soil_moisture: float) -> FlagList:
-    """Check compound environmental conditions"""
+    """Check compound environmental conditions."""
     all_flags: FlagList = FlagList()
 
     if temp > 20 and humidity > 80:
@@ -166,7 +159,6 @@ def check_compound_conditions(temp: float, humidity: float, soil_moisture: float
 
 def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
     """Process environmental flags into natural language responses."""
-
     flag_mappings = {
         # Soil moisture
         "wl": "Soil moisture is low.",
@@ -202,21 +194,23 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
     messages = []
     for flag in flags.flags:
         if flag not in flag_mappings:
-            raise ValueError(f"Flag not found: {flag}")
+            msg = f"Flag not found: {flag}"
+            raise ValueError(msg)
         messages.append(flag_mappings[flag])
 
     if len(flags.flags) == 1:
         if "hi" in flags.flags:
             if flags.message:
                 return HumanMessage(content=flags.message)
-            raise ValueError("No message found for 'hi' flag")
+            msg = "No message found for 'hi' flag"
+            raise ValueError(msg)
         return SystemMessage(content=messages[0])
 
     tool_message = SystemMessage(
         content=(
             f"Given these observations: '{messages}', combine them into a natural, concise message."
             " This will be used as an input to an agent to see what it needs to do next."
-        )
+        ),
     )
     response = llm.invoke([tool_message])
 

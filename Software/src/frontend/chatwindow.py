@@ -1,8 +1,8 @@
 """Streamlit frontend for plant monitoring and interaction system."""
 
+import datetime
 import io
 import logging
-from datetime import datetime
 from typing import Final, TypedDict, cast
 
 import pandas as pd
@@ -15,8 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 class PlantInfo(TypedDict):
-    """
-    Information about a plant agent instance.
+    """Information about a plant agent instance.
 
     Attributes:
         agent_id: Unique identifier for the agent
@@ -61,7 +60,7 @@ class PlantChatUI:
             valid_plants = []
             for plant in data:
                 if isinstance(plant, dict) and all(key in plant for key in ["agent_id", "plant_type", "agent_type"]):
-                    valid_plants.append(cast(PlantInfo, plant))
+                    valid_plants.append(cast("PlantInfo", plant))
                 else:
                     logger.warning("Invalid plant entry: %s", plant)
 
@@ -69,16 +68,16 @@ class PlantChatUI:
                 logger.warning("No valid plants found in API response")
                 return []
 
-            return valid_plants
-
-        except requests.RequestException as e:
-            logger.error("Failed to get plant info: %s", e)
+        except requests.RequestException:
+            logger.exception("Failed to get plant info")
             st.error("Could not connect to plant system. Please try again later.")
             return []
-        except (ValueError, KeyError) as e:
-            logger.error("Invalid data received from API: %s", e)
+        except (ValueError, KeyError):
+            logger.exception("Invalid data received from API")
             st.error("Received invalid data from plant system")
             return []
+        else:
+            return valid_plants
 
     def send_message(self, prompt: str, agent_id: int) -> dict[str, str] | None:
         """Send message to specific plant and handle response.
@@ -106,12 +105,11 @@ class PlantChatUI:
                 response_data = response.json()
 
                 if response_data.get("response"):
-                    plant_response = cast(dict[str, str], response_data["response"])
+                    plant_response = cast("dict[str, str]", response_data["response"])
                     st.session_state.plant_messages[agent_id].append({"role": "assistant", "content": plant_response})
                     return plant_response
-                return None
             except requests.RequestException as e:
-                logger.error("Failed to send message: %s", e)
+                logger.exception("Failed to send message")
                 st.error(f"Failed to send message: {e}")
                 return None
 
@@ -149,13 +147,13 @@ class PlantChatUI:
             df.to_csv(csv_buffer, index=False)
             return csv_buffer.getvalue()
 
-        except requests.RequestException as e:
-            logger.error("Request failed: %s", e)
+        except requests.RequestException:
+            logger.exception("Request failed")
             st.sidebar.error("Failed to download chat history. Please try again later.")
             return None
-        except (pd.errors.EmptyDataError, ValueError, KeyError) as e:
-            logger.error("Data processing error in download_chat_history: %s", e)
-            st.sidebar.error(f"Error processing chat history: {e}")
+        except (pd.errors.EmptyDataError, ValueError, KeyError):
+            logger.exception("Data processing error in download_chat_history")
+            st.sidebar.error("Error processing chat history")
             return None
 
     def download_sensor_data(self) -> str | None:
@@ -183,15 +181,16 @@ class PlantChatUI:
 
             all_readings = []
             for sensor_type, readings in data["sensor_data"].items():
-                for reading in readings:
-                    all_readings.append(
-                        {
-                            "sensor_type": sensor_type,
-                            "value": reading["value"],
-                            "timestamp": reading["timestamp"],
-                            "comment": reading.get("comment", ""),
-                        }
-                    )
+                transformed_readings = [
+                    {
+                        "sensor_type": sensor_type,
+                        "value": reading["value"],
+                        "timestamp": reading["timestamp"],
+                        "comment": reading.get("comment", ""),
+                    }
+                    for reading in readings
+                ]
+                all_readings.extend(transformed_readings)
 
             df = pd.DataFrame(all_readings)
             df["timestamp"] = pd.to_datetime(df["timestamp"])
@@ -210,12 +209,12 @@ class PlantChatUI:
             final_df.to_csv(csv_buffer, index=False)
             return csv_buffer.getvalue()
 
-        except requests.RequestException as e:
-            logger.error("Request failed: %s", e)
+        except requests.RequestException:
+            logger.exception("Request failed")
             st.sidebar.error("Failed to download sensor data. Please try again later.")
             return None
-        except Exception as e:
-            logger.error("Error processing sensor data: %s", e)
+        except Exception:
+            logger.exception("Error processing sensor data")
             st.sidebar.error("Error processing sensor data")
             return None
 
@@ -280,8 +279,8 @@ class PlantChatUI:
             selected_plant_info = plant_map[selected_plant_name]
             st.session_state.selected_agent_id = selected_plant_info["agent_id"]
 
-        except (KeyError, ValueError) as e:
-            logger.error("Error processing plant data: %s", e)
+        except (KeyError, ValueError):
+            logger.exception("Error processing plant data")
             st.error("Error processing plant data")
             return None
 
@@ -289,11 +288,10 @@ class PlantChatUI:
         st.sidebar.header("Download Data")
         with st.sidebar.expander("Download Options"):
             if st.button("Download Chat History") and (csv_data := self.download_chat_history()):
-
                 st.download_button(
                     "Download Chat CSV",
                     csv_data,
-                    file_name=f"chat_history_{datetime.now()}.csv",
+                    file_name=f"chat_history_{datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=1)))}.csv",
                     mime="text/csv",
                 )
 
@@ -301,7 +299,7 @@ class PlantChatUI:
                 st.download_button(
                     "Download Sensor CSV",
                     csv_data,
-                    file_name=f"sensor_data_{datetime.now()}.csv",
+                    file_name=f"sensor_data_{datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=1)))}.csv",
                     mime="text/csv",
                 )
 

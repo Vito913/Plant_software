@@ -1,5 +1,6 @@
 """Custom exceptions for agent-related errors."""
 
+
 class AgentError(Exception):
     """Base exception class for agent-related errors."""
 
@@ -17,9 +18,7 @@ class AgentConfigError(AgentError):
 class AgentRuntimeError(AgentError):
     """Exception raised for agent runtime errors."""
 
-    def __init__(
-        self, operation: str, message: Exception, context: dict[str, str] | None = None
-    ) -> None:
+    def __init__(self, operation: str, message: Exception, context: dict[str, str] | None = None) -> None:
         error_msg = f"Runtime error during {operation}: {message}"
         if context:
             error_msg += f"\nContext: {context}"

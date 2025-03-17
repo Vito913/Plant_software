@@ -1,5 +1,4 @@
-"""
-Helper functions for interacting with the Plant API.
+"""Helper functions for interacting with the Plant API.
 
 This module provides a set of functions to interact with the Plant API,
 including authentication, plant search, and data retrieval operations.
@@ -11,16 +10,14 @@ from typing import Any
 import requests
 from requests import Response
 
-from src.utils.logging_config import get_component_logger
 from src.used_types import ProcessedInteraction
+from src.utils.logging_config import get_component_logger
 
 logger = get_component_logger("agent", "tool_helper", level=logging.INFO)
 
 
 def get_access_token(client_id: str, client_secret: str) -> str:
-    """
-
-    Get access token for plant API.
+    """Get access token for plant API.
 
     Args:
         client_id: The client ID for API authentication
@@ -47,16 +44,13 @@ def get_access_token(client_id: str, client_secret: str) -> str:
         logger.info("Successfully obtained access token for plant API")
         return str(response.json()["access_token"])
     except requests.exceptions.RequestException as e:
-        logger.error("Failed to get access token: %s", str(e))
-        raise ValueError(f"Failed to get access token: {str(e)}") from e
+        error = f"Failed to get access token: {e}"
+        logger.exception(error)
+        raise ValueError(error) from e
 
 
-def search_plants(
-    access_token: str, alias: str, limit: int = 10, offset: int = 0
-) -> dict[str, Any] | str:
-    """
-    Search for plants using the provided alias.
-
+def search_plants(access_token: str, alias: str, limit: int = 10, offset: int = 0) -> dict[str, Any] | str:
+    """Search for plants using the provided alias.
 
     Args:
         access_token: Valid API access token
@@ -76,14 +70,13 @@ def search_plants(
 
         logger.info("Successfully searched for plants with name: %s", alias)
         return dict(response.json())
-    except requests.exceptions.RequestException as e:
-        logger.error("Failed to search plants: %s", str(e))
+    except requests.exceptions.RequestException:
+        logger.exception("Failed to search plants")
         return "No plants found with that name. Try using the Latin name for better results."
 
 
 def get_plant_details(access_token: str, pid: str) -> dict[str, Any] | None:
-    """
-    Get detailed information about a specific plant.
+    """Get detailed information about a specific plant.
 
     Args:
         access_token: Valid API access token
@@ -100,17 +93,16 @@ def get_plant_details(access_token: str, pid: str) -> dict[str, Any] | None:
         response.raise_for_status()
 
         return dict(response.json())
-    except requests.exceptions.RequestException as e:
-        logger.error("Failed to get plant details: %s", str(e))
+    except requests.exceptions.RequestException:
+        logger.exception("Failed to get plant details")
         return None
-    except ValueError as e:
-        logger.error("Invalid JSON response received for plant details: %s", str(e))
+    except ValueError:
+        logger.exception("Invalid JSON response received for plant details")
         return None
 
 
 def format_interactions(interactions: list[ProcessedInteraction]) -> str:
-    """
-    Format interaction data for output.
+    """Format interaction data for output.
 
     Args:
         interactions: List of interaction records to format
@@ -136,10 +128,7 @@ def format_interactions(interactions: list[ProcessedInteraction]) -> str:
             pleasure = emotionality.get("pleasure")
             arousal = emotionality.get("arousal")
             dominance = emotionality.get("dominance")
-            entry += (
-                f"Emotionality: Pleasure={pleasure}, Arousal={arousal}, "
-                f"Dominance={dominance}\n"
-            )
+            entry += f"Emotionality: Pleasure={pleasure}, Arousal={arousal}, Dominance={dominance}\n"
 
         formatted_entries.append(entry.strip())
     # Join all formatted entries with double newlines

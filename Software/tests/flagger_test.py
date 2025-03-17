@@ -165,7 +165,7 @@ def test_check_immediate_conditions(flagger_instance):
             "humidity": 60,
             "temperature": 25,
             "shock": 0,
-        }
+        },
     )
 
     flagger_instance.average_cached_sensor_data = MagicMock(return_value={"soil_moisture": 50, "humidity": 40, "temperature": 22})
@@ -189,7 +189,7 @@ def test_check_environmental_status(flagger_instance):
             "temperature": 34,
             "humidity": 85,
             "light": 600,
-        }
+        },
     )
 
     flags = flagger_instance.check_environmental_status()
@@ -206,7 +206,7 @@ def test_check_environmental_status(flagger_instance):
             "temperature": 22,
             "humidity": 60,
             "light": 100,
-        }
+        },
     )
 
     flags = flagger_instance.check_environmental_status()
@@ -269,7 +269,7 @@ def test_check_trends(mock_time, flagger_instance):
             "min_value": 24.0,
             "max_value": 26.0,
             "reading_count": 12,
-        }
+        },
     ]
 
     flags = flagger_instance.check_trends()

@@ -36,9 +36,7 @@ def mqtt_service(mock_database: MagicMock) -> MQTTService:
     Returns:
         Configured MQTTService instance
     """
-    service = MQTTService(
-        database=mock_database, plant_id=1, host="test_host", mqtt_port=1883, keepalive=60, client_class=MagicMock(spec=mqtt.Client)
-    )
+    service = MQTTService(database=mock_database, plant_id=1, host="test_host", mqtt_port=1883, keepalive=60)
     return service
 
 
@@ -199,9 +197,10 @@ def test_handle_start_message_publish_error(mqtt_service: MQTTService) -> None:
 def test_handle_sensor_message_valid(mqtt_service: MQTTService, mock_database: MagicMock) -> None:
     """Test processing of valid sensor data."""
     # Mock get_sensor_id to return a sensor ID and SensorConfig with test ranges in a single with statement
-    with patch("src.database.mqtt_manager.get_sensor_id", return_value=1), patch(
-        "src.database.mqtt_manager.SensorConfig"
-    ) as mock_sensor_config:
+    with (
+        patch("src.database.mqtt_manager.get_sensor_id", return_value=1),
+        patch("src.database.mqtt_manager.SensorConfig") as mock_sensor_config,
+    ):
         mock_sensor_config.return_value.ranges = {"temperature": (0.0, 50.0), "humidity": (0.0, 100.0), "shock": (0.0, 1.0)}
 
         # Create test sensor payload
@@ -221,9 +220,10 @@ def test_handle_sensor_message_valid(mqtt_service: MQTTService, mock_database: M
 def test_handle_sensor_message_out_of_range(mqtt_service: MQTTService, mock_database: MagicMock) -> None:
     """Test handling of out-of-range sensor values."""
     # Mock get_sensor_id and SensorConfig with test ranges
-    with patch("src.database.mqtt_manager.get_sensor_id", return_value=1), patch(
-        "src.database.mqtt_manager.SensorConfig"
-    ) as mock_sensor_config:
+    with (
+        patch("src.database.mqtt_manager.get_sensor_id", return_value=1),
+        patch("src.database.mqtt_manager.SensorConfig") as mock_sensor_config,
+    ):
         mock_sensor_config.return_value.ranges = {"temperature": (0.0, 40.0), "humidity": (0.0, 100.0), "shock": (0.0, 1.0)}
 
         # Create test sensor payload with out-of-range temperature
@@ -257,9 +257,10 @@ def test_handle_sensor_message_invalid_json(mqtt_service: MQTTService) -> None:
 def test_handle_sensor_message_missing_values(mqtt_service: MQTTService, mock_database: MagicMock) -> None:
     """Test handling of messages with missing sensor values."""
     # Mock get_sensor_id to return a sensor ID
-    with patch("src.database.mqtt_manager.get_sensor_id", return_value=1), patch(
-        "src.database.mqtt_manager.SensorConfig"
-    ) as mock_sensor_config:
+    with (
+        patch("src.database.mqtt_manager.get_sensor_id", return_value=1),
+        patch("src.database.mqtt_manager.SensorConfig") as mock_sensor_config,
+    ):
         mock_sensor_config.return_value.ranges = {
             "temperature": (0.0, 40.0),
             "humidity": (0.0, 100.0),

@@ -1,0 +1,67 @@
+\babel@toc {english}{}\relax 
+\contentsline {chapter}{\numberline {1}Introduction}{4}{chapter.1}%
+\contentsline {chapter}{\numberline {2}Literature Review}{5}{chapter.2}%
+\contentsline {section}{\numberline {2.1}What will we learn?}{5}{section.2.1}%
+\contentsline {section}{\numberline {2.2}Agency and agents}{5}{section.2.2}%
+\contentsline {section}{\numberline {2.3}Plants and Agents}{7}{section.2.3}%
+\contentsline {section}{\numberline {2.4}Embodiment and Agents}{8}{section.2.4}%
+\contentsline {section}{\numberline {2.5}LLMs and Agents}{9}{section.2.5}%
+\contentsline {subsection}{\numberline {2.5.1}Agents}{12}{subsection.2.5.1}%
+\contentsline {subsection}{\numberline {2.5.2}Prompt Engineering}{12}{subsection.2.5.2}%
+\contentsline {section}{\numberline {2.6}Emotions and Agents}{14}{section.2.6}%
+\contentsline {subsection}{\numberline {2.6.1}Detecting Emotions}{15}{subsection.2.6.1}%
+\contentsline {subsection}{\numberline {2.6.2}Emotional Models}{15}{subsection.2.6.2}%
+\contentsline {subsection}{\numberline {2.6.3}Agent emotions}{19}{subsection.2.6.3}%
+\contentsline {section}{\numberline {2.7}Memory and Agents}{20}{section.2.7}%
+\contentsline {chapter}{\numberline {3}Methodology}{22}{chapter.3}%
+\contentsline {section}{\numberline {3.1}System overview}{22}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Layer 0: The Flesh}{22}{section.3.2}%
+\contentsline {section}{\numberline {3.3}Layer 1: Hardware}{22}{section.3.3}%
+\contentsline {subsection}{\numberline {3.3.1}Microcontrollers}{23}{subsection.3.3.1}%
+\contentsline {subsection}{\numberline {3.3.2}Sensors}{23}{subsection.3.3.2}%
+\contentsline {subsection}{\numberline {3.3.3}Server}{24}{subsection.3.3.3}%
+\contentsline {section}{\numberline {3.4}Layer 2: Software}{25}{section.3.4}%
+\contentsline {subsection}{\numberline {3.4.1}Sending sensor data}{25}{subsection.3.4.1}%
+\contentsline {subsection}{\numberline {3.4.2}Processing Sensor Data}{26}{subsection.3.4.2}%
+\contentsline {subsection}{\numberline {3.4.3}Extracting useful information from data}{26}{subsection.3.4.3}%
+\contentsline {subsection}{\numberline {3.4.4}Langchain}{27}{subsection.3.4.4}%
+\contentsline {subsubsection}{\numberline {3.4.4.1}Agent Architecture}{27}{subsubsection.3.4.4.1}%
+\contentsline {subsubsection}{\numberline {3.4.4.2}Tool Integration}{27}{subsubsection.3.4.4.2}%
+\contentsline {subsubsection}{\numberline {3.4.4.3}Emotional Processing}{27}{subsubsection.3.4.4.3}%
+\contentsline {subsection}{\numberline {3.4.5}Agent}{27}{subsection.3.4.5}%
+\contentsline {subsection}{\numberline {3.4.6}Tools}{28}{subsection.3.4.6}%
+\contentsline {subsection}{\numberline {3.4.7}Information Storage}{28}{subsection.3.4.7}%
+\contentsline {section}{\numberline {3.5}Layer 3: Reasoning}{29}{section.3.5}%
+\contentsline {subsection}{\numberline {3.5.1}Reasoning}{29}{subsection.3.5.1}%
+\contentsline {section}{\numberline {3.6}Layer 4: Emotions}{30}{section.3.6}%
+\contentsline {subsection}{\numberline {3.6.1}Emotional Model Architecture}{31}{subsection.3.6.1}%
+\contentsline {subsection}{\numberline {3.6.2}Emotion Processing Pipeline}{31}{subsection.3.6.2}%
+\contentsline {subsection}{\numberline {3.6.3}Emotional Text Generation}{32}{subsection.3.6.3}%
+\contentsline {subsection}{\numberline {3.6.4}Integration with Agent Reasoning}{33}{subsection.3.6.4}%
+\contentsline {chapter}{\numberline {4}Experimentation}{34}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Agent Framework and Implementation}{34}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Experimental Setup}{35}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Expected Outcomes}{36}{section.4.3}%
+\contentsline {section}{\numberline {4.4}Chosen Experiments}{39}{section.4.4}%
+\contentsline {subsection}{\numberline {4.4.1}Level 1: Only input/output}{40}{subsection.4.4.1}%
+\contentsline {subsection}{\numberline {4.4.2}Level 2: Basic emodel}{40}{subsection.4.4.2}%
+\contentsline {subsubsection}{\numberline {4.4.2.1}Level 2.1: Text or numbers}{40}{subsubsection.4.4.2.1}%
+\contentsline {subsection}{\numberline {4.4.3}Level 3: Emotional episodes}{41}{subsection.4.4.3}%
+\contentsline {subsection}{\numberline {4.4.4}Level 4: Full emotionality + Memory}{41}{subsection.4.4.4}%
+\contentsline {section}{\numberline {4.5}Measurements}{42}{section.4.5}%
+\contentsline {section}{\numberline {4.6}Limitations}{42}{section.4.6}%
+\contentsline {chapter}{\numberline {5}Results}{44}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Results}{44}{section.5.1}%
+\contentsline {subsection}{\numberline {5.1.1}How to evaluate emotions}{44}{subsection.5.1.1}%
+\contentsline {subsection}{\numberline {5.1.2}Data and Preprocessing}{44}{subsection.5.1.2}%
+\contentsline {subsection}{\numberline {5.1.3}Topic Modeling and Emotional Trends}{46}{subsection.5.1.3}%
+\contentsline {subsection}{\numberline {5.1.4}Sentiment Classification}{48}{subsection.5.1.4}%
+\contentsline {subsubsection}{\numberline {5.1.4.1}Lexicon-based Sentiment Analysis}{49}{subsubsection.5.1.4.1}%
+\contentsline {subsubsection}{\numberline {5.1.4.2}Supervised Machine Learning Classification}{49}{subsubsection.5.1.4.2}%
+\contentsline {subsubsection}{\numberline {5.1.4.3}Mapping PAD Dimensions to Sentiment Categories}{50}{subsubsection.5.1.4.3}%
+\contentsline {chapter}{\numberline {6}Conclusion}{51}{chapter.6}%
+\contentsline {chapter}{Appendix}{}{section*.10}
+\contentsline {chapter}{\numberline {A}Appendix title}{52}{appendix.A}%
+\contentsline {chapter}{\numberline {A}Appendix A}{53}{appendix.A}%
+\contentsline {section}{\numberline {A.1}First appendix section}{53}{section.A.1}%
+\contentsline {chapter}{Bibliography}{60}{appendix*.12}%

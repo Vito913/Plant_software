@@ -23,8 +23,7 @@ logger = get_component_logger("monitoring", "recorder", level=logging.INFO)
 
 
 def recorder(duration: int, verbose: bool = False) -> None:
-    """
-    Record agent behavior and plant monitoring.
+    """Record agent behavior and plant monitoring.
 
     Args:
         duration: Duration of the monitoring session in hours.
@@ -40,15 +39,8 @@ def recorder(duration: int, verbose: bool = False) -> None:
 
     if duration <= 0:
         logger.error("Invalid duration value: %s", duration)
-        raise ValueError("Duration must be a positive integer")
-
-    logger.info(
-        "Starting recording session",
-        extra={
-            "start_time": start_time.isoformat(),
-            "end_time": (start_time + timedelta(hours=duration)).isoformat(),
-        },
-    )
+        msg = "Duration must be a positive integer"
+        raise ValueError(msg)
 
     logger.info("Initializing core components")
 
@@ -58,14 +50,9 @@ def recorder(duration: int, verbose: bool = False) -> None:
         # Use the first config from the list returned by initialize_main
 
         logger.info("Core components initialized")
-    except Exception as e:
-        logger.error(
+    except Exception:
+        logger.exception(
             "Failed to initialize core components",
-            extra={
-                "error": str(e),
-                "error_type": type(e).__name__,
-                "stack_trace": True,
-            },
         )
         raise
 

@@ -1,8 +1,9 @@
-"""File that returns the tools that the agent can use"""
+"""File that returns the tools that the agent can use."""
 
 import json
 import logging
 from collections.abc import Callable, Sequence
+from pathlib import Path
 
 from langchain.agents import tool
 from langchain.prompts import PromptTemplate
@@ -29,11 +30,10 @@ from src.utils.logging_config import get_component_logger
 
 
 class ToolManager:
-    """Tool manager class to manage tool dependencies"""
+    """Tool manager class to manage tool dependencies."""
 
     def __init__(self, profile: AgentProfile) -> None:
-        """
-        Initialize the tool manager with capabilities or an agent profile.
+        """Initialize the tool manager with capabilities or an agent profile.
 
         Args:
             profile: Agent profile containing configuration and capabilities
@@ -59,32 +59,27 @@ class ToolManager:
         try:
             self._initialize_api_keys()
             self.logger.debug("API keys initialized successfully")
-        except Exception as e:
-            self.logger.error(
+        except Exception:
+            self.logger.exception(
                 "Failed to initialize API keys",
-                extra={
-                    "error_type": type(e).__name__,
-                    "error_message": str(e),
-                    "file": "./.secrets/plant_keys.json",
-                },
             )
 
     def _initialize_api_keys(self) -> None:
-        """Initialize API keys from config files"""
+        """Initialize API keys from config files."""
         try:
-            with open("./.secrets/plant_keys.json", encoding="utf-8") as f:
+            with Path.open(Path("./.secrets/plant_keys.json"), encoding="utf-8") as f:
                 template = json.load(f)
                 self.api_key = template["API_KEY"]
                 self.api_secret = template["API_SECRET"]
             self.logger.debug("Loaded API keys from plant_keys.json")
         except FileNotFoundError:
-            self.logger.error("Plant API keys file not found: ./.secrets/plant_keys.json")
+            self.logger.exception("Plant API keys file not found: ./.secrets/plant_keys.json")
             raise
         except json.JSONDecodeError:
-            self.logger.error("Invalid JSON in plant_keys.json")
+            self.logger.exception("Invalid JSON in plant_keys.json")
             raise
-        except KeyError as e:
-            self.logger.error("Missing key in plant_keys.json: %s", e)
+        except KeyError:
+            self.logger.exception("Missing key in plant_keys.json")
             raise
 
     def initialize(
@@ -94,7 +89,7 @@ class ToolManager:
         emotion_model: EmotionalResponseProtocol | None,
         chroma: ChromaManager | None,
     ) -> None:
-        """Initialize tool dependencies if not already initialized
+        """Initialize tool dependencies if not already initialized.
 
         Args:
             llm_instance: LLM instance
@@ -131,7 +126,7 @@ class ToolManager:
         self.logger.info("Tool manager dependencies initialized successfully")
 
     def _create_tools(self) -> list[Callable[..., object]]:
-        """Create tool instances bound to this manager instance"""
+        """Create tool instances bound to this manager instance."""
         self.logger.info(
             "Creating tools based on agent profile",
             extra={
@@ -143,8 +138,8 @@ class ToolManager:
 
         tools_list: list[Callable[..., object]] = []
 
-        @tool("sensor_information_get")
         @log_tool_usage
+        @tool("sensor_information_get")
         def get_sensor_data(plant_id: int) -> SensorData:
             """Get the latest sensor readings for a specific plant.
 
@@ -160,7 +155,8 @@ class ToolManager:
             """
             if not self.database:
                 self.logger.error("Database not initialized for sensor data tool")
-                raise InitializationError("Database", "Database not initialized")
+                msg = "Database"
+                raise InitializationError(msg, "Database not initialized")
 
             sensor_types = ["light", "humidity", "temperature"]
             sensor_data = {}
@@ -195,8 +191,8 @@ class ToolManager:
         tools_list.append(get_sensor_data)
         self.logger.debug("Added sensor_information_get tool")
 
-        @tool("get_time_now")
         @log_tool_usage
+        @tool("get_time_now")
         def get_time_tool() -> str:
             """Get the current system time.
 
@@ -213,8 +209,8 @@ class ToolManager:
         tools_list.append(get_time_tool)
         self.logger.debug("Added get_time_now tool")
 
-        @tool("get_plant_information")
         @log_tool_usage
+        @tool("get_plant_information")
         def get_plant_information(plant_name: str) -> str | dict[str, str]:
             """Get detailed care information about a plant species.
 
@@ -235,7 +231,8 @@ class ToolManager:
 
             if not self.llm:
                 self.logger.error("LLM not initialized for get_plant_information tool")
-                raise InitializationError("ChatOpenAI", "LLM not initialized")
+                msg = "ChatOpenAI"
+                raise InitializationError(msg, "LLM not initialized")
             try:
                 self.logger.debug("Getting access token for plant search: %s", plant_name)
                 token = get_access_token(self.api_key, self.api_secret)
@@ -243,15 +240,8 @@ class ToolManager:
                 self.logger.debug("Searching for plant: %s", plant_name)
                 search_result = search_plants(token, plant_name)
 
-            except (KeyError, ValueError) as e:
-                self.logger.error(
-                    "Error in get_plant_information",
-                    extra={
-                        "error_type": type(e).__name__,
-                        "error_message": str(e),
-                        "plant_name": plant_name,
-                    },
-                )
+            except (KeyError, ValueError):
+                self.logger.exception("Error in get_plant_information")
 
             if search_result:
                 if not isinstance(search_result, dict) or "results" not in search_result or not search_result["results"]:
@@ -259,10 +249,15 @@ class ToolManager:
                     return "No plants found for the given name."
 
                 pid_list = [result["pid"].lower() for result in search_result["results"]]
-                self.logger.debug("Found %s plant matches", len(pid_list), extra={"plant_ids": pid_list})
+                self.logger.debug(
+                    "Found %s plant matches",
+                    len(pid_list),
+                    extra={"plant_ids": pid_list},
+                )
 
                 tool_template = PromptTemplate.from_template(
-                    "Given the plant name '{plant_name}', select the most relevant plant ID (Latin name) and return just the latin name and nothing else from the following list: {pid_list}"
+                    """Given the plant name '{plant_name}', select the most relevant plant ID (Latin name) and
+                    return just the latin name and nothing else from the following list: {pid_list}""",
                 )
                 plant_id_str = tool_template.format(plant_name=plant_name, pid_list=", ".join(pid_list))
 
@@ -286,11 +281,14 @@ class ToolManager:
                             },
                         )
                         return plant_details
-                    else:
-                        self.logger.warning("No details found for plant ID: %s", plant_latin)
-                        return f"No details found for plant ID '{plant_latin}'."
+                    self.logger.warning("No details found for plant ID: %s", plant_latin)
+                    return f"No details found for plant ID '{plant_latin}'."
 
-                self.logger.warning("Plant ID not found in results: %s", plant_latin, extra={"available_ids": pid_list})
+                self.logger.warning(
+                    "Plant ID not found in results: %s",
+                    plant_latin,
+                    extra={"available_ids": pid_list},
+                )
                 return "No plant found with that name"
 
             self.logger.warning("No search results for plant: %s", plant_name)
@@ -302,8 +300,8 @@ class ToolManager:
         if self.profile.memory_enabled:
             self.logger.info("Adding memory-related tools")
 
-            @tool("check_what_happened_recently")
             @log_tool_usage
+            @tool("check_what_happened_recently")
             def get_recent_interactions(n: int = 5) -> str:
                 """Retrieve recent conversation history and events.
 
@@ -318,20 +316,20 @@ class ToolManager:
                 """
                 if not self.chroma_manager:
                     self.logger.error("ChromaManager not initialized for get_recent_interactions tool")
-                    raise InitializationError("Chroma", "ChromaManager not initialized")
+                    msg = "Chroma"
+                    raise InitializationError(msg, "ChromaManager not initialized")
 
                 self.logger.debug("Retrieving %s recent interactions", n)
                 interactions = self.chroma_manager.get_recent_interactions(n)
                 self.logger.debug("Found %s recent interactions", len(interactions))
 
-                formatted = format_interactions(interactions)
-                return formatted
+                return format_interactions(interactions)
 
             tools_list.append(get_recent_interactions)
             self.logger.debug("Added check_what_happened_recently tool")
 
-            @tool("lookup_interaction")
             @log_tool_usage
+            @tool("lookup_interaction")
             def remember(query: str, n: int = 5) -> str:
                 """Search memory for specific information based on a text query.
 
@@ -348,20 +346,23 @@ class ToolManager:
                 """
                 if not self.chroma_manager:
                     self.logger.error("ChromaManager not initialized for remember tool")
-                    raise InitializationError("Chroma", "ChromaManager not initialized")
+                    msg = "Chroma"
+                    raise InitializationError(msg, "ChromaManager not initialized")
 
-                self.logger.debug("Searching interactions by text query", extra={"query": query, "limit": n})
+                self.logger.debug(
+                    "Searching interactions by text query",
+                    extra={"query": query, "limit": n},
+                )
                 interactions = self.chroma_manager.search_by_text(query, n)
                 self.logger.debug("Found %s matching interactions", len(interactions))
 
-                formatted = format_interactions(interactions)
-                return formatted
+                return format_interactions(interactions)
 
             tools_list.append(remember)
             self.logger.debug("Added lookup_interaction tool")
 
-            @tool("remember_by_emotionality")
             @log_tool_usage
+            @tool("remember_by_emotionality")
             def search_by_emotionality(n: int = 5) -> str:
                 """Find memories that match your current emotional state.
 
@@ -383,7 +384,8 @@ class ToolManager:
                             "chroma_manager": self.chroma_manager is not None,
                         },
                     )
-                    raise InitializationError("Dependencies", "Required models not initialized")
+                    msg = "Dependencies"
+                    raise InitializationError(msg, "Required models not initialized")
 
                 self.logger.debug("Getting current PAD values for emotional search")
                 emotionality_dict = self.emotional_model.get_pad()
@@ -399,8 +401,7 @@ class ToolManager:
                 interactions = self.chroma_manager.search_by_emotionality(emotionality_dict, n)
                 self.logger.debug("Found %s emotionally similar interactions", len(interactions))
 
-                formatted = format_interactions(interactions)
-                return formatted
+                return format_interactions(interactions)
 
             tools_list.append(search_by_emotionality)
             self.logger.debug("Added remember_by_emotionality tool")
@@ -408,8 +409,8 @@ class ToolManager:
         if self.profile.emodel:
             self.logger.info("Adding emotion-related tools")
 
-            @tool("check_how_you_feel")
             @log_tool_usage
+            @tool("check_how_you_feel")
             def check_how_you_feel() -> str:
                 """Assess your current emotional state.
 
@@ -423,23 +424,29 @@ class ToolManager:
                 """
                 if not self.emotional_model:
                     self.logger.error("Emotional model not initialized for check_how_you_feel tool")
-                    raise InitializationError("EmotionalModel", "Emotional model not initialized")
+                    msg = "EmotionalModel"
+                    raise InitializationError(msg, "Emotional model not initialized")
 
                 self.logger.debug("Getting focused emotional state")
                 emotionality_info = self.emotional_model.get_focused_emotional_state()
 
-                self.logger.debug("Retrieved emotional state", extra={"info_length": len(str(emotionality_info))})
+                self.logger.debug(
+                    "Retrieved emotional state",
+                    extra={"info_length": len(str(emotionality_info))},
+                )
                 return str(emotionality_info)
 
             tools_list.append(check_how_you_feel)
             self.logger.debug("Added check_how_you_feel tool")
 
-        final_tools: list[Callable[..., object]] = []
-        for t in tools_list:
-            final_tools.append(t)
+        final_tools = list(tools_list)
 
         self._tools = final_tools
-        self.logger.info("Created %s tools for agent", len(final_tools), extra={"agent_id": self.profile.agent_id})
+        self.logger.info(
+            "Created %s tools for agent",
+            len(final_tools),
+            extra={"agent_id": self.profile.agent_id},
+        )
         return self._tools
 
     def get_tools(self) -> Sequence[Callable[..., object]]:

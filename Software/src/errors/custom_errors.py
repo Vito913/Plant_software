@@ -1,8 +1,10 @@
+"""Custom error classes for various components of the application."""
+
 from typing import Any
 
 
 class InitializationError(Exception):
-    """Custom exception for initialization errors"""
+    """Custom exception for initialization errors."""
 
     def __init__(self, component: str, message: str) -> None:
         self.component = component
@@ -11,7 +13,7 @@ class InitializationError(Exception):
 
 
 class DatabaseError(Exception):
-    """Custom exception for database errors"""
+    """Custom exception for database errors."""
 
     def __init__(self, message: str, error_code: str | None = None, query: str | None = None) -> None:
         self.message = message
@@ -23,7 +25,7 @@ class DatabaseError(Exception):
 
 
 class MQTTError(Exception):
-    """Custom exception for MQTT errors"""
+    """Custom exception for MQTT errors."""
 
     def __init__(self, message: str, topic: str | None = None) -> None:
         self.message = message
@@ -33,7 +35,7 @@ class MQTTError(Exception):
 
 
 class ChromaError(Exception):
-    """Custom exception for Chroma errors"""
+    """Custom exception for Chroma errors."""
 
     def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
         self.message = message

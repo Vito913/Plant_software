@@ -1,3 +1,5 @@
+"""This module provides various helper functions and constants for the project."""
+
 from pathlib import Path
 
 from .emotion_helpers import ekman_to_pad, pad_to_text
@@ -27,37 +29,54 @@ from .tool_helper import (
 )
 
 LOG_DIR = Path("logs")
-
+# Core paths
 __all__ = [
-    # logging path
     "LOG_DIR",
-    # time helpers
-    "get_time",
+]
+
+# Time helpers
+__all__ += [
     "get_formatted_time",
+    "get_time",
     "get_time_of_day",
     "set_current_time",
-    # emotion helpers
+]
+
+# Emotion helpers
+__all__ += [
     "ekman_to_pad",
     "pad_to_text",
-    # environment flagging
-    "check_temperature",
-    "check_humidity_shock",
+]
+
+# Environment monitoring and flagging
+__all__ += [
+    "calculate_vpd",
+    "check_compound_conditions",
     "check_draft",
     "check_humidity",
+    "check_humidity_shock",
     "check_light_levels",
     "check_soil_moisture",
-    "check_compound_conditions",
+    "check_temperature",
     "process_flags",
-    "calculate_vpd",
-    # file helpers
+]
+
+# File operation helpers
+__all__ += [
     "save_data_to_file",
     "save_flags_to_file",
-    # tool help
-    "get_access_token",
-    "search_plants",
-    "get_plant_details",
+]
+
+# Tool helpers
+__all__ += [
     "format_interactions",
-    # memory helpers
-    "summarize_chat_history",
+    "get_access_token",
+    "get_plant_details",
+    "search_plants",
+]
+
+# Memory management
+__all__ += [
     "manage_chat_history",
+    "summarize_chat_history",
 ]

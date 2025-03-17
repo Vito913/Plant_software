@@ -1,0 +1,85 @@
+\documentclass[12pt,a4paper,twoside,openany]{book}
+
+% SET FONT TYPE
+\usepackage[T1]{fontenc}
+\usepackage{mathpazo}
+\usepackage{longtable}
+\usepackage{booktabs}
+\input{packages.tex}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%		~~~~ START DOCUMENT ~~~~
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% START THE DOCUMENT
+\begin{document}
+
+% INSERT FRONTPAGE
+\thispagestyle{empty}
+\input{frontpage.tex}
+
+% ABSTRACT
+\input{abstract}
+
+% INSERT TABLE OF CONTENTS
+\begin{spacing}{1.3}
+    \thispagestyle{toc}
+    \tableofcontents
+    \clearpage
+\end{spacing}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%		~~~~ START DOCUMENT ~~~~
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\pagestyle{fancy}
+\justifying%
+
+% INTRODUCTION
+\input{BODY/1_introduction}
+
+% Literature Review
+\input{BODY/LiteratureReview}
+
+% METHOD
+\input{BODY/3_method}
+
+% Experimentation
+\input{BODY/Experiments}
+
+% RESULTS
+\input{BODY/4_results}
+
+% CONCLUSIONS
+\input{BODY/5_conclusions}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%		~~~~ START DOCUMENT ~~~~
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% SETTING FOR APPENDIX ENVIRONMENT
+{
+    \begin{LARGE}
+        \textbf{Appendices}
+    \end{LARGE}\\
+    \noappendicestocpagenum%
+    \renewcommand{\appendixtocname}{Appendix}
+    \renewcommand{\appendixpagename}{Appendix}
+    \appendix
+    \addappheadtotoc%
+    \chapter{Appendix title}\label{appendix:first-appendix}
+    \normalsize
+}
+\appendix
+
+% APPENDIX
+\input{BODY/A_appendix-A}
+
+% BIBLIOGRAPHY
+\setstretch{1} % DECREASE LINE SPACING IN BIBLIOGRAPHY
+\normalsize\printbibliography[title={Bibliography}]
+\addcontentsline{toc}{chapter}{Bibliography}
+\markboth{Bibliography}{Bibliography}
+
+% END DOCUMENT
+\end{document}

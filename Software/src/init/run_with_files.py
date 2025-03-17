@@ -1,11 +1,12 @@
-"""
-TestRunner module.
+"""TestRunner module.
+
 Processes flags from flags.json file and uses timestamps for running simulations.
 """
 
 import json
 import logging
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from langchain_openai import ChatOpenAI
@@ -24,13 +25,16 @@ logger = get_component_logger(component="simulation", name="test_runner", level=
 
 
 class TestRunner:
-    """TestRunner: processes flags from flags.json file by adding them to the
-    plant system's shared queue and then calling process_messages."""
+    """Run the simulation with the specified parameters.
+
+    TestRunner: processes flags from flags.json file by adding them to the
+    plant system's shared queue and then calling process_messages.
+    """
 
     def __init__(
         self,
-        config_path: str = "./json/agent_config.json",
-        flags_path: str = "./json/flags.json",
+        config_path: Path,
+        flags_path: Path,
         verbose: bool = False,
     ) -> None:
         self.config_path = config_path
@@ -44,7 +48,6 @@ class TestRunner:
         Args:
             verbose: Whether to enable verbose logging
         """
-
         if self.verbose:
             # Set root logger to DEBUG for verbose output
             logging.getLogger().setLevel(logging.DEBUG)
@@ -59,7 +62,7 @@ class TestRunner:
         Returns:
             list[dict[str, Any]]: List of agent configuration dictionaries.
         """
-        with open(self.config_path, encoding="utf-8") as f:
+        with Path.open(self.config_path, encoding="utf-8") as f:
             config_data: dict[str, list[dict[str, Any]]] = json.load(f)
         return list(config_data["agent_config"])
 
@@ -69,11 +72,16 @@ class TestRunner:
         Returns:
             list[dict[str, Any]]: List of flag entries with timestamps and flags.
         """
-        with open(self.flags_path, encoding="utf-8") as f:
+        with Path.open(self.flags_path, encoding="utf-8") as f:
             flags_data: list[dict[str, Any]] = json.load(f)
         return list(flags_data)
 
     def run_agent(self, agent_config: dict[str, Any]) -> None:
+        """Uses the agent configuration to initialize and run a plant monitoring system.
+
+        Args:
+            agent_config (dict[str, Any]): Agent configuration dictionary.
+        """
         # Initialize common components
         db, emotion_pipeline, _, _, plant_id = initialize_main()
 

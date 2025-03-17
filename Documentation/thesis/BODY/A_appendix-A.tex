@@ -1,0 +1,90 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%		~~~~ Appendix example ~~~~
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\chapter{Appendix A}
+
+% START APPENDIX
+\section{First appendix section}
+
+
+\chapter*{Appendix: Plant Monitoring System Flag Mappings}
+\label{appendix:flags}
+
+\begin{longtable}{|p{0.1\textwidth}|p{0.7\textwidth}|p{0.15\textwidth}|}
+    \hline
+    \textbf{Flag}       & \textbf{Message}                                                                                                   & \textbf{Priority} \\
+    \hline
+    \endhead
+
+    wl                  & I'm feeling thirsty; getting some water in my soil would be a good idea.                                           & normal            \\
+    \hline
+    wh                  & I feel like I'm drowning; I don't need more water.                                                                 & normal            \\
+    \hline
+    nlh                 & It's currently night outside, yet a strong light is shining on me—interesting.                                     & normal            \\
+    \hline
+    ll                  & I'm in the dark; I might want to find some light.                                                                  & normal            \\
+    \hline
+    lh                  & The light is too bright; I might want to find some shade.                                                          & normal            \\
+    \hline
+    th                  & I'm too hot; I should cool down a little bit.                                                                      & normal            \\
+    \hline
+    tl                  & I'm too cold; I might want to find some warmth.                                                                    & normal            \\
+    \hline
+    hl                  & The weather is not humid enough; I might want to find some humidity.                                               & normal            \\
+    \hline
+    hh                  & The weather is too humid; I need to find some dryness.                                                             & normal            \\
+    \hline
+    hs                  & There was a spike in humidity; either someone watered me, or I was next to an open window, and it started raining. & normal            \\
+    \hline
+    hd                  & There was a drop in humidity; how could that have happened?                                                        & normal            \\
+    \hline
+    mv                  & Someone is moving me around.                                                                                       & immediate         \\
+    \hline
+    dr                  & I feel a draft.                                                                                                    & normal            \\
+    \hline
+    bl                  & The light I'm getting is blue dominant, which might not be the best.                                               & normal            \\
+    \hline
+    rl                  & The light that I'm getting is red, which might not be the best.                                                    & normal            \\
+    \hline
+    huh                 & I feel bored; nothing happened in the past 30 minutes. What should I do?                                           & monitoring        \\
+    \hline
+    wat                 & I have been watered; I am now good to go.                                                                          & normal            \\
+    \hline
+    test                & Test works.                                                                                                        & normal            \\
+    \hline
+    lml                 & The light I am getting is at a nice medium.                                                                        & normal            \\
+    \hline
+    lmh                 & The light I see is nice, but it might become too much if it keeps going like this.                                 & normal            \\
+    \hline
+    ct low              & The light feels quite warm and yellow.                                                                             & normal            \\
+    \hline
+    ct high             & The light feels very cool and blue.                                                                                & normal            \\
+    \hline
+    red heavy           & There's too much red light reaching me.                                                                            & normal            \\
+    \hline
+    blue heavy          & There's too much blue light reaching me.                                                                           & normal            \\
+    \hline
+    green heavy         & There's an unusual amount of green light.                                                                          & normal            \\
+    \hline
+    poor light quality, & The quality of light doesn't feel right.                                                                           & normal            \\
+    \hline
+    fungal risk         & These warm and humid conditions worry me about fungal growth.                                                      & monitoring        \\
+    \hline
+    low vpd             & The air feels heavy, making it hard for me to breathe properly.                                                    & monitoring        \\
+    \hline
+    high vpd            & The air is making me lose water too quickly.                                                                       & monitoring        \\
+    \hline
+    overwatering risk   & It's too wet both in my soil and in the air!                                                                       & immediate         \\
+    \hline
+    temp unstable       & My temperature has been fluctuating quite a bit lately.                                                            & monitoring        \\
+    \hline
+    light unstable      & The light conditions have been quite inconsistent.                                                                 & monitoring        \\
+    \hline
+    moisture stagnant   & My soil moisture hasn't changed much; I might need some attention.                                                 & monitoring        \\
+    \hline
+    vpd low             & The vapour pressure deficit has been consistently low, which might affect my transpiration.                        & monitoring        \\
+    \hline
+    vpd high            & The vapour pressure deficit has been too high for a while, making me lose water faster.                            & monitoring        \\
+    \hline
+\end{longtable}

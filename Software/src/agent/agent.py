@@ -1,15 +1,21 @@
-"""
-Core agent functionality including plant agent implementation and checkpoint management.
+"""Core agent functionality including plant agent implementation, workflow management, and checkpoint handling.
+
+This combined module provides the core implementation of plant agents with different
+capabilities including emotional modeling, reasoning, and tool usage.
 """
 
 import logging
+from collections.abc import Callable
 from typing import Any, TypeVar
 
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import BaseMessage
 from langchain_core.runnables.config import RunnableConfig
+from langgraph.graph import StateGraph
+from langgraph.graph.graph import CompiledGraph
+from langgraph.prebuilt import ToolNode
 
-from src.errors import AgentRuntimeError
+from src.errors import AgentConfigError, AgentRuntimeError
 from src.used_types import (
     AgentProfile,
     BasePlantState,
@@ -19,14 +25,177 @@ from src.used_types import (
 )
 from src.utils.logging_config import get_component_logger
 
-from .agent_workflow import AgentWorkflowManager
-
 StateType = TypeVar("StateType", BasePlantState, EmotionalPlantState)
 
 
+class AgentWorkflowManager:
+    """Manages the creation and configuration of LangGraph workflows for plant agents."""
+
+    def __init__(
+        self,
+        reasoner: Callable[[BasePlantState], BasePlantState],
+        appraiser: Callable[[EmotionalPlantState], EmotionalPlantState] | None,
+        tools: list[Callable[..., object]],
+        profile: AgentProfile,
+    ) -> None:
+        """Initialize the workflow manager.
+
+        Args:
+            reasoner: The core reasoning function for the agent.
+            appraiser: Optional emotional appraisal function.
+            tools: List of tool functions.
+            profile: The agent's profile with type and capabilities.
+        """
+        self.logger = get_component_logger("agent", "workflow", level=logging.INFO)
+        self.reasoner = reasoner
+        self.appraiser = appraiser
+        self.tools = tools
+        self.profile = profile
+
+        # Log tool information for debugging
+        tool_names = [getattr(tool, "__name__", str(tool)) for tool in tools]
+        self.logger.info(
+            "Initialized workflow manager",
+            extra={
+                "agent_id": profile.agent_id,
+                "agent_type": profile.agent_type.value,
+                "has_appraiser": appraiser is not None,
+                "appraisal_type": profile.appraisal_type,
+                "tools_count": len(tools),
+                "available_tools": tool_names,
+            },
+        )
+
+    def _get_state_class(self) -> type:
+        """Returns appropriate state class based on capabilities."""
+        if self.profile.emotional_model:
+            self.logger.debug("Using EmotionalPlantState for workflow")
+            return EmotionalPlantState
+        self.logger.debug("Using BasePlantState for workflow")
+        return BasePlantState
+
+    def _tool_condition(self, state: BasePlantState) -> str:
+        """Determines the next node based on recent tool calls and appraisal configuration."""
+        # Extract latest message
+        if (isinstance(state, dict) and (messages := state.get("messages", []))) or (messages := getattr(state, "messages", [])):
+            if not messages:
+                self.logger.warning("No messages in state for tool condition check")
+                return "__end__"
+
+            ai_message = messages[-1]
+        else:
+            error_info = {"messages": str(messages) if "messages" in locals() else "messages not defined"}
+            self.logger.error("Failed to check tool condition: No messages found in state", extra=error_info)
+            raise AgentRuntimeError(
+                operation="Checking tool condition",
+                message=Exception("No messages found in state"),
+                context=error_info,
+            )
+
+        tool_calls = getattr(ai_message, "additional_kwargs", {}).get("tool_calls", [])
+
+        self.logger.debug(
+            "Checking for tool calls",
+            extra={
+                "has_additional_kwargs": hasattr(ai_message, "additional_kwargs"),
+                "additional_kwargs_keys": list(getattr(ai_message, "additional_kwargs", {}).keys()),
+                "tool_calls_found": bool(tool_calls),
+                "tool_calls_count": len(tool_calls) if tool_calls else 0,
+                "message_type": type(ai_message).__name__,
+            },
+        )
+
+        if tool_calls:
+            tool_names = [call.get("function", {}).get("name") for call in tool_calls if isinstance(call, dict) and "function" in call]
+            self.logger.debug(
+                "Detected tool calls, routing to tools node",
+                extra={
+                    "tool_calls": len(tool_calls),
+                    "tool_names": tool_names,
+                },
+            )
+            return "tools"
+
+        # If post appraisal is enabled, route to it
+        if self.profile.appraisal_type in ["both", "post"] and self.appraiser:
+            self.logger.debug("No tool calls, routing to post-appraisal")
+            return "post_appraise"
+
+        self.logger.debug("No tool calls or post-appraisal, routing to end")
+        return "__end__"
+
+    def create_workflow(
+        self,
+        interrupt_before: list[str] | None = None,
+        interrupt_after: list[str] | None = None,
+        debug: bool = False,
+    ) -> CompiledGraph:
+        """Create and compile the agent workflow graph.
+
+        Args:
+            interrupt_before: Node names to interrupt before execution.
+            interrupt_after: Node names to interrupt after execution.
+            debug: Whether to enable debug mode.
+
+        Returns:
+            A compiled LangGraph workflow.
+        """
+        self.logger.info("Creating workflow graph")
+
+        workflow = StateGraph(self._get_state_class())
+
+        self.logger.debug("Adding reasoner node")
+        workflow.add_node("reasoner", self.reasoner)
+
+        # Add tool node if tools are provided
+        if self.tools:
+            self.logger.debug("Adding tools node", extra={"tools_count": len(self.tools)})
+            # Use ToolNode as recommended in LangGraph documentation
+            workflow.add_node("tools", ToolNode(tools=self.tools))
+            workflow.add_edge("tools", "reasoner")
+            workflow.add_conditional_edges("reasoner", self._tool_condition)
+            self.logger.debug("Added conditional edge from reasoner to tools")
+
+        # Configure appraisal nodes
+        if self.profile.appraisal_type in ["both", "post"] and self.appraiser:
+            self.logger.debug("Adding post-appraisal node")
+            workflow.add_node("post_appraise", self.appraiser)
+            workflow.add_edge("post_appraise", "__end__")
+            self.logger.debug("Added edge from post-appraise to end")
+        else:
+            workflow.add_edge("reasoner", "__end__")
+            self.logger.debug("Added direct edge from reasoner to end")
+
+        # Configure entry point
+        if self.profile.appraisal_type in ["both", "pre"] and self.appraiser:
+            self.logger.debug("Adding pre-appraisal node")
+            workflow.add_node("pre_appraise", self.appraiser)
+        else:
+            workflow.set_entry_point("reasoner")
+            self.logger.debug("Set entry point to reasoner")
+
+        try:
+            self.logger.info("Compiling workflow graph")
+            graph = workflow.compile(
+                interrupt_before=interrupt_before,
+                interrupt_after=interrupt_after,
+                debug=debug,
+            )
+            self.logger.info("Workflow compilation successful")
+        except Exception as e:
+            self.logger.exception(
+                "Workflow compilation failed",
+                extra={
+                    "error_type": type(e).__name__,
+                    "error_message": str(e),
+                },
+            )
+            raise AgentConfigError(component="Workflow compilation", message=e) from e
+        return graph
+
+
 class PlantAgent:
-    """
-    Plant agent with reasoning, emotional capabilities, and checkpointing support.
+    """Plant agent with reasoning, emotional capabilities, and checkpointing support.
 
     This class implements a plant-based agent that can:
     - Process and respond to messages using LLM reasoning
@@ -40,13 +209,10 @@ class PlantAgent:
         self,
         profile: AgentProfile,
     ) -> None:
-        """
-        Initialize a new plant agent.
+        """Initialize a new plant agent.
 
         Args:
             profile: Agent profile containing configuration and capabilities
-            checkpoint_dir: Directory for storing checkpoints
-            stream_handler: Optional handler for streaming output
         """
         self.profile: AgentProfile = profile
         self.plant_type = profile.plant_type
@@ -96,8 +262,7 @@ class PlantAgent:
         )
 
     def reasoner(self, state: PlantState) -> PlantState:
-        """
-        Core reasoning functionality that processes input and generates responses.
+        """Core reasoning functionality that processes input and generates responses.
 
         Args:
             state: Current agent state containing messages and context
@@ -141,7 +306,8 @@ class PlantAgent:
                     prompt_vars["current_episodes"] = episode or ""
                     if episode:
                         self.logger.debug(
-                            "Adding emotional episode to prompt", extra={"episode": episode[:100] + ("..." if len(episode) > 100 else "")}
+                            "Adding emotional episode to prompt",
+                            extra={"episode": episode[:100] + ("..." if len(episode) > 100 else "")},
                         )
 
             self.logger.debug("Finalizing prompt template")
@@ -160,21 +326,20 @@ class PlantAgent:
 
             state["messages"].append(response)
 
-            return state
-
         except Exception as e:
-            self.logger.error(
+            self.logger.exception(
                 "Reasoning failed",
                 extra={
                     "error_type": type(e).__name__,
                     "error_message": str(e),
                 },
             )
-            raise AgentRuntimeError("reasoning", e) from e
+            raise AgentRuntimeError(operation="reasoning", message=e) from e
+        else:
+            return state
 
     def appraise(self, state: EmotionalPlantState) -> EmotionalPlantState:
-        """
-        Perform emotional appraisal of the current state.
+        """Perform emotional appraisal of the current state.
 
         Args:
             state: Current emotional state
@@ -183,18 +348,10 @@ class PlantAgent:
             Updated state with new emotional values
         """
         try:
-            input_text = str(state["messages"][-1].content)
-            input_preview = input_text[:50] + ("..." if len(input_text) > 50 else "")
+            input_text = state["messages"][-1].content
 
             self.logger.info(
                 "Performing appraisal",
-                extra={
-                    "input_length": len(input_text),
-                    "agent_id": self.agent_id,
-                    "step_count": state.get("step_count", 0),
-                    "input_preview": input_preview,
-                    "first_appraisal": state.get("first_appraisal", False),
-                },
             )
 
             # Get PAD values before appraisal if it's not the first appraisal
@@ -214,21 +371,20 @@ class PlantAgent:
                 state["pad_before"] = state["emotional_model"].get_pad()
                 self.logger.debug("Recorded initial PAD values", extra={"pad_before": state["pad_before"]})
 
-            return state
-
         except Exception as e:
-            self.logger.error(
+            self.logger.exception(
                 "Appraisal failed",
                 extra={
                     "error_type": type(e).__name__,
                     "error_message": str(e),
                 },
             )
-            raise AgentRuntimeError("appraisal", e) from e
+            raise AgentRuntimeError(operation="appraisal", message=e) from e
+        else:
+            return state
 
     def run(self, chat_history: list[BaseMessage]) -> dict[str, Any]:
-        """
-        Run the agent with the given chat history.
+        """Run the agent with the given chat history.
 
         Args:
             chat_history: List of previous messages
@@ -273,7 +429,7 @@ class PlantAgent:
             output = self.app.invoke(input=state, config=config)
             self.logger.debug("Workflow completed successfully", extra={"step_count": output.get("step_count", 1)})
         except Exception as e:
-            self.logger.error(
+            self.logger.exception(
                 "Agent workflow execution failed",
                 extra={
                     "error_type": type(e).__name__,
@@ -281,7 +437,7 @@ class PlantAgent:
                     "thread_id": thread_id,
                 },
             )
-            raise AgentRuntimeError("execution", e) from e
+            raise AgentRuntimeError(operation="execution", message=e) from e
 
         self.call_count += 1
 
@@ -310,7 +466,13 @@ class PlantAgent:
                             used_tools.append(tool_name)
             if used_tools:
                 result["used_tools"] = used_tools
-                self.logger.info("Tools used in this run", extra={"tools_used": used_tools, "tool_count": len(used_tools)})
+                self.logger.info(
+                    "Tools used in this run",
+                    extra={
+                        "tools_used": used_tools,
+                        "tool_count": len(used_tools),
+                    },
+                )
 
         self.logger.info(
             "Agent run completed",
@@ -327,22 +489,23 @@ class PlantAgent:
         """Create the prompt template for agent responses."""
         # Base system message
         system_message = """
-        You are a sentient {plant_type}. Your task is to think of responses that this plant would give based on your surroundings.  
-        The plant has the ability to sense its environment and that will be given to you as text input.  
-        If the message comes from system then this is used for introspection, if the user sends you a message you need to respond to it directly.
+        You are a sentient {plant_type}. Your task is to think of responses that this plant would give based on your surroundings.
+        The plant has the ability to sense its environment and that will be given to you as text input.
+        If the message comes from system then this is used for introspection,
+        if the user sends you a message you need to respond to it directly.
         """
         if self.profile.emodel:
             system_message += """
-            Your responses should be based on the current emotionality. 
+            Your responses should be based on the current emotionality.
             Don't cite numbers or technical terms but use them to generate your final response.
             """
             if self.profile.pad_text:
                 system_message += """
-                Currently feeling: {emotionality} 
+                Currently feeling: {emotionality}
                 """
             else:
                 system_message += """
-                Your emotional state (PAD values): {emotionality} 
+                Your emotional state (PAD values): {emotionality}
                 """
                 if self.profile.emotional_episodes:
                     system_message += """
@@ -369,5 +532,5 @@ class PlantAgent:
             [
                 ("system", system_message),
                 MessagesPlaceholder(variable_name="messages"),
-            ]
+            ],
         )

@@ -1,10 +1,12 @@
+"""FlagList class for managing a list of flags and an optional message."""
+
 from dataclasses import dataclass, field
 
 
 @dataclass
 class FlagList:
-    """
-    Represents a collection of flags with an optional message.
+    """Represents a collection of flags with an optional message.
+
     Attributes:
         flags (List[str]): A list of string flags.
         message (str | None): An optional message.

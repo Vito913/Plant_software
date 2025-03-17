@@ -1,9 +1,11 @@
+"""Wrappers for logging and timing functions."""
+
 import logging
 import time
-from functools import wraps
 import traceback
-from typing import TypeVar, ParamSpec, cast
 from collections.abc import Callable
+from functools import wraps
+from typing import ParamSpec, TypeVar, cast
 
 from src.utils.logging_config import get_component_logger
 
@@ -13,6 +15,12 @@ R = TypeVar("R")
 
 
 def timing_decorator(func: Callable[P, R]) -> Callable[P, R]:
+    """Decorator to log the execution time of a function.
+
+    Args:
+        func: The function to be decorated.
+    """
+
     @wraps(func)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         start = time.time()
@@ -22,10 +30,16 @@ def timing_decorator(func: Callable[P, R]) -> Callable[P, R]:
         logging.debug("Function '%s' executed in %.4f seconds.", func.__name__, duration)
         return result
 
-    return cast(Callable[P, R], wrapper)
+    return cast("Callable[P, R]", wrapper)
 
 
 def log_tool_usage(func: Callable[P, R]) -> Callable[P, R]:
+    """Log the usage of a tool function.
+
+    Args:
+        func: The function to be decorated.
+    """
+
     @wraps(func)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         logger = get_component_logger(component="agent", name="tools")
@@ -61,10 +75,9 @@ def log_tool_usage(func: Callable[P, R]) -> Callable[P, R]:
                     "result_preview": result_preview,
                 },
             )
-            return result
 
         except Exception as e:
-            logger.error(
+            logger.exception(
                 "Tool %s failed",
                 tool_name,
                 extra={
@@ -75,5 +88,7 @@ def log_tool_usage(func: Callable[P, R]) -> Callable[P, R]:
                 },
             )
             raise
+        else:
+            return result
 
-    return cast(Callable[P, R], wrapper)
+    return cast("Callable[P, R]", wrapper)

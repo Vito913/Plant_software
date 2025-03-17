@@ -1,0 +1,418 @@
+\chapter{Experimentation}\label{sec:experimentation}
+
+This section details the experimental procedures undertaken to evaluate the
+performance and behaviors of the \emph{PlantAgent}. The experiments assessed
+how variations in the agent's configuration, particularly its emotional
+appraisal mechanisms and reasoning capabilities, influence its interactions and
+output's emotionality.
+
+\section{Agent Framework and Implementation}
+
+As defined in our codebase, the \texttt{PlantAgent} class encapsulates the
+agent's core functionalities, integrating reasoning and emotional capabilities.
+The agent is implemented in Python and utilizes the \texttt{ChatOpenAI}
+language model for natural language processing and generation. Key components
+of the agent are outlined below:
+
+\begin{itemize}
+      \item \textbf{Reasoning Module}: The \texttt{reasoner} method is the core
+            reasoning function, which processes input states and generates
+            responses. It
+            utilizes prompts and templates to interact with the language model,
+            incorporating messages and plant-specific information.
+
+      \item \textbf{Emotional Model}: The \texttt{EmotionalResponse} class models
+            the agent's emotional state using the PAD (Pleasure, Arousal,
+            Dominance)
+            framework. It handles emotional stimuli, updates emotional states,
+            and manages
+            emotional episodes over time. Essential methods include
+            \texttt{appraise},
+            which performs an emotional appraisal of input text, and
+            \texttt{\_update\_emotional\_episodes}, which manages active
+            emotional
+            episodes.
+
+      \item \textbf{Capabilities Configuration}: The agent's capabilities are
+            defined by the \texttt{AgentCapabilities} class, allowing for the
+            customization
+            of features such as emotional appraisal type (e.g., pre-appraisal,
+            post-appraisal, both, or none) specification of what tools to use in
+            the run,
+            and what kind of emotional models to use.
+
+      \item \textbf{Workflow Composition}: The agent's workflow is dynamically
+            constructed by compiling a state graph based on the configured
+            capabilities.
+            This component allows for flexible execution paths depending on
+            whether
+            emotional appraisal and tools are enabled.
+\end{itemize}
+
+\section{Experimental Setup}
+
+The experiments involved running the \texttt{PlantAgent} under various
+configurations to analyze the effects of different capabilities on its
+behaviour and outputs. The primary variables that can be manipulated are:
+
+\begin{enumerate}
+
+      \item \textbf{Input type}:
+            \begin{itemize}
+                  \item \emph{Raw}: The agent gets only the raw sensor data that it
+                        will
+                        need to process to get a response
+                  \item \emph{Processed}: The information given to the agent will
+                        be
+                        processed to tell it what is happening around it in
+                        sentences.
+            \end{itemize}
+
+      \item \textbf{Emotionality representation}:
+            \begin{itemize}
+                  \item \emph{Pad}: The agent will be given Pad in the format of
+                        `Pleasure': [-1,1], `Arousal': [-1,1], `Dominance':[-1,1]
+                  \item \emph{Pad\_text}: Instead of numeric values, we will give a
+                        current emotion as a text based on the Pad values
+                        translated to text
+            \end{itemize}
+
+      \item \textbf{Emotional Appraisal Type}:
+            \begin{itemize}
+                  \item \emph{None}: The agent performs no emotional appraisal.
+                  \item \emph{Pre-reasoning Appraisal}: Emotional appraisal is
+                        conducted
+                        before the reasoning process.
+                  \item \emph{Post-reasoning Appraisal}: Emotional appraisal is
+                        conducted
+                        after the reasoning process.
+                  \item \emph{Both}: Emotional appraisal is conducted before and
+                        after
+                        the reasoning process.
+            \end{itemize}
+
+      \item \textbf{Emotional Episodes}:
+            \begin{itemize}
+                  \item \emph{Enabled}: The agent, alongside its current affect,
+                        gets an
+                        emotional episode corresponding to the current affective
+                        state
+                  \item \emph{Disabled}: The agent doesn't get the emotional
+                        episodes when
+                        running
+            \end{itemize}
+
+      \item \textbf{Memory Manager}:
+            \begin{itemize}
+                  \item \emph{Disabled}: If this gets set to False, we use a
+                        specified
+                        number of messages as context, and if we get more messages,
+                        we delete the last
+                        one
+                  \item \emph{Enabled}: Otherwise, we use a more sophisticated
+                        memory
+                        manager that summarizes the previous chat and returns the
+                        last couple of
+                        messages alongside the summarized message, which gets sent
+                        to the Chroma
+                        database for lookup using Tools
+            \end{itemize}
+
+      \item \textbf{Tool Usage}:
+            \begin{itemize}
+                  \item \emph{All Tools (Needs memory manager)}: The agent uses
+                        external
+                        reasoning tools to enhance responses alongside memory
+                        lookups.
+                  \item \emph{Less Tools}: More limited tool usage without using
+                        tools
+                        that interact with the vectorized storage used for memory
+                  \item \emph{Without Tools}: The agent relies solely on its
+                        internal
+                        reasoning capabilities without external assistance.
+            \end{itemize}
+
+\end{enumerate}
+
+\section{Expected Outcomes}
+
+Based on the configuration of the agent, we anticipate several key outcomes
+from our experimentation:
+
+\begin{enumerate}
+      \item \textbf{Effect of Emotional Appraisal}: Agents configured with
+            emotional appraisal mechanisms (both pre-reasoning and
+            post-reasoning) are
+            expected to exhibit distinct response variations.
+            \begin{itemize}
+                  \item \emph{Pre-reasoning Appraisal}: The agent's emotional state
+                        influences the reasoning process, potentially affecting the
+                        interpretation of
+                        input messages and the generation of responses. This
+                        approach could result in
+                        emotionally biased interpretations where, for example, a
+                        negative emotional
+                        state might lead the agent to interpret ambiguous input
+                        more pessimistically.
+                  \item \emph{Post-reasoning Appraisal}: The agent's emotional
+                        state is
+                        updated after formulating an initial response, allowing the
+                        agent to modify its
+                        response tone or content based on the outcome of its
+                        reasoning. This approach
+                        could make the agent's reactions more adaptive, where a
+                        positive outcome leads
+                        to more enthusiastic follow-up responses.
+                  \item \emph{Both Appraisal Timings}: Combining both appraisal
+                        timings
+                        may lead to compounded effects, where the agent's initial
+                        reasoning is
+                        influenced by its emotional state and further adjusted
+                        based on the appraisal
+                        of the generated response. This dual appraisal process is
+                        expected to create
+                        more dynamically evolving interactions.
+            \end{itemize}
+      \item \textbf{Impact of Emotional Representation}: The representation of
+            emotions will impact how the agent perceives them. We know it works
+            best with
+            text, not numbers, as we will use an LLM to process all the inputs.
+            \begin{itemize}
+                  \item \emph{PAD Numerical Values}: Agents using PAD numerical
+                        values
+                        are anticipated to exhibit subtle, gradient emotional
+                        changes. These agents
+                        will likely display a smooth and continuous emotional
+                        transition, making the
+                        interaction appear more stable and nuanced but potentially
+                        less expressive.
+                  \item \emph{Text-based Emotional Descriptions}: Agents using
+                        text-based
+                        emotional descriptions may produce more overtly varied
+                        responses, with distinct
+                        shifts between predefined emotional states. This approach
+                        could lead to more
+                        noticeable emotional expressions, making the agent's
+                        behaviour more engaging
+                        but potentially less subtle in transitions.
+            \end{itemize}
+      \item \textbf{Effect of Memory Management}: Enabling memory management is
+            expected to provide contextually richer interactions.
+            \begin{itemize}
+                  \item \emph{Without Memory Management}: Agents without memory
+                        management are limited to recent interactions only, which
+                        may lead to
+                        disjointed conversations where the agent fails to reference
+                        past context
+                        effectively.
+                  \item \emph{With Memory Management}: Agents with a sophisticated
+                        memory
+                        manager should demonstrate improved continuity in dialogue.
+                        By summarizing and
+                        recalling past interactions, these agents are expected to
+                        maintain a coherent
+                        narrative, reference previous user inputs, and provide more
+                        contextually
+                        relevant responses, resulting in more natural-sounding
+                        responses.
+            \end{itemize}
+      \item \textbf{Tool Integration and its Influence}: Using external tools
+            significantly improves the agent's decision-making capabilities.
+            \begin{itemize}
+                  \item \emph{All Tools Enabled}: Agents utilizing a full set of
+                        external
+                        tools, including real-time data retrieval, are expected to
+                        produce more
+                        accurate and informative responses based on the previous
+                        interactions, and they
+                        might be able to see patterns in the previous interactions
+                        that would help them
+                        feel more at ease.
+                  \item \emph{Limited Tool Usage}: Agents with limited tool usage
+                        may
+                        still benefit from certain capabilities but struggle in
+                        scenarios requiring
+                        specific, detailed information. The lack of access to
+                        memory tools could result
+                        in less precise or less informed responses.
+            \end{itemize}
+      \item \textbf{Emotional State Dynamics}: The evolution of emotional states
+            throughout the interaction is expected to demonstrate dynamic shifts
+            that
+            simulate human-like emotional changes.
+            \begin{itemize}
+                  \item \emph{Gradual Emotional Transitions}: Agents with emotional
+                        dynamics enabled are expected to exhibit gradual
+                        transitions in their emotional
+                        states, leading to a more lifelike progression of
+                        behaviour. For example,
+                        repeated positive stimuli could gradually increase the
+                        agent's pleasure and
+                        arousal levels, resulting in increasingly enthusiastic
+                        responses.
+                  \item \emph{Reactive Emotional Shifts}: The agent may also
+                        demonstrate
+                        reactive shifts based on specific stimuli, such as a sudden
+                        drop in pleasure or
+                        dominance in response to negative input. This type of
+                        reaction is expected to
+                        create a more engaging and emotionally responsive
+                        interaction.
+            \end{itemize}
+      \item \textbf{Comparison Across Configurations}: By experimenting with
+            different configurations (e.g., with and without emotional episodes,
+            pre-appraisal vs post-appraisal), we expect to observe which
+            combinations
+            result in the most engaging, natural, and user-friendly interactions.
+            \begin{itemize}
+                  \item \emph{With Emotional Episodes}: Agents with emotional
+                        episodes
+                        enabled are expected to exhibit a richer emotional
+                        progression, with states
+                        that persist and evolve, making their behaviour more
+                        consistent and human-like.
+                  \item \emph{Without Emotional Episodes}: Agents without emotional
+                        episodes may demonstrate more immediate but less consistent
+                        emotional changes,
+                        leading to less continuous interactions regarding emotional
+                        development.
+            \end{itemize}
+\end{enumerate}
+
+\section{Chosen Experiments}
+
+While we went over all the variables we could change, this still left us with
+many variables that we could change, which could drastically influence the
+output. Because of that, we decided to have one basic agent with no emotional
+features and gradually, level by level, add more features that could mimic how
+we process emotionality. We will be running all of the agents simultaneously
+with the ability to save all of their interactions into the database.
+This will allow us to process the data later to determine the emotionality of
+the text outputted based on the stimulus. The four levels of agents we will use
+will be one that only has inputs and outputs with no emotional model, one more
+complex with a basic implementation of the emotional model added into it,
+another with the same emotional model but more appraisal, and finally all of
+the features together with memory that the agent will be able to call based on
+the emotionality or occurrence.
+
+\subsection{Level 1: Only input/output}
+
+For the base model, we have decided to use one that uses the flag system in our
+system to dictate what the stimulus is, process it, and give us an output. This
+agent will know the time and the last time the plant was watered and can check
+the sensors' current values. All the more advanced agents will also have these
+baseline tools. The input will directly go into the reasoner, which will then,
+based on the input, decide if it needs to use tools or return a response to the
+stimulus. If it chooses to use tools, it will only be able to use the ones we
+mentioned before, giving the agent more context of its current situation.
+
+\subsection{Level 2: Basic emodel}
+
+For the slightly more complex agent, we will add an emotional mode that tracks
+the agent's feelings based on PAD values. The pad values are extracted from a
+model that gets the text and returns mappings based on Ekman's big 6, and then
+this is mapped to PAD based on this paper\cite{Landowska_2018}. This then
+updates the current emotionality based on hyperparameters that track how much
+the stimuli should affect our agent (Emotional stability) and how long until
+the emotions converge towards neutral (Decay).
+This allows the agent to progress through time with its internal state,
+remembering how it should feel based on the accumulation of changes to the
+current PAD state. We have multiple options to determine when and how to run
+the appraisal function in the agent's cognition. However, we have chosen the
+pre-appraisal (after stimulus, before reasoner) and the post-appraisal (after
+reasoner response).
+
+\subsubsection{Level 2.1: Text or numbers}
+
+One of the disadvantages of large language models is that they aren't made to
+comprehend mathematics as we humans or calculators do. They are machines that
+predict the next word based on training and given sentences. If one of the
+inputs, specifically PAD values, gets sent to the LLM, it is unlikely to take
+them at heart or adequately understand them. On the one hand, this is how we
+also work when perceiving emotions. We don't usually fully comprehend them or
+know exactly how we feel at a given moment. But as we want the output to be as
+precise when outputting emotionality, a system is created that checks optimal
+pad values for a given emotional state and returns which one is the closest and
+by how much. So, slightly happy would be where we are closest to the happy
+values but not fully there. This can be given to the agent instead of the PAD
+values for a better response. We will run all the agents with both ways of
+appraisal to see if there is any difference between emotion comprehension.
+
+\subsection{Level 3: Emotional episodes}
+
+This agent with the emotional model does pre- and post-appraisal (appraise
+input and output). It is more complex than the previous one as it contains
+emotional episodes. These episodes further push the agent towards the current
+emotional state based on the most potent stimulus that the agent recently felt.
+We will still have two versions of this agent working, as we want to see if
+text inputs only make the agent more emotional. Overall, this agent has all the
+same features as the emotional model but has one more appraisal step and
+emotional episodes.
+However, what it remembers is still limited, as it only works with the context
+window of 10 messages alongside the PAD memory.
+
+\subsection{Level 4: Full emotionality + Memory}
+
+One of the things we are missing from all the previous agents is that they
+don't have a memory that's not within the context of the last 10 messages. This
+allows us only to remember the currently active conversation and doesn't allow
+us to learn from previous interactions and remember if something similar
+happened to us. The complete agent will have three more tools that other agents
+don't, which allow it to remember things. It can look up things related to how
+it currently feels, a specific stimulus in the form of text, or both combined,
+as the embeddings comprise the first 3 PAD values, and the rest contain the
+OpenAI embeddings.
+
+\section{Measurements}
+
+For consistency, the same information from the sensors will be used for all the
+agents alongside a standardized set of input messages in each run, simulating a
+conversation between a user and the agent. This is achieved by running all of
+the agents simultaneously and being able to message all of them with the same
+question. This means that all agents will run in the same scenario, where we
+take care of the plant and interact with it using a script.
+
+From the agent's output, we will take what we have in the interaction between
+the agent and its environment (Text, emotionality, time to complete cycle,
+tools used, tokens used). We can analyze the text and see if the emotionality
+changes over time as we would expect. This will prove helpful to us as it will allow us
+to get more detailed temporal data for each interaction.
+
+\section{Limitations}
+While the experiments were carefully designed, certain limitations were
+acknowledged:
+
+\begin{itemize}
+      \item \textbf{Simplified Emotional Models}: The PAD model and the
+            text-based emotional representations simplify human emotions and may
+            not fully
+            capture the complexity of actual human affective states. This
+            simplification
+            could lead to less nuanced interactions in some scenarios.
+      \item \textbf{Limited Environmental Interaction}: The agent's ability to
+            interact with its physical environment is constrained. Unlike agents
+            with
+            actuators or robotic embodiments, PlantAgent's interactions are
+            limited to
+            sending messages or altering its internal state, which restricts its
+            capacity
+            to demonstrate physical agency.
+      \item \textbf{Dependence on Sensor Data Quality}: The quality and
+            reliability of the sensor data significantly influence the agent's
+            behaviour.
+            Noisy or incomplete sensor data could lead to incorrect assessments
+            and
+            responses by the agent, impacting the overall user experience.
+      \item \textbf{Tool Integration Dependency}: The agent's reliance on
+            external tools could introduce variability in performance due to
+            network
+            latency or availability of third-party APIs. Any downtime or
+            malfunction in
+            these services may reduce the agent's effectiveness.
+      \item \textbf{Generalizability of Results}: The results obtained from this
+            experimentation are specific to the context of plant-agent
+            interaction.
+            Applying these findings to domains (e.g., other embodied agents or
+            different
+            environmental setups) may require further adaptation and testing.
+\end{itemize}

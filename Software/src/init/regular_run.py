@@ -1,27 +1,23 @@
-"""
-Main module for the Plant Monitoring System.
-"""
+"""Main module for the Plant Monitoring System."""
 
 import argparse
 import logging
 import time
 
 from src.init import (
-    initialize_main,
     initialize_agent_from_config,
-    setup_monitoring_system,
     initialize_app_and_services,
+    initialize_main,
+    setup_monitoring_system,
 )
 from src.plant_monitoring import PlantSystemManager
 from src.utils.logging_config import get_component_logger
 
-# Set up component logger with the appropriate component/subcomponent structure
 logger = get_component_logger("system", "regular_run", level=logging.INFO)
 
 
 def main(verbose: bool = False) -> None:
-    """
-    Main function to run the Plant Monitoring System.
+    """Main function to run the Plant Monitoring System.
 
     Args:
         verbose: Whether to enable verbose logging

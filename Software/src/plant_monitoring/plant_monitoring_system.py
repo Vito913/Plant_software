@@ -1,4 +1,4 @@
-"""Used to create a PlantMonitoringSystem class that monitors plant conditions"""
+"""Used to create a PlantMonitoringSystem class that monitors plant conditions."""
 
 import logging
 import threading
@@ -16,18 +16,15 @@ from src.helpers import (
     save_data_to_file,
     save_flags_to_file,
 )
-
 from src.used_types import FlagList, PadValues
-from src.utils.logging_config import get_component_logger
 from src.utils import timing_decorator
+from src.utils.logging_config import get_component_logger
 
 from .flagger import Flagger
 
 
 class PlantMonitoringSystem:
-    """PlantMonitoringSystem monitors plant conditions,
-    interacts with users, and manages an AI agent for plant care.
-    """
+    """PlantMonitoringSystem monitors plant conditions, interacts with users, and manages an AI agent for plant care."""
 
     def __init__(
         self,
@@ -37,7 +34,7 @@ class PlantMonitoringSystem:
         plant_id: int,
         max_history: int = 15,
         max_keep: int = 4,
-    ):
+    ) -> None:
         # Agent information
         self.agent = agent
         self.plant_id = plant_id
@@ -87,8 +84,11 @@ class PlantMonitoringSystem:
 
     def process_messages(self, return_message: bool = False, save_to_file: bool = True) -> str | None:
         """Processes messages from the shared queue based on agent capabilities.
+
         Args:
             return_message: Whether to return the processed message.
+            save_to_file: Whether to save the processed data to a file
+
         Returns:
             The processed message if return_message is True, otherwise an empty string.
         """
@@ -160,14 +160,8 @@ class PlantMonitoringSystem:
             except Empty:
                 continue
             except (ValueError, RuntimeError) as e:
-                self.logger.error(
+                self.logger.exception(
                     "Error processing flags",
-                    extra={
-                        "agent_id": self.agent.agent_id,
-                        "error": str(e),
-                        "error_type": type(e).__name__,
-                        "component": "monitoring",
-                    },
                 )
                 if return_message:
                     return f"Error: {e}"
@@ -245,7 +239,7 @@ class PlantMonitoringSystem:
 
         if self.agent.profile.memory_enabled:
             chroma_manager = self.chroma_manager
-            full_chat_history = [self.summarized_history] + full_chat_history
+            full_chat_history = [self.summarized_history, *full_chat_history]
             self.logger.debug(
                 "Added summarized history to chat history",
                 extra={
@@ -589,16 +583,8 @@ class PlantMonitoringSystem:
         try:
             while self.running:
                 time.sleep(1)
-        except ValueError as e:
-            self.logger.error(
-                "Value error in main monitoring loop",
-                extra={
-                    "agent_id": self.agent.agent_id,
-                    "error": str(e),
-                    "error_type": type(e).__name__,
-                    "component": "monitoring",
-                },
-            )
+        except ValueError:
+            self.logger.exception("Value error in main monitoring loop")
         finally:
             if process_thread is not None and process_thread.is_alive():
                 self.logger.info(

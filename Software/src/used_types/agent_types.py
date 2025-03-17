@@ -1,11 +1,13 @@
+"""Agent Types and Capabilities."""
+
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Annotated, ClassVar, Literal, TypedDict
 
+from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 from langgraph.graph.message import add_messages
-from langchain_core.messages import BaseMessage
 
 from .emotion_types import EmotionalResponseProtocol, PadValues
 
@@ -42,8 +44,7 @@ class AgentCapabilityDict(TypedDict):
 
 @dataclass
 class AgentProfile:
-    """
-    Combined agent configuration class that handles agent type, capabilities, and configuration.
+    """Combined agent configuration class that handles agent type, capabilities, and configuration.
 
     This class replaces the separate AgentType, AgentCapabilities, and AgentConfig classes
     while maintaining backward compatibility.
@@ -234,8 +235,7 @@ class AgentProfile:
 
 @dataclass
 class AgentCapabilities:
-    """
-    Agent capabilities configuration based on type.
+    """Agent capabilities configuration based on type.
 
     Attributes:
         raw_input: Whether the agent processes raw sensor data
@@ -256,8 +256,7 @@ class AgentCapabilities:
 
 @dataclass
 class AgentConfig:
-    """
-    Configuration for initializing an Agent.
+    """Configuration for initializing an Agent.
 
     Attributes:
         agent_id: Unique identifier for the agent
@@ -278,8 +277,7 @@ class AgentConfig:
 
 
 class PlantInfo(TypedDict):
-    """
-    Information about a plant agent instance.
+    """Information about a plant agent instance.
 
     Attributes:
         agent_id: Unique identifier for the agent
@@ -293,8 +291,7 @@ class PlantInfo(TypedDict):
 
 
 class BasePlantState(TypedDict):
-    """
-    Base state type for plant agents.
+    """Base state type for plant agents.
 
     This represents the minimum required state for a plant agent
     to function, containing the plant type and message history.
@@ -311,8 +308,7 @@ class BasePlantState(TypedDict):
 
 
 class EmotionalPlantState(TypedDict):
-    """
-    Extended state type for emotional plant agents.
+    """Extended state type for emotional plant agents.
 
     Includes all base state fields plus additional fields
     needed for emotional processing and tracking.

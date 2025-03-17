@@ -22,23 +22,29 @@ from .database_setters import (
 )
 from .mqtt_manager import MQTTService
 
+# Core classes
 __all__ = [
-    # Core classes
-    "Database",
     "ChromaManager",
+    "Database",
     "MQTTService",
-    # Plant management functions
+]
+# Plant management functions
+__all__ += [
     "add_sensors_to_plant",
-    # Message helper functions
+]
+# Message helper functions
+__all__ += [
     "add_message_to_db",
-    "update_shock",
     "get_all_chat_history",
-    # Sensor reading functions
-    "get_individual_sensor_reading",
+    "update_shock",
+]
+# Sensor reading functions
+__all__ += [
+    "get_all_sensor_information",
     "get_average_sensor_reading",
     "get_current_readings",
     "get_full_average_reading",
-    "get_all_sensor_information",
+    "get_individual_sensor_reading",
     "get_specific_agent_chat",
     "get_trend_data",
 ]

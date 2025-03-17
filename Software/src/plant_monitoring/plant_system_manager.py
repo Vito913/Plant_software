@@ -60,7 +60,8 @@ class PlantSystemManager:
 
         if not systems:
             self.logger.warning("No plant monitoring systems found", extra={"component": "manager"})
-            raise ValueError("No PlantMonitoringSystem instances found.")
+            msg = "No PlantMonitoringSystem instances found."
+            raise ValueError(msg)
 
         self.logger.debug(
             "Retrieved all plant systems",
@@ -93,7 +94,8 @@ class PlantSystemManager:
                     "component": "manager",
                 },
             )
-            raise ValueError(f"No PlantMonitoringSystem found for Agent ID: {agent_id}")
+            msg = f"No PlantMonitoringSystem found for Agent ID: {agent_id}"
+            raise ValueError(msg)
 
         self.logger.debug(
             "Retrieved plant system",
@@ -162,7 +164,8 @@ class PlantSystemManager:
                     "component": "manager",
                 },
             )
-            raise RuntimeError(f"Thread failed to start for Agent ID {agent_id}")
+            msg = f"Thread failed to start for Agent ID {agent_id}"
+            raise RuntimeError(msg)
 
         elapsed = time.time() - start_time
         self.logger.info(
@@ -256,7 +259,7 @@ class PlantSystemManager:
                 started_count += 1
             except Exception as e:
                 failed_count += 1
-                self.logger.error(
+                self.logger.exception(
                     "Failed to start system",
                     extra={
                         "agent_id": agent_id,
@@ -296,7 +299,7 @@ class PlantSystemManager:
                 self.stop_system(agent_id)
                 stopped_count += 1
             except Exception as e:
-                self.logger.error(
+                self.logger.exception(
                     "Error stopping system",
                     extra={
                         "agent_id": agent_id,
