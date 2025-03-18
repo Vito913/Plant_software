@@ -49,7 +49,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         classifier: Pipeline,
         initial_pad: PadValues | None = None,
         decay_rate: float = 0.1,
-        emotional_stability: float = 0.7,
+        emotional_stability: float = 0.4,
         max_event: int = 5,
         max_episode_duration: timedelta = timedelta(hours=12),
         episode_importance_threshold: float = 0.65,

@@ -4,7 +4,9 @@ plant_keys.json
 .vscode
 credentials.json
 credentials.env
-**/__pycache__
+__pycache__/
+**/__pycache__/
+*.pyc
 .secrets
 chroma_data
 .pytest_cache
