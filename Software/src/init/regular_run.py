@@ -40,10 +40,10 @@ def main(verbose: bool = False) -> None:
         logger.info("Starting Plant Monitoring System for Agent ID: %s", config["agent_id"])
 
         # Initialize agent and related components
-        agent, chroma = initialize_agent_from_config(config=config, db=db, emotion_pipeline=emotion_pipeline)
+        agent = initialize_agent_from_config(config=config, db=db, emotion_pipeline=emotion_pipeline, plant_id=plant_id)
 
         # Setup monitoring system
-        plant_system = setup_monitoring_system(db=db, agent=agent, chroma_manager=chroma, plant_id=plant_id)
+        plant_system = setup_monitoring_system(db=db, agent=agent)
 
         # Add to plant manager
         plant_manager.add_plant_system(plant_system=plant_system)

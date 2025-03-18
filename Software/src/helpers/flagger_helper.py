@@ -2,10 +2,12 @@
 
 import logging
 import math
+from datetime import datetime
 
 from langchain.schema.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
+from src.helpers import get_time
 from src.used_types import FlagList
 from src.utils.logging_config import get_component_logger
 
@@ -20,14 +22,13 @@ def check_temperature(temp: float, optimal_stats: dict[str, int]) -> FlagList:
         return FlagList(["tl"])
     if temp > optimal_stats["max_temp"]:
         return FlagList(["th"])
-
     logger.debug("Temperature is within optimal range")
     return FlagList()
 
 
 def check_humidity_shock(avr_humidity: float, cur_humidity: float) -> FlagList:
     """Check for sudden humidity changes."""
-    flags: FlagList = FlagList()
+    flags = FlagList()
 
     if cur_humidity in (None, 0) or avr_humidity in (None, 0):
         logger.warning(
@@ -86,7 +87,7 @@ def check_draft(
             temp_change,
             humidity_change,
         )
-        return FlagList(["dr"])
+        return FlagList(flags=["dr"])
 
     logger.debug(
         "No draft detected - Temperature change: %.2f°C, Humidity change: %.2f%%",
@@ -106,16 +107,56 @@ def check_humidity(humidity: float, optimal_stats: dict[str, int]) -> FlagList:
 
 
 def check_soil_moisture(
-    moisture: float,
+    moisture: float | None,
+    previous_moisture: float,
     optimal_stats: dict[str, int],
+    last_watered_time: datetime,
 ) -> FlagList:
-    """Check soil moisture conditions."""
+    """Check soil moisture conditions with improved handling of sensor issues and watering detection.
+
+    Args:
+        moisture: Current soil moisture reading
+        optimal_stats: Dictionary containing optimal moisture thresholds
+        previous_moisture: Previous moisture reading for comparison (optional)
+        last_watered_time: Timestamp of last detected watering event (optional)
+
+    Returns:
+        FlagList: Contains appropriate moisture flags
+    """
+    flags = FlagList()
+
+    if not moisture or moisture == 0:
+        logger.warning("Invalid soil moisture reading: %s", moisture)
+        return flags
+
+    hours_since_watered = (get_time() - last_watered_time).total_seconds() / 3600
+
+    # Detect significant moisture increase (possible watering event)
+    if moisture > previous_moisture * 1.3 and hours_since_watered > 3:
+        logger.info(
+            "Watering detected: current=%.2f, previous=%.2f",
+            moisture,
+            previous_moisture,
+        )
+        return FlagList(flags=["wat"])
+
+    # Standard moisture threshold checks
     if moisture < optimal_stats["soil_moisture_min"]:
-        return FlagList(flags=["wl"])
-    if moisture > optimal_stats["soil_moisture_max"]:
-        return FlagList(flags=["wh"])
-    logger.debug("Soil moisture is within optimal range")
-    return FlagList()
+        logger.debug(
+            "Low soil moisture: %.2f (threshold: %d)",
+            moisture,
+            optimal_stats["soil_moisture_min"],
+        )
+        flags.add_flag("wl")
+
+    elif moisture > optimal_stats["soil_moisture_max"]:
+        logger.debug(
+            "High soil moisture: %.2f (threshold: %d)",
+            moisture,
+            optimal_stats["soil_moisture_max"],
+        )
+        flags.add_flag("wh")
+    return flags
 
 
 def check_light_levels(light: float) -> FlagList:
@@ -191,14 +232,9 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
         "huh": "Nothing happened in the last 30 minutes.",
     }
 
-    messages = []
-    for flag in flags.flags:
-        if flag not in flag_mappings:
-            msg = f"Flag not found: {flag}"
-            raise ValueError(msg)
-        messages.append(flag_mappings[flag])
+    messages = flags.check_if_in_mapping(flag_mappings)
 
-    if len(flags.flags) == 1:
+    if flags.length() == 1:
         if "hi" in flags.flags:
             if flags.message:
                 return HumanMessage(content=flags.message)
@@ -209,7 +245,7 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
     tool_message = SystemMessage(
         content=(
             f"Given these observations: '{messages}', combine them into a natural, concise message."
-            " This will be used as an input to an agent to see what it needs to do next."
+            " This will be used as an input to help it understand what is happening in the environment."
         ),
     )
     response = llm.invoke([tool_message])

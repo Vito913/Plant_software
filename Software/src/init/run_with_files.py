@@ -100,6 +100,7 @@ class TestRunner:
             agent_type=agent_type,
             agent_id=agent_config["agent_id"],
             plant_type=agent_config["plant_type"],
+            plant_id=plant_id,
             llm=llm,
         )
 
@@ -110,27 +111,24 @@ class TestRunner:
             emotional_model = EmotionalResponse(llm=llm, classifier=emotion_pipeline)
             agent_profile.emotional_model = emotional_model
 
-        # Setup memory if needed
-        chroma = None
         if agent_profile.memory_enabled:
             chroma = ChromaManager(collection_name=f"agent_interactions_{agent_config['agent_id']}")
+            agent_profile.chroma = chroma
 
         # Initialize tools
-        tool_manager.initialize(llm, db, agent_profile.emotional_model, chroma)
+        tool_manager.initialize(agent_profile.llm, db, agent_profile.emotional_model, agent_profile.chroma)
 
         agent_profile.tools = tool_manager.get_tools()
 
         # Create agent
-        agent: PlantAgent = PlantAgent(agent_profile)
+        agent = PlantAgent(agent_profile)
 
         # Initialize plant monitoring system
         plant_system = PlantMonitoringSystem(
             db=db,
             agent=agent,
-            chroma_manager=chroma,
             max_history=15,
             max_keep=5,
-            plant_id=plant_id,
         )
 
         plant_manager = PlantSystemManager()

@@ -19,7 +19,7 @@ from src.used_types import (
 )
 from src.utils.logging_config import get_component_logger
 
-type FocusedState = dict[str, object]
+type FocusedState = dict[str, dict[str, str | dict[str, float] | float] | None]
 type LLMOutputDict = dict[str, str | float | PadValues]
 
 
@@ -114,7 +114,12 @@ class EmotionalResponse(EmotionalResponseProtocol):
         llm_analysis = self._llm_emotional_analysis(input_text)
 
         new_pad: PadValues = cast("PadValues", llm_analysis["pad_values"])
-        self.logger.debug("New PAD values from analysis: P=%f, A=%f, D=%f", new_pad["pleasure"], new_pad["arousal"], new_pad["dominance"])
+        self.logger.debug(
+            "New PAD values from analysis: P=%f, A=%f, D=%f",
+            new_pad["pleasure"],
+            new_pad["arousal"],
+            new_pad["dominance"],
+        )
 
         intensity: float = cast("float", llm_analysis["intensity"])
         importance: float = cast("float", llm_analysis["importance"])
@@ -126,14 +131,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
             importance=importance,
         )
 
-        self.logger.debug(
-            "Appraisal complete",
-            extra={
-                "new_pad": new_pad,
-                "intensity": intensity,
-                "importance": importance,
-            },
-        )
+        self.logger.debug("Appraisal complete")
 
     def get_most_severe_episode_description(self) -> str | None:
         """Returns description of most severe emotional episode."""
@@ -291,17 +289,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
             msg = "Importance must be between 0 and 1"
             raise ValueError(msg)
 
-        event_start = get_time()
-
-        self.logger.debug(
-            "Creating new emotional event",
-            extra={
-                "stimulus_length": len(stimulus),
-                "pad_values": dict(new_pad),
-                "intensity": intensity,
-                "importance": importance,
-            },
-        )
+        self.logger.debug("Creating new emotional event")
 
         self._apply_decay()
 
@@ -316,14 +304,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.latest_event = event
         self.emotional_events.append(self.latest_event)
         if len(self.emotional_events) > self.max_event:
-            removed_event = self.emotional_events.pop(0)
-            self.logger.debug(
-                "Removed oldest event from history",
-                extra={
-                    "event_age": (get_time() - removed_event.timestamp).total_seconds(),
-                    "remaining_events": len(self.emotional_events),
-                },
-            )
+            self.logger.debug("Removed oldest event from history")
 
         pad_changes = {}
 
@@ -365,17 +346,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
 
         self._update_emotional_episodes(event)
 
-        self.logger.info(
-            "Emotional state updated",
-            extra={
-                "processing_time": (get_time() - event_start).total_seconds(),
-                "pad_changes": pad_changes,
-                "change_factors": {
-                    "intensity": intensity,
-                    "emotional_stability": self.emotional_stability,
-                },
-            },
-        )
+        self.logger.info("Emotional state updated")
 
     def _update_emotional_episodes(self, event: EmotionalEvent) -> None:
         """Updates emotional episodes based on new event.
@@ -383,7 +354,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
         Args:
             event: New emotional event
         """
-        update_start = get_time()
         current_time = get_time()
 
         # Remove expired episodes with logging
@@ -402,14 +372,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.emotional_episodes = active_episodes
 
         if expired_episodes:
-            self.logger.info(
-                "Removed expired episodes",
-                extra={
-                    "removed_count": len(expired_episodes),
-                    "remaining_count": len(active_episodes),
-                    "expired_durations": [str(current_time - ep.start_time) for ep in expired_episodes],
-                },
-            )
+            self.logger.info("Removed expired episodes")
 
         # Update matching episode if exists
         matching_episode = None
@@ -419,20 +382,10 @@ class EmotionalResponse(EmotionalResponseProtocol):
                 break
 
         if matching_episode:
-            old_severity = matching_episode.severity
             matching_episode.end_time = current_time
             matching_episode.duration = current_time - matching_episode.start_time
             matching_episode.severity = max(matching_episode.severity, event.intensity * event.importance)
-            self.logger.info(
-                "Updated existing episode",
-                extra={
-                    "stimulus": matching_episode.event.stimulus[:50],
-                    "old_severity": old_severity,
-                    "new_severity": matching_episode.severity,
-                    "duration": str(matching_episode.duration),
-                    "update_time": (get_time() - update_start).total_seconds(),
-                },
-            )
+            self.logger.info("Updated existing episode")
             return
 
         # Create new episode if important enough
@@ -445,16 +398,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
             new_episode = self._create_episode(event, current_time)
             self.emotional_episodes.append(new_episode)
 
-            self.logger.info(
-                "Created new emotional episode",
-                extra={
-                    "stimulus": event.stimulus[:50],
-                    "importance": event.importance,
-                    "severity": new_episode.severity,
-                    "duration": str(new_episode.duration),
-                    "active_episodes": len(self.emotional_episodes),
-                },
-            )
+            self.logger.info("Created new emotional episode")
         else:
             self.logger.debug(
                 "Event importance %f below threshold %f, no new episode created",
@@ -490,17 +434,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         duration = timedelta(seconds=duration_seconds)
         end_time = current_time + duration
 
-        self.logger.debug(
-            "Episode duration calculation: %d seconds",
-            duration_seconds,
-            extra={
-                "base_duration": base_duration,
-                "stability_factor": stability_factor,
-                "intensity_factor": intensity_factor,
-                "decay_factor": decay_factor,
-                "final_duration": duration_seconds,
-            },
-        )
+        self.logger.debug("Episode duration calculation: %d seconds", duration_seconds)
 
         return EmotionalEpisode(
             event=event,
@@ -529,20 +463,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.current_pad["dominance"] *= decay_factor
 
         self.last_update = current_time
-        self.logger.debug(
-            "Applied emotional decay after %f seconds",
-            time_delta,
-            extra={
-                "decay_factor": decay_factor,
-                "old_pad": old_pad,
-                "new_pad": dict(self.current_pad),
-                "changes": {
-                    "pleasure": self.current_pad["pleasure"] - old_pad["pleasure"],
-                    "arousal": self.current_pad["arousal"] - old_pad["arousal"],
-                    "dominance": self.current_pad["dominance"] - old_pad["dominance"],
-                },
-            },
-        )
+        self.logger.debug("Applied emotional decay after %f seconds", time_delta)
 
     def _get_most_severe_episode(self) -> EmotionalEpisode | None:
         """Returns most severe active emotional episode."""
@@ -652,15 +573,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
             analysis: LLMOutputDict = json.loads(json_str)
             analysis["pad_values"] = pad_values
 
-            self.logger.info(
-                "Emotional analysis complete in %f seconds",
-                (get_time() - classifier_start).total_seconds(),
-                extra={
-                    "intensity": analysis.get("intensity"),
-                    "importance": analysis.get("importance"),
-                    "description": analysis.get("emotional_description"),
-                },
-            )
+            self.logger.info("Emotional analysis complete in %f seconds", (get_time() - classifier_start).total_seconds())
 
         except (json.JSONDecodeError, AttributeError, ValueError):
             self.logger.exception("Failed to parse LLM response")

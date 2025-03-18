@@ -9,6 +9,8 @@ from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 from langgraph.graph.message import add_messages
 
+from src.database import ChromaManager
+
 from .emotion_types import EmotionalResponseProtocol, PadValues
 
 type SensorData = dict[str, str]
@@ -60,11 +62,13 @@ class AgentProfile:
     """
 
     agent_type: AgentType
+    plant_id: int
     agent_id: int
     plant_type: str
     llm: ChatOpenAI
-    tools: Sequence[Callable[..., object]] = field(default_factory=list)
+    tools: Sequence[Callable] = field(default_factory=list)
     emotional_model: EmotionalResponseProtocol | None = None
+    chroma: ChromaManager | None = None
     _capabilities: AgentCapabilityDict = field(init=False)
 
     # Class variable for capability mappings

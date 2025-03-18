@@ -38,31 +38,21 @@ class ToolManager:
         Args:
             profile: Agent profile containing configuration and capabilities
         """
-        self.profile: AgentProfile = profile
         self.llm: ChatOpenAI
         self.database: Database
+        self.profile: AgentProfile = profile
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: EmotionalResponseProtocol | None = None
-        self._tools: list[Callable[..., object]] = []
         self.logger = get_component_logger("agent", "tools", level=logging.INFO)
 
-        self.logger.info(
-            "Initializing tool manager",
-            extra={
-                "agent_id": profile.agent_id,
-                "agent_type": profile.agent_type.value,
-                "memory_enabled": profile.memory_enabled,
-                "emotional_model": bool(profile.emodel),
-            },
-        )
+        self._tools: list = []
+        self.logger.info("Initializing tool manager")
 
         try:
             self._initialize_api_keys()
             self.logger.debug("API keys initialized successfully")
         except Exception:
-            self.logger.exception(
-                "Failed to initialize API keys",
-            )
+            self.logger.exception("Failed to initialize API keys")
 
     def _initialize_api_keys(self) -> None:
         """Initialize API keys from config files."""
@@ -74,9 +64,6 @@ class ToolManager:
             self.logger.debug("Loaded API keys from plant_keys.json")
         except FileNotFoundError:
             self.logger.exception("Plant API keys file not found: ./.secrets/plant_keys.json")
-            raise
-        except json.JSONDecodeError:
-            self.logger.exception("Invalid JSON in plant_keys.json")
             raise
         except KeyError:
             self.logger.exception("Missing key in plant_keys.json")
@@ -97,17 +84,8 @@ class ToolManager:
             emotion_model: Emotional response model
             chroma: Chroma manager for memory management
         """
-        self.logger.info(
-            "Initializing tool dependencies",
-            extra={
-                "llm_model": getattr(llm_instance, "model_name", "unknown"),
-                "emotion_model": emotion_model is not None,
-                "chroma": chroma is not None,
-                "agent_id": self.profile.agent_id,
-            },
-        )
+        self.logger.info("Initializing tool dependencies")
 
-        # Only update emotional model and LLM if provided
         if emotion_model is not None:
             self.emotional_model = emotion_model
             self.logger.debug("Updated emotional model")
@@ -117,37 +95,20 @@ class ToolManager:
             collection_name = getattr(chroma, "collection_name", "unknown") if chroma else "none"
             self.logger.debug("Memory enabled with chroma collection: %s", collection_name)
 
-        if self.profile.emodel:
-            self.emotional_model = emotion_model
-            self.logger.debug("Emotional model enabled")
-
         self.llm = llm_instance
         self.database = database
         self.logger.info("Tool manager dependencies initialized successfully")
 
-    def _create_tools(self) -> list[Callable[..., object]]:
+    def _create_tools(self) -> None:
         """Create tool instances bound to this manager instance."""
-        self.logger.info(
-            "Creating tools based on agent profile",
-            extra={
-                "agent_id": self.profile.agent_id,
-                "memory_enabled": self.profile.memory_enabled,
-                "emotional_model": bool(self.profile.emodel),
-            },
-        )
-
-        tools_list: list[Callable[..., object]] = []
+        self.logger.info("Creating tools based on agent profile")
 
         @log_tool_usage
-        @tool("sensor_information_get")
-        def get_sensor_data(plant_id: int) -> SensorData:
-            """Get the latest sensor readings for a specific plant.
+        @tool(name_or_callable="get_sensor_data", parse_docstring=True)
+        def get_sensor_data() -> SensorData:
+            """Get the latest sensor readings.
 
-            Use this to retrieve current environmental conditions for a plant,
-            including light level, humidity, temperature, and soil moisture.
-
-            Args:
-                plant_id: The ID number of the plant to check.
+            Use this to retrieve current environmental conditions for yourself.
 
             Returns:
                 A dictionary containing the sensor readings with units.
@@ -162,7 +123,7 @@ class ToolManager:
             sensor_data = {}
 
             for sensor_type in sensor_types:
-                value = get_individual_sensor_reading(self.database, sensor_type=sensor_type, plant_id=plant_id)
+                value = get_individual_sensor_reading(self.database, sensor_type=sensor_type, plant_id=self.profile.plant_id)
                 if value is not None:
                     if sensor_type == "temperature":
                         unit = "°C"
@@ -174,43 +135,39 @@ class ToolManager:
                 else:
                     sensor_data[sensor_type] = "No data available"
 
-            soil_moisture_average = get_average_sensor_reading(db=self.database, sensor_type="soil_moisture", plant_id=plant_id)
+            soil_moisture_average = get_average_sensor_reading(
+                db=self.database,
+                sensor_type="soil_moisture",
+                plant_id=self.profile.plant_id,
+            )
             if soil_moisture_average is not None:
                 sensor_data["soil_moisture"] = f"{soil_moisture_average}%"
 
-            self.logger.debug(
-                "Sensor data retrieved",
-                extra={
-                    "plant_id": plant_id,
-                    "sensor_count": len(sensor_data),
-                    "available_sensors": list(sensor_data.keys()),
-                },
-            )
+            self.logger.debug("Sensor data retrieved")
             return sensor_data
 
-        tools_list.append(get_sensor_data)
-        self.logger.debug("Added sensor_information_get tool")
+        self._tools.append(get_sensor_data)
+        self.logger.debug("Added get_sensor_data tool")
 
         @log_tool_usage
-        @tool("get_time_now")
-        def get_time_tool() -> str:
+        @tool(name_or_callable="get_time_now", parse_docstring=True)
+        def get_time_now() -> str:
             """Get the current system time.
 
-            Use this when you need to know the current time, for example when discussing
-            time-based plant care or when mentioning how long it's been since an event.
+            Use this as a watch on your wrist to know the current time.
 
             Returns:
-                str: Current time in HH:MM:SS format.
+                Current time in HH:MM:SS format.
             """
             time_str = get_formatted_time()
             self.logger.debug("Current time retrieved: %s", time_str)
             return time_str
 
-        tools_list.append(get_time_tool)
+        self._tools.append(get_time_now)
         self.logger.debug("Added get_time_now tool")
 
         @log_tool_usage
-        @tool("get_plant_information")
+        @tool(name_or_callable="get_plant_information", parse_docstring=True)
         def get_plant_information(plant_name: str) -> str | dict[str, str]:
             """Get detailed care information about a plant species.
 
@@ -225,7 +182,6 @@ class ToolManager:
                 conditions, and other relevant details. Returns an error message if
                 the plant could not be found.
             """
-            # Using closure variable 'self' from outer scope
             search_result = None
             token = None
 
@@ -252,7 +208,6 @@ class ToolManager:
                 self.logger.debug(
                     "Found %s plant matches",
                     len(pid_list),
-                    extra={"plant_ids": pid_list},
                 )
 
                 tool_template = PromptTemplate.from_template(
@@ -271,37 +226,25 @@ class ToolManager:
                     plant_details = get_plant_details(token, plant_latin)
 
                     if plant_details:
-                        self.logger.info(
-                            "Retrieved plant details for %s",
-                            plant_latin,
-                            extra={
-                                "plant_name": plant_name,
-                                "selected_id": plant_latin,
-                                "details_length": len(str(plant_details)),
-                            },
-                        )
+                        self.logger.info("Retrieved plant details for %s", plant_latin)
                         return plant_details
                     self.logger.warning("No details found for plant ID: %s", plant_latin)
                     return f"No details found for plant ID '{plant_latin}'."
 
-                self.logger.warning(
-                    "Plant ID not found in results: %s",
-                    plant_latin,
-                    extra={"available_ids": pid_list},
-                )
+                self.logger.warning("Plant ID not found in results: %s", plant_latin)
                 return "No plant found with that name"
 
             self.logger.warning("No search results for plant: %s", plant_name)
             return "No plants found for the given name."
 
-        tools_list.append(get_plant_information)
+        self._tools.append(get_plant_information)
         self.logger.debug("Added get_plant_information tool")
 
         if self.profile.memory_enabled:
             self.logger.info("Adding memory-related tools")
 
             @log_tool_usage
-            @tool("check_what_happened_recently")
+            @tool(name_or_callable="check_what_happened_recently", parse_docstring=True)
             def get_recent_interactions(n: int = 5) -> str:
                 """Retrieve recent conversation history and events.
 
@@ -325,17 +268,16 @@ class ToolManager:
 
                 return format_interactions(interactions)
 
-            tools_list.append(get_recent_interactions)
+            self._tools.append(get_recent_interactions)
             self.logger.debug("Added check_what_happened_recently tool")
 
             @log_tool_usage
-            @tool("lookup_interaction")
+            @tool(name_or_callable="lookup_interaction", parse_docstring=True)
             def remember(query: str, n: int = 5) -> str:
                 """Search memory for specific information based on a text query.
 
                 Use this when trying to recall specific conversations, topics, or events
-                that may have happened in the past. This is more targeted than checking
-                recent interactions.
+                that may have happened in the past.
 
                 Args:
                     query: The text to search for in memory.
@@ -349,26 +291,22 @@ class ToolManager:
                     msg = "Chroma"
                     raise InitializationError(msg, "ChromaManager not initialized")
 
-                self.logger.debug(
-                    "Searching interactions by text query",
-                    extra={"query": query, "limit": n},
-                )
+                self.logger.debug("Searching interactions by text query")
                 interactions = self.chroma_manager.search_by_text(query, n)
                 self.logger.debug("Found %s matching interactions", len(interactions))
 
                 return format_interactions(interactions)
 
-            tools_list.append(remember)
+            self._tools.append(remember)
             self.logger.debug("Added lookup_interaction tool")
 
             @log_tool_usage
-            @tool("remember_by_emotionality")
+            @tool(name_or_callable="remember_by_emotionality", parse_docstring=True)
             def search_by_emotionality(n: int = 5) -> str:
                 """Find memories that match your current emotional state.
 
                 Use this tool to recall past interactions that had a similar emotional
-                context to your current state. This can help maintain emotional continuity
-                in conversations.
+                context to your current state.
 
                 Args:
                     n: Maximum number of emotionally similar interactions to return. Defaults to 5.
@@ -377,46 +315,33 @@ class ToolManager:
                     Formatted list of interactions with similar emotional context.
                 """
                 if not self.emotional_model or not self.chroma_manager:
-                    self.logger.error(
-                        "Required dependencies not initialized for search_by_emotionality tool",
-                        extra={
-                            "emotional_model": self.emotional_model is not None,
-                            "chroma_manager": self.chroma_manager is not None,
-                        },
-                    )
+                    self.logger.error("Required dependencies not initialized for search_by_emotionality tool")
                     msg = "Dependencies"
                     raise InitializationError(msg, "Required models not initialized")
 
                 self.logger.debug("Getting current PAD values for emotional search")
                 emotionality_dict = self.emotional_model.get_pad()
 
-                self.logger.debug(
-                    "Searching interactions by emotionality",
-                    extra={
-                        "pad_values": emotionality_dict,
-                        "limit": n,
-                    },
-                )
+                self.logger.debug("Searching interactions by emotionality")
 
                 interactions = self.chroma_manager.search_by_emotionality(emotionality_dict, n)
                 self.logger.debug("Found %s emotionally similar interactions", len(interactions))
 
                 return format_interactions(interactions)
 
-            tools_list.append(search_by_emotionality)
+            self._tools.append(search_by_emotionality)
             self.logger.debug("Added remember_by_emotionality tool")
 
         if self.profile.emodel:
             self.logger.info("Adding emotion-related tools")
 
             @log_tool_usage
-            @tool("check_how_you_feel")
+            @tool(name_or_callable="check_how_you_feel", parse_docstring=True)
             def check_how_you_feel() -> str:
                 """Assess your current emotional state.
 
                 Use this tool to understand and express your current emotional state
-                when responding to the user. This helps in creating emotionally
-                appropriate and consistent responses.
+                when responding to the user.
 
                 Returns:
                     Description of your current emotional state including key
@@ -430,30 +355,17 @@ class ToolManager:
                 self.logger.debug("Getting focused emotional state")
                 emotionality_info = self.emotional_model.get_focused_emotional_state()
 
-                self.logger.debug(
-                    "Retrieved emotional state",
-                    extra={"info_length": len(str(emotionality_info))},
-                )
                 return str(emotionality_info)
 
-            tools_list.append(check_how_you_feel)
-            self.logger.debug("Added check_how_you_feel tool")
+            self._tools.append(check_how_you_feel)
 
-        final_tools = list(tools_list)
+        self.logger.info("Created %s tools for agent", len(self._tools))
 
-        self._tools = final_tools
-        self.logger.info(
-            "Created %s tools for agent",
-            len(final_tools),
-            extra={"agent_id": self.profile.agent_id},
-        )
-        return self._tools
-
-    def get_tools(self) -> Sequence[Callable[..., object]]:
+    def get_tools(self) -> Sequence[Callable]:
         """Get tools appropriate for the agent's capabilities."""
         if not self._tools:
             self.logger.info("Initializing tools for first use")
-            self._tools = self._create_tools()
+            self._create_tools()
         else:
             self.logger.debug("Returning previously created tools")
 

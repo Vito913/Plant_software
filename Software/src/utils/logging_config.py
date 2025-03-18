@@ -26,7 +26,7 @@ class TqdmLoggingHandler(logging.Handler):
 def get_component_logger(
     component: str,
     name: str | None = None,
-    level: int = logging.DEBUG,
+    level: int = logging.INFO,
     tqdm_compatible: bool = False,
 ) -> logging.Logger:
     """Get a logger for a specific component.
@@ -34,7 +34,7 @@ def get_component_logger(
     Args:
         component: Component name (agent, database, etc.)
         name: Optional specific name within component
-        level: Logging level (default: DEBUG)
+        level: Logging level (default: INFO)
         tqdm_compatible: Whether the logger should be compatible with tqdm
 
     Returns:

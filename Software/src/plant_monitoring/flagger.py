@@ -2,7 +2,6 @@
 
 import json
 import logging
-import time
 from datetime import timedelta
 from pathlib import Path
 
@@ -38,15 +37,10 @@ class Flagger:
             db (Database): The database connection.
             plant_id (int): The identifier of the plant to monitor.
         """
+        self.logger = get_component_logger("flagger", level=logging.INFO)
+        self.logger.info("Initializing Flagger for plant")
         self.db: Database = db
         self.plant_id: int = plant_id
-        self.logger = get_component_logger("flagger", level=logging.INFO)
-        self.logger.info(
-            "Initializing Flagger for plant",
-            extra={
-                "plant_id": plant_id,
-            },
-        )
         self.OPTIMAL_STATS: dict[str, int] = self._load_config()
         self.previous_moisture: float = 15.0
 
@@ -57,62 +51,7 @@ class Flagger:
         self.last_inactivity = get_time()
         self.last_watered = get_time() - timedelta(hours=1)
 
-        self.logger.info(
-            "Flagger initialization complete",
-            extra={
-                "plant_id": plant_id,
-                "optimal_temp": self.OPTIMAL_STATS.get("temp", None),
-                "optimal_humidity": self.OPTIMAL_STATS.get("humidity", None),
-                "optimal_moisture": self.OPTIMAL_STATS.get("moisture", None),
-            },
-        )
-
-    def _load_config(self) -> dict[str, int]:
-        """Load the plant configuration from JSON file."""
-        try:
-            start_time = time.time()
-            config = Path("./json/plant.json")
-            with config.open(encoding="utf-8") as f:
-                config_data = json.load(f)
-
-            # Ensure all values are integers
-            typed_config: dict[str, int] = {}
-            for key, value in config_data.items():
-                try:
-                    typed_config[key] = int(value)
-                except (ValueError, TypeError) as exc:
-                    self.logger.exception(
-                        "Invalid configuration value",
-                        extra={
-                            "key": key,
-                            "value": value,
-                            "actual_type": type(value).__name__,
-                            "error": str(exc),
-                        },
-                    )
-                    msg = f"Config value for '{key}' must be an integer, error:"
-                    raise ValueError(msg, exc) from exc
-
-            elapsed = time.time() - start_time
-            self.logger.debug(
-                "Configuration loaded successfully",
-                extra={
-                    "config_keys": list(typed_config.keys()),
-                    "elapsed_ms": round(elapsed * 1000, 2),
-                },
-            )
-
-        except FileNotFoundError:
-            self.logger.exception("Configuration file not found")
-            raise
-        except json.JSONDecodeError as e:
-            self.logger.exception(
-                "Invalid JSON in configuration file",
-                extra={"file_path": "./json/plant.json", "error": str(e)},
-            )
-            raise
-        else:
-            return typed_config
+        self.logger.info("Flagger initialization complete")
 
     def check_immediate_conditions(self) -> FlagList:
         """Check for immediate conditions that require attention.
@@ -120,99 +59,49 @@ class Flagger:
         Returns:
             FlagList: A list of flags related to immediate conditions.
         """
-        start_time = time.time()
         combined_flags = FlagList()
         self.logger.debug("Checking immediate conditions")
+        current_data = None
+        avg_data = None
 
         try:
             current_data = get_current_readings(self.db, self.plant_id)
             avg_data = get_full_average_reading(self.db, self.plant_id)
+        except Exception:
+            self.logger.exception("Error checking immediate conditions")
 
-            if not current_data or not avg_data:
-                self.logger.warning(
-                    "Missing sensor data for immediate conditions check",
-                    extra={
-                        "current_data_available": bool(current_data),
-                        "avg_data_available": bool(avg_data),
-                    },
-                )
-                return combined_flags
+        if not current_data or not avg_data:
+            self.logger.debug("No immediate conditions to check")
+            return combined_flags
 
-            current_temp = current_data.get("temperature")
-            current_humidity = current_data.get("humidity")
-            current_shock = current_data.get("shock")
+        current_temp = current_data.get("temperature")
+        avg_temp = avg_data.get("temperature")
+        current_humidity = current_data.get("humidity")
+        avg_humidity = avg_data.get("humidity")
 
-            avg_temp = avg_data.get("temperature")
-            avg_humidity = avg_data.get("humidity")
+        current_shock = current_data.get("shock")
 
-            self.logger.debug(
-                "Sensor data retrieved",
-                extra={
-                    "current_temp": current_temp,
-                    "current_humidity": current_humidity,
-                    "current_shock": current_shock,
-                    "avg_temp": avg_temp,
-                    "avg_humidity": avg_humidity,
-                },
-            )
+        if current_humidity and avg_humidity:
+            # Check for humidity shock and draft conditions
+            humidity_flags = check_humidity_shock(avr_humidity=avg_humidity, cur_humidity=current_humidity)
+            if humidity_flags.has_flags():
+                self.logger.info("Humidity shock detected")
+            combined_flags.merge(humidity_flags)
 
-            if current_humidity is not None and avg_humidity is not None:
-                # Check for humidity shock and draft conditions
-                humidity_flags = check_humidity_shock(avr_humidity=avg_humidity, cur_humidity=current_humidity)
-                if humidity_flags.has_flags():
-                    self.logger.info(
-                        "Humidity shock detected",
-                        extra={
-                            "current_humidity": current_humidity,
-                            "avg_humidity": avg_humidity,
-                            "flags": humidity_flags.flags,
-                        },
-                    )
-                combined_flags.merge(humidity_flags)
+            if current_temp and avg_temp:
+                # Check for draft conditions
+                draft_flags = check_draft(current_temp, avg_temp, current_humidity, avg_humidity)
+                if draft_flags.has_flags():
+                    self.logger.info("Draft condition detected")
+                combined_flags.merge(draft_flags)
 
-                if current_temp is not None and avg_temp is not None:
-                    # Check for draft conditions
-                    draft_flags = check_draft(current_temp, avg_temp, current_humidity, avg_humidity)
-                    if draft_flags.has_flags():
-                        self.logger.info(
-                            "Draft condition detected",
-                            extra={
-                                "current_temp": current_temp,
-                                "avg_temp": avg_temp,
-                                "current_humidity": current_humidity,
-                                "avg_humidity": avg_humidity,
-                                "flags": draft_flags.flags,
-                            },
-                        )
-                    combined_flags.merge(draft_flags)
+        if current_shock and current_shock > 0:
+            self.logger.info("Shock detected")
+            update_shock(self.db, self.plant_id)
+            combined_flags.add_flag("mv")
 
-            if current_shock and current_shock > 0:
-                self.logger.info(
-                    "Shock detected",
-                    extra={
-                        "shock_value": current_shock,
-                    },
-                )
-                update_shock(self.db, self.plant_id)
-                combined_flags.add_flag("mv")
+        self.logger.debug("Immediate condition check complete")
 
-            elapsed = time.time() - start_time
-            self.logger.debug(
-                "Immediate condition check complete",
-                extra={
-                    "flags": combined_flags.flags,
-                    "elapsed_ms": round(elapsed * 1000, 2),
-                },
-            )
-
-        except Exception as e:
-            self.logger.exception(
-                "Error checking immediate conditions",
-                extra={
-                    "error": str(e),
-                    "error_type": type(e).__name__,
-                },
-            )
         return combined_flags
 
     def check_environmental_status(self) -> FlagList:
@@ -225,10 +114,7 @@ class Flagger:
             FlagList: A list of flags representing the current environmental status.
         """
         combined_flags = FlagList()
-        optimal_stats: dict[str, int] = self.OPTIMAL_STATS
-        soil_moisture_value: float = 0.5  # Default value if no reading available
 
-        # Get all required sensor data upfront
         try:
             sensor_data = get_current_readings(self.db, self.plant_id)
             avg_soil_moisture = get_average_sensor_reading(self.db, "soil_moisture", self.plant_id)
@@ -241,39 +127,32 @@ class Flagger:
         humidity = sensor_data.get("humidity")
         light_data = sensor_data.get("light")
 
-        # Handle soil moisture checks if data available
-        if avg_soil_moisture is not None:
-            soil_moisture_value = float(avg_soil_moisture)
-            has_been_watered = (get_time() - self.last_watered).total_seconds() > 3600 * 3
+        # check soil moisture
+        soil_flags = check_soil_moisture(
+            moisture=avg_soil_moisture,
+            previous_moisture=self.previous_moisture,
+            last_watered_time=self.last_watered,
+            optimal_stats=self.OPTIMAL_STATS,
+        )
+        combined_flags.merge(soil_flags)
 
-            # Check soil moisture against thresholds
-            soil_flags = check_soil_moisture(
-                moisture=soil_moisture_value,
-                optimal_stats=optimal_stats,
-            )
-            combined_flags.merge(soil_flags)
-
-            # Detect watering events by comparing with previous moisture value
-            if soil_moisture_value > self.previous_moisture * 1.4 and not has_been_watered:
-                combined_flags.remove_specific_flag("wh")
-                combined_flags.add_flag("wat")
-                self.last_watered = get_time()
-            elif soil_moisture_value > 0:
-                self.previous_moisture = soil_moisture_value
-
-        else:
-            self.logger.debug("Soil moisture reading is missing")
+        if avg_soil_moisture and avg_soil_moisture > 0:
+            moisture_change_pct = abs(avg_soil_moisture - self.previous_moisture) / self.previous_moisture * 100
+            # Unless it's a valid watering event (detected in check_soil_moisture)
+            if moisture_change_pct < 50 or (moisture_change_pct > 30 and avg_soil_moisture > self.previous_moisture):
+                self.logger.debug("Updating previous moisture: %.2f -> %.2f", self.previous_moisture, avg_soil_moisture)
+                self.previous_moisture = avg_soil_moisture
 
         # Temperature check
         if temperature:
-            temp_flags = check_temperature(temperature, optimal_stats)
+            temp_flags = check_temperature(temperature, self.OPTIMAL_STATS)
             combined_flags.merge(temp_flags)
         else:
             self.logger.debug("Temperature reading is missing")
 
         # Humidity check
         if humidity:
-            humidity_flags = check_humidity(humidity, optimal_stats)
+            humidity_flags = check_humidity(humidity, self.OPTIMAL_STATS)
             combined_flags.merge(humidity_flags)
         else:
             self.logger.debug("Humidity reading is missing")
@@ -286,8 +165,8 @@ class Flagger:
             self.logger.debug("Light reading is missing")
 
         # Check compound conditions that depend on multiple factors
-        if temperature and humidity and soil_moisture_value:
-            compound_flags = check_compound_conditions(temp=temperature, humidity=humidity, soil_moisture=soil_moisture_value)
+        if temperature and humidity and avg_soil_moisture:
+            compound_flags = check_compound_conditions(temp=temperature, humidity=humidity, soil_moisture=avg_soil_moisture)
             combined_flags.merge(compound_flags)
         else:
             self.logger.debug("Missing sensor data for compound condition checks")
@@ -328,10 +207,7 @@ class Flagger:
         if (current_time - self.last_immediate).seconds > 10:
             immediate_flags = self.check_immediate_conditions()
             if immediate_flags.has_flags():
-                self.logger.info(
-                    "Immediate flags detected",
-                    extra={"flags": immediate_flags.flags},
-                )
+                self.logger.info("Immediate flags detected")
                 combined.merge(immediate_flags)
                 self.last_inactivity = current_time
             self.last_immediate = current_time
@@ -339,10 +215,7 @@ class Flagger:
         if (current_time - self.last_environmental).seconds >= 300:
             env_flags = self.check_environmental_status()
             if env_flags.has_flags():
-                self.logger.info(
-                    "Environmental flags detected",
-                    extra={"flags": env_flags.flags},
-                )
+                self.logger.info("Environmental flags detected")
                 combined.merge(env_flags)
                 self.last_inactivity = current_time
             self.last_environmental = current_time
@@ -350,21 +223,19 @@ class Flagger:
         if (current_time - self.last_trend).seconds > 3600:
             trend_flags = self.check_trends()
             if trend_flags.has_flags():
-                self.logger.info(
-                    "Trend flags detected",
-                    extra={"flags": trend_flags.flags},
-                )
+                self.logger.info("Trend flags detected")
                 combined.merge(trend_flags)
             self.last_trend = current_time
 
         if (current_time - self.last_inactivity).seconds >= 1800:
-            self.logger.info(
-                "Inactivity flag added",
-                extra={
-                    "inactive_seconds": (current_time - self.last_inactivity).seconds,
-                },
-            )
             combined.add_flag("huh")
+            self.logger.info("Inactivity flag added")
             self.last_inactivity = current_time
-
         return combined
+
+    def _load_config(self) -> dict[str, int]:
+        """Load the plant configuration from JSON file."""
+        config_path = Path("./json/plant.json")
+        with config_path.open(encoding="utf-8") as f:
+            config_data = json.load(f)
+        return {key: int(value) for key, value in config_data.items()}

@@ -22,8 +22,8 @@ def run_recorder(duration: int) -> None:
     try:
         logger.info("Starting recording session for %s hours", duration)
         record_module(duration=duration)
-    except KeyboardInterrupt as e:
-        logger.error("Error running recorder: %s", e, exc_info=True)
+    except KeyboardInterrupt:
+        logger.exception("Recording session interrupted")
         sys.exit(1)
 
 
@@ -36,8 +36,8 @@ def run_live_system(verbose: bool = False) -> None:
     try:
         logger.info("Starting live system with verbose=%s", verbose)
         live_main_module(verbose=verbose)
-    except Exception as e:
-        logger.error("Error running simulation: %s", e, exc_info=True)
+    except Exception:
+        logger.exception("Error running simulation")
         sys.exit(1)
 
 
@@ -70,8 +70,8 @@ def run_simulation(config_path: Path | None = None, flags_path: Path | None = No
         else:
             # Run all agents
             runner.run_all_agents()
-    except Exception as e:
-        logger.error("Error running simulation: %s", e, exc_info=True)
+    except Exception:
+        logger.exception("Error running simulation")
         sys.exit(1)
 
 

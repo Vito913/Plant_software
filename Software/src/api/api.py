@@ -111,8 +111,8 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
             db: Database = plant_manager.get_plant_system(agent_id=agent_id).db
             chat_history = get_all_chat_history(db, agent_id)
             return jsonify({"status": "ok", "data": chat_history or []}), 200
-        except Exception as e:
-            logger.exception("Get chat history error: %s", e)
+        except Exception:
+            logger.exception("Get chat history error")
             return jsonify({"error": "Failed to get chat history"}), 500
 
     @app.route("/sensor/data", methods=["GET"])

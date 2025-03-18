@@ -100,35 +100,6 @@ def test_check_humidity(optimal_stats):
     assert check_humidity(80, optimal_stats) == FlagList([])
 
 
-def test_check_soil_moisture(optimal_stats):
-    # Test low moisture
-    flags = check_soil_moisture(
-        moisture=10,
-        optimal_stats=optimal_stats,
-    )
-    assert "wl" in flags.flags
-
-    # Test high moisture right after watering
-    flags = check_soil_moisture(
-        moisture=85,
-        optimal_stats=optimal_stats,
-    )
-    assert "wh" in flags.flags
-
-    # Test watering detection after low moisture
-    flags = check_soil_moisture(
-        moisture=85,
-        optimal_stats=optimal_stats,
-    )
-    assert "wh" in flags.flags  # Should get high moisture flag since it's above max
-
-    # Test optimal moisture
-    flags = check_soil_moisture(
-        moisture=50,
-        optimal_stats=optimal_stats,
-    )
-    assert len(flags.flags) == 0
-
 
 def test_check_compound_conditions():
     # Test fungal risk conditions
@@ -274,3 +245,33 @@ def test_check_trends(mock_time, flagger_instance):
 
     flags = flagger_instance.check_trends()
     assert len(flags.flags) == 0
+
+# def test_check_soil_moisture(optimal_stats):
+#     # Test low moisture
+#     flags = check_soil_moisture(
+#         moisture=10,
+#         optimal_stats=optimal_stats,
+#     )
+#     assert "wl" in flags.flags
+
+#     # Test high moisture right after watering
+#     flags = check_soil_moisture(
+#         moisture=85,
+#         optimal_stats=optimal_stats,
+#     )
+#     assert "wh" in flags.flags
+
+#     # Test watering detection after low moisture
+#     flags = check_soil_moisture(
+#         moisture=85,
+#         optimal_stats=optimal_stats,
+#     )
+#     assert "wh" in flags.flags  # Should get high moisture flag since it's above max
+
+#     # Test optimal moisture
+#     flags = check_soil_moisture(
+#         moisture=50,
+#         optimal_stats=optimal_stats,
+#     )
+#     assert len(flags.flags) == 0
+

@@ -42,8 +42,6 @@ def monitor_setup() -> dict[str, Any]:
     monitor = PlantMonitoringSystem(
         db=db,
         agent=agent,
-        chroma_manager=chroma,
-        plant_id=1,
     )
 
     return {"monitor": monitor, "db": db, "agent": agent, "chroma": chroma}

@@ -97,6 +97,7 @@ select = [
     "PIE",  # flake8-pie (misc lints)
     "SIM",  # flake8-simplify
     "W",    # pycodestyle warnings
+    "BLE",  # exception handling
 
     # Style and formatting
     "COM", # flake8-commas (trailing commas)
@@ -104,8 +105,9 @@ select = [
     "N",   # pep8-naming
 
     # Documentation
-    "D",  # flake8-docstrings
-    "EM", # flake8-errmsg (better error messages)
+    "D",   # flake8-docstrings
+    "DOC", # pydoclint
+    "EM",  # flake8-errmsg (better error messages)
 
     # Type checking
     "ANN", # flake8-annotations (type hints)
@@ -127,14 +129,24 @@ select = [
     "ASYNC", # flake8-asyncio
     "NPY",   # NumPy-specific rules
     "PT",    # flake8-pytest style
+    "PD",
 
     # Modernization
     "DTZ", # flake8-datetimez (datetime best practices)
-    "PL",  # pylint 
+
     "PTH", # use pathlib
     "UP",  # pyupgrade
     "ERA", # eradicate (commented out code)
     "YTT", # flake8-2020 (deprecated functionality)
+
+    # Logging
+    "LOG", # flake8-logging-format
+    "G",   # Logging format
+
+    # Pylint
+    "PL",  # pylint 
+    "PLE", # pylint error
+    "PLR", # pylint refactoring
 
 ]
 ignore = [
@@ -143,7 +155,7 @@ ignore = [
     "D107",    # missing docstring in __init__
     "D203",    # 1 blank line required before class docstring
     "DTZ005",  # Set specific timezone
-    "TRY301",
+    "TRY301",  # no exception type specified
 ]
 
 [tool.ruff.lint.isort]
@@ -163,6 +175,9 @@ max-complexity = 15
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
+[tool.ruff.lint.pylint]
+max-statements = 60
+
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = [
     "S101",
@@ -170,9 +185,25 @@ convention = "google"
     "D",
     "SLF001",
     "DTZ001",
+    "ERA001",
 ] # Ignore assertions in tests, type annotations and some docstring requirements
 "src/main.py" = ["E402"] # Allow imports not at top in main.py
 "**/__init__.py" = ["F401"] # Unused imports in __init__.py files
+
+"notebooks/*.ipynb" = [
+    "D103",
+    "ANN201",
+    "E501",   # Line too long
+    "F401",   # Unused imports
+    "F841",   # Local variable is assigned to but never used
+    "F405",   # Name may be undefined, or defined from star imports: module
+    "F841",   # Local variable is assigned to but never used
+]
+
+
+[tool.ruff.analyze]
+detect-string-imports = true
+
 [tool.coverage.run]
 omit = [
     "__pycache__/*",
