@@ -30,7 +30,7 @@ class PlantMonitoringSystem:
         db: Database,
         agent: PlantAgent,
         max_history: int = 15,
-        max_keep: int = 4,
+        max_keep: int = 5,
     ) -> None:
         """Initialize the PlantMonitoringSystem.
 

@@ -1,10 +1,6 @@
 [project]
 name = "plant_runner"
-<<<<<<< HEAD
-version = "0.1.2"
-=======
 version = "0.1.3"
->>>>>>> 7ae76a08aab2575d9a784acc241f40a309516ad2
 description = "A runner tool for emotional plant automation."
 readme = "README.md"
 keywords = ["plant", "automation", "runner"]
@@ -12,14 +8,6 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Operating System :: POSIX :: Linux",
 ]
-<<<<<<< HEAD
-
-[tool.black]
-line-length = 140
-
-[tool.isort]
-profile = "black"
-=======
 requires-python = ">=3.13"
 dependencies = [
     "pydantic",
@@ -49,7 +37,6 @@ dependencies = [
 [build-system]
 requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
->>>>>>> 7ae76a08aab2575d9a784acc241f40a309516ad2
 
 [tool.mypy]
 plugins = ["pydantic.mypy"]
@@ -63,18 +50,11 @@ exclude = [
     ".github/*",
     ".secrets/*",
 ]
-<<<<<<< HEAD
-strict = true
-
-[tool.pylint.main]
-ignore = [
-=======
 
 [tool.ruff]
 line-length = 140
 target-version = "py313"
 exclude = [
->>>>>>> 7ae76a08aab2575d9a784acc241f40a309516ad2
     "__pycache__/*",
     ".mypy_cache/*",
     ".pytest_cache/*",
@@ -84,60 +64,6 @@ exclude = [
     ".github/*",
     ".secrets/*",
 ]
-<<<<<<< HEAD
-recursive = true
-
-[tool.pylint.messages_control]
-max-line-length = 140
-disable = [
-    "missing-module-docstring",
-    "missing-class-docstring",
-    "missing-function-docstring",
-    "missing-timeout",
-    "too-few-public-methods",
-    "too-many-instance-attributes",
-    "too-many-arguments",
-    "unnecessary-ellipsis",
-    "wrong-import-position",
-    "duplicate-code",
-    "unused-argument",
-    "fixme",
-    "arguments-differ",
-    "arguments-renamed",
-    "invalid-name",
-    "too-many-locals",
-    "line-too-long",
-    "broad-exception-caught",
-    "import-outside-toplevel",
-    "attribute-defined-outside-init",
-    "cyclic-import",
-    "redefined-outer-name",
-    "abstract-method",
-    "pointless-statement",
-    "inconsistent-return-statements",
-    "too-many-public-methods",
-    "not-an-iterable",
-    "too-many-branches",
-    "trailing-whitespace",
-]
-
-[tool.ruff]
-line-length = 140
-
-[tool.ruff.format]
-quote-style = "double"
-
-[tool.ruff.lint]
-select = [
-    "E",   # pycodestyle
-    "F",   # Pyflakes
-    "UP",  # pyupgrade
-    "B",   # flake8-bugbear
-    "SIM", # flake8-simplify
-    "I",   # isort
-]
-ignore = ["F401", "F403", "E501", "I001", "E226", "SIM105", "SIM118"]
-=======
 extend-include = ["*.ipynb"]
 fix = true
 unsafe-fixes = true
@@ -277,7 +203,6 @@ max-statements = 60
 
 [tool.ruff.analyze]
 detect-string-imports = true
->>>>>>> 7ae76a08aab2575d9a784acc241f40a309516ad2
 
 [tool.coverage.run]
 omit = [
@@ -293,8 +218,4 @@ omit = [
 
 [tool.pytest.ini_options]
 minversion = "6.0"
-<<<<<<< HEAD
-addopts = "--strict-markers"
-=======
->>>>>>> 7ae76a08aab2575d9a784acc241f40a309516ad2
 testpaths = ["tests"]

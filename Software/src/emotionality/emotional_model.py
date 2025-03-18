@@ -48,7 +48,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         llm: ChatOpenAI,
         classifier: Pipeline,
         initial_pad: PadValues | None = None,
-        decay_rate: float = 0.02,
+        decay_rate: float = 0.1,
         emotional_stability: float = 0.7,
         max_event: int = 5,
         max_episode_duration: timedelta = timedelta(hours=12),
@@ -140,7 +140,11 @@ class EmotionalResponse(EmotionalResponseProtocol):
         if not episode:
             self.logger.debug("No active episodes found")
             return None
-        self.logger.debug("Found severe episode: %s (severity: %f)", episode.event.stimulus[:30], episode.severity)
+        self.logger.debug(
+            "Found severe episode: %s (severity: %f)",
+            episode.event.stimulus[:30],
+            episode.severity,
+        )
         return episode.event.stimulus
 
     def get_events(self) -> list[EmotionalEvent]:
@@ -449,13 +453,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
         current_time = get_time()
         time_delta = (current_time - self.last_update).total_seconds()
         decay_factor = math.exp(-self.decay_rate * time_delta / 3600)
-
-        # Store old values for logging
-        old_pad = {
-            "pleasure": self.current_pad["pleasure"],
-            "arousal": self.current_pad["arousal"],
-            "dominance": self.current_pad["dominance"],
-        }
 
         # Apply decay to current PAD values
         self.current_pad["pleasure"] *= decay_factor
