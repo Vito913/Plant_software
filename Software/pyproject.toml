@@ -1,6 +1,10 @@
 [project]
 name = "plant_runner"
+<<<<<<< HEAD
 version = "0.1.2"
+=======
+version = "0.1.3"
+>>>>>>> 7ae76a08aab2575d9a784acc241f40a309516ad2
 description = "A runner tool for emotional plant automation."
 readme = "README.md"
 keywords = ["plant", "automation", "runner"]
@@ -8,12 +12,44 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Operating System :: POSIX :: Linux",
 ]
+<<<<<<< HEAD
 
 [tool.black]
 line-length = 140
 
 [tool.isort]
 profile = "black"
+=======
+requires-python = ">=3.13"
+dependencies = [
+    "pydantic",
+    "transformers",
+    "mysql-connector",
+    "requests",
+    "langchain",
+    "langchain-openai",
+    "langchain-community",
+    "langchain-core",
+    "langchain-chroma",
+    "langgraph",
+    "langsmith",
+    "mysql",
+    "mysql-connector-python",
+    "paho-mqtt",
+    "Chroma",
+    "pytest",
+    "flask",
+    "pandas",
+    "scikit-learn",
+    "tqdm",
+    "torch",
+    "streamlit",
+]
+
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+>>>>>>> 7ae76a08aab2575d9a784acc241f40a309516ad2
 
 [tool.mypy]
 plugins = ["pydantic.mypy"]
@@ -27,10 +63,18 @@ exclude = [
     ".github/*",
     ".secrets/*",
 ]
+<<<<<<< HEAD
 strict = true
 
 [tool.pylint.main]
 ignore = [
+=======
+
+[tool.ruff]
+line-length = 140
+target-version = "py313"
+exclude = [
+>>>>>>> 7ae76a08aab2575d9a784acc241f40a309516ad2
     "__pycache__/*",
     ".mypy_cache/*",
     ".pytest_cache/*",
@@ -40,6 +84,7 @@ ignore = [
     ".github/*",
     ".secrets/*",
 ]
+<<<<<<< HEAD
 recursive = true
 
 [tool.pylint.messages_control]
@@ -92,6 +137,147 @@ select = [
     "I",   # isort
 ]
 ignore = ["F401", "F403", "E501", "I001", "E226", "SIM105", "SIM118"]
+=======
+extend-include = ["*.ipynb"]
+fix = true
+unsafe-fixes = true
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+skip-magic-trailing-comma = false
+preview = true
+docstring-code-format = true
+docstring-code-line-length = 100
+
+[tool.ruff.lint]
+select = [
+    # Error detection
+    "E",   # pycodestyle errors
+    "F",   # Pyflakes
+    "RUF", # Ruff-specific rules
+
+    # Security
+    "S", # flake8-bandit security issues
+
+    # Code quality
+    "A",    # flake8-builtins
+    "B",    # flake8-bugbears
+    "C4",   # flake8-comprehensions
+    "C90",  # mccabe complexity
+    "FURB", # refurb (code refurbishment)
+    "PERF", # perflint (performance)
+    "PIE",  # flake8-pie (misc lints)
+    "SIM",  # flake8-simplify
+    "W",    # pycodestyle warnings
+    "BLE",  # exception handling
+
+    # Style and formatting
+    "COM", # flake8-commas (trailing commas)
+    "I",   # isort
+    "N",   # pep8-naming
+
+    # Documentation
+    "D",   # flake8-docstrings
+    "DOC", # pydoclint
+    "EM",  # flake8-errmsg (better error messages)
+
+    # Type checking
+    "ANN", # flake8-annotations (type hints)
+    "FA",  # flake8-future-annotations
+    "TC",  # type checker
+    "PYI", # flake8-pyi (stub files) 
+
+    # Imports
+    "ICN", # flake8-import-conventions
+    "TID", # flake8-tidy-imports
+
+    # Function and method checks
+    "ARG", # flake8-unused-arguments
+    "RET", # flake8-return (return statement consistency)
+    "SLF", # flake8-self (self reference check)
+    "TRY", # try-except best practices
+
+    # Framework-specific
+    "ASYNC", # flake8-asyncio
+    "NPY",   # NumPy-specific rules
+    "PT",    # flake8-pytest style
+    "PD",
+
+    # Modernization
+    "DTZ", # flake8-datetimez (datetime best practices)
+
+    "PTH", # use pathlib
+    "UP",  # pyupgrade
+    "ERA", # eradicate (commented out code)
+    "YTT", # flake8-2020 (deprecated functionality)
+
+    # Logging
+    "LOG", # flake8-logging-format
+    "G",   # Logging format
+
+    # Pylint
+    "PL",  # pylint 
+    "PLE", # pylint error
+    "PLR", # pylint refactoring
+
+]
+ignore = [
+    "PLR2004", # don't use magic numbers
+    "PLR0913", # too many arguments
+    "D107",    # missing docstring in __init__
+    "D203",    # 1 blank line required before class docstring
+    "DTZ005",  # Set specific timezone
+    "TRY301",  # no exception type specified
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["plant_runner"]
+section-order = [
+    "future",
+    "standard-library",
+    "third-party",
+    "first-party",
+    "local-folder",
+]
+combine-as-imports = true
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.pylint]
+max-statements = 60
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = [
+    "S101",
+    "ANN",
+    "D",
+    "SLF001",
+    "DTZ001",
+    "ERA001",
+] # Ignore assertions in tests, type annotations and some docstring requirements
+"src/main.py" = ["E402"] # Allow imports not at top in main.py
+"**/__init__.py" = ["F401"] # Unused imports in __init__.py files
+
+"notebooks/*.ipynb" = [
+    "D103",
+    "ANN201",
+    "E501",   # Line too long
+    "F401",   # Unused imports
+    "F841",   # Local variable is assigned to but never used
+    "F405",   # Name may be undefined, or defined from star imports: module
+    "F841",   # Local variable is assigned to but never used
+]
+
+
+[tool.ruff.analyze]
+detect-string-imports = true
+>>>>>>> 7ae76a08aab2575d9a784acc241f40a309516ad2
 
 [tool.coverage.run]
 omit = [
@@ -107,5 +293,8 @@ omit = [
 
 [tool.pytest.ini_options]
 minversion = "6.0"
+<<<<<<< HEAD
 addopts = "--strict-markers"
+=======
+>>>>>>> 7ae76a08aab2575d9a784acc241f40a309516ad2
 testpaths = ["tests"]

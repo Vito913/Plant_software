@@ -1,3 +1,15 @@
+"""Command router module for Plant Monitoring System.
+
+This module serves as the main entry point for the plant monitoring CLI,
+providing different operation modes:
+- record: Records agent behavior and plant data for a specified duration
+- live: Runs the live plant monitoring system
+- simulate: Runs simulations using configuration files
+
+Each command has specific parameters and can be run with verbose logging.
+The module handles argument parsing, command routing, and proper error handling.
+"""
+
 import argparse
 import json
 import logging
@@ -13,8 +25,7 @@ from .run_with_files import TestRunner
 
 
 def run_recorder(logger: logging.Logger, duration: int, verbose: bool = False) -> None:
-    """
-    Run the recorder for the specified duration.
+    """Run the recorder for the specified duration.
 
     Args:
         logger: Logger instance for this function
@@ -33,8 +44,7 @@ def run_recorder(logger: logging.Logger, duration: int, verbose: bool = False) -
 
 
 def run_live_system(logger: logging.Logger, verbose: bool = False) -> None:
-    """
-    Run the live plant monitoring system.
+    """Run the live plant monitoring system.
 
     Args:
         logger: Logger instance for this function
@@ -49,10 +59,13 @@ def run_live_system(logger: logging.Logger, verbose: bool = False) -> None:
 
 
 def run_simulation(
-    logger: logging.Logger, config_path: str | Path, flags_path: str | Path, agent_id: int | None = None, verbose: bool = False
+    logger: logging.Logger,
+    config_path: str | Path,
+    flags_path: str | Path,
+    agent_id: int | None = None,
+    verbose: bool = False,
 ) -> None:
-    """
-    Run the simulation with the specified parameters.
+    """Run the simulation with the specified parameters.
 
     This function initializes a TestRunner with the provided paths and runs either
     a specific agent or all agents as specified.
@@ -71,13 +84,13 @@ def run_simulation(
 
         # Log the paths being used
         if verbose:
-            logger.debug("Using config path: %s", config_path_arg or "default")
-            logger.debug("Using flags path: %s", flags_path_arg or "default")
+            logger.debug("Using config path: %s", config_path_arg)
+            logger.debug("Using flags path: %s", flags_path_arg)
 
         # Initialize the TestRunner with resolved paths
         runner = TestRunner(
-            config_path=str(config_path_arg) if config_path_arg else "./json/agent_config.json",
-            flags_path=str(flags_path_arg) if flags_path_arg else "./json/flags.json",
+            config_path=Path(config_path_arg) if config_path_arg else Path("./json/agent_config.json"),
+            flags_path=Path(flags_path_arg) if flags_path_arg else Path("./json/flags.json"),
             verbose=verbose,
         )
 
@@ -97,11 +110,11 @@ def run_simulation(
             logger.info("Running simulation for all agents")
             runner.run_all_agents()
 
-    except FileNotFoundError as e:
-        logger.error("File not found: %s", str(e))
+    except FileNotFoundError:
+        logger.exception("File not found")
         sys.exit(1)
-    except json.JSONDecodeError as e:
-        logger.error("Invalid JSON file: %s", str(e))
+    except json.JSONDecodeError:
+        logger.exception("Invalid JSON file")
         sys.exit(1)
     except Exception as e:
         logger.error("Error running simulation: %s", e, exc_info=True)
@@ -109,10 +122,9 @@ def run_simulation(
 
 
 def main() -> NoReturn:
-    """
-    Main entry point for the plant monitoring CLI.
-    Parses arguments and routes to the appropriate command.
+    """Main entry point for the plant monitoring CLI.
 
+    Parses arguments and routes to the appropriate command.
     This function never returns normally as it always exits the program.
     """
     # Create the top-level parser

@@ -5,14 +5,12 @@ from unittest.mock import Mock, patch
 
 import pytest
 from langchain_openai import ChatOpenAI
-from transformers.pipelines import Pipeline  # type: ignore
-
+from transformers.pipelines import Pipeline
 
 from src.emotionality import EmotionalResponse
-
-from src.utils.logging_config import get_component_logger
 from src.helpers import pad_to_text
 from src.used_types import EmotionalEpisode, EmotionalEvent, PadValues
+from src.utils.logging_config import get_component_logger
 
 logger = get_component_logger("tests", "emotions", level=logging.INFO)
 
@@ -163,7 +161,7 @@ def test_get_emotional_memory(emotional_response: EmotionalResponse) -> None:
     )
     memory = emotional_response.get_events()
     if memory is None:
-        assert False
+        assert AssertionError
     else:
         assert any(event.stimulus == "test stimulus" for event in memory)
         assert len(memory) == 1

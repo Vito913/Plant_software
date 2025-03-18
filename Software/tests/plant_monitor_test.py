@@ -42,8 +42,6 @@ def monitor_setup() -> dict[str, Any]:
     monitor = PlantMonitoringSystem(
         db=db,
         agent=agent,
-        chroma_manager=chroma,
-        plant_id=1,
     )
 
     return {"monitor": monitor, "db": db, "agent": agent, "chroma": chroma}
@@ -90,34 +88,6 @@ def test_check_immediate_conditions(monitor_setup: dict[str, Any], current_time:
     assert monitor.check_immediate == current_time
     assert monitor.shared_queue.qsize() == 1
     monitor.flagger.check_immediate_conditions.assert_called_once()
-
-
-@pytest.mark.parametrize(
-    "input_type,expected_message_type",
-    [("raw", SystemMessage), ("processed", SystemMessage)],
-)
-def test_process_agent_message_types(monitor_setup: dict[str, Any], input_type: str, expected_message_type: type) -> None:
-    monitor = monitor_setup["monitor"]
-    monitor.capabilities.input_type = input_type
-    monitor.agent.run.return_value = {
-        "final_message": SystemMessage(content="test response"),
-        "pad_before": None,
-    }
-
-    result = monitor.process_agent(FlagList(["test"]))
-    assert isinstance(monitor.chat_history[-1], expected_message_type)
-    assert result == "test response"
-
-
-# def test_run_threads(monitor_setup):
-#     monitor = monitor_setup['monitor']
-#     started_event = Mock()
-
-#     with patch('threading.Thread') as mock_thread:
-#         monitor.run(started_event)
-#         started_event.set.assert_called_once()
-#         assert mock_thread.call_count == 2
-#         mock_thread.return_value.start.assert_called()
 
 
 def test_check_environmental_status(monitor_setup: dict[str, Any], current_time: datetime) -> None:

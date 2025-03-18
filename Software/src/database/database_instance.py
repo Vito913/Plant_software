@@ -1,15 +1,15 @@
-"""Used to interact with the database"""
+"""Used to interact with the database."""
 
 import logging
 from typing import Any, Self
 
 from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
+from pypika import Query, Table
 
 from src.errors import DatabaseError, InitializationError
+from src.used_types import DatabaseProtocol, QueryResult
 from src.utils.logging_config import get_component_logger
-
-from src.used_types import QueryResult, DatabaseProtocol
 
 
 class Database(DatabaseProtocol):
@@ -28,7 +28,7 @@ class Database(DatabaseProtocol):
 
     _instance: Self | None = None
     _pool: MySQLConnectionPool | None = None
-    logger = get_component_logger("database")
+    logger = get_component_logger("database", level=logging.INFO)
 
     def __init__(self, credentials: dict[str, str]) -> None:
         """Initialize the database manager with connection credentials.
@@ -69,9 +69,7 @@ class Database(DatabaseProtocol):
             cls._instance.create_pool()
             cls.logger.debug("Created new connection pool for existing instance")
 
-        # This assertion helps type checking understand that _instance is not None
-        assert cls._instance is not None
-        return cls._instance  # type: ignore
+        return cls._instance
 
     def create_pool(self) -> None:
         """Create a connection pool to the database.
@@ -82,12 +80,15 @@ class Database(DatabaseProtocol):
         try:
             if not all(key in self.credentials for key in ["host", "user", "password", "database"]):
                 self.logger.error(
-                    "Missing required credentials: %s", {key: key in self.credentials for key in ["host", "user", "password", "database"]}
+                    "Missing required credentials: %s",
+                    {key: key in self.credentials for key in ["host", "user", "password", "database"]},
                 )
-                raise DatabaseError("Missing required credentials")
+                raise DatabaseError(message="Missing required credentials")
 
             self.logger.debug(
-                "Attempting to create pool with size=10, host=%s, db=%s", self.credentials.get("host"), self.credentials.get("database")
+                "Attempting to create pool with size=10, host=%s, db=%s",
+                self.credentials.get("host"),
+                self.credentials.get("database"),
             )
             self._pool = MySQLConnectionPool(
                 pool_name="pool",
@@ -97,7 +98,7 @@ class Database(DatabaseProtocol):
             )
             self.logger.info("Connection pool created successfully")
         except Error as e:
-            raise DatabaseError(f"Failed to create connection pool: {e}") from e
+            raise DatabaseError(message=f"Failed to create connection pool: {e}") from e
 
     def get_connection(self) -> PooledMySQLConnection:
         """Get a connection from the pool.
@@ -110,7 +111,7 @@ class Database(DatabaseProtocol):
         """
         if not self._pool:
             self.logger.error("Connection pool not initialized during get_connection() call")
-            raise InitializationError("Database", "Connection pool is not initialized")
+            raise InitializationError(component="Database", message="Connection pool is not initialized")
         self.logger.debug("Getting connection from pool")
         return self._pool.get_connection()
 
@@ -130,7 +131,7 @@ class Database(DatabaseProtocol):
         """
         if not query.strip():
             self.logger.error("Empty query string provided to execute_query")
-            raise DatabaseError("Empty query string")
+            raise DatabaseError(message="Empty query string")
 
         connection = None
         cursor = None
@@ -153,14 +154,14 @@ class Database(DatabaseProtocol):
             if connection:
                 connection.rollback()
                 self.logger.debug("Query failed, transaction rolled back")
-            raise DatabaseError(f"Query failed: {str(e)}", query=query) from e
+            raise DatabaseError(message=f"Query failed: {e}", query=query) from e
         finally:
             if connection:
                 connection.close()
                 self.logger.debug("Database connection returned to pool")
 
     def insert_data(self, table: str, data: dict[str, Any]) -> None:
-        """Add data to a specified table.
+        """Add data to a specified table using PyPika to generate the query.
 
         Args:
             table: The name of the table to insert into
@@ -170,8 +171,20 @@ class Database(DatabaseProtocol):
             DatabaseError: If the insert operation fails
         """
         self.logger.debug("Inserting into %s: %s", table, data)
-        columns = ", ".join(data.keys())
-        placeholders = ", ".join(["%s"] * len(data))
-        query = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"
-        self.logger.debug("Generated INSERT query: %s", query)
+
+        # Validate table name (only alphanumeric and underscores)
+        if not table.isalnum() and not all(c.isalnum() or c == "_" for c in table):
+            raise DatabaseError(message=f"Invalid table name: {table}")
+        # Validate column names
+        for col in data:
+            if not col.isalnum() and not all(c.isalnum() or c == "_" for c in col):
+                raise DatabaseError(message=f"Invalid column name: {col}")
+
+        # Use PyPika to generate the query with properly quoted identifiers.
+        pypika_table = Table(table)
+        columns = list(data.keys())
+        # Build a query that uses parameter placeholders ("%s") for values.
+        q = Query.into(pypika_table).columns(*columns).insert(*["%s"] * len(columns))
+        query = str(q)
+        self.logger.debug("Generated INSERT query using PyPika: %s", query)
         self.execute_query(query, tuple(data.values()))

@@ -1,3 +1,5 @@
+"""This module imports and re-exports various types used in the project."""
+
 from .agent_types import (
     AgentProfile,
     AgentType,
@@ -9,15 +11,15 @@ from .agent_types import (
 )
 from .database_types import (
     ChatMessage,
+    DatabaseProtocol,
     DatabaseSchemaValidator,
+    QueryResult,
     SensorConfig,
     SensorInfo,
     SensorReadings,
     SensorResults,
     SensorTrend,
     TableSchema,
-    QueryResult,
-    DatabaseProtocol,
 )
 from .emotion_types import (
     EmotionalEpisode,
@@ -27,46 +29,55 @@ from .emotion_types import (
 )
 from .flag_types import FlagList
 from .tool_types import (
-    ApiCredentials,
-    PlantInteraction,
     ProcessedInteraction,
     ProcessedResults,
 )
 
+# Flag types
 __all__ = [
-    # Flag types
     "FlagList",
-    # Database related types
-    "SensorConfig",
-    "TableSchema",
+]
+# Database related types
+__all__ += [
+    "DatabaseProtocol",
     "DatabaseSchemaValidator",
     "QueryResult",
-    "DatabaseProtocol",
+    "SensorConfig",
+    "TableSchema",
+]
+__all__ += [
     # Agent related types
     "AgentProfile",
     "AgentType",
+]
+__all__ += [
     # Emotion related types
     "EmotionalEpisode",
     "EmotionalEvent",
-    "PadValues",
     "EmotionalResponseProtocol",
+    "PadValues",
+]
+__all__ += [
     # Plant related types
-    "PlantInfo",
     "BasePlantState",
     "EmotionalPlantState",
+    "PlantInfo",
     "PlantState",
+]
+__all__ += [
     # Interaction and processing types
     "ProcessedInteraction",
     "ProcessedResults",
-    "PlantInteraction",
-    # Credential types
-    "ApiCredentials",
+]
+__all__ += [
     # Message types
     "ChatMessage",
+]
+__all__ += [
     # Sensor related types
-    "SensorInfo",
-    "SensorResults",
     "SensorData",
+    "SensorInfo",
     "SensorReadings",
+    "SensorResults",
     "SensorTrend",
 ]

@@ -1,20 +1,20 @@
-import argparse
-import logging
-import sys
-from typing import NoReturn
-from pathlib import Path
+"""Used to route commands to different modules in the plant monitoring system."""
 
-from src.utils.logging_config import get_component_logger
+import argparse
+import sys
+from pathlib import Path
+from typing import NoReturn
+
 from src.init.record import recorder as record_module
 from src.init.regular_run import main as live_main_module
 from src.init.run_with_files import TestRunner
+from src.utils.logging_config import get_component_logger
 
 logger = get_component_logger("cli")
 
 
 def run_recorder(duration: int) -> None:
-    """
-    Run the recorder for the specified duration.
+    """Run the recorder for the specified duration.
 
     Args:
         duration: Recording duration in hours
@@ -22,14 +22,13 @@ def run_recorder(duration: int) -> None:
     try:
         logger.info("Starting recording session for %s hours", duration)
         record_module(duration=duration)
-    except Exception as e:
-        logger.error("Error running recorder: %s", e, exc_info=True)
+    except KeyboardInterrupt:
+        logger.exception("Recording session interrupted")
         sys.exit(1)
 
 
 def run_live_system(verbose: bool = False) -> None:
-    """
-    Run the live plant monitoring system.
+    """Run the live plant monitoring system.
 
     Args:
         verbose: Whether to enable verbose logging
@@ -37,14 +36,13 @@ def run_live_system(verbose: bool = False) -> None:
     try:
         logger.info("Starting live system with verbose=%s", verbose)
         live_main_module(verbose=verbose)
-    except Exception as e:
-        logger.error("Error running simulation: %s", e, exc_info=True)
+    except Exception:
+        logger.exception("Error running simulation")
         sys.exit(1)
 
 
-def run_simulation(config_path: str | Path | None = None, flags_path: str | Path | None = None, agent_id: int | None = None) -> None:
-    """
-    Run the simulation with the specified parameters.
+def run_simulation(config_path: Path | None = None, flags_path: Path | None = None, agent_id: int | None = None) -> None:
+    """Run the simulation with the specified parameters.
 
     Args:
         config_path: Path to agent configuration file
@@ -52,10 +50,12 @@ def run_simulation(config_path: str | Path | None = None, flags_path: str | Path
         agent_id: Specific agent ID to run (None runs all agents)
     """
     try:
-
         logger.info("Starting simulation with agent_id=%s", agent_id)
-
-        runner = TestRunner()
+        if config_path is None:
+            config_path = Path("./json/agent_config.json")
+        if flags_path is None:
+            flags_path = Path("./json/flags.json")
+        runner = TestRunner(config_path=config_path, flags_path=flags_path)
 
         if agent_id is not None:
             # Run a specific agent if agent_id is provided
@@ -70,16 +70,15 @@ def run_simulation(config_path: str | Path | None = None, flags_path: str | Path
         else:
             # Run all agents
             runner.run_all_agents()
-    except Exception as e:
-        logger.error("Error running simulation: %s", e, exc_info=True)
+    except Exception:
+        logger.exception("Error running simulation")
         sys.exit(1)
 
 
 def main() -> NoReturn:
-    """
-    Main entry point for the plant monitoring CLI.
-    Parses arguments and routes to the appropriate command.
+    """Main entry point for the plant monitoring CLI.
 
+    Parses arguments and routes to the appropriate command.
     This function never returns normally as it always exits the program.
     """
     # Create the top-level parser

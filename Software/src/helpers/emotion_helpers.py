@@ -1,3 +1,17 @@
+"""Emotion-related conversion utilities.
+
+This module provides functionality to work with emotions in different formats,
+specifically focusing on conversions between Ekman's basic emotions and
+the Pleasure-Arousal-Dominance (PAD) model of emotional states.
+
+The module contains predefined PAD values for various emotions based on psychological research,
+and functions to convert between different emotion representations.
+
+Constants:
+    EMOTION_PAD_VALUES: Dictionary mapping emotion names to their PAD values
+    emo_mapping: Dictionary mapping Ekman's basic emotions to PAD values
+"""
+
 import math
 
 import numpy as np
@@ -35,6 +49,20 @@ emo_mapping: dict[str, list[float]] = {
 
 
 def ekman_to_pad(emotions: list[dict[str, float | str]]) -> PadValues:
+    """Convert a list of Ekman emotions to the Pleasure-Arousal-Dominance (PAD) model.
+
+    This function takes a list of detected Ekman emotions (anger, disgust, fear, happiness, sadness, surprise)
+    and maps them to the PAD emotional state model, calculating weighted averages for each PAD dimension.
+
+    Args:
+        emotions: List of dictionaries, each containing:
+            - "label": String representing the emotion category
+            - "score": Float representing the intensity/confidence of the emotion
+
+    Returns:
+        PadValues: A named tuple containing pleasure, arousal, and dominance values
+        calculated from the weighted mapping of input emotions.
+    """
     pad = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
 
     for emotion in emotions:
@@ -58,7 +86,6 @@ def pad_to_text(pad: PadValues) -> str:
         str: Emotion description with optional intensity qualifier
 
     """
-
     pad_vector = np.array([pad["pleasure"], pad["arousal"], pad["dominance"]])
 
     # Early return for near-neutral state

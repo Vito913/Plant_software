@@ -1,4 +1,5 @@
 """This module provides helper functions for managing chat memory and interacting with a database.
+
 Functions:
     summarize_chat(chat_history: list[BaseMessage], llm: ChatOpenAI) -> BaseMessage:
     summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
@@ -7,13 +8,17 @@ Functions:
     manage_memory(
         max_keep: int = 4
         Manage the agent's memory by combining recent interactions and summarized history.
-    add_message_to_db(
-        summary: bool = False"""
+    save_flags_to_file(flags: FlagList, filename: str = "./json/flags.json") -> None:
+        Save flags to a JSON file with a timestamp.
+    save_data_to_file(data: dict[str, Any], filename: str = "./json/data.json") -> None:
+        Save data from the run of Agent to a JSON file.
+"""
 
-from datetime import datetime
 import json
 import logging
 import shutil
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 from langchain_core.messages import BaseMessage, SystemMessage
@@ -31,15 +36,14 @@ logger = get_component_logger("agent", "memory", level=logging.INFO)
 
 
 def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
-    """
-    Summarize the chat history to a shorter form for memory.
-    """
+    """Summarize the chat history to a shorter form for memory."""
     chat_str = "\n".join([f"{msg.__class__.__name__}: {msg.content}" for msg in chat_history])
     prompt = f"""
     Reflect on the following chat history and summarize it in a few concise sentences.
-    Use the first person to describe key events, emotions, and actions that occurred during the conversation, as if you're recounting your own participation.
+    Use the first person to describe key events, emotions, and actions that occurred during the conversation,
+    as if you're recounting your own participation.
     The response needs to be used as memory for the agent.
-    
+
     Focus on:
     1. Major events or turning points in the conversation.
     2. Notable emotions that were expressed in the exchange.
@@ -49,14 +53,15 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> 
     Chat History:
     {chat_str}
 
-    Summary (in first-person): 
+    Summary (in first-person):
     """
 
     summary = llm.invoke([prompt])
     if isinstance(summary.content, str):
         return summary.content
 
-    raise ValueError(f"Expected string but got {type(summary.content)}")
+    msg = f"Expected string but got {type(summary.content)}"
+    raise ValueError(msg)
 
 
 def manage_chat_history(
@@ -69,7 +74,6 @@ def manage_chat_history(
     highest_pad_event: PadValues | None = None,
 ) -> UpdatedChatHistory:
     """Manages chat history based on agent capabilities with type safety."""
-
     if len(chat_history) >= max_history:
         logger.debug("Chat history length exceeded max_history. Trimming...")
 
@@ -86,7 +90,7 @@ def manage_chat_history(
     return chat_history, summarized_history
 
 
-def save_flags_to_file(flags: FlagList, filename: str = "./json/flags.json") -> None:
+def save_flags_to_file(flags: FlagList, filename: Path = Path("./json/flags.json")) -> None:
     """Save flags to a JSON file with timestamp.
 
     Args:
@@ -95,63 +99,63 @@ def save_flags_to_file(flags: FlagList, filename: str = "./json/flags.json") -> 
     """
     new_data = {
         "flags": flags.flags,
-        "flag_time": datetime.now().isoformat(),
+        "flag_time": datetime.now(tz=timezone(offset=timedelta(hours=1), name="CET")).isoformat(),
     }
 
     try:
         # Read the file first
-        with open(filename, encoding="utf-8") as f:
+        with Path.open(filename, encoding="utf-8") as f:
             existing_data = json.load(f)
             if not isinstance(existing_data, list):
                 existing_data = [existing_data]
 
         # Then write back the updated data
         existing_data.append(new_data)
-        with open(filename, "w", encoding="utf-8") as f:
+        with Path.open(filename, "w", encoding="utf-8") as f:
             json.dump(existing_data, f, indent=2)
 
     except FileNotFoundError:
-        logger.error("Flags file not found at path: %s", filename)
+        logger.exception("Flags file not found at path: %s", filename)
         # Create the file with initial empty list
-        with open(filename, "w", encoding="utf-8") as f:
+        with Path.open(filename, "w", encoding="utf-8") as f:
             json.dump([new_data], f, indent=2)
         logger.info("Created new flags file at: %s", filename)
 
-    except json.JSONDecodeError as e:
-        logger.error("Invalid JSON format in %s: %s", filename, str(e))
+    except json.JSONDecodeError:
+        logger.exception("Invalid JSON format in %s", filename)
         # Backup the corrupted file and create a new one
         backup_file = f"{filename}.bak"
         shutil.copy2(filename, backup_file)
         logger.info("Backed up corrupted file to %s", backup_file)
-        with open(filename, "w", encoding="utf-8") as f:
+        with Path.open(filename, "w", encoding="utf-8") as f:
             json.dump([new_data], f, indent=2)
         logger.info("Created new flags file with current data at: %s", filename)
 
 
-def save_data_to_file(data: dict[str, Any], filename: str = "./json/data.json") -> None:
-    """Saves data from the run of Agent to a JSON file"""
+def save_data_to_file(data: dict[str, Any], filename: Path = Path("./json/data.json")) -> None:
+    """Saves data from the run of Agent to a JSON file."""
     try:
         # Read the file first
-        with open(filename, encoding="utf-8") as f:
+        with Path.open(filename, encoding="utf-8") as f:
             existing_data = json.load(f)
 
         # Then write back the updated data
         existing_data.append(data)
-        with open(filename, "w", encoding="utf-8") as f:
+        with Path.open(filename, "w", encoding="utf-8") as f:
             json.dump(existing_data, f, indent=2)
 
     except FileNotFoundError:
-        logger.error("Data file not found at path: %s", filename)
+        logger.exception("Data file not found at path: %s", filename)
         # Create the file with initial empty list
-        with open(filename, "w", encoding="utf-8") as f:
+        with Path.open(filename, "w", encoding="utf-8") as f:
             json.dump([data], f, indent=2)
         logger.info("Created new data file at: %s", filename)
-    except json.JSONDecodeError as e:
-        logger.error("Invalid JSON format in %s: %s", filename, str(e))
+    except json.JSONDecodeError:
+        logger.exception("Invalid JSON format in %s", filename)
         # Backup the corrupted file and create a new one
         backup_file = f"{filename}.bak"
         shutil.copy2(filename, backup_file)
         logger.info("Backed up corrupted file to %s", backup_file)
-        with open(filename, "w", encoding="utf-8") as f:
+        with Path.open(filename, "w", encoding="utf-8") as f:
             json.dump([data], f, indent=2)
         logger.info("Created new data file with current data at: %s", filename)

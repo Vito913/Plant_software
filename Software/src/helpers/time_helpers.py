@@ -1,3 +1,5 @@
+"""Used to manage time in the system."""
+
 from datetime import datetime
 
 _current_time_override: datetime | None = None
@@ -6,7 +8,9 @@ _last_time_check: datetime | None = None
 
 def set_current_time(new_time: datetime) -> None:
     """Override the current time (e.g. for tests or experiments).
-    Also tracks the last time update for consistency checks."""
+
+    Also tracks the last time update for consistency checks.
+    """
     global _current_time_override, _last_time_check
     _current_time_override = new_time
     _last_time_check = datetime.now()
@@ -14,7 +18,9 @@ def set_current_time(new_time: datetime) -> None:
 
 def get_time() -> datetime:
     """Return the overridden time if set; otherwise return the real current time.
-    If using overridden time, applies time delta since last check."""
+
+    If using overridden time, applies time delta since last check.
+    """
     global _current_time_override, _last_time_check
 
     if not _current_time_override:
@@ -48,9 +54,8 @@ def get_time_of_day() -> str:
     hour = get_time().hour
     if 6 <= hour < 12:
         return "morning"
-    elif 12 <= hour < 17:
+    if 12 <= hour < 17:
         return "afternoon"
-    elif 17 <= hour < 22:
+    if 17 <= hour < 22:
         return "evening"
-    else:
-        return "night"
+    return "night"

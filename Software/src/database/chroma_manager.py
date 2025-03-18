@@ -1,9 +1,25 @@
+"""ChromaManager for handling interactions storage and retrieval with ChromaDB.
+
+This module provides a way to store and query interaction records with combined
+text and emotion embeddings. It uses ChromaDB as the vector store backend and
+OpenAI embeddings to convert text to vector representations.
+
+Each interaction includes:
+- Text content (summary)
+- Emotional context (PAD: Pleasure, Arousal, Dominance values)
+- Timestamp
+
+The module supports various query methods:
+- Retrieving recent interactions by time
+- Finding similar interactions by emotional content
+- Searching by text content
+- Combined text and emotion similarity search
+"""
+
 import json
-import logging
-from typing import Final, cast
+from typing import TYPE_CHECKING, Final, cast
 
 from chromadb import HttpClient
-from chromadb.api import ClientAPI
 from chromadb.api.types import GetResult, IncludeEnum, QueryResult
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
@@ -11,10 +27,19 @@ from langchain_openai import OpenAIEmbeddings
 from src.used_types import PadValues, ProcessedInteraction, ProcessedResults
 from src.utils.logging_config import get_component_logger
 
+if TYPE_CHECKING:
+    from chromadb.api import ClientAPI
+
 type Embedding = list[float]
 
 
 class ChromaManager:
+    """Manages embedding storage and retrieval for agent interactions.
+
+    Combines text embeddings with emotional state data (PAD values) in a Chroma database.
+    Provides methods to add and search for interactions by text, emotion, or both.
+    """
+
     def __init__(
         self,
         collection_name: str = "agent_interactions",
@@ -44,14 +69,17 @@ class ChromaManager:
         """Combine emotion and text embeddings into a single vector."""
         if len(emotion_embedding) != self.emotion_dim:
             self.logger.error("Invalid emotion embedding dimension: %d (expected %d)", len(emotion_embedding), self.emotion_dim)
-            raise ValueError(f"Emotion embedding must be exactly {self.emotion_dim} dimensions")
+            msg = f"Emotion embedding must be exactly {self.emotion_dim} dimensions"
+            raise ValueError(msg)
         if len(text_embedding) != self.text_embedding_dim:
             self.logger.error("Invalid text embedding dimension: %d (expected %d)", len(text_embedding), self.text_embedding_dim)
-            raise ValueError(f"Text embedding must be exactly {self.text_embedding_dim} dimensions")
+            msg = f"Text embedding must be exactly {self.text_embedding_dim} dimensions"
+            raise ValueError(msg)
         final_embedding = emotion_embedding + text_embedding
         if len(final_embedding) != self.total_dim:
             self.logger.error("Invalid combined embedding dimension: %d (expected %d)", len(final_embedding), self.total_dim)
-            raise ValueError(f"Combined embedding must be exactly {self.total_dim} dimensions")
+            msg = f"Combined embedding must be exactly {self.total_dim} dimensions"
+            raise ValueError(msg)
 
         return final_embedding
 
@@ -75,7 +103,7 @@ class ChromaManager:
                     "time": time,
                     "emotionality": json.dumps(emotionality),
                     "summary": summary,
-                }
+                },
             ],
             documents=[summary],
             embeddings=combined_embedding,
@@ -97,10 +125,10 @@ class ChromaManager:
             interaction: ProcessedInteraction = {
                 "id": results["ids"][i],
                 "summary": results["documents"][i] if results["documents"] else None,
-                "time": cast(str | None, time_value),
+                "time": cast("str | None", time_value),
             }
             if emotionality != "{}":
-                interaction["emotionality"] = cast(PadValues, json.loads(str(emotionality)))
+                interaction["emotionality"] = cast("PadValues", json.loads(str(emotionality)))
                 self.logger.debug("Added emotionality data to interaction: %s", emotionality)
             interactions.append(interaction)
 
@@ -186,11 +214,11 @@ class ChromaManager:
             interaction: ProcessedInteraction = {
                 "id": doc_id,
                 "summary": results["documents"][0][i] if results["documents"] else None,
-                "time": cast(str | None, time_value),
+                "time": cast("str | None", time_value),
             }
 
             # Add distance if it was included in the query results
-            if "distances" in results and results["distances"]:
+            if results["distances"]:
                 distance = results["distances"][0][i]
                 interaction["distance"] = distance
                 self.logger.debug("Added distance %f to result", distance)
@@ -198,7 +226,7 @@ class ChromaManager:
             # Parse emotionality JSON if present
             if emotionality:
                 try:
-                    interaction["emotionality"] = cast(PadValues, json.loads(str(emotionality)))
+                    interaction["emotionality"] = cast("PadValues", json.loads(str(emotionality)))
                 except json.JSONDecodeError:
                     self.logger.warning("Error decoding emotionality metadata: %s", emotionality)
             else:

@@ -7,8 +7,6 @@ from flask import Flask
 from flask.testing import FlaskClient
 
 from src.api.api import setup_routes
-
-# from plant_monitoring.flags_types import Flags
 from src.plant_monitoring import PlantSystemManager
 from src.used_types import AgentType
 
@@ -78,18 +76,16 @@ def test_get_chat_history_success(client: FlaskClient, app: tuple[Flask, MagicMo
     db_mock = MagicMock()
     db_mock.execute_query.return_value = [
         {
-            "chat_history": json.dumps(
-                [
-                    {
-                        "chat_id": 1,
-                        "message_type": "user",
-                        "content": "Hello",
-                        "timestamp": "2023-01-01T00:00:00",
-                        "emotionality": None,
-                    }
-                ]
-            )
-        }
+            "chat_history": json.dumps([
+                {
+                    "chat_id": 1,
+                    "message_type": "user",
+                    "content": "Hello",
+                    "timestamp": "2023-01-01T00:00:00",
+                    "emotionality": None,
+                },
+            ]),
+        },
     ]
     plant_system_mock.db = db_mock
     plant_manager.get_plant_system.return_value = plant_system_mock
@@ -104,8 +100,8 @@ def test_get_chat_history_success(client: FlaskClient, app: tuple[Flask, MagicMo
                 "content": "Hello",
                 "timestamp": "2023-01-01T00:00:00",
                 "emotionality": None,
-            }
-        ]
+            },
+        ],
     }
 
 
@@ -142,7 +138,7 @@ def test_get_sensor_data_success(client: FlaskClient, app: tuple[Flask, MagicMoc
         "data": {
             "temperature": [{"value": 25.0, "timestamp": "2023-01-01T00:00:00", "comment": None}],
             "humidity": [{"value": 60.0, "timestamp": "2023-01-01T00:05:00", "comment": None}],
-        }
+        },
     }
 
 
@@ -165,8 +161,8 @@ def test_get_plant_info_all(client: FlaskClient, app: tuple[Flask, MagicMock]) -
                 "plant_type": "Test Plant",
                 "agent_type": AgentType.COMPLEX,
                 "capabilities": asdict(plant_system_mock.capabilities),
-            }
-        ]
+            },
+        ],
     }
     plant_manager.get_plant_system.assert_not_called()
 

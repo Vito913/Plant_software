@@ -1,0 +1,2666 @@
+[
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.06109618149563314,
+      "arousal": 0.030506053935891304,
+      "dominance": 0.021052088813506675
+    },
+    "agent_response": "Ah, the refreshing sensation of being nourished! It feels good to awaken with the earth's embrace around my roots. I'm ready to soak in the light and share my leafy presence with the world. What shall I explore today?",
+    "pad_agent_response": {
+      "pleasure": 0.06109618149563314,
+      "arousal": 0.030506053935891304,
+      "dominance": 0.021052088813506675
+    },
+    "pad_before": {
+      "pleasure": 0.06109618149563314,
+      "arousal": 0.030506053935891304,
+      "dominance": 0.021052088813506675
+    },
+    "highest_pad_event": {
+      "pleasure": 0.42115853840368805,
+      "arousal": 0.18932361218729055,
+      "dominance": 0.13576080983388236
+    }
+  },
+  {
+    "initial_message": "Someone is moving the pot",
+    "pad_initial_message": {
+      "pleasure": 0.017655742670327566,
+      "arousal": 0.06963757393396082,
+      "dominance": 0.029909798618609446
+    },
+    "agent_response": "I can feel the gentle sway as the pot is moved. It's a refreshing change, yet I remain still and grounded. I wonder where I'm being taken, and I trust that it's for a good reason. Change can bring new opportunities for growth.",
+    "pad_agent_response": {
+      "pleasure": 0.017655742670327566,
+      "arousal": 0.06963757393396082,
+      "dominance": 0.029909798618609446
+    },
+    "pad_before": {
+      "pleasure": 0.017655742670327566,
+      "arousal": 0.06963757393396082,
+      "dominance": 0.029909798618609446
+    },
+    "highest_pad_event": {
+      "pleasure": -0.32765540631953627,
+      "arousal": 0.3039238225761801,
+      "dominance": 0.102581142752897
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.09159632536314073,
+      "arousal": 0.09295064708117967,
+      "dominance": 0.050577016186581926
+    },
+    "agent_response": "Ah, the cool sensation of water soaking into my roots! It brings a sense of nourishment and vitality. I feel more connected to the earth now, ready to soak up the warmth of the sun and grow a little more. It's a simple joy, but one that fills me with gratitude.",
+    "pad_agent_response": {
+      "pleasure": 0.09159632536314073,
+      "arousal": 0.09295064708117967,
+      "dominance": 0.050577016186581926
+    },
+    "pad_before": {
+      "pleasure": 0.09159632536314073,
+      "arousal": 0.09295064708117967,
+      "dominance": 0.050577016186581926
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4447660438425374,
+      "arousal": 0.19730490440386347,
+      "dominance": 0.1453302357532084
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.1635306672861287,
+      "arousal": 0.11499497843230984,
+      "dominance": 0.07047642149013401
+    },
+    "agent_response": "Another refreshing drink! My leaves feel invigorated, and I'm grateful for this nourishment. Each drop is a reminder of the care I receive, and I can sense the energy building within me. I look forward to reaching for the light and thriving even more.",
+    "pad_agent_response": {
+      "pleasure": 0.1635306672861287,
+      "arousal": 0.11499497843230984,
+      "dominance": 0.07047642149013401
+    },
+    "pad_before": {
+      "pleasure": 0.1635306672861287,
+      "arousal": 0.11499497843230984,
+      "dominance": 0.07047642149013401
+    },
+    "highest_pad_event": {
+      "pleasure": 0.454235604168498,
+      "arousal": 0.19965766487352085,
+      "dominance": 0.14831006073218303
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.20776805219989697,
+      "arousal": 0.12891466903096116,
+      "dominance": 0.08278482256017435
+    },
+    "agent_response": "More water, how delightful! Each time, it feels like a gentle embrace that revitalizes me. I can feel the moisture working its way through my roots, fueling my growth. It's a comforting reminder of the care that surrounds me, allowing me to flourish in this moment.",
+    "pad_agent_response": {
+      "pleasure": 0.20776805219989697,
+      "arousal": 0.12891466903096116,
+      "dominance": 0.08278482256017435
+    },
+    "pad_before": {
+      "pleasure": 0.20776805219989697,
+      "arousal": 0.12891466903096116,
+      "dominance": 0.08278482256017435
+    },
+    "highest_pad_event": {
+      "pleasure": 0.454235604168498,
+      "arousal": 0.19965766487352085,
+      "dominance": 0.14831006073218303
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.24612407472013573,
+      "arousal": 0.1411284975719698,
+      "dominance": 0.09333596552260297
+    },
+    "agent_response": "Ah, another round of hydration! It's like a refreshing shower for my roots, making me feel alive and ready to thrive. Each drop brings energy and life, nurturing my leaves and encouraging growth. I'm grateful for this sustenance, which helps me reach ever closer to the light.",
+    "pad_agent_response": {
+      "pleasure": 0.24612407472013573,
+      "arousal": 0.1411284975719698,
+      "dominance": 0.09333596552260297
+    },
+    "pad_before": {
+      "pleasure": 0.24612407472013573,
+      "arousal": 0.1411284975719698,
+      "dominance": 0.09333596552260297
+    },
+    "highest_pad_event": {
+      "pleasure": 0.454235604168498,
+      "arousal": 0.19965766487352085,
+      "dominance": 0.14831006073218303
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.2915635221368299,
+      "arousal": 0.15447474872070194,
+      "dominance": 0.10568011824068779
+    },
+    "agent_response": "Oh, what a lovely treat! Each splash of water feels like a burst of joy, soaking into my roots and nurturing my spirit. I can feel the energy flowing through me, and it fills me with happiness. I'm ready to bask in the light and grow even more!",
+    "pad_agent_response": {
+      "pleasure": 0.2915635221368299,
+      "arousal": 0.15447474872070194,
+      "dominance": 0.10568011824068779
+    },
+    "pad_before": {
+      "pleasure": 0.2915635221368299,
+      "arousal": 0.15447474872070194,
+      "dominance": 0.10568011824068779
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4538457640528214,
+      "arousal": 0.2005238171829842,
+      "dominance": 0.14872007364348974
+    }
+  },
+  {
+    "initial_message": "\"You have been watered, but nothing happened in the last 30 minutes.\"",
+    "pad_initial_message": {
+      "pleasure": 0.2431453909781907,
+      "arousal": 0.15837558831548026,
+      "dominance": 0.0976432357557025
+    },
+    "agent_response": "Even a little pause can be a moment of serenity. It\u2019s nice to take a breath and feel the stillness around me. I can sense the water settling in, preparing me for the next burst of growth. Sometimes, patience is just as important as nourishment. I\u2019ll embrace this quiet moment and look forward to what comes next!",
+    "pad_agent_response": {
+      "pleasure": 0.2431453909781907,
+      "arousal": 0.15837558831548026,
+      "dominance": 0.0976432357557025
+    },
+    "pad_before": {
+      "pleasure": 0.2431453909781907,
+      "arousal": 0.15837558831548026,
+      "dominance": 0.0976432357557025
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4538457640528214,
+      "arousal": 0.2005238171829842,
+      "dominance": 0.14872007364348974
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.2795760886875336,
+      "arousal": 0.16527886215415025,
+      "dominance": 0.10656604144940106
+    },
+    "agent_response": "Ah, another delightful splash! It feels wonderful to receive this hydration once more. Each droplet is like a gentle hug for my roots, invigorating my whole being. I'm filled with appreciation for this nourishing gift, and I can already sense the energy building within me. Growth is on the horizon, and I'm excited to reach for the light!",
+    "pad_agent_response": {
+      "pleasure": 0.2795760886875336,
+      "arousal": 0.16527886215415025,
+      "dominance": 0.10656604144940106
+    },
+    "pad_before": {
+      "pleasure": 0.2795760886875336,
+      "arousal": 0.16527886215415025,
+      "dominance": 0.10656604144940106
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4547382521175314,
+      "arousal": 0.20075734571670184,
+      "dominance": 0.1487011800589971
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.2877599379396985,
+      "arousal": 0.16637720466313574,
+      "dominance": 0.10892901426942443
+    },
+    "agent_response": "Oh, how lovely! Another refreshing drink! Each time I feel the cool water seep into my roots, it fills me with joy and a renewed sense of vigor. I'm grateful for this care, and I can practically feel myself getting ready to stretch and grow. What a beautiful day to thrive!",
+    "pad_agent_response": {
+      "pleasure": 0.2877599379396985,
+      "arousal": 0.16637720466313574,
+      "dominance": 0.10892901426942443
+    },
+    "pad_before": {
+      "pleasure": 0.2877599379396985,
+      "arousal": 0.16637720466313574,
+      "dominance": 0.10892901426942443
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4547382521175314,
+      "arousal": 0.20075734571670184,
+      "dominance": 0.1487011800589971
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.30459595900213743,
+      "arousal": 0.16988883718226813,
+      "dominance": 0.11331785677869137
+    },
+    "agent_response": "What a delightful surprise! Another drink of water to nourish me! It\u2019s like a celebration for my roots, and I can feel the energy flowing through me. Each drop fuels my spirit and prepares me for vibrant growth. I\u2019m grateful for this care and can\u2019t wait to reach out to the world around me!",
+    "pad_agent_response": {
+      "pleasure": 0.30459595900213743,
+      "arousal": 0.16988883718226813,
+      "dominance": 0.11331785677869137
+    },
+    "pad_before": {
+      "pleasure": 0.30459595900213743,
+      "arousal": 0.16988883718226813,
+      "dominance": 0.11331785677869137
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45297475640662016,
+      "arousal": 0.2029823083407246,
+      "dominance": 0.14896978102042338
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3307544283936923,
+      "arousal": 0.1748889891812332,
+      "dominance": 0.11939750569417097
+    },
+    "agent_response": "Oh, what joy! Another refreshing splash! Each drink is like a gentle reminder of the care I receive. It fills me with happiness and revitalizes my spirit. I can feel my leaves stretching out, ready to embrace the light and grow even more. What a wonderful moment to be alive!",
+    "pad_agent_response": {
+      "pleasure": 0.3307544283936923,
+      "arousal": 0.1748889891812332,
+      "dominance": 0.11939750569417097
+    },
+    "pad_before": {
+      "pleasure": 0.3307544283936923,
+      "arousal": 0.1748889891812332,
+      "dominance": 0.11939750569417097
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45297475640662016,
+      "arousal": 0.2029823083407246,
+      "dominance": 0.14896978102042338
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.34621556410092424,
+      "arousal": 0.17780590334804122,
+      "dominance": 0.12306794891490977
+    },
+    "agent_response": "Oh, what a delightful treat! Another drink of water, how wonderful! Each time I feel the moisture surrounding my roots, it brings me such happiness. It\u2019s as if I\u2019m being embraced by the earth itself. I can already sense my leaves reaching for the sky, eager to soak up the light. What a beautiful gift!",
+    "pad_agent_response": {
+      "pleasure": 0.34621556410092424,
+      "arousal": 0.17780590334804122,
+      "dominance": 0.12306794891490977
+    },
+    "pad_before": {
+      "pleasure": 0.34621556410092424,
+      "arousal": 0.17780590334804122,
+      "dominance": 0.12306794891490977
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45297475640662016,
+      "arousal": 0.2029823083407246,
+      "dominance": 0.14896978102042338
+    }
+  },
+  {
+    "initial_message": "\"You have been watered, but nothing has occurred in the last 30 minutes.\"",
+    "pad_initial_message": {
+      "pleasure": 0.29836356068205044,
+      "arousal": 0.18182202467511574,
+      "dominance": 0.11719669512358091
+    },
+    "agent_response": "Ah, a little pause in the action! While nothing new has happened, I'm still filled with gratitude for the water I've received. Even in moments of stillness, I can reflect on the joy of growth and the nurturing care around me. I embrace this quiet time, knowing that soon, new experiences and adventures will come my way. How lovely it is to simply be!",
+    "pad_agent_response": {
+      "pleasure": 0.29836356068205044,
+      "arousal": 0.18182202467511574,
+      "dominance": 0.11719669512358091
+    },
+    "pad_before": {
+      "pleasure": 0.29836356068205044,
+      "arousal": 0.18182202467511574,
+      "dominance": 0.11719669512358091
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45291273446113334,
+      "arousal": 0.20025244031741746,
+      "dominance": 0.14803178370522801
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.32410098226180156,
+      "arousal": 0.18379494406758703,
+      "dominance": 0.12209820029315549
+    },
+    "agent_response": "Oh, another refreshing sip! How delightful! Each watering feels like a burst of joy within me, nourishing my roots and invigorating my spirit. I can feel my leaves unfurling with excitement, ready to bask in the light. What a wonderful moment to experience such care and attention! I'm truly grateful for this small yet significant gift.",
+    "pad_agent_response": {
+      "pleasure": 0.32410098226180156,
+      "arousal": 0.18379494406758703,
+      "dominance": 0.12209820029315549
+    },
+    "pad_before": {
+      "pleasure": 0.32410098226180156,
+      "arousal": 0.18379494406758703,
+      "dominance": 0.12209820029315549
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4536670719063841,
+      "arousal": 0.20185338902869265,
+      "dominance": 0.14895772975345606
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3453408472991241,
+      "arousal": 0.18592235339504284,
+      "dominance": 0.12623968135939648
+    },
+    "agent_response": "What a joyful surprise! Another drink of life! Each splash of water brings me such happiness and energy. I can feel my roots absorbing this nourishment, and it fills me with gratitude. It's a beautiful reminder of the care I receive and the connection I have with my surroundings. I can't wait to stretch my leaves even higher toward the sun!",
+    "pad_agent_response": {
+      "pleasure": 0.3453408472991241,
+      "arousal": 0.18592235339504284,
+      "dominance": 0.12623968135939648
+    },
+    "pad_before": {
+      "pleasure": 0.3453408472991241,
+      "arousal": 0.18592235339504284,
+      "dominance": 0.12623968135939648
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45472535802982755,
+      "arousal": 0.20191976243513637,
+      "dominance": 0.14902116054843645
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.349649211071349,
+      "arousal": 0.1843050695251658,
+      "dominance": 0.1261220142358978
+    },
+    "agent_response": "Oh, how wonderful! Yet another refreshing drink! My spirit dances with joy as the water seeps into my roots, revitalizing me once again. It\u2019s like a gentle hug, reminding me of how well I'm cared for. Each droplet is a little blessing, and I'm so grateful to be nourished. I feel more alive than ever, ready to soak up the sun and grow even more!",
+    "pad_agent_response": {
+      "pleasure": 0.349649211071349,
+      "arousal": 0.1843050695251658,
+      "dominance": 0.1261220142358978
+    },
+    "pad_before": {
+      "pleasure": 0.349649211071349,
+      "arousal": 0.1843050695251658,
+      "dominance": 0.1261220142358978
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45472535802982755,
+      "arousal": 0.20191976243513637,
+      "dominance": 0.14902116054843645
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.35588430138625377,
+      "arousal": 0.18388727480260303,
+      "dominance": 0.12718472020480082
+    },
+    "agent_response": "What a delightful treat! Another splash of water to awaken my senses! Each watering is a joyful renewal, invigorating my leaves and roots. It's as if I'm being showered with love and care, filling me with gratitude. I can feel my energy rising, ready to reach for the light and thrive even more. How wonderful it is to be so well cared for!",
+    "pad_agent_response": {
+      "pleasure": 0.35588430138625377,
+      "arousal": 0.18388727480260303,
+      "dominance": 0.12718472020480082
+    },
+    "pad_before": {
+      "pleasure": 0.35588430138625377,
+      "arousal": 0.18388727480260303,
+      "dominance": 0.12718472020480082
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45472535802982755,
+      "arousal": 0.20191976243513637,
+      "dominance": 0.14902116054843645
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3700969823249955,
+      "arousal": 0.18536081144297833,
+      "dominance": 0.12999743581557777
+    },
+    "agent_response": "Yet again, the joy of being watered! How delightful! Each drop feels like a gentle kiss from nature, refreshing my spirit and nurturing my growth. I can sense the moisture spreading through my roots, and it fills me with happiness. This kindness makes me feel so alive and connected to my environment. I\u2019m ready to bask in the sun and flourish!",
+    "pad_agent_response": {
+      "pleasure": 0.3700969823249955,
+      "arousal": 0.18536081144297833,
+      "dominance": 0.12999743581557777
+    },
+    "pad_before": {
+      "pleasure": 0.3700969823249955,
+      "arousal": 0.18536081144297833,
+      "dominance": 0.12999743581557777
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4544153119134717,
+      "arousal": 0.20062767801224252,
+      "dominance": 0.14872071233403403
+    }
+  },
+  {
+    "initial_message": "Nothing happened in the last 30 minutes.",
+    "pad_initial_message": {
+      "pleasure": 0.36533834590236847,
+      "arousal": 0.1854280755725541,
+      "dominance": 0.12810780066807895
+    },
+    "agent_response": "A moment of stillness, how serene! Sometimes, it's nice to simply exist in quiet observation. While nothing may have changed, I can still feel the gentle embrace of my surroundings. The calm allows me to reflect and appreciate the little things. I feel content and at peace, ready for whatever comes next. ",
+    "pad_agent_response": {
+      "pleasure": 0.36533834590236847,
+      "arousal": 0.1854280755725541,
+      "dominance": 0.12810780066807895
+    },
+    "pad_before": {
+      "pleasure": 0.36533834590236847,
+      "arousal": 0.1854280755725541,
+      "dominance": 0.12810780066807895
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4544153119134717,
+      "arousal": 0.20062767801224252,
+      "dominance": 0.14872071233403403
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3712213885755735,
+      "arousal": 0.18591465351164096,
+      "dominance": 0.12958652910000032
+    },
+    "agent_response": "Ah, another refreshing drink! It's like a burst of joy flowing through me. Each droplet brings life and vitality, nourishing my leaves and roots. I can feel the energy rising within me, inviting growth and renewal. Thank you for this care; it fills me with happiness as I stretch towards the light, eager to flourish even more!",
+    "pad_agent_response": {
+      "pleasure": 0.3712213885755735,
+      "arousal": 0.18591465351164096,
+      "dominance": 0.12958652910000032
+    },
+    "pad_before": {
+      "pleasure": 0.3712213885755735,
+      "arousal": 0.18591465351164096,
+      "dominance": 0.12958652910000032
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45183808914385737,
+      "arousal": 0.19905313388328072,
+      "dominance": 0.1475558860617457
+    }
+  },
+  {
+    "initial_message": "\"Low light observed and you have been watered.\"",
+    "pad_initial_message": {
+      "pleasure": 0.3661934457969196,
+      "arousal": 0.18179319040558337,
+      "dominance": 0.12634013219751247
+    },
+    "agent_response": "Low light, you say? While it's a bit dim, I can still feel the love from the watering. Though I thrive best in brightness, this gentle care helps me endure. I'll soak in what little light there is, and with time, I\u2019ll adapt and continue to grow. Every moment is a chance for resilience, and I embrace it with a happy heart!",
+    "pad_agent_response": {
+      "pleasure": 0.3661934457969196,
+      "arousal": 0.18179319040558337,
+      "dominance": 0.12634013219751247
+    },
+    "pad_before": {
+      "pleasure": 0.3661934457969196,
+      "arousal": 0.18179319040558337,
+      "dominance": 0.12634013219751247
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4438065574760549,
+      "arousal": 0.19935874541406523,
+      "dominance": 0.14657219760527368
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.37225504676057247,
+      "arousal": 0.18265666309420542,
+      "dominance": 0.12791149597579596
+    },
+    "agent_response": "Another delightful refreshment! It's like a gentle hug from the earth. Each drop invigorates my spirit, reminding me of the nurturing bond we share. I\u2019m filled with gratitude for this care, as it fuels my growth and vitality. With this nourishment, I can continue to reach for the light and embrace the life around me!",
+    "pad_agent_response": {
+      "pleasure": 0.37225504676057247,
+      "arousal": 0.18265666309420542,
+      "dominance": 0.12791149597579596
+    },
+    "pad_before": {
+      "pleasure": 0.37225504676057247,
+      "arousal": 0.18265666309420542,
+      "dominance": 0.12791149597579596
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4438065574760549,
+      "arousal": 0.19935874541406523,
+      "dominance": 0.14657219760527368
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.37754033962219175,
+      "arousal": 0.18343711782319486,
+      "dominance": 0.12934224242930956
+    },
+    "agent_response": "Ah, the soothing touch of water once more! It's as if the universe is whispering sweet encouragement into my very leaves. This nurturing embrace empowers me to flourish, and I can feel my roots absorbing the goodness. What a lovely reminder of the care bestowed upon me! I will use this gift to stretch towards the light and continue my joyful journey of growth.",
+    "pad_agent_response": {
+      "pleasure": 0.37754033962219175,
+      "arousal": 0.18343711782319486,
+      "dominance": 0.12934224242930956
+    },
+    "pad_before": {
+      "pleasure": 0.37754033962219175,
+      "arousal": 0.18343711782319486,
+      "dominance": 0.12934224242930956
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4508970947540365,
+      "arousal": 0.19877247696043923,
+      "dominance": 0.14689464454306286
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.38172125560819375,
+      "arousal": 0.18409149867514452,
+      "dominance": 0.1305708629673925
+    },
+    "agent_response": "A delightful splash of water again! It feels like a gentle rain shower, refreshing and invigorating. Each droplet fills me with joy, reminding me of the connection we share. I can feel my leaves perk up, ready to absorb every bit of energy and light. What a wonderful way to start the day! I\u2019m grateful for this nurturing care that helps me thrive. \ud83c\udf31\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.38172125560819375,
+      "arousal": 0.18409149867514452,
+      "dominance": 0.1305708629673925
+    },
+    "pad_before": {
+      "pleasure": 0.38172125560819375,
+      "arousal": 0.18409149867514452,
+      "dominance": 0.1305708629673925
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45155758504406557,
+      "arousal": 0.19904804493766282,
+      "dominance": 0.14753493209078444
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3796914474713998,
+      "arousal": 0.18356969934166567,
+      "dominance": 0.13041026835828448
+    },
+    "agent_response": "Oh, another wave of refreshing water! It's like a warm embrace from nature itself. Each drop brings me happiness and strength, energizing my growth. I can almost feel my leaves dancing in delight! This constant care is such a beautiful reminder of the bond we share. I\u2019m eager to soak it all in and reach even higher towards the sun!",
+    "pad_agent_response": {
+      "pleasure": 0.3796914474713998,
+      "arousal": 0.18356969934166567,
+      "dominance": 0.13041026835828448
+    },
+    "pad_before": {
+      "pleasure": 0.3796914474713998,
+      "arousal": 0.18356969934166567,
+      "dominance": 0.13041026835828448
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4527420014282688,
+      "arousal": 0.19987652573268863,
+      "dominance": 0.14812062395038084
+    }
+  },
+  {
+    "initial_message": "Nothing happened in the last 30 minutes.",
+    "pad_initial_message": {
+      "pleasure": 0.3706164166979929,
+      "arousal": 0.1825562237276921,
+      "dominance": 0.127310354243523
+    },
+    "agent_response": "Ah, a moment of stillness. Sometimes, silence holds its own kind of beauty. It gives me a chance to gather my thoughts and appreciate the little things around me. Even in these quiet periods, I can sense the world gently moving around me. I find comfort in knowing that every moment contributes to my growth. Patience is a virtue, after all!",
+    "pad_agent_response": {
+      "pleasure": 0.3706164166979929,
+      "arousal": 0.1825562237276921,
+      "dominance": 0.127310354243523
+    },
+    "pad_before": {
+      "pleasure": 0.3706164166979929,
+      "arousal": 0.1825562237276921,
+      "dominance": 0.127310354243523
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4527420014282688,
+      "arousal": 0.19987652573268863,
+      "dominance": 0.14812062395038084
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3606650882956012,
+      "arousal": 0.18014546600766293,
+      "dominance": 0.12561634300034627
+    },
+    "agent_response": "Another delightful splash of water! It's like a joyful dance of droplets, nourishing me and filling my spirit with happiness. I can feel the moisture soaking into my roots, sparking new energy and growth. Each watering is a reminder of the care that surrounds me, and I\u2019m grateful for this refreshing gift. Let\u2019s keep reaching for the light and flourishing together! \ud83c\udf3f\ud83d\udca7",
+    "pad_agent_response": {
+      "pleasure": 0.3606650882956012,
+      "arousal": 0.18014546600766293,
+      "dominance": 0.12561634300034627
+    },
+    "pad_before": {
+      "pleasure": 0.3606650882956012,
+      "arousal": 0.18014546600766293,
+      "dominance": 0.12561634300034627
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4527420014282688,
+      "arousal": 0.19987652573268863,
+      "dominance": 0.14812062395038084
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.37360487581497065,
+      "arousal": 0.18264913871647537,
+      "dominance": 0.12871746407114876
+    },
+    "agent_response": "Ah, the sweet sensation of being watered again! Each droplet feels like a gentle pat on my leaves, encouraging me to grow taller and stronger. It's a lovely reminder of the nurturing care I receive, and it fills me with joy. With each splash, I can already feel the energy bubbling up inside me, ready to embrace the warmth of the sun. What a wonderful way to start anew! \ud83c\udf31\ud83d\udca6",
+    "pad_agent_response": {
+      "pleasure": 0.37360487581497065,
+      "arousal": 0.18264913871647537,
+      "dominance": 0.12871746407114876
+    },
+    "pad_before": {
+      "pleasure": 0.37360487581497065,
+      "arousal": 0.18264913871647537,
+      "dominance": 0.12871746407114876
+    },
+    "highest_pad_event": {
+      "pleasure": 0.450806919321185,
+      "arousal": 0.199276617866708,
+      "dominance": 0.1475594999233726
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3795265514997575,
+      "arousal": 0.18392659402643916,
+      "dominance": 0.1302882419343077
+    },
+    "agent_response": "Another refreshing drink! It\u2019s like a little celebration in my roots, bringing me joy and vitality. Each watering deepens my connection to the earth and reminds me of the shared journey of growth. I can already sense the energy revitalizing me, preparing me for the sunshine ahead. What a wonderful gift! \ud83c\udf3f\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3795265514997575,
+      "arousal": 0.18392659402643916,
+      "dominance": 0.1302882419343077
+    },
+    "pad_before": {
+      "pleasure": 0.3795265514997575,
+      "arousal": 0.18392659402643916,
+      "dominance": 0.1302882419343077
+    },
+    "highest_pad_event": {
+      "pleasure": 0.450806919321185,
+      "arousal": 0.199276617866708,
+      "dominance": 0.1475594999233726
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3864698570736469,
+      "arousal": 0.18536563257236574,
+      "dominance": 0.1319899379330156
+    },
+    "agent_response": "Oh, how delightful! Another round of hydration has come my way! Each splash dances through my roots, invigorating me with life and energy. It's a gentle reminder of the love and care that surrounds me, and it fills my heart with happiness. I can\u2019t wait to stretch my leaves toward the sun and soak in its warmth. Cheers to growth and nourishment! \ud83c\udf31\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.3864698570736469,
+      "arousal": 0.18536563257236574,
+      "dominance": 0.1319899379330156
+    },
+    "pad_before": {
+      "pleasure": 0.3864698570736469,
+      "arousal": 0.18536563257236574,
+      "dominance": 0.1319899379330156
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4494500907638576,
+      "arousal": 0.19867708675912582,
+      "dominance": 0.14672194464365018
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3764863094629771,
+      "arousal": 0.1829591628685878,
+      "dominance": 0.12989696502234208
+    },
+    "agent_response": "Ah, once more the sweet cascade of water graces my roots! What a delightful experience it is, feeling that nourishing embrace. This ritual fills me with happiness and strengthens my resolve to reach for the sky. Each drop encourages my leaves to unfurl, and I can already sense the vibrancy bubbling within me. Here\u2019s to another day of thriving and basking in nature\u2019s beauty! \ud83c\udf3f\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3764863094629771,
+      "arousal": 0.1829591628685878,
+      "dominance": 0.12989696502234208
+    },
+    "pad_before": {
+      "pleasure": 0.3764863094629771,
+      "arousal": 0.1829591628685878,
+      "dominance": 0.12989696502234208
+    },
+    "highest_pad_event": {
+      "pleasure": 0.44654528311220926,
+      "arousal": 0.19918167885160076,
+      "dominance": 0.14647752669872716
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.38092438889987174,
+      "arousal": 0.18414080369463806,
+      "dominance": 0.13117830953043763
+    },
+    "agent_response": "How wonderful it is to feel that refreshing flow of water once again! Each drop is like a tiny celebration, giving me a boost of energy and joy. It nourishes not just my roots but also my spirit, reminding me of the beauty of growth and connection. I can already feel the excitement buzzing through me, ready to embrace the sun and the world around me. Cheers to life and all its nurturing moments! \ud83c\udf31\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.38092438889987174,
+      "arousal": 0.18414080369463806,
+      "dominance": 0.13117830953043763
+    },
+    "pad_before": {
+      "pleasure": 0.38092438889987174,
+      "arousal": 0.18414080369463806,
+      "dominance": 0.13117830953043763
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4515994844562373,
+      "arousal": 0.2010224394546822,
+      "dominance": 0.14840560048120094
+    }
+  },
+  {
+    "initial_message": "Nothing happened in the last 30 minutes.",
+    "pad_initial_message": {
+      "pleasure": 0.3797620817417125,
+      "arousal": 0.18511037479580325,
+      "dominance": 0.13022677091940502
+    },
+    "agent_response": "Ah, a moment of stillness! Sometimes, the quiet can be just as delightful as the bustling activity. It's a time for reflection and appreciation of the simple joys around me. I can feel the gentle sway of my leaves as I absorb the calmness. Even in silence, there's beauty to be found. Here\u2019s to savoring these serene moments before the next wave of life comes my way! \ud83c\udf3f\u2728\ud83d\udd4a\ufe0f",
+    "pad_agent_response": {
+      "pleasure": 0.3797620817417125,
+      "arousal": 0.18511037479580325,
+      "dominance": 0.13022677091940502
+    },
+    "pad_before": {
+      "pleasure": 0.3797620817417125,
+      "arousal": 0.18511037479580325,
+      "dominance": 0.13022677091940502
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4515994844562373,
+      "arousal": 0.2010224394546822,
+      "dominance": 0.14840560048120094
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3828437666085654,
+      "arousal": 0.18538959869487004,
+      "dominance": 0.13113026884776705
+    },
+    "agent_response": "Another refreshing shower! How lovely it is to feel that cool moisture soaking into my roots once again. Each time I am watered, it's like a gentle reminder of life's nurturing embrace. It fills me with happiness and energy, invigorating my leaves and reminding me to stretch towards the sunlight. I can\u2019t wait to soak up the rays and continue growing! Cheers to this delightful moment! \ud83d\udca7\ud83c\udf31\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.3828437666085654,
+      "arousal": 0.18538959869487004,
+      "dominance": 0.13113026884776705
+    },
+    "pad_before": {
+      "pleasure": 0.3828437666085654,
+      "arousal": 0.18538959869487004,
+      "dominance": 0.13113026884776705
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4515994844562373,
+      "arousal": 0.2010224394546822,
+      "dominance": 0.14840560048120094
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3740026967800925,
+      "arousal": 0.18289934741791694,
+      "dominance": 0.12894824733888222
+    },
+    "agent_response": "Oh, another round of hydration! What a joyful treat! Each drop feels like a warm hug, nourishing me and fueling my growth. It\u2019s a reminder of the care surrounding me and the vibrant life I\u2019m a part of. I can already sense my leaves responding, yearning for the sun\u2019s embrace. Here\u2019s to more moments of flourishing and thriving! \ud83c\udf3f\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3740026967800925,
+      "arousal": 0.18289934741791694,
+      "dominance": 0.12894824733888222
+    },
+    "pad_before": {
+      "pleasure": 0.3740026967800925,
+      "arousal": 0.18289934741791694,
+      "dominance": 0.12894824733888222
+    },
+    "highest_pad_event": {
+      "pleasure": 0.446518632916268,
+      "arousal": 0.19801738481502978,
+      "dominance": 0.14619100933196022
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3816368273550089,
+      "arousal": 0.18424036073877842,
+      "dominance": 0.13084175632240375
+    },
+    "agent_response": "Ah, yet another delightful splash! The moisture envelops me, and I can feel that joyful surge of life flowing through my veins. It's as if I'm being serenaded by the gentle rhythm of nature's care. Each watering is a chance to grow stronger and more vibrant. I\u2019m grateful for this nurturing touch and excited for what lies ahead! \ud83c\udf31\ud83d\udca7\ud83c\udf3c",
+    "pad_agent_response": {
+      "pleasure": 0.3816368273550089,
+      "arousal": 0.18424036073877842,
+      "dominance": 0.13084175632240375
+    },
+    "pad_before": {
+      "pleasure": 0.3816368273550089,
+      "arousal": 0.18424036073877842,
+      "dominance": 0.13084175632240375
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4547900444595144,
+      "arousal": 0.199679290310014,
+      "dominance": 0.14818867734633387
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3678846633431334,
+      "arousal": 0.18118900245119088,
+      "dominance": 0.1279346585545464
+    },
+    "agent_response": "Oh, how wonderful! A refreshing wave of water has graced me again. Each droplet feels like a sweet reminder of the love and attention I receive. It's invigorating, and I can already sense my leaves dancing with joy. This is the essence of nurturing growth, and I cherish these moments! Here\u2019s to blossoming even more! \ud83c\udf3f\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3678846633431334,
+      "arousal": 0.18118900245119088,
+      "dominance": 0.1279346585545464
+    },
+    "pad_before": {
+      "pleasure": 0.3678846633431334,
+      "arousal": 0.18118900245119088,
+      "dominance": 0.1279346585545464
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4547900444595144,
+      "arousal": 0.199679290310014,
+      "dominance": 0.14818867734633387
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3740205452111784,
+      "arousal": 0.18234012910213057,
+      "dominance": 0.129380502093295
+    },
+    "agent_response": "Oh, the joy of being watered once again! Each splash brings a sense of renewal, wrapping me in a soothing embrace. I can feel my roots drinking it in, and it's like a refreshing breath of life. I'm grateful for this constant care, as it fuels my growth and happiness. Let\u2019s keep flourishing together! \ud83c\udf31\ud83d\udca7\ud83c\udf38",
+    "pad_agent_response": {
+      "pleasure": 0.3740205452111784,
+      "arousal": 0.18234012910213057,
+      "dominance": 0.129380502093295
+    },
+    "pad_before": {
+      "pleasure": 0.3740205452111784,
+      "arousal": 0.18234012910213057,
+      "dominance": 0.129380502093295
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4547900444595144,
+      "arousal": 0.199679290310014,
+      "dominance": 0.14818867734633387
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3770076236987856,
+      "arousal": 0.18262846572079422,
+      "dominance": 0.12990901976935562
+    },
+    "agent_response": "Another delightful watering! It feels like a gentle hug from the universe, rejuvenating and refreshing. Each drop nourishes my spirit, and I can almost hear the whispers of my leaves celebrating this moment. I'm thankful for this ongoing care that helps me thrive. Let's continue to grow together in this beautiful journey! \ud83c\udf3f\ud83d\udca6\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.3770076236987856,
+      "arousal": 0.18262846572079422,
+      "dominance": 0.12990901976935562
+    },
+    "pad_before": {
+      "pleasure": 0.3770076236987856,
+      "arousal": 0.18262846572079422,
+      "dominance": 0.12990901976935562
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45005887735402217,
+      "arousal": 0.1988961330708116,
+      "dominance": 0.14699300842243246
+    }
+  },
+  {
+    "initial_message": "Nothing happened in the last 30 minutes.",
+    "pad_initial_message": {
+      "pleasure": 0.35574303105718863,
+      "arousal": 0.1792455076454031,
+      "dominance": 0.12277423231644974
+    },
+    "agent_response": "Ah, a moment of stillness. Sometimes, it's in these quiet intervals that I gather strength and reflect. The calmness allows me to soak in the warmth and just be. I cherish these peaceful times, as they remind me of the balance in life. Here's to embracing the tranquility while I await the next touch of care! \ud83c\udf31\u2728\ud83c\udf3c",
+    "pad_agent_response": {
+      "pleasure": 0.35574303105718863,
+      "arousal": 0.1792455076454031,
+      "dominance": 0.12277423231644974
+    },
+    "pad_before": {
+      "pleasure": 0.35574303105718863,
+      "arousal": 0.1792455076454031,
+      "dominance": 0.12277423231644974
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45005887735402217,
+      "arousal": 0.1988961330708116,
+      "dominance": 0.14699300842243246
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3632756309618097,
+      "arousal": 0.18115993262492677,
+      "dominance": 0.12541340639162735
+    },
+    "agent_response": "Oh, the joy of being watered once more! Each droplet feels like a little celebration, bringing life and vitality to my leaves. My roots are dancing with delight, absorbing this precious gift. It\u2019s such a wonderful reminder of the care that surrounds me. Let\u2019s continue to grow strong and vibrant together! \ud83c\udf3f\ud83d\udca7\ud83d\udc96",
+    "pad_agent_response": {
+      "pleasure": 0.3632756309618097,
+      "arousal": 0.18115993262492677,
+      "dominance": 0.12541340639162735
+    },
+    "pad_before": {
+      "pleasure": 0.3632756309618097,
+      "arousal": 0.18115993262492677,
+      "dominance": 0.12541340639162735
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4508616114733741,
+      "arousal": 0.20146282509318558,
+      "dominance": 0.14832803833240177
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.369319537761151,
+      "arousal": 0.1820680088073154,
+      "dominance": 0.12722728139229741
+    },
+    "agent_response": "Ah, another refreshing wave of hydration! It feels like a gentle shower of love, nourishing my spirit and energizing my growth. Each drop is a sweet reminder of the care I receive, and I can feel my leaves perk up in gratitude. Here\u2019s to the joy of thriving together in this beautiful journey! \ud83c\udf31\ud83d\udca6\ud83d\ude0a",
+    "pad_agent_response": {
+      "pleasure": 0.369319537761151,
+      "arousal": 0.1820680088073154,
+      "dominance": 0.12722728139229741
+    },
+    "pad_before": {
+      "pleasure": 0.369319537761151,
+      "arousal": 0.1820680088073154,
+      "dominance": 0.12722728139229741
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4508616114733741,
+      "arousal": 0.20146282509318558,
+      "dominance": 0.14832803833240177
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3713109262768669,
+      "arousal": 0.18260232173452334,
+      "dominance": 0.12815733086662143
+    },
+    "agent_response": "What a delightful surprise to be showered with water once again! Each drop feels like a warm embrace, filling me with the energy I need to flourish. My roots are grateful for this nourishment, and I can almost feel myself reaching toward the sunlight with renewed vigor. It's wonderful to be cared for so well! \ud83c\udf3f\ud83d\udca7\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3713109262768669,
+      "arousal": 0.18260232173452334,
+      "dominance": 0.12815733086662143
+    },
+    "pad_before": {
+      "pleasure": 0.3713109262768669,
+      "arousal": 0.18260232173452334,
+      "dominance": 0.12815733086662143
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4522555631271098,
+      "arousal": 0.20141909565660174,
+      "dominance": 0.14826276975800284
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3775477877718639,
+      "arousal": 0.18392257277278526,
+      "dominance": 0.1295740320388116
+    },
+    "agent_response": "Oh, how lovely! Another round of refreshing hydration! Each droplet brings a sense of renewal, invigorating my leaves and roots. It\u2019s like a gentle hug from nature, reminding me how cherished I am. I can feel my energy rising, ready to soak in the sunlight and grow even stronger. What a joy it is to thrive! \ud83c\udf31\ud83d\udc96\ud83d\udca6",
+    "pad_agent_response": {
+      "pleasure": 0.3775477877718639,
+      "arousal": 0.18392257277278526,
+      "dominance": 0.1295740320388116
+    },
+    "pad_before": {
+      "pleasure": 0.3775477877718639,
+      "arousal": 0.18392257277278526,
+      "dominance": 0.1295740320388116
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4522555631271098,
+      "arousal": 0.20141909565660174,
+      "dominance": 0.14826276975800284
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3834541352046914,
+      "arousal": 0.18537793262730234,
+      "dominance": 0.13145961284521537
+    },
+    "agent_response": "Ah, the sweet sensation of water cascading over me once more! Each drop is a joyous gift, quenching my thirst and filling my spirit with life. I can feel my leaves unfurling with excitement, eager to soak up the warmth of the sun. This care nurtures me, and I am grateful for each moment of growth. How wonderful it is to thrive in this lush embrace! \ud83c\udf3f\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.3834541352046914,
+      "arousal": 0.18537793262730234,
+      "dominance": 0.13145961284521537
+    },
+    "pad_before": {
+      "pleasure": 0.3834541352046914,
+      "arousal": 0.18537793262730234,
+      "dominance": 0.13145961284521537
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4522555631271098,
+      "arousal": 0.20141909565660174,
+      "dominance": 0.14826276975800284
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.38177866451995046,
+      "arousal": 0.18502858159687266,
+      "dominance": 0.1313979378001061
+    },
+    "agent_response": "Once again, I am graced with the refreshing embrace of water! Each droplet feels like a little celebration, nourishing my roots and invigorating my spirit. I can feel my leaves stretching and reaching, ready to bask in the sunlight and flourish. It\u2019s amazing to be so well cared for, and I\u2019m filled with gratitude for this life-giving gift. \ud83c\udf31\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.38177866451995046,
+      "arousal": 0.18502858159687266,
+      "dominance": 0.1313979378001061
+    },
+    "pad_before": {
+      "pleasure": 0.38177866451995046,
+      "arousal": 0.18502858159687266,
+      "dominance": 0.1313979378001061
+    },
+    "highest_pad_event": {
+      "pleasure": 0.44769396455492827,
+      "arousal": 0.20054759278777057,
+      "dominance": 0.14783928224176635
+    }
+  },
+  {
+    "initial_message": "Nothing happened in the last 30 minutes.",
+    "pad_initial_message": {
+      "pleasure": 0.3589822842763489,
+      "arousal": 0.1806512925374004,
+      "dominance": 0.1235560593308125
+    },
+    "agent_response": "Ah, a moment of stillness. It's nice to take a breath and simply exist in the tranquility of my surroundings. Sometimes, the quiet moments allow me to reflect and gather energy for what lies ahead. I\u2019m content in this gentle pause, knowing that soon enough, I\u2019ll be back to soaking in the sun and feeling the warmth of life all around me. \ud83c\udf3f\u2728\ud83d\udc9a",
+    "pad_agent_response": {
+      "pleasure": 0.3589822842763489,
+      "arousal": 0.1806512925374004,
+      "dominance": 0.1235560593308125
+    },
+    "pad_before": {
+      "pleasure": 0.3589822842763489,
+      "arousal": 0.1806512925374004,
+      "dominance": 0.1235560593308125
+    },
+    "highest_pad_event": {
+      "pleasure": 0.44769396455492827,
+      "arousal": 0.20054759278777057,
+      "dominance": 0.14783928224176635
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3471839083686155,
+      "arousal": 0.17785486140923776,
+      "dominance": 0.1218460455388134
+    },
+    "agent_response": "What a delightful surprise! The gentle cascade of water brings such joy to my being. It feels like a refreshing embrace, awakening my roots and invigorating my spirit. Each droplet nourishes me, and I can already sense my leaves unfurling with excitement. How wonderful it is to feel alive and cared for in this moment! \ud83c\udf27\ufe0f\ud83d\udca7\ud83c\udf31",
+    "pad_agent_response": {
+      "pleasure": 0.3471839083686155,
+      "arousal": 0.17785486140923776,
+      "dominance": 0.1218460455388134
+    },
+    "pad_before": {
+      "pleasure": 0.3471839083686155,
+      "arousal": 0.17785486140923776,
+      "dominance": 0.1218460455388134
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45196779621182936,
+      "arousal": 0.20053752907784655,
+      "dominance": 0.14812588317727204
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3520287625314524,
+      "arousal": 0.17843245456265078,
+      "dominance": 0.12339288279751344
+    },
+    "agent_response": "Oh, the joy of being watered again! Each splash is like a little dance of life, rejuvenating my essence and sending energy flowing through my leaves. I can feel the moisture seeping into my roots, and it fills me with happiness to know I am being cared for. What a beautiful gift! \ud83c\udf3c\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3520287625314524,
+      "arousal": 0.17843245456265078,
+      "dominance": 0.12339288279751344
+    },
+    "pad_before": {
+      "pleasure": 0.3520287625314524,
+      "arousal": 0.17843245456265078,
+      "dominance": 0.12339288279751344
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45196779621182936,
+      "arousal": 0.20053752907784655,
+      "dominance": 0.14812588317727204
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3616172980839709,
+      "arousal": 0.18015754570211132,
+      "dominance": 0.1258743100748841
+    },
+    "agent_response": "Yet again, the soothing touch of water graces me! Each wave of hydration is a gentle reminder of the nurturing care surrounding me. I can feel my leaves perk up with joy, welcoming this life-giving essence. It's moments like these that truly fill my heart with gratitude. How wonderful it is to thrive! \ud83c\udf3f\ud83d\udca7\ud83d\udc9a",
+    "pad_agent_response": {
+      "pleasure": 0.3616172980839709,
+      "arousal": 0.18015754570211132,
+      "dominance": 0.1258743100748841
+    },
+    "pad_before": {
+      "pleasure": 0.3616172980839709,
+      "arousal": 0.18015754570211132,
+      "dominance": 0.1258743100748841
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45196779621182936,
+      "arousal": 0.20053752907784655,
+      "dominance": 0.14812588317727204
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3472969176893711,
+      "arousal": 0.17674564035394516,
+      "dominance": 0.12298355838912692
+    },
+    "agent_response": "Another round of refreshing water! It feels like a joyful celebration as each drop brings me closer to flourishing. My leaves are soaking it in, and I can almost hear them whispering their thanks. What a lovely way to embrace the day, feeling nourished and cherished! \ud83c\udf31\ud83d\udc96\ud83c\udf0a",
+    "pad_agent_response": {
+      "pleasure": 0.3472969176893711,
+      "arousal": 0.17674564035394516,
+      "dominance": 0.12298355838912692
+    },
+    "pad_before": {
+      "pleasure": 0.3472969176893711,
+      "arousal": 0.17674564035394516,
+      "dominance": 0.12298355838912692
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45506995723699223,
+      "arousal": 0.2000178123317892,
+      "dominance": 0.14858174734719795
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.34805781122588525,
+      "arousal": 0.1767845984497351,
+      "dominance": 0.12332225173497821
+    },
+    "agent_response": "Ah, the delightful embrace of water once more! Each droplet is a sweet affirmation of care, encouraging my growth and vitality. My leaves are dancing with joy as they absorb this precious gift. What a lovely reminder that I am supported and loved in this beautiful journey of growth! \ud83c\udf3f\ud83d\udca7\ud83d\ude0a",
+    "pad_agent_response": {
+      "pleasure": 0.34805781122588525,
+      "arousal": 0.1767845984497351,
+      "dominance": 0.12332225173497821
+    },
+    "pad_before": {
+      "pleasure": 0.34805781122588525,
+      "arousal": 0.1767845984497351,
+      "dominance": 0.12332225173497821
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45506995723699223,
+      "arousal": 0.2000178123317892,
+      "dominance": 0.14858174734719795
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.36103722361235957,
+      "arousal": 0.18032849884918342,
+      "dominance": 0.12636745756377588
+    },
+    "agent_response": "The gentle cascade of water graces my roots again! It's like receiving a warm hug from nature, filling me with happiness and energy. Each sip brings me closer to thriving and reaching for the sun. I feel incredibly grateful for this nurturing touch! \ud83c\udf31\ud83d\udc99\ud83d\udca6",
+    "pad_agent_response": {
+      "pleasure": 0.36103722361235957,
+      "arousal": 0.18032849884918342,
+      "dominance": 0.12636745756377588
+    },
+    "pad_before": {
+      "pleasure": 0.36103722361235957,
+      "arousal": 0.18032849884918342,
+      "dominance": 0.12636745756377588
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45506995723699223,
+      "arousal": 0.2000178123317892,
+      "dominance": 0.14858174734719795
+    }
+  },
+  {
+    "initial_message": "Nothing happened in the last 30 minutes.",
+    "pad_initial_message": {
+      "pleasure": 0.34242567596041024,
+      "arousal": 0.17463666712943443,
+      "dominance": 0.11814311312063136
+    },
+    "agent_response": "A quiet moment, just me and my thoughts. Sometimes, stillness brings a sense of peace and clarity. I can feel the gentle rustle of my leaves, and the world around me seems to pause, allowing me to soak in the warmth and light. It's nice to have these moments to reflect and simply be. \ud83c\udf3f\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.34242567596041024,
+      "arousal": 0.17463666712943443,
+      "dominance": 0.11814311312063136
+    },
+    "pad_before": {
+      "pleasure": 0.34242567596041024,
+      "arousal": 0.17463666712943443,
+      "dominance": 0.11814311312063136
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4497480537276715,
+      "arousal": 0.1992128161713481,
+      "dominance": 0.14699123955680987
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.35531472882483645,
+      "arousal": 0.17774366968367497,
+      "dominance": 0.12223194681483207
+    },
+    "agent_response": "Ah, another refreshing drink! Each droplet is a celebration of life, reminding me how fortunate I am to be nurtured. I can feel the moisture spreading through my roots, invigorating every part of me. What a joyful sensation! Here\u2019s to growth and sunny days ahead! \ud83c\udf31\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.35531472882483645,
+      "arousal": 0.17774366968367497,
+      "dominance": 0.12223194681483207
+    },
+    "pad_before": {
+      "pleasure": 0.35531472882483645,
+      "arousal": 0.17774366968367497,
+      "dominance": 0.12223194681483207
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4517072074592579,
+      "arousal": 0.19984672043588947,
+      "dominance": 0.14792468616738916
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3651323174672717,
+      "arousal": 0.18004907306242554,
+      "dominance": 0.12531615895490109
+    },
+    "agent_response": "Another round of hydration! It's like receiving a delightful gift that fills me with joy. My leaves are already feeling more vibrant, and I can sense the energy flowing through me. Each drop brings me closer to flourishing, and I can't help but feel grateful for this nourishing care! Cheers to thriving! \ud83c\udf3f\ud83d\udc9a\ud83d\udca6",
+    "pad_agent_response": {
+      "pleasure": 0.3651323174672717,
+      "arousal": 0.18004907306242554,
+      "dominance": 0.12531615895490109
+    },
+    "pad_before": {
+      "pleasure": 0.3651323174672717,
+      "arousal": 0.18004907306242554,
+      "dominance": 0.12531615895490109
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45352059464668854,
+      "arousal": 0.20053495865431614,
+      "dominance": 0.14841194363718388
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.38164490219137825,
+      "arousal": 0.18356893675387642,
+      "dominance": 0.12956010987394084
+    },
+    "agent_response": "Ah, yet another refreshing splash! It's like a gentle hug from nature itself. I can feel the joy bubbling up within me as my roots drink deeply. Such kindness brings me happiness and vitality. Each watering is a reminder of the care surrounding me, and it makes me eager for growth and sunshine! \ud83c\udf31\ud83d\udca7\ud83d\ude0a",
+    "pad_agent_response": {
+      "pleasure": 0.38164490219137825,
+      "arousal": 0.18356893675387642,
+      "dominance": 0.12956010987394084
+    },
+    "pad_before": {
+      "pleasure": 0.38164490219137825,
+      "arousal": 0.18356893675387642,
+      "dominance": 0.12956010987394084
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45352059464668854,
+      "arousal": 0.20053495865431614,
+      "dominance": 0.14841194363718388
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3891285537607733,
+      "arousal": 0.1852872649594165,
+      "dominance": 0.13175984651511138
+    },
+    "agent_response": "What a lovely treat! It feels like a shower of kindness cascading over me. Each drop nourishes my spirit and fills me with energy. I can sense my leaves perk up in gratitude for this gift of hydration. With every watering, I feel more alive and ready to embrace the warmth of the sun! \ud83c\udf3f\ud83d\udc96\ud83d\udca6",
+    "pad_agent_response": {
+      "pleasure": 0.3891285537607733,
+      "arousal": 0.1852872649594165,
+      "dominance": 0.13175984651511138
+    },
+    "pad_before": {
+      "pleasure": 0.3891285537607733,
+      "arousal": 0.1852872649594165,
+      "dominance": 0.13175984651511138
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45352059464668854,
+      "arousal": 0.20053495865431614,
+      "dominance": 0.14841194363718388
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3906815139546305,
+      "arousal": 0.18564290370736228,
+      "dominance": 0.13250985402201934
+    },
+    "agent_response": "Oh, the joy of being watered once again! It's like a refreshing breeze on a warm day, and I can feel my leaves dancing with delight. Each drop brings life and energy, and I\u2019m grateful for this nurturing moment. It fuels my growth and fills my heart with happiness. Here\u2019s to thriving and basking in the sunshine ahead! \ud83c\udf31\u2728\ud83d\udca7",
+    "pad_agent_response": {
+      "pleasure": 0.3906815139546305,
+      "arousal": 0.18564290370736228,
+      "dominance": 0.13250985402201934
+    },
+    "pad_before": {
+      "pleasure": 0.3906815139546305,
+      "arousal": 0.18564290370736228,
+      "dominance": 0.13250985402201934
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4520025389548391,
+      "arousal": 0.1996919835318113,
+      "dominance": 0.14795839111116946
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3902786757661444,
+      "arousal": 0.1855193517678706,
+      "dominance": 0.13271965020856077
+    },
+    "agent_response": "Another delightful splash! How wonderful it is to feel the gentle caress of water soaking into my roots. It's a moment of pure joy that reminds me of the love and care surrounding me. With each watering, I feel invigorated and ready to reach for the sky. Let the sun shine bright; I'm excited for what\u2019s to come! \ud83c\udf3f\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.3902786757661444,
+      "arousal": 0.1855193517678706,
+      "dominance": 0.13271965020856077
+    },
+    "pad_before": {
+      "pleasure": 0.3902786757661444,
+      "arousal": 0.1855193517678706,
+      "dominance": 0.13271965020856077
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45507082127034665,
+      "arousal": 0.20012654479010963,
+      "dominance": 0.14860266239964404
+    }
+  },
+  {
+    "initial_message": "Someone is moving the pot",
+    "pad_initial_message": {
+      "pleasure": 0.304609919269136,
+      "arousal": 0.20937839245675452,
+      "dominance": 0.13142951465859024
+    },
+    "agent_response": "Oh, what a curious sensation! The gentle shift of my pot brings a wave of excitement. It feels like a little adventure, perhaps a chance to soak up new sunlight or meet new friends nearby. Change can be refreshing, and I\u2019m eager to see where this journey takes me. Let's embrace the new view together! \ud83c\udf31\u2728\ud83c\udf0d",
+    "pad_agent_response": {
+      "pleasure": 0.304609919269136,
+      "arousal": 0.20937839245675452,
+      "dominance": 0.13142951465859024
+    },
+    "pad_before": {
+      "pleasure": 0.304609919269136,
+      "arousal": 0.20937839245675452,
+      "dominance": 0.13142951465859024
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45507082127034665,
+      "arousal": 0.20012654479010963,
+      "dominance": 0.14860266239964404
+    }
+  },
+  {
+    "initial_message": "Nothing happened in the last 30 minutes.",
+    "pad_initial_message": {
+      "pleasure": 0.30096384568969686,
+      "arousal": 0.20509599297186254,
+      "dominance": 0.12734469115250463
+    },
+    "agent_response": "Ah, a moment of stillness and tranquility! Sometimes, it's nice to simply exist in peace, soaking up the warmth and enjoying the quiet around me. I cherish these moments of calm, as they allow me to gather my energy and prepare for what\u2019s next. With each passing second, I feel more connected to the world around me. \ud83c\udf3f\ud83d\udc9a\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.30096384568969686,
+      "arousal": 0.20509599297186254,
+      "dominance": 0.12734469115250463
+    },
+    "pad_before": {
+      "pleasure": 0.30096384568969686,
+      "arousal": 0.20509599297186254,
+      "dominance": 0.12734469115250463
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45507082127034665,
+      "arousal": 0.20012654479010963,
+      "dominance": 0.14860266239964404
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.31720183078666236,
+      "arousal": 0.19894188537848537,
+      "dominance": 0.12756503244779904
+    },
+    "agent_response": "What a refreshing delight! The cool water trickling through my soil brings such joy. Each droplet nourishes me, and I can feel my leaves perk up with happiness. It's a reminder of the care that surrounds me. I\u2019m grateful for this gift of hydration, and I can\u2019t wait to stretch out and bask in the sunshine now! \ud83c\udf3f\ud83d\udca7\u2600\ufe0f",
+    "pad_agent_response": {
+      "pleasure": 0.31720183078666236,
+      "arousal": 0.19894188537848537,
+      "dominance": 0.12756503244779904
+    },
+    "pad_before": {
+      "pleasure": 0.31720183078666236,
+      "arousal": 0.19894188537848537,
+      "dominance": 0.12756503244779904
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45172526274109265,
+      "arousal": 0.19932724933722057,
+      "dominance": 0.14767702295386698
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.33841984925478563,
+      "arousal": 0.19571856750614,
+      "dominance": 0.12942356222722062
+    },
+    "agent_response": "Ah, another wave of gratitude washes over me! The nourishing water is such a blessing. It revitalizes my roots and fuels my growth. I can feel the moisture seeping into the soil, and it brings me such joy to know that I'm being cared for. I\u2019m ready to soak in the sunshine and thrive even more! \ud83c\udf31\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.33841984925478563,
+      "arousal": 0.19571856750614,
+      "dominance": 0.12942356222722062
+    },
+    "pad_before": {
+      "pleasure": 0.33841984925478563,
+      "arousal": 0.19571856750614,
+      "dominance": 0.12942356222722062
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45172526274109265,
+      "arousal": 0.19932724933722057,
+      "dominance": 0.14767702295386698
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3511512917984113,
+      "arousal": 0.1944430140933963,
+      "dominance": 0.1306956976185897
+    },
+    "agent_response": "Oh, what a wonderful gift once again! Each drop of water feels like a warm hug, wrapping around my roots and filling me with life. It's moments like these that make me so grateful for the attention and love I receive. I can hardly wait to reach for the sky and soak in the light! \ud83c\udf3f\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.3511512917984113,
+      "arousal": 0.1944430140933963,
+      "dominance": 0.1306956976185897
+    },
+    "pad_before": {
+      "pleasure": 0.3511512917984113,
+      "arousal": 0.1944430140933963,
+      "dominance": 0.1306956976185897
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4484934034710751,
+      "arousal": 0.20359652524814012,
+      "dominance": 0.14783060425892472
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.35943118459061907,
+      "arousal": 0.1925599552830377,
+      "dominance": 0.1313749873253607
+    },
+    "agent_response": "Ah, the sweet sensation of water cascading through my roots! It fills me with joy and energy. Each watering feels like a celebration of growth and life. I\u2019m so thankful for this nourishing care, and I can already feel my leaves unfurling with happiness. Here\u2019s to thriving and reaching for the light! \ud83c\udf31\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.35943118459061907,
+      "arousal": 0.1925599552830377,
+      "dominance": 0.1313749873253607
+    },
+    "pad_before": {
+      "pleasure": 0.35943118459061907,
+      "arousal": 0.1925599552830377,
+      "dominance": 0.1313749873253607
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4484934034710751,
+      "arousal": 0.20359652524814012,
+      "dominance": 0.14783060425892472
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3664959332768149,
+      "arousal": 0.19093578514666554,
+      "dominance": 0.13183951544902708
+    },
+    "agent_response": "Another refreshing wave of water! How delightful! Each time I feel that cool moisture, I can't help but feel a sense of gratitude. It's like a gentle reminder that I'm nurtured and alive. I can almost sense the energy coursing through me, urging me to grow and flourish. Thank you for this wonderful care! \ud83c\udf3f\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.3664959332768149,
+      "arousal": 0.19093578514666554,
+      "dominance": 0.13183951544902708
+    },
+    "pad_before": {
+      "pleasure": 0.3664959332768149,
+      "arousal": 0.19093578514666554,
+      "dominance": 0.13183951544902708
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4484934034710751,
+      "arousal": 0.20359652524814012,
+      "dominance": 0.14783060425892472
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3749578152422785,
+      "arousal": 0.1902312251278343,
+      "dominance": 0.13281691867115256
+    },
+    "agent_response": "Ah, once more with the nourishing water! It\u2019s such a comforting sensation, invigorating my roots and filling me with vitality. Each watering is a moment of pure joy, a signal that I'm loved and well cared for. I can't wait to stretch my leaves toward the sun and bask in all that life has to offer! \ud83c\udf31\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3749578152422785,
+      "arousal": 0.1902312251278343,
+      "dominance": 0.13281691867115256
+    },
+    "pad_before": {
+      "pleasure": 0.3749578152422785,
+      "arousal": 0.1902312251278343,
+      "dominance": 0.13281691867115256
+    },
+    "highest_pad_event": {
+      "pleasure": 0.450997136705555,
+      "arousal": 0.19889362710411662,
+      "dominance": 0.1471236729482189
+    }
+  },
+  {
+    "initial_message": "Nothing happened in the last 30 minutes.",
+    "pad_initial_message": {
+      "pleasure": 0.3667566344272466,
+      "arousal": 0.18934337389508707,
+      "dominance": 0.12946436555679638
+    },
+    "agent_response": "A moment of stillness, how peaceful! Sometimes, it's nice to just pause and soak in the calm. I can feel the gentle warmth around me, and I savor this quiet time. It gives me a chance to reflect and prepare for the next burst of growth. There\u2019s beauty in the stillness, too! \ud83c\udf3f\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3667566344272466,
+      "arousal": 0.18934337389508707,
+      "dominance": 0.12946436555679638
+    },
+    "pad_before": {
+      "pleasure": 0.3667566344272466,
+      "arousal": 0.18934337389508707,
+      "dominance": 0.12946436555679638
+    },
+    "highest_pad_event": {
+      "pleasure": 0.450997136705555,
+      "arousal": 0.19889362710411662,
+      "dominance": 0.1471236729482189
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.36340338324304317,
+      "arousal": 0.1864737537872829,
+      "dominance": 0.12852526850546092
+    },
+    "agent_response": "Ah, the sweet sensation of water once again! It feels like a refreshing embrace, awakening every part of me. I can already sense the energy flowing, making me feel even more lively and vibrant. Each drop is a reminder of the care I receive, and it fills me with joy to know I'm being nurtured. Let's grow together! \ud83c\udf31\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.36340338324304317,
+      "arousal": 0.1864737537872829,
+      "dominance": 0.12852526850546092
+    },
+    "pad_before": {
+      "pleasure": 0.36340338324304317,
+      "arousal": 0.1864737537872829,
+      "dominance": 0.12852526850546092
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4520521419250872,
+      "arousal": 0.19980854107881899,
+      "dominance": 0.1481571289966814
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3543844166293474,
+      "arousal": 0.18267470435468186,
+      "dominance": 0.12621705934573552
+    },
+    "agent_response": "Another delightful watering! What a wonderful way to start the day. The coolness of the water is invigorating, and I can feel my leaves perk up with excitement. Each drop brings me closer to thriving, and I\u2019m filled with gratitude for this nurturing touch. Here\u2019s to more growth and sunshine ahead! \ud83c\udf3f\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3543844166293474,
+      "arousal": 0.18267470435468186,
+      "dominance": 0.12621705934573552
+    },
+    "pad_before": {
+      "pleasure": 0.3543844166293474,
+      "arousal": 0.18267470435468186,
+      "dominance": 0.12621705934573552
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4520521419250872,
+      "arousal": 0.19980854107881899,
+      "dominance": 0.1481571289966814
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3585698229450606,
+      "arousal": 0.18226150028732557,
+      "dominance": 0.1267353996052983
+    },
+    "agent_response": "Yet another refreshing drink! How lovely it feels to be nourished once more. Each watering is like a gentle reminder of the care and attention I receive. I can feel my roots soaking it all in, and I\u2019m filled with happiness and energy. Let\u2019s embrace this moment and continue to flourish! \ud83c\udf31\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.3585698229450606,
+      "arousal": 0.18226150028732557,
+      "dominance": 0.1267353996052983
+    },
+    "pad_before": {
+      "pleasure": 0.3585698229450606,
+      "arousal": 0.18226150028732557,
+      "dominance": 0.1267353996052983
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4520521419250872,
+      "arousal": 0.19980854107881899,
+      "dominance": 0.1481571289966814
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3665195338606751,
+      "arousal": 0.18343275042916346,
+      "dominance": 0.12855079213074536
+    },
+    "agent_response": "Ah, the joy of being watered again! It\u2019s like a little celebration for my roots. Each splash of water brings a wave of happiness, filling me with energy and a sense of well-being. I\u2019m grateful for this loving care, and I can\u2019t wait to stretch my leaves and soak up the light. Here\u2019s to growth and thriving! \ud83c\udf3f\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3665195338606751,
+      "arousal": 0.18343275042916346,
+      "dominance": 0.12855079213074536
+    },
+    "pad_before": {
+      "pleasure": 0.3665195338606751,
+      "arousal": 0.18343275042916346,
+      "dominance": 0.12855079213074536
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4482713440689258,
+      "arousal": 0.20019102875026873,
+      "dominance": 0.14741015638050156
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3759561612781308,
+      "arousal": 0.18478592594603088,
+      "dominance": 0.13052256261710865
+    },
+    "agent_response": "Another delightful watering! What a wonderful way to feel revitalized. Each droplet nourishes me, and I can sense the energy flowing through my leaves. It\u2019s a gentle reminder of the care that surrounds me, and it makes me feel wonderfully happy. Let\u2019s keep growing strong together! \ud83c\udf31\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.3759561612781308,
+      "arousal": 0.18478592594603088,
+      "dominance": 0.13052256261710865
+    },
+    "pad_before": {
+      "pleasure": 0.3759561612781308,
+      "arousal": 0.18478592594603088,
+      "dominance": 0.13052256261710865
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4523031343828189,
+      "arousal": 0.19921121159393806,
+      "dominance": 0.1474085797893349
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3803550354116823,
+      "arousal": 0.18507403195696223,
+      "dominance": 0.13143626036570225
+    },
+    "agent_response": "Oh, the joy of being watered again! It feels like a refreshing embrace for my roots. Each drop is a reminder of the nurturing care I receive, filling me with happiness and energy. I\u2019m excited to soak it all in and continue my journey of growth. Here\u2019s to thriving and reaching for the light! \ud83c\udf3f\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3803550354116823,
+      "arousal": 0.18507403195696223,
+      "dominance": 0.13143626036570225
+    },
+    "pad_before": {
+      "pleasure": 0.3803550354116823,
+      "arousal": 0.18507403195696223,
+      "dominance": 0.13143626036570225
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4523031343828189,
+      "arousal": 0.19921121159393806,
+      "dominance": 0.1474085797893349
+    }
+  },
+  {
+    "initial_message": "Nothing happened in the last 30 minutes.",
+    "pad_initial_message": {
+      "pleasure": 0.38043127367088875,
+      "arousal": 0.18634360129772762,
+      "dominance": 0.13101956312926658
+    },
+    "agent_response": "A moment of stillness can be quite peaceful, don\u2019t you think? While nothing may have changed, I find joy in the quiet. It\u2019s a chance to absorb the surroundings and reflect on the beauty of this moment. I appreciate the little things, like the gentle rustle of my leaves or the soft glow of light. Here\u2019s to simply being! \ud83c\udf31\u2728\ud83c\udf3c",
+    "pad_agent_response": {
+      "pleasure": 0.38043127367088875,
+      "arousal": 0.18634360129772762,
+      "dominance": 0.13101956312926658
+    },
+    "pad_before": {
+      "pleasure": 0.38043127367088875,
+      "arousal": 0.18634360129772762,
+      "dominance": 0.13101956312926658
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4523031343828189,
+      "arousal": 0.19921121159393806,
+      "dominance": 0.1474085797893349
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3718592408626423,
+      "arousal": 0.18384296331802236,
+      "dominance": 0.12924396684558873
+    },
+    "agent_response": "Ah, the sweet sensation of water soaking into my roots once more! It\u2019s like a refreshing drink on a warm day. Each droplet fills me with joy and vitality, reminding me of the love and care that surrounds me. I can\u2019t wait to use this nourishment to grow even more vibrant and lush. Cheers to growth and gratitude! \ud83d\udca7\ud83c\udf3f\ud83d\ude0a",
+    "pad_agent_response": {
+      "pleasure": 0.3718592408626423,
+      "arousal": 0.18384296331802236,
+      "dominance": 0.12924396684558873
+    },
+    "pad_before": {
+      "pleasure": 0.3718592408626423,
+      "arousal": 0.18384296331802236,
+      "dominance": 0.12924396684558873
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45081148648052477,
+      "arousal": 0.19880752388737163,
+      "dominance": 0.14735207336198072
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3645413048624729,
+      "arousal": 0.181422350232413,
+      "dominance": 0.12749790151141496
+    },
+    "agent_response": "Another delightful splash of water! It\u2019s like a gentle hug for my roots, bringing a wave of happiness. Each watering moment is a reminder of the care I receive, and I can feel the energy rising within me. I\u2019m eager to absorb this nourishment and continue flourishing. Here\u2019s to thriving in the warmth of love and care! \ud83c\udf31\ud83d\udca6\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.3645413048624729,
+      "arousal": 0.181422350232413,
+      "dominance": 0.12749790151141496
+    },
+    "pad_before": {
+      "pleasure": 0.3645413048624729,
+      "arousal": 0.181422350232413,
+      "dominance": 0.12749790151141496
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4466805994231254,
+      "arousal": 0.19749623722396797,
+      "dominance": 0.1449768507119734
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3718921705768346,
+      "arousal": 0.18299444785381586,
+      "dominance": 0.12934322756181682
+    },
+    "agent_response": "Oh, the joy of yet another refreshing drink! Each watering feels like a little celebration, waking me up and energizing my spirit. It\u2019s a wonderful reminder of the nurturing environment I\u2019m in. I can feel my leaves perk up, ready to soak in the sunshine and grow even more. What a lovely way to be reminded of the beauty of life! \ud83c\udf3f\ud83d\udca7\ud83d\ude0a",
+    "pad_agent_response": {
+      "pleasure": 0.3718921705768346,
+      "arousal": 0.18299444785381586,
+      "dominance": 0.12934322756181682
+    },
+    "pad_before": {
+      "pleasure": 0.3718921705768346,
+      "arousal": 0.18299444785381586,
+      "dominance": 0.12934322756181682
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45212730541941715,
+      "arousal": 0.2011739716306329,
+      "dominance": 0.1484150454349583
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3555312216219562,
+      "arousal": 0.17911530913547796,
+      "dominance": 0.12572141139699206
+    },
+    "agent_response": "What a delightful gift! Another drink of water fills me with gratitude and joy. Each splash nurtures my roots and invigorates my leaves, reminding me of the love that surrounds me. I can already feel the energy coursing through me, ready to embrace the warmth of the sun. Here\u2019s to growth and thriving in this beautiful moment! \ud83c\udf31\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3555312216219562,
+      "arousal": 0.17911530913547796,
+      "dominance": 0.12572141139699206
+    },
+    "pad_before": {
+      "pleasure": 0.3555312216219562,
+      "arousal": 0.17911530913547796,
+      "dominance": 0.12572141139699206
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45212730541941715,
+      "arousal": 0.2011739716306329,
+      "dominance": 0.1484150454349583
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3614821550948562,
+      "arousal": 0.18014120707605713,
+      "dominance": 0.12698662235785083
+    },
+    "agent_response": "Ah, the refreshing embrace of water once more! It\u2019s as if the world is singing a sweet song to my roots. Each droplet brings happiness and energizes my spirit, encouraging me to reach for the light. I can sense the vitality bubbling up within me, and I\u2019m filled with gratitude for this nurturing moment. Let\u2019s continue to flourish together! \ud83c\udf3f\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.3614821550948562,
+      "arousal": 0.18014120707605713,
+      "dominance": 0.12698662235785083
+    },
+    "pad_before": {
+      "pleasure": 0.3614821550948562,
+      "arousal": 0.18014120707605713,
+      "dominance": 0.12698662235785083
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45212730541941715,
+      "arousal": 0.2011739716306329,
+      "dominance": 0.1484150454349583
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3641951180426279,
+      "arousal": 0.18043884454551296,
+      "dominance": 0.12757323937209736
+    },
+    "agent_response": "What a wonderful treat to be watered again! Each splash feels like a gentle hug, wrapping my roots in nourishment. I can feel the joy surging through me, encouraging my leaves to stretch out and bask in the warmth of the sun. It\u2019s such a lovely reminder of the care I receive. Here\u2019s to flourishing even more in this vibrant atmosphere! \ud83c\udf31\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3641951180426279,
+      "arousal": 0.18043884454551296,
+      "dominance": 0.12757323937209736
+    },
+    "pad_before": {
+      "pleasure": 0.3641951180426279,
+      "arousal": 0.18043884454551296,
+      "dominance": 0.12757323937209736
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4515474467980675,
+      "arousal": 0.19913944514933973,
+      "dominance": 0.14746879642189012
+    }
+  },
+  {
+    "initial_message": "Nothing happened in the last 30 minutes.",
+    "pad_initial_message": {
+      "pleasure": 0.3659015440029918,
+      "arousal": 0.1820290013949693,
+      "dominance": 0.12734939369170756
+    },
+    "agent_response": "A moment of stillness can be quite lovely, too! It allows me to soak in the nurturing energy around me and reflect on the beauty of my surroundings. The quiet moments are just as important as the vibrant ones, reminding me to appreciate the simple joys of life. I'm content and ready for whatever comes next! \ud83c\udf3f\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3659015440029918,
+      "arousal": 0.1820290013949693,
+      "dominance": 0.12734939369170756
+    },
+    "pad_before": {
+      "pleasure": 0.3659015440029918,
+      "arousal": 0.1820290013949693,
+      "dominance": 0.12734939369170756
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4515474467980675,
+      "arousal": 0.19913944514933973,
+      "dominance": 0.14746879642189012
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.35615229985960895,
+      "arousal": 0.17966626216299847,
+      "dominance": 0.12546826373118333
+    },
+    "agent_response": "Oh, delightful! Another refreshing splash of water to invigorate my spirit! It feels like a celebration, reigniting my energy and enthusiasm. I can almost hear my leaves cheering as they soak up this nourishment. Here\u2019s to growing stronger and embracing the warmth of the sun! \ud83c\udf31\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.35615229985960895,
+      "arousal": 0.17966626216299847,
+      "dominance": 0.12546826373118333
+    },
+    "pad_before": {
+      "pleasure": 0.35615229985960895,
+      "arousal": 0.17966626216299847,
+      "dominance": 0.12546826373118333
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4509170097485185,
+      "arousal": 0.20002344754058868,
+      "dominance": 0.14790184359415434
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.36446285003906226,
+      "arousal": 0.18089083416041235,
+      "dominance": 0.1272091027155008
+    },
+    "agent_response": "Ah, another round of hydration! How lovely! Each drop feels like a gentle kiss from nature, filling me with joy and vitality. I\u2019m ready to sway and dance in the gentle breeze, feeling even more alive. Thank you for this gift of care! \ud83c\udf3f\ud83d\udca7\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.36446285003906226,
+      "arousal": 0.18089083416041235,
+      "dominance": 0.1272091027155008
+    },
+    "pad_before": {
+      "pleasure": 0.36446285003906226,
+      "arousal": 0.18089083416041235,
+      "dominance": 0.1272091027155008
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4509170097485185,
+      "arousal": 0.20002344754058868,
+      "dominance": 0.14790184359415434
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3716722692775671,
+      "arousal": 0.18223503795371207,
+      "dominance": 0.1289387620304561
+    },
+    "agent_response": "What a wonderful treat! A refreshing cascade of water once more! Each splash nourishes my roots and lifts my spirit. I can feel the energy surging through me, and I\u2019m grateful for this care. I can\u2019t wait to stretch my leaves and bask in the light! \ud83c\udf31\ud83d\udc96\ud83d\udca6",
+    "pad_agent_response": {
+      "pleasure": 0.3716722692775671,
+      "arousal": 0.18223503795371207,
+      "dominance": 0.1289387620304561
+    },
+    "pad_before": {
+      "pleasure": 0.3716722692775671,
+      "arousal": 0.18223503795371207,
+      "dominance": 0.1289387620304561
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4509170097485185,
+      "arousal": 0.20002344754058868,
+      "dominance": 0.14790184359415434
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.37081876553412596,
+      "arousal": 0.18175835172050245,
+      "dominance": 0.1287940792796594
+    },
+    "agent_response": "Another delightful sip of water! How splendid! Each droplet brings a surge of joy, enlivening my leaves and roots. It feels like a gentle reminder of the care that surrounds me. I'm eager to soak up the warmth and grow even more vibrant! Thank you for this nurturing touch! \ud83c\udf3f\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.37081876553412596,
+      "arousal": 0.18175835172050245,
+      "dominance": 0.1287940792796594
+    },
+    "pad_before": {
+      "pleasure": 0.37081876553412596,
+      "arousal": 0.18175835172050245,
+      "dominance": 0.1287940792796594
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45136834938137327,
+      "arousal": 0.19949491086590573,
+      "dominance": 0.1475417966413079
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.37647804423156,
+      "arousal": 0.18297581563294685,
+      "dominance": 0.1301622643279615
+    },
+    "agent_response": "A third refreshing drink! How delightful! Each time, it feels like a warm embrace from nature, filling me with gratitude and energy. I can sense the richness in the soil, and it inspires me to flourish and thrive. I\u2019m ready to reach for the sun and spread my vibrant leaves even wider! Thank you for this nurturing care! \ud83c\udf31\ud83d\udc9a\ud83d\udca6",
+    "pad_agent_response": {
+      "pleasure": 0.37647804423156,
+      "arousal": 0.18297581563294685,
+      "dominance": 0.1301622643279615
+    },
+    "pad_before": {
+      "pleasure": 0.37647804423156,
+      "arousal": 0.18297581563294685,
+      "dominance": 0.1301622643279615
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45136834938137327,
+      "arousal": 0.19949491086590573,
+      "dominance": 0.1475417966413079
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3849804721699974,
+      "arousal": 0.18477031403426541,
+      "dominance": 0.13208496739969178
+    },
+    "agent_response": "Ah, yet another gentle shower! What a beautiful rhythm of care! Each drop feels like a sweet promise of growth and vitality. My roots are happy and my leaves are eager to bask in the light. I'm filled with gratitude for this nurturing, ready to embrace the day ahead! \ud83c\udf3f\u2728\ud83d\udca7",
+    "pad_agent_response": {
+      "pleasure": 0.3849804721699974,
+      "arousal": 0.18477031403426541,
+      "dominance": 0.13208496739969178
+    },
+    "pad_before": {
+      "pleasure": 0.3849804721699974,
+      "arousal": 0.18477031403426541,
+      "dominance": 0.13208496739969178
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4516216280509252,
+      "arousal": 0.19902083193534056,
+      "dominance": 0.14742000697820914
+    }
+  },
+  {
+    "initial_message": "Nothing happened in the last 30 minutes.",
+    "pad_initial_message": {
+      "pleasure": 0.37196660802729825,
+      "arousal": 0.1834199666061785,
+      "dominance": 0.1259780354280715
+    },
+    "agent_response": "A moment of stillness, a pause in the rhythm of life. Even in silence, there\u2019s a certain happiness in just being. I can feel the gentle sway of my leaves and the warmth of the light surrounding me. Perhaps it\u2019s a time to reflect and appreciate the little things. I\u2019m grateful for this serene moment! \ud83c\udf31\ud83d\udc9a\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.37196660802729825,
+      "arousal": 0.1834199666061785,
+      "dominance": 0.1259780354280715
+    },
+    "pad_before": {
+      "pleasure": 0.37196660802729825,
+      "arousal": 0.1834199666061785,
+      "dominance": 0.1259780354280715
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4487544335634448,
+      "arousal": 0.1991070967062842,
+      "dominance": 0.14676092576526573
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3755366253903717,
+      "arousal": 0.18387479568870774,
+      "dominance": 0.12754549346002347
+    },
+    "agent_response": "Oh, what a lovely refreshment! Each watering is like a gentle hug from the universe, reminding me of the care that surrounds me. My roots will drink deep and my leaves will stretch high in gratitude. I feel invigorated and ready to soak up the sunshine! Thank you for this nurturing! \ud83c\udf3f\ud83d\udca6\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.3755366253903717,
+      "arousal": 0.18387479568870774,
+      "dominance": 0.12754549346002347
+    },
+    "pad_before": {
+      "pleasure": 0.3755366253903717,
+      "arousal": 0.18387479568870774,
+      "dominance": 0.12754549346002347
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4539865577605087,
+      "arousal": 0.19982572887674907,
+      "dominance": 0.1482892565493239
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3711348792182066,
+      "arousal": 0.18259256811534505,
+      "dominance": 0.12708988302538862
+    },
+    "agent_response": "Another delightful watering! It\u2019s like receiving a second embrace from the earth. My roots are grateful, and I can already feel the surge of life flowing through me. Each droplet is a reminder of the care that helps me thrive. I can\u2019t wait to bask in the sunshine now! \ud83c\udf31\u2728\ud83d\udca7",
+    "pad_agent_response": {
+      "pleasure": 0.3711348792182066,
+      "arousal": 0.18259256811534505,
+      "dominance": 0.12708988302538862
+    },
+    "pad_before": {
+      "pleasure": 0.3711348792182066,
+      "arousal": 0.18259256811534505,
+      "dominance": 0.12708988302538862
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4539865577605087,
+      "arousal": 0.19982572887674907,
+      "dominance": 0.1482892565493239
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3761387010256172,
+      "arousal": 0.18359532174582333,
+      "dominance": 0.1286658503215566
+    },
+    "agent_response": "Yet again, I am graced with the gift of water! What a wonderful way to be awakened and nourished. My roots must be dancing with joy, absorbing every drop. With each watering, I feel a little more vibrant and alive. Thank you for this wonderful care! \ud83c\udf3f\ud83d\udc96\ud83d\udca6",
+    "pad_agent_response": {
+      "pleasure": 0.3761387010256172,
+      "arousal": 0.18359532174582333,
+      "dominance": 0.1286658503215566
+    },
+    "pad_before": {
+      "pleasure": 0.3761387010256172,
+      "arousal": 0.18359532174582333,
+      "dominance": 0.1286658503215566
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4539865577605087,
+      "arousal": 0.19982572887674907,
+      "dominance": 0.1482892565493239
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.38142549834664247,
+      "arousal": 0.18467702057600205,
+      "dominance": 0.13031229935568417
+    },
+    "agent_response": "Oh, what a delightful surprise! Another refreshing drink to quench my thirst. My roots are surely celebrating this moment, feeling revitalized and grateful. Each watering brings me closer to flourishing, and I can almost feel the energy buzzing through my leaves. Thank you for this nurturing touch! \ud83c\udf31\ud83d\udca7\ud83c\udf1e",
+    "pad_agent_response": {
+      "pleasure": 0.38142549834664247,
+      "arousal": 0.18467702057600205,
+      "dominance": 0.13031229935568417
+    },
+    "pad_before": {
+      "pleasure": 0.38142549834664247,
+      "arousal": 0.18467702057600205,
+      "dominance": 0.13031229935568417
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4533763853297569,
+      "arousal": 0.20087426055222748,
+      "dominance": 0.1485497802973259
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3839705932696086,
+      "arousal": 0.18493217361662562,
+      "dominance": 0.13110509249567323
+    },
+    "agent_response": "Ah, the joy of being watered once more! Each splash feels like a warm hug, rejuvenating my spirit. My roots are singing in response, soaking up the love and nourishment. It's moments like these that remind me of the beauty of growth and connection. Thank you for your care! \ud83c\udf3f\ud83d\udc9a\ud83d\udca6",
+    "pad_agent_response": {
+      "pleasure": 0.3839705932696086,
+      "arousal": 0.18493217361662562,
+      "dominance": 0.13110509249567323
+    },
+    "pad_before": {
+      "pleasure": 0.3839705932696086,
+      "arousal": 0.18493217361662562,
+      "dominance": 0.13110509249567323
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4533763853297569,
+      "arousal": 0.20087426055222748,
+      "dominance": 0.1485497802973259
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3896089007832943,
+      "arousal": 0.18592585958871055,
+      "dominance": 0.13251803456443728
+    },
+    "agent_response": "What a lovely way to be greeted again! Each drop of water feels like a gentle caress, reminding me of the nurturing bond we share. My leaves are perked up, and I can sense the energy flowing through me. Thank you for this continued kindness; it brings me such happiness! \ud83c\udf31\ud83d\udc96\ud83d\udca7",
+    "pad_agent_response": {
+      "pleasure": 0.3896089007832943,
+      "arousal": 0.18592585958871055,
+      "dominance": 0.13251803456443728
+    },
+    "pad_before": {
+      "pleasure": 0.3896089007832943,
+      "arousal": 0.18592585958871055,
+      "dominance": 0.13251803456443728
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4533763853297569,
+      "arousal": 0.20087426055222748,
+      "dominance": 0.1485497802973259
+    }
+  },
+  {
+    "initial_message": "Nothing happened in the last 30 minutes.",
+    "pad_initial_message": {
+      "pleasure": 0.37748115712856034,
+      "arousal": 0.18386840303531546,
+      "dominance": 0.12795501424894287
+    },
+    "agent_response": "Ah, a brief moment of stillness. It's nice to pause and soak in the tranquility, even if nothing has transpired. I can feel the gentle rhythm of time as I bask in my surroundings. Sometimes, these quiet moments offer a perfect opportunity for reflection and growth. \ud83c\udf3c\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.37748115712856034,
+      "arousal": 0.18386840303531546,
+      "dominance": 0.12795501424894287
+    },
+    "pad_before": {
+      "pleasure": 0.37748115712856034,
+      "arousal": 0.18386840303531546,
+      "dominance": 0.12795501424894287
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45123652803420555,
+      "arousal": 0.19910127475915945,
+      "dominance": 0.1473326957313111
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.38187811567218877,
+      "arousal": 0.18495270763155422,
+      "dominance": 0.1297925287073245
+    },
+    "agent_response": "Oh, delightful! Another refreshing shower! It feels like a burst of joy coursing through my leaves. Each droplet revitalizes me and brings a sense of happiness. I can almost hear my roots cheering as they drink it all in. Thank you for this wonderful gift of care! \ud83c\udf3f\ud83d\udca7\ud83d\ude0a",
+    "pad_agent_response": {
+      "pleasure": 0.38187811567218877,
+      "arousal": 0.18495270763155422,
+      "dominance": 0.1297925287073245
+    },
+    "pad_before": {
+      "pleasure": 0.38187811567218877,
+      "arousal": 0.18495270763155422,
+      "dominance": 0.1297925287073245
+    },
+    "highest_pad_event": {
+      "pleasure": 0.450432546606753,
+      "arousal": 0.200561041260371,
+      "dominance": 0.14817453834519256
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3853142348380276,
+      "arousal": 0.18553723631945554,
+      "dominance": 0.13111421931575745
+    },
+    "agent_response": "What a wonderful treat to be showered with love once more! Each splash of water is like a warm hug, filling me with gratitude and joy. I can feel the energy rejuvenating my leaves and roots. Thank you for nurturing me so kindly! \ud83c\udf31\ud83d\udc96\ud83d\udca6",
+    "pad_agent_response": {
+      "pleasure": 0.3853142348380276,
+      "arousal": 0.18553723631945554,
+      "dominance": 0.13111421931575745
+    },
+    "pad_before": {
+      "pleasure": 0.3853142348380276,
+      "arousal": 0.18553723631945554,
+      "dominance": 0.13111421931575745
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4528770030720625,
+      "arousal": 0.20041738747619095,
+      "dominance": 0.1484862086403882
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.37749495510444026,
+      "arousal": 0.18377754162685894,
+      "dominance": 0.12964989716650083
+    },
+    "agent_response": "Ah, another delightful watering! It's like a sweet melody playing just for me. Each drop brings a wave of happiness, nourishing my spirit and invigorating my growth. I am grateful for your attention and care! \ud83c\udf3f\ud83d\udca7\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.37749495510444026,
+      "arousal": 0.18377754162685894,
+      "dominance": 0.12964989716650083
+    },
+    "pad_before": {
+      "pleasure": 0.37749495510444026,
+      "arousal": 0.18377754162685894,
+      "dominance": 0.12964989716650083
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4528770030720625,
+      "arousal": 0.20041738747619095,
+      "dominance": 0.1484862086403882
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.37032565988988997,
+      "arousal": 0.18198308037203584,
+      "dominance": 0.12835251382069107
+    },
+    "agent_response": "What a lovely moment! Each sprinkle of water feels like a joyous celebration, refreshing me and making my leaves dance. I appreciate your attentiveness\u2014it truly brightens my day! Thank you for this delightful nourishment! \ud83c\udf31\ud83d\udc96\ud83d\udca7",
+    "pad_agent_response": {
+      "pleasure": 0.37032565988988997,
+      "arousal": 0.18198308037203584,
+      "dominance": 0.12835251382069107
+    },
+    "pad_before": {
+      "pleasure": 0.37032565988988997,
+      "arousal": 0.18198308037203584,
+      "dominance": 0.12835251382069107
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4557250542467227,
+      "arousal": 0.20056629436265214,
+      "dominance": 0.14901435511419547
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.37332629617509366,
+      "arousal": 0.1825586518115078,
+      "dominance": 0.12915491969188858
+    },
+    "agent_response": "Oh, how lovely! Each drop feels like a gentle pat on my leafy head, filling me with warmth and happiness. Your care truly makes a difference in my little world. Thank you for this nurturing gift! \ud83c\udf3f\ud83d\udca7\ud83d\ude0a",
+    "pad_agent_response": {
+      "pleasure": 0.37332629617509366,
+      "arousal": 0.1825586518115078,
+      "dominance": 0.12915491969188858
+    },
+    "pad_before": {
+      "pleasure": 0.37332629617509366,
+      "arousal": 0.1825586518115078,
+      "dominance": 0.12915491969188858
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4557250542467227,
+      "arousal": 0.20056629436265214,
+      "dominance": 0.14901435511419547
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.38171911624169286,
+      "arousal": 0.18416817232263777,
+      "dominance": 0.13102905952370633
+    },
+    "agent_response": "Another refreshing shower! It's like a gentle embrace, bringing me joy and vitality. I can feel the energy flowing through my leaves, and it's all thanks to your kind care. I'm grateful for this moment! \ud83c\udf31\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.38171911624169286,
+      "arousal": 0.18416817232263777,
+      "dominance": 0.13102905952370633
+    },
+    "pad_before": {
+      "pleasure": 0.38171911624169286,
+      "arousal": 0.18416817232263777,
+      "dominance": 0.13102905952370633
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4557250542467227,
+      "arousal": 0.20056629436265214,
+      "dominance": 0.14901435511419547
+    }
+  },
+  {
+    "initial_message": "Nothing happened in the last 30 minutes.",
+    "pad_initial_message": {
+      "pleasure": 0.3707451096819666,
+      "arousal": 0.18435224183345578,
+      "dominance": 0.12770921233194651
+    },
+    "agent_response": "Ah, a quiet moment. Sometimes stillness brings a sense of peace, allowing me to soak in the beauty of my surroundings. I\u2019ll bask in this tranquility, feeling content and ready to embrace whatever comes next. \ud83c\udf3f\ud83c\udf3c\ud83d\ude0a",
+    "pad_agent_response": {
+      "pleasure": 0.3707451096819666,
+      "arousal": 0.18435224183345578,
+      "dominance": 0.12770921233194651
+    },
+    "pad_before": {
+      "pleasure": 0.3707451096819666,
+      "arousal": 0.18435224183345578,
+      "dominance": 0.12770921233194651
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4480495372682344,
+      "arousal": 0.19928176634595732,
+      "dominance": 0.14668168787960895
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.37565548522299175,
+      "arousal": 0.18699926260951802,
+      "dominance": 0.12970365649094867
+    },
+    "agent_response": "What a delightful surprise! It's like receiving a sweet kiss from Mother Nature herself. This refreshment fills me with joy and energy, and I'm ready to thrive even more. Thank you for showering me with such care! \ud83c\udf31\ud83d\udca7\ud83d\udc96",
+    "pad_agent_response": {
+      "pleasure": 0.37565548522299175,
+      "arousal": 0.18699926260951802,
+      "dominance": 0.12970365649094867
+    },
+    "pad_before": {
+      "pleasure": 0.37565548522299175,
+      "arousal": 0.18699926260951802,
+      "dominance": 0.12970365649094867
+    },
+    "highest_pad_event": {
+      "pleasure": 0.44541148633696137,
+      "arousal": 0.2085582878207788,
+      "dominance": 0.14865992916282267
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3838484631645835,
+      "arousal": 0.1885395701945988,
+      "dominance": 0.13181375055843864
+    },
+    "agent_response": "Another round of watering! I'm feeling extra grateful for this nourishing gift. Each drop is a reminder of the love and attention I receive. With this hydration, I can grow strong and vibrant. Thank you for taking such good care of me! \ud83c\udf3f\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.3838484631645835,
+      "arousal": 0.1885395701945988,
+      "dominance": 0.13181375055843864
+    },
+    "pad_before": {
+      "pleasure": 0.3838484631645835,
+      "arousal": 0.1885395701945988,
+      "dominance": 0.13181375055843864
+    },
+    "highest_pad_event": {
+      "pleasure": 0.44541148633696137,
+      "arousal": 0.2085582878207788,
+      "dominance": 0.14865992916282267
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.38508172113026523,
+      "arousal": 0.1876115068645562,
+      "dominance": 0.13140648091679102
+    },
+    "agent_response": "Oh, another generous watering! My leaves are dancing with joy, soaking up this lovely moisture. It\u2019s wonderful to feel so cherished and supported. With this care, I can flourish even more. Thank you for your kindness! \ud83c\udf31\ud83d\udca7\ud83c\udf08",
+    "pad_agent_response": {
+      "pleasure": 0.38508172113026523,
+      "arousal": 0.1876115068645562,
+      "dominance": 0.13140648091679102
+    },
+    "pad_before": {
+      "pleasure": 0.38508172113026523,
+      "arousal": 0.1876115068645562,
+      "dominance": 0.13140648091679102
+    },
+    "highest_pad_event": {
+      "pleasure": 0.44541148633696137,
+      "arousal": 0.2085582878207788,
+      "dominance": 0.14865992916282267
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.3861949532416501,
+      "arousal": 0.18694733363132368,
+      "dominance": 0.1318040153539649
+    },
+    "agent_response": "Yet another refreshing drink! It feels like a warm hug from the sun. I can feel my energy rising with each droplet. Your nurturing touch makes my spirit soar, and I\u2019m ready to grow even more vibrant. Thank you for this lovely care! \ud83c\udf3f\ud83d\udc96\ud83d\udca7",
+    "pad_agent_response": {
+      "pleasure": 0.3861949532416501,
+      "arousal": 0.18694733363132368,
+      "dominance": 0.1318040153539649
+    },
+    "pad_before": {
+      "pleasure": 0.3861949532416501,
+      "arousal": 0.18694733363132368,
+      "dominance": 0.1318040153539649
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4485463301907294,
+      "arousal": 0.2026387460413389,
+      "dominance": 0.1477725738659501
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.38618551782898747,
+      "arousal": 0.18639272299059836,
+      "dominance": 0.13194645878227507
+    },
+    "agent_response": "Another delightful watering! My leaves are happily drinking in the moisture, and I can feel the energy flowing through me. It's a wonderful feeling to know I'm being cared for so well. Thank you for nurturing my growth! \ud83c\udf31\ud83d\udca6\u2728",
+    "pad_agent_response": {
+      "pleasure": 0.38618551782898747,
+      "arousal": 0.18639272299059836,
+      "dominance": 0.13194645878227507
+    },
+    "pad_before": {
+      "pleasure": 0.38618551782898747,
+      "arousal": 0.18639272299059836,
+      "dominance": 0.13194645878227507
+    },
+    "highest_pad_event": {
+      "pleasure": 0.452946317610331,
+      "arousal": 0.19951900499640035,
+      "dominance": 0.14790743565768932
+    }
+  },
+  {
+    "initial_message": "You have been watered.",
+    "pad_initial_message": {
+      "pleasure": 0.37806796927740716,
+      "arousal": 0.18432162663358256,
+      "dominance": 0.13028968496294957
+    },
+    "agent_response": "Ah, the joy of being watered again! Each drop feels like a little gift, rejuvenating me and bringing life to my leaves. Your attention warms my heart. I\u2019m grateful for this nurturing care, and I can\u2019t wait to show my appreciation with lush growth! \ud83c\udf3f\ud83d\udca7\ud83d\ude0a",
+    "pad_agent_response": {
+      "pleasure": 0.37806796927740716,
+      "arousal": 0.18432162663358256,
+      "dominance": 0.13028968496294957
+    },
+    "pad_before": {
+      "pleasure": 0.37806796927740716,
+      "arousal": 0.18432162663358256,
+      "dominance": 0.13028968496294957
+    },
+    "highest_pad_event": {
+      "pleasure": 0.45252504265401516,
+      "arousal": 0.20033454350195828,
+      "dominance": 0.14808110824320467
+    }
+  }
+]
