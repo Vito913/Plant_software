@@ -230,6 +230,7 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
         "or": "The environment is too humid and soil moisture is low.",
         # Misc
         "huh": "Nothing happened in the last 30 minutes.",
+        "hi": "",
     }
 
     messages = flags.check_if_in_mapping(flag_mappings)
@@ -245,7 +246,7 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
     tool_message = SystemMessage(
         content=(
             f"Given these observations: '{messages}', combine them into a natural, concise message."
-            " This will be used as an input to help it understand what is happening in the environment."
+            " This will be used as an input to an agent to understand what is happening in the environment."
         ),
     )
     response = llm.invoke([tool_message])

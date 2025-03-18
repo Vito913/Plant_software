@@ -3,15 +3,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from src.database import Database
-from src.helpers import (
-    calculate_vpd,
-    check_compound_conditions,
-    check_draft,
-    check_humidity,
-    check_humidity_shock,
-    check_light_levels,
-    check_soil_moisture,
-)
+from src.helpers import calculate_vpd, check_compound_conditions, check_draft, check_humidity, check_humidity_shock, check_light_levels
 from src.plant_monitoring import Flagger
 from src.used_types import FlagList
 
@@ -98,7 +90,6 @@ def test_check_humidity(optimal_stats):
     # Test boundary conditions
     assert check_humidity(40, optimal_stats) == FlagList([])
     assert check_humidity(80, optimal_stats) == FlagList([])
-
 
 
 def test_check_compound_conditions():
@@ -246,6 +237,7 @@ def test_check_trends(mock_time, flagger_instance):
     flags = flagger_instance.check_trends()
     assert len(flags.flags) == 0
 
+
 # def test_check_soil_moisture(optimal_stats):
 #     # Test low moisture
 #     flags = check_soil_moisture(
@@ -274,4 +266,3 @@ def test_check_trends(mock_time, flagger_instance):
 #         optimal_stats=optimal_stats,
 #     )
 #     assert len(flags.flags) == 0
-
