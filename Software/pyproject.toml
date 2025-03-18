@@ -187,8 +187,7 @@ max-statements = 60
     "DTZ001",
     "ERA001",
 ] # Ignore assertions in tests, type annotations and some docstring requirements
-"src/main.py" = ["E402"] # Allow imports not at top in main.py
-"**/__init__.py" = ["F401"] # Unused imports in __init__.py files
+"**/__init__.py" = ["F401", "I001"] # Unused imports in __init__.py files
 
 "notebooks/*.ipynb" = [
     "D103",

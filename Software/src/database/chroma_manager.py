@@ -24,7 +24,8 @@ from chromadb.api.types import GetResult, IncludeEnum, QueryResult
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
 
-from src.used_types import PadValues, ProcessedInteraction, ProcessedResults
+from src.used_types.emotion_types import PadValues
+from src.used_types.tool_types import ProcessedInteraction, ProcessedResults
 from src.utils.logging_config import get_component_logger
 
 if TYPE_CHECKING:

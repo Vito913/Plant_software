@@ -42,7 +42,7 @@ def flagger_instance(mock_db):
         return Flagger(mock_db, plant_id=1)
 
 
-@patch("src.helpers.time_helper.get_time_of_day")
+@patch("src.helpers.time_helpers.get_time_of_day")
 def test_check_light_levels(mock_time):
     # Test morning conditions
     mock_time.return_value = "morning"

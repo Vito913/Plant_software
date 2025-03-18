@@ -7,7 +7,7 @@ from datetime import datetime
 from langchain.schema.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-from src.helpers import get_time
+from src.helpers.time_helpers import get_time
 from src.used_types import FlagList
 from src.utils.logging_config import get_component_logger
 
