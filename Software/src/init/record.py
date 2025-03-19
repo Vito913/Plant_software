@@ -14,7 +14,7 @@ from .main_initialization import (
 )
 
 
-def recorder(duration: int, verbose: bool = False) -> None:
+def recorder(duration: int, verbose: bool) -> None:
     """Record agent behavior and plant monitoring.
 
     Args:
@@ -38,13 +38,13 @@ def recorder(duration: int, verbose: bool = False) -> None:
     logger.info("Initializing core components")
 
     # Initialize core components
-    db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main(logger=logger, verbose=verbose)
+    db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main(logger=logger)
     logger.info("Core components initialized")
 
     config = configs[0]
 
     # Initialize plant manager
-    plant_manager = PlantSystemManager()
+    plant_manager = PlantSystemManager(verbose=verbose)
     # Initialize agent from config
     agent = initialize_agent_from_config(
         config=config,
@@ -68,7 +68,6 @@ def recorder(duration: int, verbose: bool = False) -> None:
         plant_manager=plant_manager,
         logger=logger,
     )
-
 
     # Calculate monitoring period
     end_time = datetime.now() + timedelta(hours=duration)

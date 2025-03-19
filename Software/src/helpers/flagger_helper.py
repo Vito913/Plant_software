@@ -255,11 +255,11 @@ def process_flags(flags: FlagList, llm: ChatOpenAI, emo_response: EmotionalRespo
             raise ValueError(msg)
 
         # For single flag, add time context
-        enhanced_message = f"{messages[0]} It's {time_of_day}."
+        enhanced_message = f" It's currently {time_of_day} and {messages[0]}"
         return SystemMessage(content=enhanced_message)
 
     # For multiple flags, create context-aware prompt for LLM
-    context_info = f"Time of day: {time_of_day}. {emotional_context}"
+    context_info = f"Time of day: {time_of_day}. Currently feeling:{emotional_context}"
 
     tool_message = SystemMessage(
         content=(

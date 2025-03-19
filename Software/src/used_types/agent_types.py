@@ -5,7 +5,6 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import TYPE_CHECKING, Annotated, ClassVar, Literal, TypedDict
 
-from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 from langgraph.graph.message import add_messages
 
@@ -308,7 +307,7 @@ class BasePlantState(TypedDict):
     """
 
     plant_type: str
-    messages: Annotated[list[BaseMessage], add_messages]
+    messages: Annotated[list, add_messages]
     step_count: int
 
 
@@ -328,7 +327,7 @@ class EmotionalPlantState(TypedDict):
     """
 
     plant_type: str
-    messages: Annotated[list[BaseMessage], add_messages]
+    messages: Annotated[list, add_messages]
     pad_before: PadValues
     emotional_model: EmotionalResponseProtocol
     first_appraisal: bool

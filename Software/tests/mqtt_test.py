@@ -36,8 +36,14 @@ def mqtt_service(mock_database: MagicMock) -> MQTTService:
     Returns:
         Configured MQTTService instance
     """
-    service = MQTTService(database=mock_database, plant_id=1, host="test_host", mqtt_port=1883, keepalive=60)
-    return service
+    return MQTTService(
+        database=mock_database,
+        plant_id=1,
+        host="test_host",
+        mqtt_port=1883,
+        keepalive=60,
+        verbose=False,
+    )
 
 
 @pytest.fixture

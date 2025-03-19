@@ -13,11 +13,11 @@ def add_message_to_db(
     agent_id: int,
     plant_id: int,
     content: str,
+    summary: bool,
     sender: str,
     used_tools: list[str] | None = None,
     pad_values: PadValues | None = None,
     pre_pad_values: PadValues | None = None,
-    summary: bool = False,
 ) -> None:
     """Add a message to the chat history database with optional metadata.
 

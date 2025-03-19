@@ -46,12 +46,11 @@ CONFIG_DIR: Final[Path] = Path("./json")
 # Configure module logger
 
 
-def initialize_main(logger: Logger, verbose: bool) -> InitializedServices:
+def initialize_main(logger: Logger) -> InitializedServices:
     """Initialize main system components.
 
     Args:
         logger: Logger instance
-        verbose: Flag to enable verbose logging
     Returns:
         Tuple containing:
             - Database connection
@@ -81,9 +80,10 @@ def initialize_main(logger: Logger, verbose: bool) -> InitializedServices:
         # Use the first config for plant initialization
         one_config = configs[0]
         logger.debug("Using plant type '%s' from first config", one_config.get("plant_type"))
+        verbose = bool(logger.level == 10)
 
         # Initialize database and plant configuration
-        db = initialize_database(logger=logger, verbose=verbose)
+        db = initialize_database(logger=logger)
         plant_id = initialize_plant(
             db=db,
             plant_name=str(one_config.get("plant_type")),
@@ -157,7 +157,7 @@ def initialize_emotion_pipeline(logger: Logger) -> Pipeline:
         return emotion_pipeline
 
 
-def initialize_database(logger: Logger, verbose: bool) -> Database:
+def initialize_database(logger: Logger) -> Database:
     """Initialize database connection and validate schema.
 
     Returns:
@@ -167,6 +167,7 @@ def initialize_database(logger: Logger, verbose: bool) -> Database:
         DatabaseError: If connection or validation fails
         FileNotFoundError: If credentials file is missing
     """
+    verbose = bool(logger.level == 10)
     try:
         with Path.open(SECRETS_DIR / "credentials.json", encoding="utf-8") as f:
             raw_credentials = json.load(f)
@@ -223,7 +224,8 @@ def check_database(
     for attempt in range(max_retries):
         logger.info("Checking database connection")
         try:
-            db = Database.get_instance(db_credentials)
+            verbose = bool(logger.level == 10)
+            db = Database.get_instance(db_credentials, verbose=verbose)
             conn = db.get_connection()
 
             if conn.is_connected():
@@ -399,7 +401,6 @@ def initialize_agent_from_config(
     emotion_pipeline: Pipeline,
     plant_id: int,
     logger: Logger,
-    verbose: bool = False,
 ) -> PlantAgent:
     """Initialize agent and related components from configuration.
 
@@ -454,17 +455,17 @@ def initialize_agent_from_config(
         plant_type=str(plant_type),
         llm=llm,
     )
+    verbose = bool(logger.level == 10)
 
     # Initialize emotional model if needed
     capabilities = agent_profile.capabilities
 
     if capabilities["emodel"]:
-        emotional_model = EmotionalResponse(
+        agent_profile.emotional_model = EmotionalResponse(
             llm=llm,
             classifier=emotion_pipeline,
             verbose=verbose,
         )
-        agent_profile.emotional_model = emotional_model
 
     # Initialize memory if needed
     if capabilities["memory_enabled"]:
@@ -473,8 +474,7 @@ def initialize_agent_from_config(
             verbose=verbose,
         )
     # Initialize tools
-    tool_manager = ToolManager(profile=agent_profile, verbose=verbose)
-    tool_manager.initialize(llm, db, agent_profile.emotional_model, agent_profile.chroma)
+    tool_manager = ToolManager(profile=agent_profile, verbose=verbose, database=db)
     agent_profile.tools = tool_manager.get_tools()
     # Create the agent
     agent = PlantAgent(profile=agent_profile, verbose=verbose)
@@ -508,7 +508,7 @@ def initialize_app_and_services(
         # Import here to avoid circular imports
         from src.api.api import setup_routes
 
-        setup_routes(plant_manager, app)
+        setup_routes(plant_manager, app, logger.level)
 
         # Start MQTT service thread
         mqtt_thread = threading.Thread(target=mqtt_service.start, daemon=True)
@@ -516,7 +516,7 @@ def initialize_app_and_services(
         logger.info("MQTT service thread started")
 
         # Create API thread
-        api_thread = threading.Thread(target=app.run, kwargs={"host": "0.0.0.0", "port": 5000}, daemon=True)
+        api_thread = threading.Thread(target=app.run, kwargs={"host": "localhost", "port": 5000}, daemon=True)
         # Start API thread
         api_thread.start()
         logger.info("API thread started")

@@ -112,6 +112,8 @@ class PlantChatUI:
                 logger.exception("Failed to send message")
                 st.error(f"Failed to send message: {e}")
                 return None
+            else:
+                return None
 
     def download_chat_history(self) -> str | None:
         """Download chat history for the current plant.
@@ -136,15 +138,15 @@ class PlantChatUI:
                 logger.warning("No chat history data received")
                 return None
 
-            df = pd.DataFrame(data)
-            df["timestamp"] = pd.to_datetime(df["timestamp"], errors="coerce")
-            df = df.sort_values("timestamp")
+            chat_data = pd.DataFrame(data)
+            chat_data["timestamp"] = pd.to_datetime(chat_data["timestamp"], errors="coerce")
+            chat_data = chat_data.sort_values("timestamp")
 
-            if df["timestamp"].isna().any():
+            if chat_data["timestamp"].isna().any():
                 logger.warning("Some timestamp values could not be parsed")
 
             csv_buffer = io.StringIO()
-            df.to_csv(csv_buffer, index=False)
+            chat_data.to_csv(csv_buffer, index=False)
             return csv_buffer.getvalue()
 
         except requests.RequestException:
@@ -192,17 +194,17 @@ class PlantChatUI:
                 ]
                 all_readings.extend(transformed_readings)
 
-            df = pd.DataFrame(all_readings)
-            df["timestamp"] = pd.to_datetime(df["timestamp"])
+            sensor_dataframe = pd.DataFrame(all_readings)
+            sensor_dataframe["timestamp"] = pd.to_datetime(sensor_dataframe["timestamp"])
 
             # Create pivoted dataframes for values and comments
-            df_values = df.pivot(index="timestamp", columns="sensor_type", values="value")
+            df_values = sensor_dataframe.pivot_table(index="timestamp", columns="sensor_type", values="value")
 
-            df_comments = df.pivot(index="timestamp", columns="sensor_type", values="comment").add_suffix("_comment")
+            df_comments = sensor_dataframe.pivot_table(index="timestamp", columns="sensor_type", values="comment").add_suffix("_comment")
 
             # Combine and format final dataframe
             final_df = pd.concat([df_values, df_comments], axis=1)
-            final_df.reset_index(inplace=True)
+            final_df.reset_index()
             final_df = final_df.sort_values(by="timestamp")
 
             csv_buffer = io.StringIO()

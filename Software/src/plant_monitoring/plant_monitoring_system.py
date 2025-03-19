@@ -9,9 +9,8 @@ from queue import Empty, Queue
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from src.agent import PlantAgent
-from src.database import ChromaManager, Database, add_message_to_db
+from src.database import Database, add_message_to_db
 from src.helpers import (
-    get_time,
     manage_chat_history,
     process_flags,
     save_data_to_file,
@@ -30,9 +29,9 @@ class PlantMonitoringSystem:
         self,
         db: Database,
         agent: PlantAgent,
+        verbose: bool,
         max_history: int = 15,
         max_keep: int = 5,
-        verbose: bool = False,
     ) -> None:
         """Initialize the PlantMonitoringSystem.
 
@@ -46,7 +45,7 @@ class PlantMonitoringSystem:
         self.logger = get_component_logger("monitor", "system", level=logging.DEBUG if verbose else logging.INFO)
         # Agent information
         self.agent = agent
-        self.plant_id = agent.plant_id
+        self.plant_id = agent.profile.plant_id
         # Database
         self.db = db
 
@@ -54,7 +53,7 @@ class PlantMonitoringSystem:
         self.logger.info("Initializing Plant Monitoring System")
 
         # Chroma and Memory Manager
-        self.chroma_manager = agent.chroma
+        self.chroma_manager = agent.profile.chroma
         self.max_history = max_history
         self.max_keep = max_keep
 
@@ -64,13 +63,13 @@ class PlantMonitoringSystem:
         self.summarized_history = SystemMessage(content="You just awoke from your slumber.")
 
         # Setup Flagger
-        self.flagger = Flagger(db, self.plant_id)
+        self.flagger = Flagger(db, self.plant_id, verbose=verbose)
         # set running to False
         self.running = False
 
         self.logger.info("Plant Monitoring System initialized")
 
-    def process_messages(self, return_message: bool = False, save_to_file: bool = True) -> str | None:
+    def process_messages(self, return_message: bool, save_to_file: bool) -> str | None:
         """Processes messages from the shared queue based on agent capabilities.
 
         Args:
@@ -127,21 +126,19 @@ class PlantMonitoringSystem:
         """
         # Initialize used variables with proper typing
         collection: dict[str, object] = {}
-        pad_values: PadValues | None = None
+        initial_pad_values: PadValues | None = None
         new_pad_values: PadValues | None = None
         pre_pad_values: PadValues | None = None
-        chroma_manager: ChromaManager | None = None
         highest_pad_event: PadValues | None = None
 
         self.logger.info("Processing agent interaction")
 
         if self.agent.emotional_model and self.agent.profile.emodel:
-            pad_values = self.agent.emotional_model.get_pad()
-            collection["pad_initial_message"] = pad_values
+            initial_pad_values = self.agent.emotional_model.get_pad()
+            collection["pad_initial_message"] = initial_pad_values
             new_message = process_flags(flags=flags, llm=self.agent.llm, emo_response=self.agent.emotional_model)
         else:
             new_message = process_flags(flags=flags, llm=self.agent.llm)
-        collection["interaction_time"] = datetime.now().isoformat()
         self.chat_history.append(new_message)
         full_chat_history = self.chat_history
         collection["flags"] = flags.flags
@@ -150,7 +147,6 @@ class PlantMonitoringSystem:
         self.logger.debug("Created message from flags")
 
         if self.agent.profile.memory_enabled:
-            chroma_manager = self.chroma_manager
             full_chat_history = [self.summarized_history, *full_chat_history]
 
         add_message_to_db(
@@ -159,7 +155,8 @@ class PlantMonitoringSystem:
             plant_id=self.plant_id,
             content=str(object=new_message.content),
             sender="human" if isinstance(new_message, HumanMessage) else "system",
-            pad_values=pad_values,
+            pad_values=initial_pad_values,
+            summary=False,
         )
 
         # Run agent
@@ -197,6 +194,7 @@ class PlantMonitoringSystem:
             sender="ai",
             pre_pad_values=pre_pad_values,
             pad_values=new_pad_values,
+            summary=False,
         )
         collection["agent_response"] = agent_output["final_message"].content
 
@@ -210,7 +208,7 @@ class PlantMonitoringSystem:
             chat_history=self.chat_history,
             llm=self.agent.llm,
             summarized_history=self.summarized_history,
-            chroma_manager=chroma_manager,
+            chroma_manager=self.chroma_manager,
             max_history=self.max_history,
             keep_history=self.max_keep,
             highest_pad_event=highest_pad_event,
@@ -234,12 +232,13 @@ class PlantMonitoringSystem:
                 content=summarized_content,
                 plant_id=self.plant_id,
                 sender="system",
-                pad_values=pad_values,
+                pad_values=initial_pad_values,
                 summary=True,
             )
             collection["summary"] = summarized_content
 
         if save_to_file:
+            collection["interaction_time"] = datetime.now().isoformat()
             save_data_to_file(collection)
 
         self.logger.info("Agent processing complete")
@@ -254,7 +253,6 @@ class PlantMonitoringSystem:
             flags = self.flagger.check_all()
             if flags.has_flags():
                 self.logger.info("Flags detected during check")
-                self.nothing_for_thirty = get_time()
                 self.shared_queue.put(flags)
             time.sleep(1)
 

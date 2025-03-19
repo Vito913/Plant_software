@@ -28,7 +28,7 @@ def mock_db():
 
 
 def test_plant_system_manager(mock_plant_system):
-    manager = PlantSystemManager()
+    manager = PlantSystemManager(verbose=False)
     manager.add_plant_system(mock_plant_system)
     assert 1 in manager.plant_systems
     assert manager.plant_systems[1] == mock_plant_system
@@ -66,7 +66,7 @@ def test_initialize_database(mock_db_pool):
     mock_db_instance = MagicMock()
     mock_db_pool.get_instance.return_value = mock_db_instance
 
-    db = initialize_database(logger=logger, verbose=False)
+    db = initialize_database(logger=logger)
     assert db == mock_db_instance
     mock_db_pool.get_instance.assert_called()
 

@@ -5,15 +5,15 @@ capabilities including emotional modeling, reasoning, and tool usage.
 """
 
 import logging
-from collections.abc import Callable, Sequence
 from typing import Any, TypeVar
 
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import BaseMessage
 from langchain_core.runnables.config import RunnableConfig
+from langgraph.constants import END
 from langgraph.graph import StateGraph
 from langgraph.graph.graph import CompiledGraph
-from langgraph.prebuilt import ToolNode
+from langgraph.prebuilt import ToolNode, tools_condition
 
 from src.errors import AgentConfigError, AgentRuntimeError
 from src.used_types import (
@@ -26,133 +26,6 @@ from src.used_types import (
 from src.utils.logging_config import get_component_logger
 
 StateType = TypeVar("StateType", BasePlantState, EmotionalPlantState)
-
-
-class AgentWorkflowManager:
-    """Manages the creation and configuration of LangGraph workflows for plant agents."""
-
-    def __init__(
-        self,
-        reasoner: Callable[[BasePlantState], BasePlantState],
-        appraiser: Callable[[EmotionalPlantState], EmotionalPlantState] | None,
-        tools: Sequence[Callable],
-        profile: AgentProfile,
-        verbose: bool = False,
-    ) -> None:
-        """Initialize the workflow manager.
-
-        Args:
-            reasoner: The core reasoning function for the agent.
-            appraiser: Optional emotional appraisal function.
-            tools: Sequence of tool functions.
-            profile: The agent's profile with type and capabilities.
-            verbose: Whether to enable verbose logging.
-        """
-        self.logger = get_component_logger(
-            "agent",
-            "workflow",
-            level=logging.DEBUG if verbose else logging.INFO,
-        )
-        self.reasoner = reasoner
-        self.appraiser = appraiser
-        self.tools = tools
-        self.profile = profile
-
-        self.logger.info("Initialized workflow manager")
-
-    def _get_state_class(self) -> type:
-        """Returns appropriate state class based on capabilities."""
-        if self.profile.emotional_model:
-            self.logger.debug("Using EmotionalPlantState for workflow")
-            return EmotionalPlantState
-        self.logger.debug("Using BasePlantState for workflow")
-        return BasePlantState
-
-    def _tool_condition(self, state: BasePlantState) -> str:
-        """Determines the next node based on recent tool calls and appraisal configuration."""
-        if (messages := state.get("messages")) or (messages := getattr(state, "messages", [])):
-            if not messages:
-                self.logger.warning("No messages in state for tool condition check")
-                return "__end__"
-
-            ai_message = messages[-1]
-        else:
-            error_info = {"messages": str(messages) if "messages" in locals() else "messages not defined"}
-            self.logger.error("Failed to check tool condition: No messages found in state")
-            raise AgentRuntimeError(
-                operation="Checking tool condition",
-                message=Exception("No messages found in state"),
-                context=error_info,
-            )
-
-        tool_calls = getattr(ai_message, "additional_kwargs", {}).get("tool_calls", [])
-
-        self.logger.debug("Checking for tool calls")
-
-        if tool_calls:
-            self.logger.debug("Detected tool calls, routing to tools node")
-            return "tools"
-
-        # If post appraisal is enabled, route to it
-        if self.profile.appraisal_type in ["both", "post"] and self.appraiser:
-            self.logger.debug("No tool calls, routing to post-appraisal")
-            return "post_appraise"
-
-        self.logger.debug("No tool calls or post-appraisal, routing to end")
-        return "__end__"
-
-    def create_workflow(
-        self,
-        debug: bool = False,
-    ) -> CompiledGraph:
-        """Create and compile the agent workflow graph.
-
-        Args:
-            interrupt_before: Node names to interrupt before execution.
-            interrupt_after: Node names to interrupt after execution.
-            debug: Whether to enable debug mode.
-
-        Returns:
-            A compiled LangGraph workflow.
-        """
-        self.logger.info("Creating workflow graph")
-
-        workflow = StateGraph(self._get_state_class())
-
-        self.logger.debug("Adding reasoner node")
-        workflow.add_node("reasoner", self.reasoner)
-
-        # Add tool node if tools are provided
-        if self.tools:
-            self.logger.debug("Adding tools node")
-            # Use ToolNode as recommended in LangGraph documentation
-            workflow.add_node("tools", ToolNode(tools=self.tools))
-            workflow.add_edge("tools", "reasoner")
-            workflow.add_conditional_edges("reasoner", self._tool_condition)
-
-        # Configure appraisal nodes
-        if self.profile.appraisal_type in ["both", "post"] and self.appraiser:
-            self.logger.debug("Adding post-appraisal node")
-            workflow.add_node("post_appraise", self.appraiser)
-            workflow.add_edge("post_appraise", "__end__")
-        else:
-            workflow.add_edge("reasoner", "__end__")
-
-        # Configure entry point
-        if self.profile.appraisal_type in ["both", "pre"] and self.appraiser:
-            self.logger.debug("Adding pre-appraisal node")
-            workflow.add_node("pre_appraise", self.appraiser)
-            workflow.set_entry_point("pre_appraise")
-        else:
-            workflow.set_entry_point("reasoner")
-
-        try:
-            self.logger.info("Compiling workflow graph")
-            graph = workflow.compile(debug=debug)
-            self.logger.info("Workflow compilation successful")
-        except Exception as e:
-            raise AgentConfigError(component="Workflow compilation", message=e) from e
-        return graph
 
 
 class PlantAgent:
@@ -169,7 +42,7 @@ class PlantAgent:
     def __init__(
         self,
         profile: AgentProfile,
-        verbose: bool = False,
+        verbose: bool,
     ) -> None:
         """Initialize a new plant agent.
 
@@ -177,38 +50,21 @@ class PlantAgent:
             profile: Agent profile containing configuration and capabilities
             verbose: Whether to enable verbose logging
         """
+        self.verbose = verbose
         self.logger = get_component_logger(
             "agent",
             level=logging.DEBUG if verbose else logging.INFO,
         )
-
-        self.profile: AgentProfile = profile
+        self.profile = profile
         self.plant_type = profile.plant_type
         self.agent_id = profile.agent_id
-        self.plant_id = profile.plant_id
         self.llm = profile.llm
         self.call_count = 0
         self.tools = profile.tools
-        self.llm_with_tools = self.llm.bind_tools(self.tools)
+        self.llm_with_tools = self.llm.bind_tools(tools=self.tools)
         self.emotional_model = profile.emotional_model
-        self.chroma = profile.chroma
-
-        # Create workflow manager
-        self.workflow_manager = AgentWorkflowManager(
-            reasoner=self.reasoner,
-            appraiser=self.appraise if profile.emotional_model else None,
-            tools=self.tools,
-            profile=profile,
-            verbose=verbose,
-        )
-
-        self.logger.info("Creating agent workflow")
-
-        self.app = self.workflow_manager.create_workflow(debug=verbose)
-
-        # Create prompt template
+        self.app = self.create_workflow()
         self.agent_prompt_template = self._create_prompt_template()
-
         self.logger.info("Initialized plant agent")
 
     def reasoner(self, state: PlantState) -> PlantState:
@@ -286,6 +142,57 @@ class PlantAgent:
             raise AgentRuntimeError(operation="appraisal", message=e) from e
         else:
             return state
+
+    def create_workflow(self) -> CompiledGraph:
+        """Create and compile the agent workflow graph.
+
+        Returns:
+            A compiled LangGraph workflow.
+        """
+        self.logger.info("Creating workflow graph")
+
+        workflow = StateGraph(self._get_state_class())
+
+        self.logger.debug("Adding reasoner node")
+        workflow.add_node("reasoner", self.reasoner)
+
+        # Add tool node if tools are provided
+        if self.tools:
+            self.logger.debug("Adding tools node")
+            # Use ToolNode as recommended in LangGraph documentation
+            workflow.add_node("tools", ToolNode(tools=self.tools))
+            workflow.add_edge("tools", "reasoner")
+
+        # Configure appraisal nodes
+        if self.profile.appraisal_type in ["both", "post"]:
+            self.logger.debug("Adding post-appraisal node")
+
+            workflow.add_node("post_appraise", self.appraise)
+            workflow.add_conditional_edges(
+                source="reasoner",
+                path=tools_condition,
+                path_map={"tools": "tools", END: "post_appraise"},
+            )
+            workflow.add_edge("post_appraise", END)
+        else:
+            workflow.add_conditional_edges(source="reasoner", path=tools_condition)
+            workflow.add_edge("reasoner", END)
+
+        # Configure entry point
+        if self.profile.appraisal_type in ["both", "pre"]:
+            self.logger.debug("Adding pre-appraisal node")
+            workflow.add_node("pre_appraise", self.appraise)
+            workflow.set_entry_point("pre_appraise")
+        else:
+            workflow.set_entry_point("reasoner")
+
+        try:
+            self.logger.info("Compiling workflow graph")
+            graph = workflow.compile(debug=self.verbose)
+            self.logger.info("Workflow compilation successful")
+        except Exception as e:
+            raise AgentConfigError(component="Workflow compilation", message=e) from e
+        return graph
 
     def run(self, chat_history: list[BaseMessage]) -> dict[str, Any]:
         """Run the agent with the given chat history.
@@ -403,3 +310,11 @@ class PlantAgent:
                 MessagesPlaceholder(variable_name="messages"),
             ],
         )
+
+    def _get_state_class(self) -> type:
+        """Returns appropriate state class based on capabilities."""
+        if self.profile.emotional_model:
+            self.logger.debug("Using EmotionalPlantState for workflow")
+            return EmotionalPlantState
+        self.logger.debug("Using BasePlantState for workflow")
+        return BasePlantState

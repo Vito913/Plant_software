@@ -44,10 +44,10 @@ class ChromaManager:
 
     def __init__(
         self,
+        verbose: bool,
         collection_name: str = "agent_interactions",
         host: str = "chroma",
         port: int = 8000,
-        verbose: bool = False,
     ) -> None:
         """Initialize the ChromaManager with the specified collection and settings.
 

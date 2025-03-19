@@ -42,10 +42,10 @@ class MQTTService:
         self,
         database: Database,
         plant_id: int,
+        verbose: bool,
         host: str = "mqtt",
         mqtt_port: int = 1883,
         keepalive: int = 60,
-        verbose: bool = False,
     ) -> None:
         """Initialize the MQTT service.
 
@@ -62,7 +62,10 @@ class MQTTService:
         self.keepalive = keepalive
         self.database = database
         self.plant_id = plant_id
-        self.logger = get_component_logger(component="mqtt", level=logging.DEBUG if verbose else logging.INFO)
+        self.logger = get_component_logger(
+            component="mqtt",
+            level=logging.DEBUG if verbose else logging.INFO,
+        )
         self.processed_messages: deque[str] = deque(maxlen=20)
         self.connected = False
         self.lock = Lock()

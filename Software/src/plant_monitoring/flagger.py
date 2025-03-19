@@ -30,14 +30,15 @@ from src.utils.logging_config import get_component_logger
 class Flagger:
     """Flagger class for monitoring plant conditions."""
 
-    def __init__(self, db: Database, plant_id: int) -> None:
+    def __init__(self, db: Database, plant_id: int, verbose: bool) -> None:
         """Initialize a Flagger instance.
 
         Args:
             db (Database): The database connection.
             plant_id (int): The identifier of the plant to monitor.
+            verbose: Whether to enable verbose logging.
         """
-        self.logger = get_component_logger("flagger", level=logging.INFO)
+        self.logger = get_component_logger("flagger", level=logging.DEBUG if verbose else logging.INFO)
         self.logger.info("Initializing Flagger for plant")
         self.db: Database = db
         self.plant_id: int = plant_id

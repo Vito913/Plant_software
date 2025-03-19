@@ -6,8 +6,6 @@ It handles request validation, error responses, and communicates with the
 plant monitoring system components.
 """
 
-import logging
-
 from flask import Flask, Response, jsonify, request
 
 from src.database import Database, get_all_chat_history, get_all_sensor_information
@@ -56,11 +54,11 @@ def chat_input_validation(data: dict, plant_manager: PlantSystemManager) -> Chat
     return (agent_id, message, plant_system[0]), None
 
 
-def setup_routes(plant_manager: PlantSystemManager, app: Flask, verbose: bool = False) -> None:
+def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: int) -> None:
     """Sets up the routes for the API."""
     logger = get_component_logger(
         "api",
-        level=logging.DEBUG if verbose else logging.INFO,
+        level=logger_level,
     )
 
     @app.route("/chat", methods=["POST"])

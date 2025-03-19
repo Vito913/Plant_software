@@ -24,7 +24,7 @@ from .regular_run import main as live_main_module
 from .run_with_files import TestRunner
 
 
-def run_recorder(logger: logging.Logger, duration: int, verbose: bool = False) -> None:
+def run_recorder(logger: logging.Logger, duration: int, verbose: bool) -> None:
     """Run the recorder for the specified duration.
 
     Args:
@@ -43,7 +43,7 @@ def run_recorder(logger: logging.Logger, duration: int, verbose: bool = False) -
         sys.exit(1)
 
 
-def run_live_system(logger: logging.Logger, verbose: bool = False) -> None:
+def run_live_system(logger: logging.Logger, verbose: bool) -> None:
     """Run the live plant monitoring system.
 
     Args:
@@ -60,10 +60,10 @@ def run_live_system(logger: logging.Logger, verbose: bool = False) -> None:
 
 def run_simulation(
     logger: logging.Logger,
+    verbose: bool,
     config_path: str | Path,
     flags_path: str | Path,
     agent_id: int | None = None,
-    verbose: bool = False,
 ) -> None:
     """Run the simulation with the specified parameters.
 

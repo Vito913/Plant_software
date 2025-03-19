@@ -50,7 +50,7 @@ class Database(DatabaseProtocol):
         self.create_pool()
 
     @classmethod
-    def get_instance(cls, credentials: dict[str, str], verbose: bool = False) -> Self:
+    def get_instance(cls, credentials: dict[str, str], verbose: bool) -> Self:
         """Get or create the singleton instance of the database manager.
 
         Args:

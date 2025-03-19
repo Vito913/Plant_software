@@ -39,7 +39,7 @@ def flagger_instance(mock_db):
             "soil_moisture_max": 80
         }
         """
-        return Flagger(mock_db, plant_id=1)
+        return Flagger(mock_db, plant_id=1, verbose=False)
 
 
 @patch("src.helpers.time_helpers.get_time_of_day")

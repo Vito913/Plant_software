@@ -48,13 +48,13 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self,
         llm: ChatOpenAI,
         classifier: Pipeline,
+        verbose: bool,
         initial_pad: PadValues | None = None,
         decay_rate: float = 0.1,
         emotional_stability: float = 0.4,
         max_event: int = 5,
         max_episode_duration: timedelta = timedelta(hours=12),
         episode_importance_threshold: float = 0.65,
-        verbose: bool = False,
     ) -> None:
         """Initialize EmotionalResponse.
 
@@ -70,7 +70,10 @@ class EmotionalResponse(EmotionalResponseProtocol):
             verbose: Enable verbose logging
         """
         self.start_time = get_time()
-        self.logger = get_component_logger(component="emotional_model", level=logging.DEBUG if verbose else logging.INFO)
+        self.logger = get_component_logger(
+            component="emotional_model",
+            level=logging.DEBUG if verbose else logging.INFO,
+        )
         self.logger.debug(
             "Initializing EmotionalResponse with decay_rate=%f, stability=%f, max_events=%d, episode_threshold=%f",
             decay_rate,

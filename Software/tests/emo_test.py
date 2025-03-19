@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 from langchain_openai import ChatOpenAI
-from transformers.pipelines import Pipeline
+from transformers.pipelines import Pipeline  # type: ignore
 
 from src.emotionality import EmotionalResponse
 from src.helpers import pad_to_text
@@ -69,6 +69,7 @@ def emotional_response(mock_llm: Mock, mock_classifier: Mock) -> EmotionalRespon
         decay_rate=0.05,
         classifier=mock_classifier,
         initial_pad=PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
+        verbose=True,
     )
 
 

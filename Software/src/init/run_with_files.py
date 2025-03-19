@@ -28,7 +28,7 @@ class TestRunner:
         self,
         config_path: Path,
         flags_path: Path,
-        verbose: bool = False,
+        verbose: bool,
     ) -> None:
         self.config_path = config_path
         self.flags_path = flags_path
@@ -69,7 +69,7 @@ class TestRunner:
             agent_config (dict[str, Any]): Agent configuration dictionary.
         """
         # Initialize common components
-        db, emotion_pipeline, _, _, plant_id = initialize_main(logger=self.logger, verbose=self.verbose)
+        db, emotion_pipeline, _, _, plant_id = initialize_main(logger=self.logger)
 
         if self.verbose:
             self.logger.debug("Initialized main components for agent %s", agent_config["agent_id"])
@@ -108,7 +108,7 @@ class TestRunner:
 
                 flags = FlagList(flag_entry["flags"])
                 plant_system.shared_queue.put(flags)
-                response = plant_system.process_messages(return_message=True)
+                response = plant_system.process_messages(return_message=True, save_to_file=True)
 
                 if response:
                     self.logger.info("Response for flags %s: %s", flags, response)

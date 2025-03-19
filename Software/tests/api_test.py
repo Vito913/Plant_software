@@ -15,7 +15,7 @@ from src.used_types import AgentType
 def app() -> tuple[Flask, MagicMock]:
     app = Flask(__name__)
     plant_manager = MagicMock(spec=PlantSystemManager)
-    setup_routes(plant_manager=plant_manager, app=app)
+    setup_routes(plant_manager=plant_manager, app=app, logger_level=20)
     return app, plant_manager
 
 

@@ -77,7 +77,7 @@ class DatabaseProtocol(Protocol):
     """
 
     @classmethod
-    def get_instance(cls, credentials: dict[str, str]) -> Self:
+    def get_instance(cls, credentials: dict[str, str], verbose: bool) -> Self:
         """Get or create the singleton instance of the database manager."""
         ...
 

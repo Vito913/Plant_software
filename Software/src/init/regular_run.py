@@ -13,7 +13,7 @@ from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from src.utils.logging_config import get_component_logger
 
 
-def main(verbose: bool = False) -> None:
+def main(verbose: bool) -> None:
     """Main function to run the Plant Monitoring System.
 
     Args:
@@ -31,7 +31,7 @@ def main(verbose: bool = False) -> None:
     logger.info("Starting regular run of Plant Monitoring System")
 
     # Initialize core components
-    db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main(logger=logger, verbose=verbose)
+    db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main(logger=logger)
 
     # Initialize PlantSystemManager
     plant_manager = PlantSystemManager(verbose=verbose)
