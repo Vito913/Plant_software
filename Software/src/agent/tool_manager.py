@@ -37,22 +37,22 @@ class SensorDataTool(BaseTool):
     description: str = "Use this to retrieve current environmental conditions for yourself."
 
     def __init__(self, database: Database, plant_id: int, logger: logging.Logger) -> None:
-        self.database = database
-        self.plant_id = plant_id
-        self.logger = logger
+        self._database = database
+        self._plant_id = plant_id
+        self._logger = logger
         super().__init__()
 
     def _run(self, run_manager: CallbackManagerForToolRun | None = None) -> SensorData:
         """Retrieve sensor data from the database."""
-        if not self.database:
-            self.logger.error("Database not initialized for sensor data tool")
+        if not self._database:
+            self._logger.error("Database not initialized for sensor data tool")
             raise InitializationError(component="database", message="Database not initialized")
 
         sensor_types = ["light", "humidity", "temperature"]
         sensor_data = {}
 
         for sensor_type in sensor_types:
-            value = get_individual_sensor_reading(self.database, sensor_type=sensor_type, plant_id=self.plant_id)
+            value = get_individual_sensor_reading(self._database, sensor_type=sensor_type, plant_id=self._plant_id)
             if value is not None:
                 if sensor_type == "temperature":
                     unit = "°C"
@@ -65,14 +65,14 @@ class SensorDataTool(BaseTool):
                 sensor_data[sensor_type] = "No data available"
 
         soil_moisture_average = get_average_sensor_reading(
-            db=self.database,
+            db=self._database,
             sensor_type="soil_moisture",
-            plant_id=self.plant_id,
+            plant_id=self._plant_id,
         )
         if soil_moisture_average is not None:
             sensor_data["soil_moisture"] = f"{soil_moisture_average}%"
 
-        self.logger.debug("Sensor data retrieved")
+        self._logger.debug("Sensor data retrieved")
         return sensor_data
 
     async def _arun(self, run_manager: AsyncCallbackManagerForToolRun | None = None) -> SensorData:
@@ -90,13 +90,13 @@ class TimeNowTool(BaseTool):
     description: str = "Get the current system time. Use this as a watch on your wrist to know the current time."
 
     def __init__(self, logger: logging.Logger) -> None:
-        self.logger = logger
+        self._logger = logger
         super().__init__()
 
     def _run(self, run_manager: CallbackManagerForToolRun | None = None) -> str:
         """Get the current formatted time."""
         time_str = get_formatted_time()
-        self.logger.debug("Current time retrieved: %s", time_str)
+        self._logger.debug("Current time retrieved: %s", time_str)
         return time_str
 
     async def _arun(self, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
@@ -120,10 +120,10 @@ class PlantInformationTool(BaseTool):
     args_schema: ArgsSchema | None = PlantInfoInput
 
     def __init__(self, api_key: str, api_secret: str, llm: ChatOpenAI, logger: logging.Logger) -> None:
-        self.api_key = api_key
-        self.api_secret = api_secret
-        self.llm = llm
-        self.logger = logger
+        self._api_key = api_key
+        self._api_secret = api_secret
+        self._llm = llm
+        self._logger = logger
         super().__init__()
 
     def _run(self, plant_name: str, run_manager: CallbackManagerForToolRun | None = None) -> str:
@@ -131,26 +131,26 @@ class PlantInformationTool(BaseTool):
         search_result = None
         token = None
 
-        if not self.llm:
-            self.logger.error("LLM not initialized for get_plant_information tool")
+        if not self._llm:
+            self._logger.error("LLM not initialized for get_plant_information tool")
             raise InitializationError(component="ChatOpenAI", message="LLM not initialized")
 
         try:
-            self.logger.debug("Getting access token for plant search: %s", plant_name)
-            token = get_access_token(self.api_key, self.api_secret)
+            self._logger.debug("Getting access token for plant search: %s", plant_name)
+            token = get_access_token(self._api_key, self._api_secret)
 
-            self.logger.debug("Searching for plant: %s", plant_name)
+            self._logger.debug("Searching for plant: %s", plant_name)
             search_result = search_plants(token, plant_name)
         except (KeyError, ValueError):
-            self.logger.exception("Error in get_plant_information")
+            self._logger.exception("Error in get_plant_information")
 
         if search_result:
             if not isinstance(search_result, dict) or "results" not in search_result or not search_result["results"]:
-                self.logger.info("No plants found for name: %s", plant_name)
+                self._logger.info("No plants found for name: %s", plant_name)
                 return "No plants found for the given name."
 
             pid_list = [result["pid"].lower() for result in search_result["results"]]
-            self.logger.debug("Found %s plant matches", len(pid_list))
+            self._logger.debug("Found %s plant matches", len(pid_list))
 
             tool_template = PromptTemplate.from_template(
                 """Given the plant name '{plant_name}', select the most relevant plant ID (Latin name) and
@@ -158,26 +158,26 @@ class PlantInformationTool(BaseTool):
             )
             plant_id_str = tool_template.format(plant_name=plant_name, pid_list=", ".join(pid_list))
 
-            self.logger.debug("Asking LLM to select most relevant plant ID")
-            selected_plant_id = self.llm.invoke([AIMessage(content=plant_id_str)])
+            self._logger.debug("Asking LLM to select most relevant plant ID")
+            selected_plant_id = self._llm.invoke([AIMessage(content=plant_id_str)])
             plant_latin = str(selected_plant_id.content).lower()
-            self.logger.debug("LLM selected plant ID: %s", plant_latin)
+            self._logger.debug("LLM selected plant ID: %s", plant_latin)
 
             if plant_latin in pid_list and token:
-                self.logger.debug("Getting details for plant ID: %s", plant_latin)
+                self._logger.debug("Getting details for plant ID: %s", plant_latin)
                 plant_details = get_plant_details(token, plant_latin)
 
                 if plant_details:
-                    self.logger.info("Retrieved plant details for %s", plant_latin)
+                    self._logger.info("Retrieved plant details for %s", plant_latin)
                     return str(object=plant_details)
 
-                self.logger.warning("No details found for plant ID: %s", plant_latin)
+                self._logger.warning("No details found for plant ID: %s", plant_latin)
                 return f"No details found for plant ID '{plant_latin}'."
 
-            self.logger.warning("Plant ID not found in results: %s", plant_latin)
+            self._logger.warning("Plant ID not found in results: %s", plant_latin)
             return "No plant found with that name"
 
-        self.logger.warning("No search results for plant: %s", plant_name)
+        self._logger.warning("No search results for plant: %s", plant_name)
         return "No plants found for the given name."
 
     async def _arun(self, plant_name: str, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
@@ -202,18 +202,18 @@ class RecentInteractionsTool(BaseTool):
     args_schema: ArgsSchema | None = RecentInteractionsInput
 
     def __init__(self, chroma_manager: ChromaManager, logger: logging.Logger) -> None:
-        self.chroma_manager = chroma_manager
-        self.logger = logger
+        self._chroma_manager = chroma_manager
+        self._logger = logger
         super().__init__()
 
     def _run(self, n: int = 5, run_manager: CallbackManagerForToolRun | None = None) -> str:
         """Retrieve recent interactions."""
-        if not self.chroma_manager:
-            self.logger.error("ChromaManager not initialized for get_recent_interactions tool")
+        if not self._chroma_manager:
+            self._logger.error("ChromaManager not initialized for get_recent_interactions tool")
             raise InitializationError(component="Chroma", message="ChromaManager not initialized")
 
-        self.logger.debug("Retrieving %s recent interactions", n)
-        interactions = self.chroma_manager.get_recent_interactions(n)
+        self._logger.debug("Retrieving %s recent interactions", n)
+        interactions = self._chroma_manager.get_recent_interactions(n)
 
         return format_interactions(interactions)
 
@@ -239,19 +239,19 @@ class RememberTool(BaseTool):
     args_schema: ArgsSchema | None = RememberInput
 
     def __init__(self, chroma_manager: ChromaManager, logger: logging.Logger) -> None:
-        self.chroma_manager = chroma_manager
-        self.logger = logger
+        self._chroma_manager = chroma_manager
+        self._logger = logger
         super().__init__()
 
     def _run(self, query: str, n: int = 5, run_manager: CallbackManagerForToolRun | None = None) -> str:
         """Search memory by text query."""
-        if not self.chroma_manager:
-            self.logger.error("ChromaManager not initialized for remember tool")
+        if not self._chroma_manager:
+            self._logger.error("ChromaManager not initialized for remember tool")
             raise InitializationError(component="Chroma", message="ChromaManager not initialized")
 
-        self.logger.debug("Searching interactions by text query")
-        interactions = self.chroma_manager.search_by_text(query, n)
-        self.logger.debug("Found %s matching interactions", len(interactions))
+        self._logger.debug("Searching interactions by text query")
+        interactions = self._chroma_manager.search_by_text(query, n)
+        self._logger.debug("Found %s matching interactions", len(interactions))
 
         return format_interactions(interactions)
 
@@ -269,23 +269,23 @@ class EmotionalSearchTool(BaseTool):
     description: str = "Recall past interactions that had a similar emotional context to your current state."
 
     def __init__(self, emotional_model: EmotionalResponseProtocol, chroma_manager: ChromaManager, logger: logging.Logger) -> None:
-        self.emotional_model = emotional_model
-        self.chroma_manager = chroma_manager
-        self.logger = logger
+        self._emotional_model = emotional_model
+        self._chroma_manager = chroma_manager
+        self._logger = logger
         super().__init__()
 
     def _run(self, n: int = 5, run_manager: CallbackManagerForToolRun | None = None) -> str:
         """Search interactions by emotional similarity."""
-        if not self.emotional_model or not self.chroma_manager:
-            self.logger.error("Required dependencies not initialized for search_by_emotionality tool")
+        if not self._emotional_model or not self._chroma_manager:
+            self._logger.error("Required dependencies not initialized for search_by_emotionality tool")
             raise InitializationError(component="Dependencies", message="Required models not initialized")
 
-        self.logger.debug("Getting current PAD values for emotional search")
-        emotionality_dict = self.emotional_model.get_pad()
+        self._logger.debug("Getting current PAD values for emotional search")
+        emotionality_dict = self._emotional_model.get_pad()
 
-        self.logger.debug("Searching interactions by emotionality")
-        interactions = self.chroma_manager.search_by_emotionality(emotionality_dict, n)
-        self.logger.debug("Found %s emotionally similar interactions", len(interactions))
+        self._logger.debug("Searching interactions by emotionality")
+        interactions = self._chroma_manager.search_by_emotionality(emotionality_dict, n)
+        self._logger.debug("Found %s emotionally similar interactions", len(interactions))
 
         return format_interactions(interactions)
 
@@ -303,21 +303,21 @@ class EmotionalStateTool(BaseTool):
     description: str = "Assess your current emotional state."
 
     def __init__(self, emotional_model: EmotionalResponseProtocol, logger: logging.Logger) -> None:
-        self.emotional_model = emotional_model
-        self.logger = logger
+        self._emotional_model = emotional_model
+        self._logger = logger
         super().__init__()
 
     def _run(self, run_manager: CallbackManagerForToolRun | None = None) -> str:
         """Get focused emotional state."""
-        if not self.emotional_model:
-            self.logger.error("Emotional model not initialized for check_how_you_feel tool")
+        if not self._emotional_model:
+            self._logger.error("Emotional model not initialized for check_how_you_feel tool")
             raise InitializationError(
                 component="EmotionalModel",
                 message="Emotional model not initialized",
             )
 
-        self.logger.debug("Getting focused emotional state")
-        emotionality_info = self.emotional_model.get_focused_emotional_state()
+        self._logger.debug("Getting focused emotional state")
+        emotionality_info = self._emotional_model.get_focused_emotional_state()
 
         return str(emotionality_info)
 
