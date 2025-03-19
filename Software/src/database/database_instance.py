@@ -5,7 +5,6 @@ from typing import Any, Self
 
 from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
-from pypika import Query, Table  # type: ignore
 
 from src.errors import DatabaseError, InitializationError
 from src.used_types import DatabaseProtocol, QueryResult
@@ -160,7 +159,7 @@ class Database(DatabaseProtocol):
                 self.logger.debug("Database connection returned to pool")
 
     def insert_data(self, table: str, data: dict[str, Any]) -> None:
-        """Add data to a specified table using PyPika to generate the query.
+        """Add data to a specified table.
 
         Args:
             table: The name of the table to insert into
@@ -170,20 +169,10 @@ class Database(DatabaseProtocol):
             DatabaseError: If the insert operation fails
         """
         self.logger.debug("Inserting into %s: %s", table, data)
-
-        # Validate table name (only alphanumeric and underscores)
-        if not table.isalnum() and not all(c.isalnum() or c == "_" for c in table):
-            raise DatabaseError(message=f"Invalid table name: {table}")
-        # Validate column names
-        for col in data:
-            if not col.isalnum() and not all(c.isalnum() or c == "_" for c in col):
-                raise DatabaseError(message=f"Invalid column name: {col}")
-
-        # Use PyPika to generate the query with properly quoted identifiers.
-        pypika_table = Table(table)
-        columns = list(data.keys())
-        # Build a query that uses parameter placeholders ("%s") for values.
-        q = Query.into(pypika_table).columns(*columns).insert(*["%s"] * len(columns))
-        query = str(q)
-        self.logger.debug("Generated INSERT query using PyPika: %s", query)
+        columns = ", ".join(data.keys())
+        placeholders = ", ".join(["%s"] * len(data))
+        query = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"
+        self.logger.debug("Generated INSERT query: %s", query)
         self.execute_query(query, tuple(data.values()))
+
+        self.logger.info("Data inserted successfully into %s", table)

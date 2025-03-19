@@ -267,7 +267,9 @@ class PlantMonitoringSystem:
             started_event.set()
             self.logger.debug("Started event set")
 
-        process_thread = threading.Thread(target=self.process_messages, daemon=True, name=f"ProcessThread-{self.agent.agent_id}")
+        process_thread = threading.Thread(
+            target=self.process_messages, args=(True, True), daemon=True, name=f"ProcessThread-{self.agent.agent_id}"
+        )
         flag_thread = threading.Thread(target=self.check_flags, daemon=True, name=f"FlagThread-{self.agent.agent_id}")
 
         self.logger.info("Starting monitoring threads")
