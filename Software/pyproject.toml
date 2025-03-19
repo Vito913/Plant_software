@@ -78,6 +78,7 @@ docstring-code-format = true
 docstring-code-line-length = 100
 
 [tool.ruff.lint]
+preview = true
 select = [
     # Error detection
     "E",   # pycodestyle errors
@@ -99,11 +100,13 @@ select = [
     "W",    # pycodestyle warnings
     "BLE",  # exception handling
     "FBT",  # flake8-boolean-trap
+    "FA",   # flake8-Future-annotations
 
     # Style and formatting
     "COM", # flake8-commas (trailing commas)
     "I",   # isort
     "N",   # pep8-naming
+    "Q",   # flake8-quotes
 
     # Documentation
     "D",  # flake8-docstrings
@@ -124,16 +127,16 @@ select = [
     "RET", # flake8-return (return statement consistency)
     "SLF", # flake8-self (self reference check)
     "TRY", # try-except best practices
+    "RSE", # flake8-raise
 
     # Framework-specific
     "ASYNC", # flake8-asyncio
     "NPY",   # NumPy-specific rules
     "PT",    # flake8-pytest style
-    "PD",
+    "PD",    # flake8-pandas
 
     # Modernization
     "DTZ", # flake8-datetimez (datetime best practices)
-
     "PTH", # use pathlib
     "UP",  # pyupgrade
     "ERA", # eradicate (commented out code)
@@ -151,6 +154,8 @@ select = [
     "PLW", # pylint warnings
 
     "INT",
+    "ISC",
+    "INP",
 ]
 ignore = [
     "PLR2004", # don't use magic numbers
@@ -160,6 +165,8 @@ ignore = [
     "DTZ005",  # Set specific timezone
     "TRY301",  # no exception type specified
     "FBT001",
+    "S608",    # Useful but not working when SystemMessage is used 
+
 ]
 
 [tool.ruff.lint.isort]
@@ -190,6 +197,7 @@ max-statements = 60
     "SLF001",
     "DTZ001",
     "ERA001",
+
 ] # Ignore assertions in tests, type annotations and some docstring requirements
 "**/__init__.py" = ["F401", "I001"] # Unused imports in __init__.py files
 

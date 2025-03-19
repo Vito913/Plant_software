@@ -10,9 +10,7 @@ from src.used_types import (
 
 from .database_instance import Database
 
-########## Database getters ##########
-
-########## ONLY ONE SENSOR ##########
+# ---------- ONLY ONE SENSOR ----------
 
 
 def get_individual_sensor_reading(
@@ -48,7 +46,7 @@ def get_individual_sensor_reading(
     try:
         result = db.execute_query(query, (sensor_type, plant_id, minutes))
         if not result or result[0]["value"] is None:
-            db.logger.exception("Reading not found for plant_id %s and sensor_type %s", plant_id, sensor_type)
+            db.logger.error("Reading not found for plant_id %s and sensor_type %s", plant_id, sensor_type)
             return None
         value = float(result[0]["value"])
         db.logger.debug("Found individual sensor reading: %s", value)
@@ -95,7 +93,7 @@ def get_average_sensor_reading(
         result = db.execute_query(query, (sensor_type, plant_id, minutes))
         db.logger.debug("Average readings: %s", result)
         if not result or result[0]["avg_value"] is None:
-            db.logger.exception(
+            db.logger.error(
                 "No average sensor readings found for plant_id %s and sensor_type %s",
                 plant_id,
                 sensor_type,
@@ -138,8 +136,7 @@ def get_sensor_id(db: Database, sensor_type: str, plant_id: int) -> int | None:
     else:
         return sensor_id
 
-
-########## ALL SENSORS ##########
+# ---------- ALL SENSORS ----------
 
 
 def get_current_readings(db: Database, plant_id: int, interval: int = 5) -> SensorReadings:
@@ -361,7 +358,7 @@ def get_trend_data(db: Database, plant_id: int, hours: int) -> list[SensorTrend]
         return trend_data
 
 
-######### CHAT HISTORY #########
+# CHAT HISTORY #########
 
 
 def get_specific_agent_chat(db: Database, plant_id: int, agent_id: int) -> list[ChatMessage]:
@@ -450,7 +447,7 @@ def get_all_chat_history(db: Database, plant_id: int) -> list[ChatMessage]:
         chat_messages: list[ChatMessage] = []
 
         if not response:
-            db.logger.exception("No chat history found for plant_id %s", plant_id)
+            db.logger.error("No chat history found for plant_id %s", plant_id)
             return []
 
         for row in response:

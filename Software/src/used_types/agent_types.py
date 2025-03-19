@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from typing import TYPE_CHECKING, Annotated, ClassVar, Literal, TypedDict
 
 from langchain_openai import ChatOpenAI
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 type SensorData = dict[str, str]
 
 
-class AgentType(str, Enum):
+class AgentType(StrEnum):
     """Used to determine the type of agent to create."""
 
     SENSOR_RAW = "sensor_raw"  # Just raw sensor data no appraisal

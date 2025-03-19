@@ -5,7 +5,7 @@ capabilities including emotional modeling, reasoning, and tool usage.
 """
 
 from .agent import PlantAgent
-from .tool_manager import ToolManager
+from .tools import ToolManager
 
 __all__ = [
     "PlantAgent",

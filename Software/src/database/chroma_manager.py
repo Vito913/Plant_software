@@ -85,7 +85,8 @@ class ChromaManager:
         )
         self.logger.debug("ChromaManager initialization complete")
 
-    def emotionality_to_embedding(self, emotionality: PadValues) -> Embedding:
+    @staticmethod
+    def emotionality_to_embedding(emotionality: PadValues) -> Embedding:
         """Convert PAD values to a normalized embedding."""
         return [emotionality["pleasure"], emotionality["arousal"], emotionality["dominance"]]
 

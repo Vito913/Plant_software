@@ -234,7 +234,8 @@ class Flagger:
             self.last_inactivity = current_time
         return combined
 
-    def _load_config(self) -> dict[str, int]:
+    @staticmethod
+    def _load_config() -> dict[str, int]:
         """Load the plant configuration from JSON file."""
         config_path = Path("./json/plant.json")
         with config_path.open(encoding="utf-8") as f:

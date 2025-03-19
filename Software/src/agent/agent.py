@@ -164,7 +164,7 @@ class PlantAgent:
             workflow.add_edge("tools", "reasoner")
 
         # Configure appraisal nodes
-        if self.profile.appraisal_type in ["both", "post"]:
+        if self.profile.appraisal_type in {"both", "post"}:
             self.logger.debug("Adding post-appraisal node")
 
             workflow.add_node("post_appraise", self.appraise)
@@ -179,7 +179,7 @@ class PlantAgent:
             workflow.add_edge("reasoner", END)
 
         # Configure entry point
-        if self.profile.appraisal_type in ["both", "pre"]:
+        if self.profile.appraisal_type in {"both", "pre"}:
             self.logger.debug("Adding pre-appraisal node")
             workflow.add_node("pre_appraise", self.appraise)
             workflow.set_entry_point("pre_appraise")
@@ -246,7 +246,7 @@ class PlantAgent:
         }
 
         # Add emotional data if available
-        if self.profile.appraisal_type in ["both", "pre"]:
+        if self.profile.appraisal_type in {"both", "pre"}:
             result["pad_before"] = output.get("pad_before")
 
         # Add tool usage data if available

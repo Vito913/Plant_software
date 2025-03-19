@@ -181,7 +181,7 @@ class PlantMonitoringSystem:
                 new_pad_values = self.agent.emotional_model.get_pad()
                 collection["pad_agent_response"] = new_pad_values
 
-            if self.agent.profile.appraisal_type in ["pre", "both"]:
+            if self.agent.profile.appraisal_type in {"pre", "both"}:
                 pre_pad_values = agent_output.get("pad_before")
                 collection["pad_before"] = pre_pad_values
 

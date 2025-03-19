@@ -38,13 +38,13 @@ class EmotionalEpisode:
     start_time: datetime
     end_time: datetime
     duration: timedelta
-    severity: float = 0.0
+    severity: float
 
     def __lt__(self, other: "EmotionalEpisode") -> bool:
         """Compares two EmotionalEpisode instances based on their severity."""
         return bool(self.severity < other.severity)
 
-    def __mt__(self, other: "EmotionalEpisode") -> bool:
+    def __gt__(self, other: "EmotionalEpisode") -> bool:
         """Compares two EmotionalEpisode instances based on their severity."""
         return bool(self.severity > other.severity)
 

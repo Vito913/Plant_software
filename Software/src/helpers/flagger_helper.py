@@ -30,7 +30,7 @@ def check_humidity_shock(avr_humidity: float, cur_humidity: float) -> FlagList:
     """Check for sudden humidity changes."""
     flags = FlagList()
 
-    if cur_humidity in (None, 0) or avr_humidity in (None, 0):
+    if cur_humidity in {None, 0} or avr_humidity in {None, 0}:
         logger.warning(
             "Invalid or missing humidity readings: current=%s, average=%s",
             cur_humidity,
