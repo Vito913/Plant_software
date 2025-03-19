@@ -150,41 +150,37 @@ class PlantAgent:
             A compiled LangGraph workflow.
         """
         self.logger.info("Creating workflow graph")
-
         workflow = StateGraph(self._get_state_class())
 
-        self.logger.debug("Adding reasoner node")
+        # APPRAISAL
         workflow.add_node("reasoner", self.reasoner)
 
-        # Add tool node if tools are provided
+        # TOOLS
         if self.tools:
-            self.logger.debug("Adding tools node")
-            # Use ToolNode as recommended in LangGraph documentation
             workflow.add_node("tools", ToolNode(tools=self.tools))
             workflow.add_edge("tools", "reasoner")
 
-        # Configure appraisal nodes
-        if self.profile.appraisal_type in {"both", "post"}:
-            self.logger.debug("Adding post-appraisal node")
+        # PRE-APPRAISAL
+        if self.profile.appraisal_type in {"both", "pre"}:
+            workflow.add_node("pre_appraise", self.appraise)
+            workflow.add_edge("pre_appraise", "reasoner")
+            # If pre-appraisal, set the entry point to pre_appraise
+            workflow.set_entry_point("pre_appraise")
+        else:
+            # If no pre-appraisal, set the entry point to the reasoner
+            workflow.set_entry_point("reasoner")
 
+        # POST-APPRAISAL
+        if self.profile.appraisal_type in {"both", "post"}:
             workflow.add_node("post_appraise", self.appraise)
+            workflow.add_edge("post_appraise", END)
             workflow.add_conditional_edges(
                 source="reasoner",
                 path=tools_condition,
                 path_map={"tools": "tools", END: "post_appraise"},
             )
-            workflow.add_edge("post_appraise", END)
         else:
             workflow.add_conditional_edges(source="reasoner", path=tools_condition)
-            workflow.add_edge("reasoner", END)
-
-        # Configure entry point
-        if self.profile.appraisal_type in {"both", "pre"}:
-            self.logger.debug("Adding pre-appraisal node")
-            workflow.add_node("pre_appraise", self.appraise)
-            workflow.set_entry_point("pre_appraise")
-        else:
-            workflow.set_entry_point("reasoner")
 
         try:
             self.logger.info("Compiling workflow graph")
