@@ -204,7 +204,7 @@ class Flagger:
 
         self.logger.debug("Starting comprehensive flag check")
 
-        if (current_time - self.last_immediate).seconds > 10:
+        if (current_time - self.last_immediate).seconds > 15:
             immediate_flags = self.check_immediate_conditions()
             if immediate_flags.has_flags():
                 self.logger.info("Immediate flags detected")

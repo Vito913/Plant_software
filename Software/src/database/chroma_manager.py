@@ -17,6 +17,7 @@ The module supports various query methods:
 """
 
 import json
+import logging
 from typing import TYPE_CHECKING, Final, cast
 
 from chromadb import HttpClient
@@ -46,8 +47,22 @@ class ChromaManager:
         collection_name: str = "agent_interactions",
         host: str = "chroma",
         port: int = 8000,
+        verbose: bool = False,
     ) -> None:
-        self.logger = get_component_logger("chroma")
+        """Initialize the ChromaManager with the specified collection and settings.
+
+        Args:
+            collection_name: Name of the collection to use (default: "agent_interactions")
+            host: Hostname for the ChromaDB server (default: "chroma")
+            port: Port number for the ChromaDB server (default: 8000)
+            verbose: Whether to enable verbose logging (default: False)
+        """
+        # Initialize logger and ChromaDB client
+        self.logger = get_component_logger(
+            "chroma",
+            name="manager",
+            level=logging.DEBUG if verbose else logging.INFO,
+        )
         self.logger.debug("Initializing ChromaManager with collection '%s' at %s:%d", collection_name, host, port)
         self.client: ClientAPI = HttpClient(host=host, port=port, settings=Settings(allow_reset=True))
 
@@ -58,8 +73,16 @@ class ChromaManager:
         self.total_dim: Final[int] = self.text_embedding_dim + self.emotion_dim
 
         # Create collection with combined dimension size
-        self.logger.debug("Creating or retrieving collection '%s' with dimension %d", collection_name, self.total_dim)
-        self.collection = self.client.get_or_create_collection(name=collection_name, metadata={"dimension": self.total_dim})
+        self.logger.debug(
+            "Creating or retrieving collection '%s' with dimension %d",
+            collection_name,
+            self.total_dim,
+        )
+
+        self.collection = self.client.get_or_create_collection(
+            name=collection_name,
+            metadata={"dimension": self.total_dim},
+        )
         self.logger.debug("ChromaManager initialization complete")
 
     def emotionality_to_embedding(self, emotionality: PadValues) -> Embedding:
@@ -67,25 +90,36 @@ class ChromaManager:
         return [emotionality["pleasure"], emotionality["arousal"], emotionality["dominance"]]
 
     def combine_embeddings(self, emotion_embedding: Embedding, text_embedding: Embedding) -> Embedding:
-        """Combine emotion and text embeddings into a single vector."""
+        """Combine emotion and text embeddings into a single vector.
+
+        Args:
+            emotion_embedding: PAD values converted to a normalized embedding
+            text_embedding: Text content converted to a vector embedding
+        """
         if len(emotion_embedding) != self.emotion_dim:
-            self.logger.error("Invalid emotion embedding dimension: %d (expected %d)", len(emotion_embedding), self.emotion_dim)
-            msg = f"Emotion embedding must be exactly {self.emotion_dim} dimensions"
+            msg = f"Invalid emotion embedding dimension: {len(emotion_embedding)} (expected {self.emotion_dim})"
+            self.logger.error(msg)
             raise ValueError(msg)
         if len(text_embedding) != self.text_embedding_dim:
-            self.logger.error("Invalid text embedding dimension: %d (expected %d)", len(text_embedding), self.text_embedding_dim)
-            msg = f"Text embedding must be exactly {self.text_embedding_dim} dimensions"
+            msg = f"Invalid text embedding dimension: {len(text_embedding)} (expected {self.text_embedding_dim})"
+            self.logger.error(msg)
             raise ValueError(msg)
         final_embedding = emotion_embedding + text_embedding
         if len(final_embedding) != self.total_dim:
-            self.logger.error("Invalid combined embedding dimension: %d (expected %d)", len(final_embedding), self.total_dim)
-            msg = f"Combined embedding must be exactly {self.total_dim} dimensions"
+            msg = f"Invalid combined embedding dimension: {len(final_embedding)} (expected {self.total_dim})"
+            self.logger.error(msg=msg)
             raise ValueError(msg)
 
         return final_embedding
 
     def add_interaction(self, time: str, emotionality: PadValues, summary: str) -> None:
-        """Add an interaction with combined emotion and text embeddings."""
+        """Add an interaction with combined emotion and text embeddings.
+
+        Args:
+            time: Timestamp for the interaction
+            emotionality: Emotional state values (PAD: Pleasure, Arousal, Dominance)
+            summary: Text summary of the interaction
+        """
         self.logger.debug("Adding interaction at time %s with summary: %s", time, summary)
 
         # Generate embeddings
@@ -121,7 +155,12 @@ class ChromaManager:
             metadata = results["metadatas"][i] if results["metadatas"] else {}
             emotionality = metadata.get("emotionality", "{}")
             time_value = metadata.get("time")
-            self.logger.debug("Processing interaction %d with ID: %s, time: %s", i, results["ids"][i], time_value)
+            self.logger.debug(
+                "Processing interaction %d with ID: %s, time: %s",
+                i,
+                results["ids"][i],
+                time_value,
+            )
 
             interaction: ProcessedInteraction = {
                 "id": results["ids"][i],
@@ -229,7 +268,7 @@ class ChromaManager:
                 try:
                     interaction["emotionality"] = cast("PadValues", json.loads(str(emotionality)))
                 except json.JSONDecodeError:
-                    self.logger.warning("Error decoding emotionality metadata: %s", emotionality)
+                    self.logger.exception("Error decoding emotionality metadata: %s", emotionality)
             else:
                 self.logger.warning("Emotionality metadata not found in query results")
 

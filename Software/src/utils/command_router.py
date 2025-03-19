@@ -13,15 +13,16 @@ from src.utils.logging_config import get_component_logger
 logger = get_component_logger("cli")
 
 
-def run_recorder(duration: int) -> None:
+def run_recorder(duration: int, verbose: bool = False) -> None:
     """Run the recorder for the specified duration.
 
     Args:
         duration: Recording duration in hours
+        verbose: Whether to enable verbose logging
     """
     try:
-        logger.info("Starting recording session for %s hours", duration)
-        record_module(duration=duration)
+        logger.info("Starting recording session for %s hours with verbose=%s", duration, verbose)
+        record_module(duration=duration, verbose=verbose)
     except KeyboardInterrupt:
         logger.exception("Recording session interrupted")
         sys.exit(1)
@@ -41,21 +42,27 @@ def run_live_system(verbose: bool = False) -> None:
         sys.exit(1)
 
 
-def run_simulation(config_path: Path | None = None, flags_path: Path | None = None, agent_id: int | None = None) -> None:
+def run_simulation(
+    config_path: Path | None = None,
+    flags_path: Path | None = None,
+    agent_id: int | None = None,
+    verbose: bool = False,
+) -> None:
     """Run the simulation with the specified parameters.
 
     Args:
         config_path: Path to agent configuration file
         flags_path: Path to flags file
         agent_id: Specific agent ID to run (None runs all agents)
+        verbose: Whether to enable verbose logging
     """
     try:
-        logger.info("Starting simulation with agent_id=%s", agent_id)
+        logger.info("Starting simulation with agent_id=%s, verbose=%s", agent_id, verbose)
         if config_path is None:
             config_path = Path("./json/agent_config.json")
         if flags_path is None:
             flags_path = Path("./json/flags.json")
-        runner = TestRunner(config_path=config_path, flags_path=flags_path)
+        runner = TestRunner(config_path=config_path, flags_path=flags_path, verbose=verbose)
 
         if agent_id is not None:
             # Run a specific agent if agent_id is provided
@@ -91,6 +98,7 @@ def main() -> NoReturn:
     # Create parser for the "record" command
     record_parser = subparsers.add_parser("record", help="Record agent behavior and plant monitoring")
     record_parser.add_argument("--duration", "-d", type=int, required=True, help="Duration of the monitoring session in hours")
+    record_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
 
     # Create parser for the "live" command
     live_parser = subparsers.add_parser("live", help="Run the live monitoring system")
@@ -101,17 +109,20 @@ def main() -> NoReturn:
     simulate_parser.add_argument("--config", "-c", type=str, help="Path to agent configuration file (default: ./json/agent_config.json)")
     simulate_parser.add_argument("--flags", "-f", type=str, help="Path to flags file (default: ./json/flags.json)")
     simulate_parser.add_argument("--agent-id", "-a", type=int, help="Specific agent ID to run (runs all agents if not specified)")
+    simulate_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
 
     # Parse arguments
     args = parser.parse_args()
 
     # Command routing
     if args.command == "record":
-        run_recorder(duration=args.duration)
+        run_recorder(duration=args.duration, verbose=args.verbose)
     elif args.command == "live":
         run_live_system(verbose=args.verbose)
     elif args.command == "simulate":
-        run_simulation(config_path=args.config, flags_path=args.flags, agent_id=args.agent_id)
+        config_path = Path(args.config) if args.config else None
+        flags_path = Path(args.flags) if args.flags else None
+        run_simulation(config_path=config_path, flags_path=flags_path, agent_id=args.agent_id, verbose=args.verbose)
     else:
         parser.print_help()
         sys.exit(1)

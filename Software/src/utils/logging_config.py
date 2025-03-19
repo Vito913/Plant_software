@@ -38,12 +38,7 @@ def get_component_logger(
         tqdm_compatible: Whether the logger should be compatible with tqdm
 
     Returns:
-    return setup_logger(
-        name=logger_name,
-        level=level,
-        component=component,
-        **kwargs
-    )
+        logging.Logger: The configured logger instance
     """
     logger_name = f"{component}.{name}" if name else component
 

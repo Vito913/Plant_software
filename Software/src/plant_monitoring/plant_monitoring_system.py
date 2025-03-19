@@ -3,6 +3,7 @@
 import logging
 import threading
 import time
+from datetime import datetime
 from queue import Empty, Queue
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
@@ -31,6 +32,7 @@ class PlantMonitoringSystem:
         agent: PlantAgent,
         max_history: int = 15,
         max_keep: int = 5,
+        verbose: bool = False,
     ) -> None:
         """Initialize the PlantMonitoringSystem.
 
@@ -39,8 +41,9 @@ class PlantMonitoringSystem:
             agent: PlantAgent instance for interacting with the plant.
             max_history: Maximum number of messages to keep in chat history.
             max_keep: Maximum number of messages to keep in memory.
+            verbose: Whether to enable verbose logging.
         """
-        self.logger = get_component_logger("monitor", "system", level=logging.INFO)
+        self.logger = get_component_logger("monitor", "system", level=logging.DEBUG if verbose else logging.INFO)
         # Agent information
         self.agent = agent
         self.plant_id = agent.plant_id
@@ -132,16 +135,19 @@ class PlantMonitoringSystem:
 
         self.logger.info("Processing agent interaction")
 
-        # Get message from flags
-        new_message = process_flags(flags=flags, llm=self.agent.llm)
-        self.chat_history.append(new_message)
-        full_chat_history = self.chat_history
-        collection["flags"] = flags.to_dict()
-
-        self.logger.debug("Created message from flags")
-
         if self.agent.emotional_model and self.agent.profile.emodel:
             pad_values = self.agent.emotional_model.get_pad()
+            collection["pad_initial_message"] = pad_values
+            new_message = process_flags(flags=flags, llm=self.agent.llm, emo_response=self.agent.emotional_model)
+        else:
+            new_message = process_flags(flags=flags, llm=self.agent.llm)
+        collection["interaction_time"] = datetime.now().isoformat()
+        self.chat_history.append(new_message)
+        full_chat_history = self.chat_history
+        collection["flags"] = flags.flags
+        collection["initial_message"] = new_message.content
+
+        self.logger.debug("Created message from flags")
 
         if self.agent.profile.memory_enabled:
             chroma_manager = self.chroma_manager
@@ -155,9 +161,6 @@ class PlantMonitoringSystem:
             sender="human" if isinstance(new_message, HumanMessage) else "system",
             pad_values=pad_values,
         )
-
-        collection["initial_message"] = new_message.content
-        collection["pad_initial_message"] = pad_values
 
         # Run agent
         agent_start_time = time.time()
@@ -180,11 +183,10 @@ class PlantMonitoringSystem:
             if self.agent.profile.emodel:
                 new_pad_values = self.agent.emotional_model.get_pad()
                 collection["pad_agent_response"] = new_pad_values
-                self.logger.debug("Retrieved updated PAD values after agent response")
 
             if self.agent.profile.appraisal_type in ["pre", "both"]:
                 pre_pad_values = agent_output.get("pad_before")
-                self.logger.debug("Retrieved pre-appraisal PAD values")
+                collection["pad_before"] = pre_pad_values
 
         # Save agent response to database
         add_message_to_db(
@@ -196,11 +198,7 @@ class PlantMonitoringSystem:
             pre_pad_values=pre_pad_values,
             pad_values=new_pad_values,
         )
-
-        self.logger.debug("Saved agent response to database")
-
         collection["agent_response"] = agent_output["final_message"].content
-        collection["pad_before"] = pre_pad_values
 
         if self.agent.profile.emodel and self.agent.emotional_model:
             highest_pad_event = self.agent.emotional_model.get_highest_severity_event_pad()
@@ -243,7 +241,6 @@ class PlantMonitoringSystem:
 
         if save_to_file:
             save_data_to_file(collection)
-            self.logger.debug("Saved interaction data to file")
 
         self.logger.info("Agent processing complete")
 

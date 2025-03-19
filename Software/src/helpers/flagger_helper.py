@@ -8,7 +8,7 @@ from langchain.schema.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
 from src.helpers.time_helpers import get_time
-from src.used_types import FlagList
+from src.used_types import EmotionalResponseProtocol, FlagList
 from src.utils.logging_config import get_component_logger
 
 from .time_helpers import get_time_of_day
@@ -198,7 +198,7 @@ def check_compound_conditions(temp: float, humidity: float, soil_moisture: float
     return all_flags
 
 
-def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
+def process_flags(flags: FlagList, llm: ChatOpenAI, emo_response: EmotionalResponseProtocol | None = None) -> BaseMessage:
     """Process environmental flags into natural language responses."""
     flag_mappings = {
         # Soil moisture
@@ -232,21 +232,41 @@ def process_flags(flags: FlagList, llm: ChatOpenAI) -> BaseMessage:
         "huh": "Nothing happened in the last 30 minutes.",
         "hi": "",
     }
-
     messages = flags.check_if_in_mapping(flag_mappings)
+    time_of_day = get_time_of_day()
 
+    # Add emotional context if available
+    emotional_context = ""
+    if emo_response:
+        try:
+            pad_text = emo_response.get_pad_text()
+            if pad_text:
+                emotional_context = f"Currently feeling: {pad_text}."
+                logger.debug("Added emotional context: %s", pad_text)
+        except Exception:
+            logger.exception("Failed to get emotional context")
+
+    # For single flag cases
     if flags.length() == 1:
         if "hi" in flags.flags:
             if flags.message:
                 return HumanMessage(content=flags.message)
             msg = "No message found for 'hi' flag"
             raise ValueError(msg)
-        return SystemMessage(content=messages[0])
+
+        # For single flag, add time context
+        enhanced_message = f"{messages[0]} It's {time_of_day}."
+        return SystemMessage(content=enhanced_message)
+
+    # For multiple flags, create context-aware prompt for LLM
+    context_info = f"Time of day: {time_of_day}. {emotional_context}"
 
     tool_message = SystemMessage(
         content=(
-            f"Given these observations: '{messages}', combine them into a natural, concise message."
-            " This will be used as an input to an agent to understand what is happening in the environment."
+            f"Given these observations: '{messages}', combine them into a natural, concise message. "
+            f"Context: {context_info} use this to dictate length, tone, and style."
+            "This will be used as an input for the agent to understand what is happening in the environment."
+            "The message should reflect the observations as if experienced directly, like an internal monologue."
         ),
     )
     response = llm.invoke([tool_message])

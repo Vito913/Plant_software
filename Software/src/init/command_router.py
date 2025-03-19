@@ -38,8 +38,8 @@ def run_recorder(logger: logging.Logger, duration: int, verbose: bool = False) -
 
         logger.info("Starting recording session for %s hours", duration)
         record_module(duration=duration, verbose=verbose)
-    except Exception as e:
-        logger.error("Error running recorder: %s", e, exc_info=True)
+    except Exception:
+        logger.exception("Error running recorder")
         sys.exit(1)
 
 
@@ -51,10 +51,10 @@ def run_live_system(logger: logging.Logger, verbose: bool = False) -> None:
         verbose: Whether to enable verbose logging
     """
     try:
-        logger.info("Starting live system with verbose=%s", verbose)
+        logger.info("Starting live system")
         live_main_module(verbose=verbose)
-    except Exception as e:
-        logger.error("Error running simulation: %s", e, exc_info=True)
+    except Exception:
+        logger.exception("Error running live system")
         sys.exit(1)
 
 
@@ -116,8 +116,8 @@ def run_simulation(
     except json.JSONDecodeError:
         logger.exception("Invalid JSON file")
         sys.exit(1)
-    except Exception as e:
-        logger.error("Error running simulation: %s", e, exc_info=True)
+    except Exception:
+        logger.exception("Error running simulation")
         sys.exit(1)
 
 

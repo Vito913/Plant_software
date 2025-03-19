@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from unittest.mock import MagicMock, patch
 
@@ -8,9 +9,10 @@ from src.helpers import get_formatted_time, get_time, get_time_of_day
 from src.init.main_initialization import (
     initialize_database,
     initialize_emotion_pipeline,
-    initialize_mqtt,
 )
 from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
+
+logger = logging.getLogger("test")
 
 
 @pytest.fixture
@@ -64,20 +66,13 @@ def test_initialize_database(mock_db_pool):
     mock_db_instance = MagicMock()
     mock_db_pool.get_instance.return_value = mock_db_instance
 
-    db = initialize_database()
+    db = initialize_database(logger=logger, verbose=False)
     assert db == mock_db_instance
     mock_db_pool.get_instance.assert_called()
 
 
-@patch("src.helpers.initialization_helper.MQTTService")
-def test_initialize_mqtt(mock_mqtt_service, mock_db):
-    mqtt = initialize_mqtt(mock_db, 1)
-    mock_mqtt_service.assert_called_once_with(mock_db, 1)
-    assert mqtt == mock_mqtt_service.return_value
-
-
 @patch("src.helpers.initialization_helper.pipeline")
 def test_initialize_emotion_pipeline(mock_pipeline):
-    pipeline = initialize_emotion_pipeline()
+    pipeline = initialize_emotion_pipeline(logger=logger)
     mock_pipeline.assert_called_once_with("text-classification", model="j-hartmann/emotion-english-distilroberta-base")
     assert pipeline == mock_pipeline.return_value

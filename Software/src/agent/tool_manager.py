@@ -4,6 +4,7 @@ import json
 import logging
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Annotated
 
 from langchain.agents import tool
 from langchain.prompts import PromptTemplate
@@ -32,18 +33,23 @@ from src.utils.logging_config import get_component_logger
 class ToolManager:
     """Tool manager class to manage tool dependencies."""
 
-    def __init__(self, profile: AgentProfile) -> None:
+    def __init__(self, profile: AgentProfile, verbose: bool = False) -> None:
         """Initialize the tool manager with capabilities or an agent profile.
 
         Args:
             profile: Agent profile containing configuration and capabilities
+            verbose: Whether to enable verbose logging
         """
         self.llm: ChatOpenAI
         self.database: Database
         self.profile: AgentProfile = profile
         self.chroma_manager: ChromaManager | None = None
         self.emotional_model: EmotionalResponseProtocol | None = None
-        self.logger = get_component_logger("agent", "tools", level=logging.INFO)
+        self.logger = get_component_logger(
+            "agent",
+            "tools",
+            level=logging.DEBUG if verbose else logging.INFO,
+        )
 
         self._tools: list = []
         self.logger.info("Initializing tool manager")
@@ -51,7 +57,7 @@ class ToolManager:
         try:
             self._initialize_api_keys()
             self.logger.debug("API keys initialized successfully")
-        except Exception:
+        except (KeyError, FileNotFoundError):
             self.logger.exception("Failed to initialize API keys")
 
     def _initialize_api_keys(self) -> None:
@@ -64,10 +70,8 @@ class ToolManager:
             self.logger.debug("Loaded API keys from plant_keys.json")
         except FileNotFoundError:
             self.logger.exception("Plant API keys file not found: ./.secrets/plant_keys.json")
-            raise
         except KeyError:
             self.logger.exception("Missing key in plant_keys.json")
-            raise
 
     def initialize(
         self,
@@ -104,11 +108,9 @@ class ToolManager:
         self.logger.info("Creating tools based on agent profile")
 
         @log_tool_usage
-        @tool(name_or_callable="get_sensor_data", parse_docstring=True)
+        @tool(name_or_callable="get_sensor_data")
         def get_sensor_data() -> SensorData:
-            """Get the latest sensor readings.
-
-            Use this to retrieve current environmental conditions for yourself.
+            """Use this to retrieve current environmental conditions for yourself.
 
             Returns:
                 A dictionary containing the sensor readings with units.
@@ -116,8 +118,7 @@ class ToolManager:
             """
             if not self.database:
                 self.logger.error("Database not initialized for sensor data tool")
-                msg = "Database"
-                raise InitializationError(msg, "Database not initialized")
+                raise InitializationError(component="database", message="Database not initialized")
 
             sensor_types = ["light", "humidity", "temperature"]
             sensor_data = {}
@@ -150,7 +151,7 @@ class ToolManager:
         self.logger.debug("Added get_sensor_data tool")
 
         @log_tool_usage
-        @tool(name_or_callable="get_time_now", parse_docstring=True)
+        @tool(name_or_callable="get_time_now")
         def get_time_now() -> str:
             """Get the current system time.
 
@@ -167,8 +168,8 @@ class ToolManager:
         self.logger.debug("Added get_time_now tool")
 
         @log_tool_usage
-        @tool(name_or_callable="get_plant_information", parse_docstring=True)
-        def get_plant_information(plant_name: str) -> str | dict[str, str]:
+        @tool(name_or_callable="get_plant_information")
+        def get_plant_information(plant_name: Annotated[str, "Name of the plant to look up"]) -> str:
             """Get detailed care information about a plant species.
 
             Use this tool to retrieve plant care instructions, growing conditions,
@@ -187,8 +188,7 @@ class ToolManager:
 
             if not self.llm:
                 self.logger.error("LLM not initialized for get_plant_information tool")
-                msg = "ChatOpenAI"
-                raise InitializationError(msg, "LLM not initialized")
+                raise InitializationError(component="ChatOpenAI", message="LLM not initialized")
             try:
                 self.logger.debug("Getting access token for plant search: %s", plant_name)
                 token = get_access_token(self.api_key, self.api_secret)
@@ -227,7 +227,7 @@ class ToolManager:
 
                     if plant_details:
                         self.logger.info("Retrieved plant details for %s", plant_latin)
-                        return plant_details
+                        return str(object=plant_details)
                     self.logger.warning("No details found for plant ID: %s", plant_latin)
                     return f"No details found for plant ID '{plant_latin}'."
 
@@ -244,9 +244,9 @@ class ToolManager:
             self.logger.info("Adding memory-related tools")
 
             @log_tool_usage
-            @tool(name_or_callable="check_what_happened_recently", parse_docstring=True)
-            def get_recent_interactions(n: int = 5) -> str:
-                """Retrieve recent conversation history and events.
+            @tool(name_or_callable="get_recent_interactions")
+            def get_recent_interactions(n: Annotated[int, "Number of recent interactions to retrieve"] = 5) -> str:
+                """Retrieve a number of memories of what happened recently.
 
                 Use this tool to recall recent interactions or events when you need
                 to reference what was previously discussed or what happened.
@@ -259,12 +259,10 @@ class ToolManager:
                 """
                 if not self.chroma_manager:
                     self.logger.error("ChromaManager not initialized for get_recent_interactions tool")
-                    msg = "Chroma"
-                    raise InitializationError(msg, "ChromaManager not initialized")
+                    raise InitializationError(component="Chroma", message="ChromaManager not initialized")
 
                 self.logger.debug("Retrieving %s recent interactions", n)
                 interactions = self.chroma_manager.get_recent_interactions(n)
-                self.logger.debug("Found %s recent interactions", len(interactions))
 
                 return format_interactions(interactions)
 
@@ -272,12 +270,12 @@ class ToolManager:
             self.logger.debug("Added check_what_happened_recently tool")
 
             @log_tool_usage
-            @tool(name_or_callable="lookup_interaction", parse_docstring=True)
-            def remember(query: str, n: int = 5) -> str:
+            @tool(name_or_callable="remember")
+            def remember(
+                query: Annotated[str, "The text to search for in memory"],
+                n: Annotated[int, "Number of recent interactions to retrieve"] = 5,
+            ) -> str:
                 """Search memory for specific information based on a text query.
-
-                Use this when trying to recall specific conversations, topics, or events
-                that may have happened in the past.
 
                 Args:
                     query: The text to search for in memory.
@@ -288,8 +286,7 @@ class ToolManager:
                 """
                 if not self.chroma_manager:
                     self.logger.error("ChromaManager not initialized for remember tool")
-                    msg = "Chroma"
-                    raise InitializationError(msg, "ChromaManager not initialized")
+                    raise InitializationError(component="Chroma", message="ChromaManager not initialized")
 
                 self.logger.debug("Searching interactions by text query")
                 interactions = self.chroma_manager.search_by_text(query, n)
@@ -298,26 +295,21 @@ class ToolManager:
                 return format_interactions(interactions)
 
             self._tools.append(remember)
-            self.logger.debug("Added lookup_interaction tool")
+            self.logger.debug("Added remember tool")
 
             @log_tool_usage
-            @tool(name_or_callable="remember_by_emotionality", parse_docstring=True)
-            def search_by_emotionality(n: int = 5) -> str:
-                """Find memories that match your current emotional state.
-
-                Use this tool to recall past interactions that had a similar emotional
-                context to your current state.
-
-                Args:
-                    n: Maximum number of emotionally similar interactions to return. Defaults to 5.
+            @tool(name_or_callable="search_by_emotionality")
+            def search_by_emotionality(
+                n: Annotated[int, "Maximum number of emotionally similar interactions to return"] = 5,
+            ) -> str:
+                """Use this tool to recall past interactions that had a similar emotional context to your current state.
 
                 Returns:
                     Formatted list of interactions with similar emotional context.
                 """
                 if not self.emotional_model or not self.chroma_manager:
                     self.logger.error("Required dependencies not initialized for search_by_emotionality tool")
-                    msg = "Dependencies"
-                    raise InitializationError(msg, "Required models not initialized")
+                    raise InitializationError(component="Dependencies", message="Required models not initialized")
 
                 self.logger.debug("Getting current PAD values for emotional search")
                 emotionality_dict = self.emotional_model.get_pad()
@@ -336,7 +328,7 @@ class ToolManager:
             self.logger.info("Adding emotion-related tools")
 
             @log_tool_usage
-            @tool(name_or_callable="check_how_you_feel", parse_docstring=True)
+            @tool(name_or_callable="check_how_you_feel")
             def check_how_you_feel() -> str:
                 """Assess your current emotional state.
 
@@ -349,8 +341,10 @@ class ToolManager:
                 """
                 if not self.emotional_model:
                     self.logger.error("Emotional model not initialized for check_how_you_feel tool")
-                    msg = "EmotionalModel"
-                    raise InitializationError(msg, "Emotional model not initialized")
+                    raise InitializationError(
+                        component="EmotionalModel",
+                        message="Emotional model not initialized",
+                    )
 
                 self.logger.debug("Getting focused emotional state")
                 emotionality_info = self.emotional_model.get_focused_emotional_state()

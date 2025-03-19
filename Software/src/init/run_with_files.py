@@ -9,19 +9,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from langchain_openai import ChatOpenAI
-
-from src.agent import PlantAgent, ToolManager
-from src.database import ChromaManager, get_all_chat_history
-from src.emotionality import EmotionalResponse
+from src.database import get_all_chat_history
 from src.helpers import set_current_time
-from src.init import initialize_main
+from src.init import initialize_agent_from_config, initialize_main
 from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
-from src.used_types import AgentProfile, AgentType, FlagList
+from src.used_types import FlagList
 from src.utils.logging_config import get_component_logger
-
-# Update the logger to use consistent component naming
-logger = get_component_logger(component="simulation", name="test_runner", level=logging.INFO)
 
 
 class TestRunner:
@@ -40,21 +33,14 @@ class TestRunner:
         self.config_path = config_path
         self.flags_path = flags_path
         self.verbose = verbose
-        self.set_verbose()
 
-    def set_verbose(self) -> None:
-        """Configure logging based on verbose flag.
-
-        Args:
-            verbose: Whether to enable verbose logging
-        """
-        if self.verbose:
-            # Set root logger to DEBUG for verbose output
-            logging.getLogger().setLevel(logging.DEBUG)
-            logger.setLevel(logging.DEBUG)
-            logger.debug("Verbose logging enabled for TestRunner")
-        else:
-            logger.setLevel(logging.INFO)
+        self.logger = get_component_logger(
+            component="simulation",
+            name="test_runner",
+            level=logging.DEBUG if verbose else logging.INFO,
+        )
+        if verbose:
+            self.logger.debug("Verbose mode enabled for TestRunner")
 
     def load_config(self) -> list[dict[str, Any]]:
         """Load agent configuration from the specified file.
@@ -83,55 +69,29 @@ class TestRunner:
             agent_config (dict[str, Any]): Agent configuration dictionary.
         """
         # Initialize common components
-        db, emotion_pipeline, _, _, plant_id = initialize_main()
+        db, emotion_pipeline, _, _, plant_id = initialize_main(logger=self.logger, verbose=self.verbose)
 
         if self.verbose:
-            logger.debug("Initialized main components for agent %s", agent_config["agent_id"])
+            self.logger.debug("Initialized main components for agent %s", agent_config["agent_id"])
 
-        # Setup agent components
-        llm = ChatOpenAI(
-            model=agent_config["model_name"],
-            temperature=agent_config["temperature"],
-        )
-        agent_type = AgentType(agent_config["agent_type"])
-
-        # Create agent profile
-        agent_profile = AgentProfile(
-            agent_type=agent_type,
-            agent_id=agent_config["agent_id"],
-            plant_type=agent_config["plant_type"],
+        # Initialize agent and related components
+        agent = initialize_agent_from_config(
+            config=agent_config,
+            db=db,
+            emotion_pipeline=emotion_pipeline,
             plant_id=plant_id,
-            llm=llm,
+            logger=self.logger,
         )
-
-        tool_manager = ToolManager(profile=agent_profile)
-
-        # Setup emotional model if needed
-        if agent_profile.emodel:
-            emotional_model = EmotionalResponse(llm=llm, classifier=emotion_pipeline)
-            agent_profile.emotional_model = emotional_model
-
-        if agent_profile.memory_enabled:
-            chroma = ChromaManager(collection_name=f"agent_interactions_{agent_config['agent_id']}")
-            agent_profile.chroma = chroma
-
-        # Initialize tools
-        tool_manager.initialize(agent_profile.llm, db, agent_profile.emotional_model, agent_profile.chroma)
-
-        agent_profile.tools = tool_manager.get_tools()
-
-        # Create agent
-        agent = PlantAgent(agent_profile)
-
         # Initialize plant monitoring system
         plant_system = PlantMonitoringSystem(
             db=db,
             agent=agent,
             max_history=15,
             max_keep=5,
+            verbose=self.verbose,
         )
 
-        plant_manager = PlantSystemManager()
+        plant_manager = PlantSystemManager(verbose=self.verbose)
         plant_manager.add_plant_system(plant_system)
 
         # Start the plant system
@@ -151,11 +111,11 @@ class TestRunner:
                 response = plant_system.process_messages(return_message=True)
 
                 if response:
-                    logger.info("Response for flags %s: %s", flags, response)
+                    self.logger.info("Response for flags %s: %s", flags, response)
 
             # Get final chat history
             messages = get_all_chat_history(db=db, plant_id=plant_id)
-            logger.info("Final chat history downloaded. Total messages: %d", len(messages))
+            self.logger.info("Final chat history downloaded. Total messages: %d", len(messages))
 
         finally:
             # Ensure proper cleanup
@@ -166,7 +126,7 @@ class TestRunner:
         """Run all agents in sequence using flags from flags.json."""
         configs = self.load_config()
         for config in configs:
-            logger.info("Running agent %s", config["agent_id"])
+            self.logger.info("Running agent %s", config["agent_id"])
             self.run_agent(config)
 
-        logger.info("All agents have been executed.")
+        self.logger.info("All agents have been executed.")

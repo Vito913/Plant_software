@@ -21,6 +21,7 @@ def timing_decorator(func: Callable[P, R]) -> Callable[P, R]:
 
     @wraps(func)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> tuple[R, float]:
+        """Wrapper function to log the execution time of a function."""
         start = time.time()
         result = func(*args, **kwargs)
         end = time.time()
@@ -39,6 +40,7 @@ def log_tool_usage(func: Callable[P, R]) -> Callable[P, R]:
 
     @wraps(func)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        """Wrapper function to log tool usage and handle exceptions."""
         logger = get_component_logger(component="agent", name="tools")
         tool_name = getattr(func, "__name__", "unknown")
 

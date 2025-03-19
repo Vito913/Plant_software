@@ -8,12 +8,9 @@ from src.init import (
     initialize_agent_from_config,
     initialize_app_and_services,
     initialize_main,
-    setup_monitoring_system,
 )
-from src.plant_monitoring import PlantSystemManager
+from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from src.utils.logging_config import get_component_logger
-
-logger = get_component_logger("system", "regular_run", level=logging.INFO)
 
 
 def main(verbose: bool = False) -> None:
@@ -22,34 +19,51 @@ def main(verbose: bool = False) -> None:
     Args:
         verbose: Whether to enable verbose logging
     """
+    logger = get_component_logger(
+        "system",
+        "regular_run",
+        level=logging.DEBUG if verbose else logging.INFO,
+    )
+
     if verbose:
-        # Set up detailed logging when verbose flag is enabled
-        logging.getLogger().setLevel(logging.DEBUG)
-        logger.setLevel(logging.DEBUG)
         logger.debug("Verbose logging enabled for regular run")
 
     logger.info("Starting regular run of Plant Monitoring System")
 
     # Initialize core components
-    db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main()
+    db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main(logger=logger, verbose=verbose)
 
     # Initialize PlantSystemManager
-    plant_manager = PlantSystemManager()
+    plant_manager = PlantSystemManager(verbose=verbose)
 
     for config in configs:
         logger.info("Starting Plant Monitoring System for Agent ID: %s", config["agent_id"])
 
         # Initialize agent and related components
-        agent = initialize_agent_from_config(config=config, db=db, emotion_pipeline=emotion_pipeline, plant_id=plant_id)
+        agent = initialize_agent_from_config(
+            config=config,
+            db=db,
+            emotion_pipeline=emotion_pipeline,
+            plant_id=plant_id,
+            logger=logger,
+        )
 
         # Setup monitoring system
-        plant_system = setup_monitoring_system(db=db, agent=agent)
+        plant_system = PlantMonitoringSystem(
+            db=db,
+            agent=agent,
+            verbose=verbose,
+        )
 
         # Add to plant manager
         plant_manager.add_plant_system(plant_system=plant_system)
 
     # Initialize app and service threads
-    mqtt_thread, api_thread = initialize_app_and_services(mqtt_service=mqtt_service, plant_manager=plant_manager)
+    mqtt_thread, api_thread = initialize_app_and_services(
+        mqtt_service=mqtt_service,
+        plant_manager=plant_manager,
+        logger=logger,
+    )
 
     # Start API thread
     api_thread.start()

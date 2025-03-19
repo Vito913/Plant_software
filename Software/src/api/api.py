@@ -17,67 +17,79 @@ from src.utils.logging_config import get_component_logger
 
 type AgentValidation = tuple[PlantMonitoringSystem | None, tuple[Response, int] | None]
 
+type ChatInputValidation = tuple[tuple[int, str, PlantMonitoringSystem] | None, tuple[Response, int] | None]
+
 
 def validate_agent(plant_manager: PlantSystemManager, agent_id: int) -> AgentValidation:
     """Validates agent and returns plant system or error response."""
     try:
-        plant_system = plant_manager.get_plant_system(agent_id)
+        plant_system = plant_manager.get_plant_system(agent_id=agent_id)
         if not plant_system:
-            return None, (
-                jsonify({"error": "No plant system found for the given Agent ID"}),
-                404,
-            )
+            return None, (jsonify({"error": "No plant system found for the given Agent ID"}), 404)
+
     except ValueError:
         return None, (jsonify({"error": "Invalid agent ID format"}), 400)
     else:
         return plant_system, None
 
 
-def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
+def chat_input_validation(data: dict, plant_manager: PlantSystemManager) -> ChatInputValidation:
+    """Validates chat input data."""
+    if not data or not isinstance(data, dict):
+        return None, (jsonify({"error": "Invalid request format"}), 400)
+    try:
+        agent_id = int(data.get("agent_id", 0))
+    except (ValueError, TypeError):
+        return None, (jsonify({"error": "Agent ID must be an integer"}), 400)
+
+    if not agent_id:
+        return None, (jsonify({"error": "Agent ID is required"}), 400)
+
+    message = str(data.get("message"))
+    if not message:
+        return None, (jsonify({"error": "Message is required"}), 400)
+
+    plant_system = validate_agent(plant_manager=plant_manager, agent_id=agent_id)
+    if not plant_system[0]:
+        return None, plant_system[1]
+
+    return (agent_id, message, plant_system[0]), None
+
+
+def setup_routes(plant_manager: PlantSystemManager, app: Flask, verbose: bool = False) -> None:
     """Sets up the routes for the API."""
-    logger = get_component_logger("api", level=logging.INFO)
+    logger = get_component_logger(
+        "api",
+        level=logging.DEBUG if verbose else logging.INFO,
+    )
 
     @app.route("/chat", methods=["POST"])
     def chat() -> tuple[Response, int]:
         """Handles incoming chat messages."""
+        message = ""
+        agent_id = None
+        plant_system = None
         try:
             data = request.get_json()
-            if not data or not isinstance(data, dict):
-                return jsonify({"error": "Invalid request format"}), 400
-
-            try:
-                agent_id = int(data.get("agent_id", 0))
-            except (ValueError, TypeError):
-                return jsonify({"error": "Agent ID must be an integer"}), 400
-
-            if not agent_id:
-                return jsonify({"error": "Agent ID is required"}), 400
-
-            message = data.get("message")
-            if not message:
-                return jsonify({"error": "Message is required"}), 400
-
-            plant_system = plant_manager.get_plant_system(agent_id=agent_id)
-            if not plant_system:
-                return jsonify({"error": "No plant system found for the given Agent ID"}), 404
+            validator = chat_input_validation(data=data, plant_manager=plant_manager)
+            if validator[1]:
+                return validator[1]
+            if validator[0]:
+                agent_id, message, plant_system = validator[0]
 
             # Ensure message has the correct format
-            if isinstance(message, str):
-                message = FlagList(["hi"], message)
-            elif isinstance(message, dict) and "flag" not in message:
-                message = FlagList(["hi"], str(message.get("message", "")))
-            else:
-                message = FlagList(["hi"], str(message))
+            message_obj = FlagList(["hi"], message=message)
 
-            logger.info("Processing chat message for AgentID %s: %s", agent_id, message)
-
-            # Add to shared queue
-            plant_system.shared_queue.put(message)
-            # Process and get response
-            response = plant_system.process_messages(return_message=True)
-            if response:
-                return jsonify({"response": response}), 200
-            return jsonify({"status": "processing"}), 202
+            logger.info("Processing chat message for AgentID %s: %s", agent_id, message_obj)
+            if plant_system:
+                # Add to shared queue
+                plant_system.shared_queue.put(message_obj)
+                # Process and get response
+                response = plant_system.process_messages(return_message=True, save_to_file=True)  # Change later
+                if response:
+                    return jsonify({"response": response}), 200
+                return jsonify({"status": "processing"}), 202
+            return jsonify({"error": "Plant system not found"}), 404
 
         except ValueError as e:
             logger.exception("Chat value error")
@@ -85,9 +97,6 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask) -> None:
         except KeyError as e:
             logger.exception("Chat key error")
             return jsonify({"error": f"Missing required field: {e}"}), 400
-        except Exception:
-            logger.exception("Unexpected error in chat endpoint")
-            return jsonify({"error": "Internal server error"}), 500
 
     @app.route("/health", methods=["GET"])
     def health_check() -> tuple[Response, int]:

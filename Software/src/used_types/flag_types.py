@@ -16,7 +16,11 @@ class FlagList:
     message: str | None = None
 
     def add_flag(self, flag: str) -> None:
-        """Adds a flag to the list if it's not already present."""
+        """Adds a flag to the list if it's not already present.
+
+        Args:
+            flag (str): The flag to add.
+        """
         if flag not in self.flags:
             self.flags.append(flag)
 
@@ -25,13 +29,21 @@ class FlagList:
         return bool(self.flags)
 
     def remove_specific_flag(self, flag: str) -> None:
-        """Removes a specific flag from the list."""
+        """Removes a specific flag from the list.
+
+        Args:
+            flag (str): The flag to remove.
+        """
         if flag in self.flags:
             self.flags.remove(flag)
 
     # check for specific flag and return boolean
     def has_flag(self, flag: str) -> bool:
-        """Checks if a specific flag is present in the list."""
+        """Checks if a specific flag is present in the list.
+
+        Args:
+            flag (str): The flag to check for.
+        """
         return flag in self.flags
 
     def merge(self, other: "FlagList") -> None:
@@ -56,7 +68,11 @@ class FlagList:
         }
 
     def check_if_in_mapping(self, mapping: dict[str, str]) -> list[str]:
-        """Checks if any flags are in the provided mapping and updates the message."""
+        """Checks if any flags are in the provided mapping and updates the message.
+
+        Args:
+            mapping (dict[str, str]): A mapping of flags to messages.
+        """
         messages = []
         for flag in self.flags:
             if flag in mapping:

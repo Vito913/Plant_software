@@ -4,18 +4,14 @@ import logging
 import time
 from datetime import datetime, timedelta
 
-from src.plant_monitoring import PlantSystemManager
+from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from src.utils.logging_config import get_component_logger
 
 from .main_initialization import (
     initialize_agent_from_config,
     initialize_app_and_services,
     initialize_main,
-    setup_monitoring_system,
 )
-
-# Set up component loggers with debug level
-logger = get_component_logger("monitoring", "recorder", level=logging.INFO)
 
 
 def recorder(duration: int, verbose: bool = False) -> None:
@@ -25,13 +21,14 @@ def recorder(duration: int, verbose: bool = False) -> None:
         duration: Duration of the monitoring session in hours.
         verbose: Whether to enable verbose logging
     """
-    if verbose:
-        # Enable debug logging across all loggers when verbose is True
-        logging.getLogger().setLevel(logging.DEBUG)
-        logger.setLevel(logging.DEBUG)
-        logger.debug("Verbose logging enabled")
+    logger = get_component_logger(
+        "monitoring",
+        "recorder",
+        level=logging.DEBUG if verbose else logging.INFO,
+    )
 
-    start_time = datetime.now()
+    if verbose:
+        logger.debug("Verbose logging enabled")
 
     if duration <= 0:
         logger.error("Invalid duration value: %s", duration)
@@ -41,7 +38,7 @@ def recorder(duration: int, verbose: bool = False) -> None:
     logger.info("Initializing core components")
 
     # Initialize core components
-    db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main()
+    db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main(logger=logger, verbose=verbose)
     logger.info("Core components initialized")
 
     config = configs[0]
@@ -49,17 +46,29 @@ def recorder(duration: int, verbose: bool = False) -> None:
     # Initialize plant manager
     plant_manager = PlantSystemManager()
     # Initialize agent from config
-    agent = initialize_agent_from_config(config=config, db=db, emotion_pipeline=emotion_pipeline, plant_id=plant_id)
+    agent = initialize_agent_from_config(
+        config=config,
+        db=db,
+        emotion_pipeline=emotion_pipeline,
+        plant_id=plant_id,
+        logger=logger,
+    )
 
-    plant_system = setup_monitoring_system(db=db, agent=agent)
+    plant_system = PlantMonitoringSystem(
+        db=db,
+        agent=agent,
+        verbose=verbose,
+    )
     # Setup monitoring system
     plant_manager.add_plant_system(plant_system=plant_system)
 
     # Initialize app and service threads
-    mqtt_thread, api_thread = initialize_app_and_services(mqtt_service=mqtt_service, plant_manager=plant_manager)
+    mqtt_thread, api_thread = initialize_app_and_services(
+        mqtt_service=mqtt_service,
+        plant_manager=plant_manager,
+        logger=logger,
+    )
 
-    # Start API thread
-    api_thread.start()
 
     # Calculate monitoring period
     end_time = datetime.now() + timedelta(hours=duration)

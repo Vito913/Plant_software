@@ -5,7 +5,7 @@ from typing import Any, Self
 
 from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
-from pypika import Query, Table
+from pypika import Query, Table  # type: ignore
 
 from src.errors import DatabaseError, InitializationError
 from src.used_types import DatabaseProtocol, QueryResult
@@ -50,17 +50,14 @@ class Database(DatabaseProtocol):
         self.create_pool()
 
     @classmethod
-    def get_instance(cls, credentials: dict[str, str]) -> Self:
+    def get_instance(cls, credentials: dict[str, str], verbose: bool = False) -> Self:
         """Get or create the singleton instance of the database manager.
 
         Args:
             credentials: Database connection credentials
-
+            verbose: Whether to enable verbose logging
         Returns:
             The singleton Database instance
-
-        Raises:
-            DatabaseError: If instance creation or pool initialization fails
         """
         if cls._instance is None:
             cls._instance = cls(credentials)
@@ -68,6 +65,8 @@ class Database(DatabaseProtocol):
         if cls._pool is None:
             cls._instance.create_pool()
             cls.logger.debug("Created new connection pool for existing instance")
+        if verbose:
+            cls.logger.setLevel(level=logging.DEBUG)
 
         return cls._instance
 
@@ -97,7 +96,7 @@ class Database(DatabaseProtocol):
                 **self.credentials,
             )
             self.logger.info("Connection pool created successfully")
-        except Error as e:
+        except Exception as e:
             raise DatabaseError(message=f"Failed to create connection pool: {e}") from e
 
     def get_connection(self) -> PooledMySQLConnection:

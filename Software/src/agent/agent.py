@@ -35,8 +35,9 @@ class AgentWorkflowManager:
         self,
         reasoner: Callable[[BasePlantState], BasePlantState],
         appraiser: Callable[[EmotionalPlantState], EmotionalPlantState] | None,
-        tools: Sequence[Callable[..., object]],
+        tools: Sequence[Callable],
         profile: AgentProfile,
+        verbose: bool = False,
     ) -> None:
         """Initialize the workflow manager.
 
@@ -45,8 +46,13 @@ class AgentWorkflowManager:
             appraiser: Optional emotional appraisal function.
             tools: Sequence of tool functions.
             profile: The agent's profile with type and capabilities.
+            verbose: Whether to enable verbose logging.
         """
-        self.logger = get_component_logger("agent", "workflow", level=logging.INFO)
+        self.logger = get_component_logger(
+            "agent",
+            "workflow",
+            level=logging.DEBUG if verbose else logging.INFO,
+        )
         self.reasoner = reasoner
         self.appraiser = appraiser
         self.tools = tools
@@ -64,7 +70,7 @@ class AgentWorkflowManager:
 
     def _tool_condition(self, state: BasePlantState) -> str:
         """Determines the next node based on recent tool calls and appraisal configuration."""
-        if (isinstance(state, dict) and (messages := state.get("messages", []))) or (messages := getattr(state, "messages", [])):
+        if (messages := state.get("messages")) or (messages := getattr(state, "messages", [])):
             if not messages:
                 self.logger.warning("No messages in state for tool condition check")
                 return "__end__"
@@ -97,8 +103,6 @@ class AgentWorkflowManager:
 
     def create_workflow(
         self,
-        interrupt_before: list[str] | None = None,
-        interrupt_after: list[str] | None = None,
         debug: bool = False,
     ) -> CompiledGraph:
         """Create and compile the agent workflow graph.
@@ -125,36 +129,28 @@ class AgentWorkflowManager:
             workflow.add_node("tools", ToolNode(tools=self.tools))
             workflow.add_edge("tools", "reasoner")
             workflow.add_conditional_edges("reasoner", self._tool_condition)
-            self.logger.debug("Added conditional edge from reasoner to tools")
 
         # Configure appraisal nodes
         if self.profile.appraisal_type in ["both", "post"] and self.appraiser:
             self.logger.debug("Adding post-appraisal node")
             workflow.add_node("post_appraise", self.appraiser)
             workflow.add_edge("post_appraise", "__end__")
-            self.logger.debug("Added edge from post-appraise to end")
         else:
             workflow.add_edge("reasoner", "__end__")
-            self.logger.debug("Added direct edge from reasoner to end")
 
         # Configure entry point
         if self.profile.appraisal_type in ["both", "pre"] and self.appraiser:
             self.logger.debug("Adding pre-appraisal node")
             workflow.add_node("pre_appraise", self.appraiser)
+            workflow.set_entry_point("pre_appraise")
         else:
             workflow.set_entry_point("reasoner")
-            self.logger.debug("Set entry point to reasoner")
 
         try:
             self.logger.info("Compiling workflow graph")
-            graph = workflow.compile(
-                interrupt_before=interrupt_before,
-                interrupt_after=interrupt_after,
-                debug=debug,
-            )
+            graph = workflow.compile(debug=debug)
             self.logger.info("Workflow compilation successful")
         except Exception as e:
-            self.logger.exception("Workflow compilation failed")
             raise AgentConfigError(component="Workflow compilation", message=e) from e
         return graph
 
@@ -173,12 +169,19 @@ class PlantAgent:
     def __init__(
         self,
         profile: AgentProfile,
+        verbose: bool = False,
     ) -> None:
         """Initialize a new plant agent.
 
         Args:
             profile: Agent profile containing configuration and capabilities
+            verbose: Whether to enable verbose logging
         """
+        self.logger = get_component_logger(
+            "agent",
+            level=logging.DEBUG if verbose else logging.INFO,
+        )
+
         self.profile: AgentProfile = profile
         self.plant_type = profile.plant_type
         self.agent_id = profile.agent_id
@@ -189,19 +192,19 @@ class PlantAgent:
         self.llm_with_tools = self.llm.bind_tools(self.tools)
         self.emotional_model = profile.emotional_model
         self.chroma = profile.chroma
-        self.logger = get_component_logger("agent", level=logging.INFO)
 
         # Create workflow manager
         self.workflow_manager = AgentWorkflowManager(
             reasoner=self.reasoner,
             appraiser=self.appraise if profile.emotional_model else None,
-            tools=list(self.tools),
+            tools=self.tools,
             profile=profile,
+            verbose=verbose,
         )
 
         self.logger.info("Creating agent workflow")
 
-        self.app = self.workflow_manager.create_workflow()
+        self.app = self.workflow_manager.create_workflow(debug=verbose)
 
         # Create prompt template
         self.agent_prompt_template = self._create_prompt_template()
@@ -230,7 +233,6 @@ class PlantAgent:
                 if self.profile.pad_text:
                     emotional_text = self.emotional_model.get_pad_text()
                     prompt_vars["emotionality"] = emotional_text
-                    self.logger.debug("Adding emotional text to prompt")
                 else:
                     pad_values = self.emotional_model.get_pad()
                     prompt_vars["emotionality"] = (
@@ -244,22 +246,18 @@ class PlantAgent:
                     episode = self.emotional_model.get_most_severe_episode_description()
                     prompt_vars["current_episodes"] = episode or ""
                     if episode:
-                        self.logger.debug(
-                            "Adding emotional episode to prompt",
-                        )
+                        self.logger.debug("Adding emotional episode to prompt")
 
             self.logger.debug("Finalizing prompt template")
-            finalized_prompt = self.agent_prompt_template.invoke(prompt_vars)
+            finalized_prompt = self.agent_prompt_template.invoke(input=prompt_vars)
 
             self.logger.debug("Invoking LLM with tools")
-            response = self.llm_with_tools.invoke(finalized_prompt)
-
+            response = self.llm_with_tools.invoke(input=finalized_prompt)
             self.logger.info("Generated response")
 
             state["messages"].append(response)
 
         except Exception as e:
-            self.logger.exception("Reasoning failed")
             raise AgentRuntimeError(operation="reasoning", message=e) from e
         else:
             return state
@@ -278,14 +276,13 @@ class PlantAgent:
 
             self.logger.info("Performing appraisal")
 
-            state["emotional_model"].appraise(input_text=str(input_text))
+            state["emotional_model"].appraise(input_text=str(object=input_text))
 
             if state.get("first_appraisal"):
                 state["first_appraisal"] = False
                 state["pad_before"] = state["emotional_model"].get_pad()
 
         except Exception as e:
-            self.logger.exception("Appraisal failed")
             raise AgentRuntimeError(operation="appraisal", message=e) from e
         else:
             return state
@@ -328,7 +325,6 @@ class PlantAgent:
             output = self.app.invoke(input=state, config=config)
             self.logger.debug("Workflow completed successfully")
         except Exception as e:
-            self.logger.exception("Agent workflow execution failed")
             raise AgentRuntimeError(operation="execution", message=e) from e
 
         self.call_count += 1
@@ -359,7 +355,8 @@ class PlantAgent:
             if used_tools:
                 result["used_tools"] = used_tools
                 self.logger.info("Tools used in this run: %s", used_tools)
-
+            else:
+                self.logger.debug("No tools used in this run")
         self.logger.info("Agent run completed")
 
         return result

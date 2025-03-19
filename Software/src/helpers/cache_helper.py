@@ -20,6 +20,11 @@ class Cache:
     """
 
     def __init__(self, duration: timedelta) -> None:
+        """Initialize the Cache with a specified duration.
+
+        Args:
+            duration (timedelta): The time period after which cached data expires.
+        """
         self.duration = duration
         self.sensor_data: SensorCache = {}
 

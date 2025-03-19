@@ -277,7 +277,7 @@ class AgentConfig:
     plant_type: str
     llm: ChatOpenAI
     capabilities: AgentCapabilities
-    tools: list[Callable[..., object]]
+    tools: list[Callable]
     emotional_model: EmotionalResponseProtocol | None
 
 
@@ -324,6 +324,7 @@ class EmotionalPlantState(TypedDict):
         pad_before: The PAD values before the most recent update
         emotional_model: Reference to the emotional model instance
         first_appraisal: Whether this is the first emotional appraisal
+        step_count: The current step count in the conversation history
     """
 
     plant_type: str

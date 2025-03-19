@@ -15,7 +15,12 @@ from .database_instance import Database
 ########## ONLY ONE SENSOR ##########
 
 
-def get_individual_sensor_reading(db: Database, plant_id: int, sensor_type: str, minutes: int = 5) -> float | None:
+def get_individual_sensor_reading(
+    db: Database,
+    plant_id: int,
+    sensor_type: str,
+    minutes: int = 5,
+) -> float | None:
     """Get the latest sensor reading for a given plant and sensor type.
 
     Args:
@@ -43,18 +48,22 @@ def get_individual_sensor_reading(db: Database, plant_id: int, sensor_type: str,
     try:
         result = db.execute_query(query, (sensor_type, plant_id, minutes))
         if not result or result[0]["value"] is None:
-            db.logger.warning("Reading not found for plant_id %s and sensor_type %s", plant_id, sensor_type)
+            db.logger.exception("Reading not found for plant_id %s and sensor_type %s", plant_id, sensor_type)
             return None
         value = float(result[0]["value"])
         db.logger.debug("Found individual sensor reading: %s", value)
     except Exception as e:
-        db.logger.exception("Error retrieving individual sensor reading")
         raise DatabaseError(message=f"Failed to get sensor reading: {e}") from e
     else:
         return value
 
 
-def get_average_sensor_reading(db: Database, sensor_type: str, plant_id: int, minutes: int = 5) -> float | None:
+def get_average_sensor_reading(
+    db: Database,
+    sensor_type: str,
+    plant_id: int,
+    minutes: int = 5,
+) -> float | None:
     """Get the average sensor reading for a given plant and sensor type.
 
     Args:
@@ -69,7 +78,12 @@ def get_average_sensor_reading(db: Database, sensor_type: str, plant_id: int, mi
     Raises:
         DatabaseError: If a database-related error occurs
     """
-    db.logger.debug("Getting average reading for plant_id=%s, sensor_type=%s, minutes=%s", plant_id, sensor_type, minutes)
+    db.logger.debug(
+        "Getting average reading for plant_id=%s, sensor_type=%s, minutes=%s",
+        plant_id,
+        sensor_type,
+        minutes,
+    )
     query = """
         SELECT AVG(r.value) as avg_value
         FROM reading r
@@ -81,7 +95,7 @@ def get_average_sensor_reading(db: Database, sensor_type: str, plant_id: int, mi
         result = db.execute_query(query, (sensor_type, plant_id, minutes))
         db.logger.debug("Average readings: %s", result)
         if not result or result[0]["avg_value"] is None:
-            db.logger.warning(
+            db.logger.exception(
                 "No average sensor readings found for plant_id %s and sensor_type %s",
                 plant_id,
                 sensor_type,
@@ -89,7 +103,6 @@ def get_average_sensor_reading(db: Database, sensor_type: str, plant_id: int, mi
             return None
         return float(result[0]["avg_value"])
     except Exception as e:
-        db.logger.exception("Error retrieving average sensor reading")
         raise DatabaseError(message=f"Error retrieving average sensor reading: {e}") from e
 
 
@@ -286,7 +299,6 @@ def get_all_sensor_information(db: Database, plant_id: int) -> list[SensorInfo]:
 
         db.logger.debug("Found %d sensors with readings", len(sensor_info_list))
     except Exception as e:
-        db.logger.exception("Error retrieving all sensor information")
         raise DatabaseError(message=f"Error retrieving all sensor information: {e}") from e
     else:
         return sensor_info_list
@@ -344,7 +356,6 @@ def get_trend_data(db: Database, plant_id: int, hours: int) -> list[SensorTrend]
 
         db.logger.debug("Found trend data for %d sensor types", len(trend_data))
     except Exception as e:
-        db.logger.exception("Error retrieving trend data")
         raise DatabaseError(message=f"Error retrieving trend data: {e}") from e
     else:
         return trend_data
@@ -407,7 +418,6 @@ def get_specific_agent_chat(db: Database, plant_id: int, agent_id: int) -> list[
 
         db.logger.debug("Retrieved %d chat messages for agent %s", len(chat_messages), agent_id)
     except Exception as e:
-        db.logger.exception("Error retrieving specific agent chat history")
         raise DatabaseError(message=f"Error retrieving specific agent chat history: {e}") from e
     else:
         return chat_messages
@@ -440,7 +450,7 @@ def get_all_chat_history(db: Database, plant_id: int) -> list[ChatMessage]:
         chat_messages: list[ChatMessage] = []
 
         if not response:
-            db.logger.warning("No chat history found for plant_id %s", plant_id)
+            db.logger.exception("No chat history found for plant_id %s", plant_id)
             return []
 
         for row in response:
@@ -467,7 +477,6 @@ def get_all_chat_history(db: Database, plant_id: int) -> list[ChatMessage]:
 
         db.logger.debug("Retrieved %d total chat messages across all agents", len(chat_messages))
     except Exception as e:
-        db.logger.exception("Error retrieving chat history")
         raise DatabaseError(message=f"Error retrieving chat history: {e}") from e
     else:
         return chat_messages

@@ -57,11 +57,7 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> 
     """
 
     summary = llm.invoke([prompt])
-    if isinstance(summary.content, str):
-        return summary.content
-
-    msg = f"Expected string but got {type(summary.content)}"
-    raise ValueError(msg)
+    return str(summary.content)
 
 
 def manage_chat_history(

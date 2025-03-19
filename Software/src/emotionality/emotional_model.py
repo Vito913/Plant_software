@@ -1,6 +1,7 @@
 """Utility functions for managing emotional state and episodes."""
 
 import json
+import logging
 import math
 import re
 from datetime import datetime, timedelta
@@ -53,6 +54,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         max_event: int = 5,
         max_episode_duration: timedelta = timedelta(hours=12),
         episode_importance_threshold: float = 0.65,
+        verbose: bool = False,
     ) -> None:
         """Initialize EmotionalResponse.
 
@@ -65,9 +67,10 @@ class EmotionalResponse(EmotionalResponseProtocol):
             max_event: Maximum events to track
             max_episode_duration: Maximum episode duration
             episode_importance_threshold: Minimum importance threshold for creating episodes (0-1)
+            verbose: Enable verbose logging
         """
         self.start_time = get_time()
-        self.logger = get_component_logger("emotional_model")
+        self.logger = get_component_logger(component="emotional_model", level=logging.DEBUG if verbose else logging.INFO)
         self.logger.debug(
             "Initializing EmotionalResponse with decay_rate=%f, stability=%f, max_events=%d, episode_threshold=%f",
             decay_rate,
@@ -107,8 +110,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
 
         if not input_text.strip():
             self.logger.error("Attempted to appraise empty text")
-            msg = "appraisal"
-            raise AgentRuntimeError(msg, Exception("Input text is empty"))
+            raise AgentRuntimeError(operation="appraisal", message=Exception("Input text is empty"))
 
         self.logger.debug("Requesting LLM emotional analysis")
         llm_analysis = self._llm_emotional_analysis(input_text)

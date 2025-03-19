@@ -4,6 +4,7 @@ Provides the MQTTService class to manage broker connections and message handling
 """
 
 import json
+import logging
 import socket
 import time
 from collections import deque
@@ -44,6 +45,7 @@ class MQTTService:
         host: str = "mqtt",
         mqtt_port: int = 1883,
         keepalive: int = 60,
+        verbose: bool = False,
     ) -> None:
         """Initialize the MQTT service.
 
@@ -53,13 +55,14 @@ class MQTTService:
             host: Hostname of the MQTT broker
             mqtt_port: Port of the MQTT broker
             keepalive: Keepalive interval in seconds
+            verbose: Flag to enable verbose logging
         """
         self.host = host
         self.mqtt_port = mqtt_port
         self.keepalive = keepalive
         self.database = database
         self.plant_id = plant_id
-        self.logger = get_component_logger(component="mqtt")
+        self.logger = get_component_logger(component="mqtt", level=logging.DEBUG if verbose else logging.INFO)
         self.processed_messages: deque[str] = deque(maxlen=20)
         self.connected = False
         self.lock = Lock()
@@ -81,7 +84,14 @@ class MQTTService:
         self.client.on_disconnect = self._on_disconnect
         self.client.on_message = self._on_message
 
-    def _on_connect(self, client: mqtt.Client, userdata: Any, flags: dict[str, Any], rc: int, properties: Any = None) -> None:
+    def _on_connect(
+        self,
+        client: mqtt.Client,
+        userdata: Any,
+        flags: dict[str, Any],
+        rc: int,
+        properties: Any = None,
+    ) -> None:
         """Handle connection to the MQTT broker.
 
         Args:
@@ -100,7 +110,13 @@ class MQTTService:
             self.connected = False
             self.logger.error("Failed to connect to MQTT broker with result code %d", rc)
 
-    def _on_disconnect(self, client: mqtt.Client, userdata: Any, rc: int, properties: Any = None) -> None:
+    def _on_disconnect(
+        self,
+        client: mqtt.Client,
+        userdata: Any,
+        rc: int,
+        properties: Any = None,
+    ) -> None:
         """Handle disconnection from the MQTT broker.
 
         Args:
@@ -242,7 +258,6 @@ class MQTTService:
             self.logger.debug("Completed processing sensor data")
 
         except json.JSONDecodeError as e:
-            self.logger.exception("Failed to decode JSON, raw payload: %s", payload)
             raise MQTTError(message=f"Invalid sensor data format: {e}", topic="sensors") from e
         except Exception as e:
             raise MQTTError(message=f"Error processing sensor data: {e}", topic="sensors") from e
@@ -296,13 +311,12 @@ class MQTTService:
                 self.logger.error("Connection timeout after %d seconds", timeout)
 
         except socket.gaierror as e:
-            self.logger.exception("DNS resolution failure")
             raise MQTTError(message=f"Failed to resolve hostname {self.host}: {e}") from e
         except ConnectionRefusedError as e:
-            self.logger.exception("Connection refused by broker")
-            raise MQTTError(message=f"Connection to MQTT broker at {self.host}:{self.mqtt_port} was refused: {e}") from e
+            raise MQTTError(
+                message=f"Connection to MQTT broker at {self.host}:{self.mqtt_port} was refused: {e}",
+            ) from e
         except Exception as e:
-            self.logger.exception("Unexpected error during MQTT startup")
             raise MQTTError(message=f"Error starting MQTT service: {e}") from e
         else:
             self.logger.info("MQTT client connected and loop started")

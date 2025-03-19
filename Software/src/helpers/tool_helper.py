@@ -45,7 +45,6 @@ def get_access_token(client_id: str, client_secret: str) -> str:
         return str(response.json()["access_token"])
     except requests.exceptions.RequestException as e:
         error = f"Failed to get access token: {e}"
-        logger.exception(error)
         raise ValueError(error) from e
 
 
@@ -67,12 +66,12 @@ def search_plants(access_token: str, alias: str, limit: int = 10, offset: int = 
     try:
         response: Response = requests.get(url, headers=headers, timeout=10)
         response.raise_for_status()
-
-        logger.info("Successfully searched for plants with name: %s", alias)
-        return dict(response.json())
     except requests.exceptions.RequestException:
         logger.exception("Failed to search plants")
         return "No plants found with that name. Try using the Latin name for better results."
+    else:
+        logger.info("Successfully searched for plants with name: %s", alias)
+        return dict(response.json())
 
 
 def get_plant_details(access_token: str, pid: str) -> dict[str, Any] | None:
@@ -92,13 +91,15 @@ def get_plant_details(access_token: str, pid: str) -> dict[str, Any] | None:
         response: Response = requests.get(url, headers=headers, timeout=15)
         response.raise_for_status()
 
-        return dict(response.json())
     except requests.exceptions.RequestException:
         logger.exception("Failed to get plant details")
         return None
     except ValueError:
         logger.exception("Invalid JSON response received for plant details")
         return None
+    else:
+        logger.info("Successfully retrieved details for plant: %s", pid)
+        return dict(response.json())
 
 
 def format_interactions(interactions: list[ProcessedInteraction]) -> str:
