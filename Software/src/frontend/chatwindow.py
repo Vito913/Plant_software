@@ -85,18 +85,19 @@ class PlantChatUI:
         else:
             return valid_plants
 
-    def send_message(self, prompt: str, agent_id: int) -> dict[str, str] | None:
+    def send_message(self, prompt: str, agent_id: int) -> str | None:
         """Send message to specific plant and handle response.
 
         Args:
             prompt: The message to send
             agent_id: The ID of the target plant agent
         Returns:
-            Optional dict containing the response data
+            Optional string containing the agent's response
         """
         if agent_id not in st.session_state.plant_messages:
             st.session_state.plant_messages[agent_id] = []
 
+        # Add user message to history
         st.session_state.plant_messages[agent_id].append({"role": "user", "content": prompt})
 
         with st.spinner("Generating Response..."):
@@ -108,12 +109,20 @@ class PlantChatUI:
                 )
                 response.raise_for_status()
                 response_data = response.json()
-                if not response_data.get("response"):
+
+                if not response_data or not response_data.get("response"):
                     logger.warning("No response data in API response")
                     st.error("Received empty response from plant")
                     return None
-                plant_response = cast("dict[str, str]", response_data["response"])
+
+                # Extract the response content string
+                plant_response = response_data["response"]
+
+                if isinstance(plant_response, dict):
+                    plant_response = str(plant_response)
+
                 st.session_state.plant_messages[agent_id].append({"role": "assistant", "content": plant_response})
+
             except requests.exceptions.Timeout:
                 logger.exception("Request timed out")
                 st.error("The server took too long to respond. The plant's thinking might be taking longer than usual.")
@@ -284,11 +293,18 @@ class PlantChatUI:
                 st.markdown(msg["content"])
 
         # Chat input
-        if (prompt := st.chat_input(placeholder=f"Message to {plant_type}", key=f"chat_input_{agent_id}")) and (
-            response := self.send_message(prompt, agent_id)
-        ):
-            with st.chat_message("assistant"):
-                st.markdown(response)
+        if prompt := st.chat_input(placeholder=f"Message to {plant_type}", key=f"chat_input_{agent_id}"):
+            # Display user message immediately (even though it's already in history, this helps with UI refresh)
+            with st.chat_message("user"):
+                st.markdown(prompt)
+
+            # Send message and get response
+            response = self.send_message(prompt, agent_id)
+
+            # Display response if successful
+            if response:
+                with st.chat_message("assistant"):
+                    st.markdown(response)
 
     def setup_sidebar(self) -> PlantInfo | None:
         """Set up the sidebar with plant selection and download options.
