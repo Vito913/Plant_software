@@ -198,7 +198,11 @@ def check_compound_conditions(temp: float, humidity: float, soil_moisture: float
     return all_flags
 
 
-def process_flags(flags: FlagList, llm: ChatOpenAI, emo_response: EmotionalResponseProtocol | None = None) -> BaseMessage:
+def process_flags(
+    flags: FlagList,
+    llm: ChatOpenAI,
+    emo_response: EmotionalResponseProtocol | None = None,
+) -> BaseMessage:
     """Process environmental flags into natural language responses."""
     flag_mappings = {
         # Soil moisture

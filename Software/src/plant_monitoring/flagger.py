@@ -64,9 +64,9 @@ class Flagger:
             FlagList: A list of flags related to immediate conditions.
         """
         combined_flags = FlagList()
-        self.logger.debug("Checking immediate conditions")
         current_data = None
         avg_data = None
+        self.logger.debug("Checking immediate conditions")
 
         try:
             current_data = get_current_readings(self.db, self.plant_id)
@@ -87,7 +87,10 @@ class Flagger:
 
         if current_humidity and avg_humidity:
             # Check for humidity shock and draft conditions
-            humidity_flags = check_humidity_shock(avr_humidity=avg_humidity, cur_humidity=current_humidity)
+            humidity_flags = check_humidity_shock(
+                avr_humidity=avg_humidity,
+                cur_humidity=current_humidity,
+            )
             if humidity_flags.has_flags():
                 self.logger.info("Humidity shock detected")
             combined_flags.merge(humidity_flags)
@@ -123,6 +126,7 @@ class Flagger:
             FlagList: A list of flags representing the current environmental status.
         """
         combined_flags = FlagList()
+        self.logger.debug("Checking environmental conditions")
 
         try:
             sensor_data = get_current_readings(self.db, self.plant_id)
@@ -204,6 +208,8 @@ class Flagger:
         Returns:
             FlagList: A list of flags based on sensor trends.
         """
+        self.logger.debug("Checking trend conditions")
+
         all_flags = FlagList()
 
         trend_data = get_trend_data(self.db, self.plant_id, hours)
@@ -225,7 +231,6 @@ class Flagger:
         current_time = get_time()
 
         if (current_time - self.last_immediate).seconds > 10:
-            self.logger.debug("Checking immediate conditions")
             immediate_flags = self.check_immediate_conditions()
             if immediate_flags.has_flags():
                 self.logger.info("Immediate flags detected")
@@ -235,7 +240,6 @@ class Flagger:
             self.last_immediate = current_time
 
         if (current_time - self.last_environmental).seconds >= 300:
-            self.logger.debug("Checking environmental conditions")
             env_flags = self.check_environmental_status()
             if env_flags.has_flags():
                 self.logger.info("Environmental flags detected")
@@ -245,7 +249,6 @@ class Flagger:
             self.last_environmental = current_time
 
         if (current_time - self.last_trend).seconds > 3600:
-            self.logger.debug("Checking trend conditions")
             trend_flags = self.check_trends()
             if trend_flags.has_flags():
                 self.logger.info("Trend flags detected")

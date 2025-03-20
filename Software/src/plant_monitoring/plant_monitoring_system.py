@@ -42,15 +42,19 @@ class PlantMonitoringSystem:
             max_keep: Maximum number of messages to keep in memory.
             verbose: Whether to enable verbose logging.
         """
-        self.logger = get_component_logger("monitor", "system", level=logging.DEBUG if verbose else logging.INFO)
+        # Setup logger
+        self.logger = get_component_logger(
+            "monitor",
+            "system",
+            level=logging.DEBUG if verbose else logging.INFO,
+        )
+        self.logger.info("Initializing Plant Monitoring System")
+
         # Agent information
         self.agent = agent
         self.plant_id = agent.profile.plant_id
         # Database
         self.db = db
-
-        # Setup logger
-        self.logger.info("Initializing Plant Monitoring System")
 
         # Chroma and Memory Manager
         self.chroma_manager = agent.profile.chroma
@@ -63,7 +67,7 @@ class PlantMonitoringSystem:
         self.summarized_history = SystemMessage(content="You just awoke from your slumber.")
 
         # Setup Flagger
-        self.flagger = Flagger(db, self.plant_id, verbose=verbose)
+        self.flagger = Flagger(db=db, plant_id=self.plant_id, verbose=verbose)
         # set running to False
         self.running = False
 
@@ -84,7 +88,7 @@ class PlantMonitoringSystem:
         while self.running:
             try:
                 # Get flags from queue or continue if empty
-                flags = self.shared_queue.get(timeout=1)
+                flags = self.shared_queue.get()
                 self.logger.debug("Retrieved flags from queue")
 
                 if save_to_file:

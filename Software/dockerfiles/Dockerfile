@@ -27,4 +27,4 @@ EXPOSE 5000
 ENV DURATION=8
 
 # Command to run the recorder with the specified duration
-CMD python -m src.main record --duration ${DURATION} -v
+CMD python -m src.main record --duration ${DURATION} 

@@ -33,9 +33,6 @@ def run_recorder(logger: logging.Logger, duration: int, verbose: bool) -> None:
         verbose: Whether to enable verbose logging
     """
     try:
-        if verbose:
-            logger.debug("Verbose mode enabled for recorder")
-
         logger.info("Starting recording session for %s hours", duration)
         record_module(duration=duration, verbose=verbose)
     except Exception:

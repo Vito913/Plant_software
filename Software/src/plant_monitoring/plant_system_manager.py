@@ -47,8 +47,8 @@ class PlantSystemManager:
             systems.append(info)
 
         if not systems:
-            self.logger.warning("No plant monitoring systems found")
             msg = "No PlantMonitoringSystem instances found."
+            self.logger.warning(msg)
             raise ValueError(msg)
 
         self.logger.debug("Retrieved all plant systems")
@@ -60,8 +60,8 @@ class PlantSystemManager:
 
         plant_system = self.plant_systems.get(agent_id)
         if plant_system is None:
-            self.logger.error("Plant system not found")
             msg = f"No PlantMonitoringSystem found for Agent ID: {agent_id}"
+            self.logger.error(msg)
             raise ValueError(msg)
 
         self.logger.debug("Retrieved plant system")
@@ -87,8 +87,6 @@ class PlantSystemManager:
         self.logger.debug("Starting plant system thread")
 
         thread.start()
-
-        # Give thread time to initialize
         time.sleep(1)
 
         if not thread.is_alive():

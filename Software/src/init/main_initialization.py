@@ -23,7 +23,7 @@ from flask import Flask
 from langchain_openai import ChatOpenAI
 from transformers.pipelines import Pipeline, pipeline  # type: ignore
 
-from src.agent import PlantAgent
+from src.agent import PlantAgent, ToolManager
 from src.database import ChromaManager, Database, MQTTService
 from src.emotionality import EmotionalResponse
 from src.errors import DatabaseError, InitializationError
@@ -418,8 +418,6 @@ def initialize_agent_from_config(
         ValueError: If configuration is invalid
         InitializationError: If agent initialization fails
     """
-    from src.agent import ToolManager
-
     logger.info("Initializing agent with ID: %s", config.get("agent_id"))
 
     # Extract configuration
@@ -445,7 +443,7 @@ def initialize_agent_from_config(
     )
 
     # Parse agent type
-    agent_type = AgentType(agent_type_str)
+    agent_type = AgentType(value=str(agent_type_str))
 
     # Create agent profile
     agent_profile = AgentProfile(
