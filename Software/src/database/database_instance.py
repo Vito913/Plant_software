@@ -173,6 +173,7 @@ class Database(DatabaseProtocol):
         placeholders = ", ".join(["%s"] * len(data))
         query = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"
         self.logger.debug("Generated INSERT query: %s", query)
-        self.execute_query(query, tuple(data.values()))
-
-        self.logger.info("Data inserted successfully into %s", table)
+        try:
+            self.execute_query(query, tuple(data.values()))
+        except DatabaseError as e:
+            self.logger.exception("Failed to insert data into %s: %s", table, e)

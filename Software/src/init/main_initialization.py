@@ -24,6 +24,7 @@ from langchain_openai import ChatOpenAI
 from transformers.pipelines import Pipeline, pipeline  # type: ignore
 
 from src.agent import PlantAgent, ToolManager
+from src.api.api import setup_routes
 from src.database import ChromaManager, Database, MQTTService
 from src.emotionality import EmotionalResponse
 from src.errors import DatabaseError, InitializationError
@@ -503,9 +504,6 @@ def initialize_app_and_services(
         # Initialize Flask app
         app = Flask(__name__)
 
-        # Import here to avoid circular imports
-        from src.api.api import setup_routes
-
         setup_routes(plant_manager, app, logger.level)
 
         # Start MQTT service thread
@@ -514,7 +512,7 @@ def initialize_app_and_services(
         logger.info("MQTT service thread started")
 
         # Create API thread
-        api_thread = threading.Thread(target=app.run, kwargs={"host": "localhost", "port": 5000}, daemon=True)
+        api_thread = threading.Thread(target=app.run, kwargs={"host": "0.0.0.0", "port": 5000}, daemon=True)
         # Start API thread
         api_thread.start()
         logger.info("API thread started")
