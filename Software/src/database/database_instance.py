@@ -175,5 +175,6 @@ class Database(DatabaseProtocol):
         self.logger.debug("Generated INSERT query: %s", query)
         try:
             self.execute_query(query, tuple(data.values()))
-        except DatabaseError as e:
-            self.logger.exception("Failed to insert data into %s: %s", table, e)
+        except DatabaseError:
+            self.logger.exception("Failed to insert data into %s", table)
+            raise

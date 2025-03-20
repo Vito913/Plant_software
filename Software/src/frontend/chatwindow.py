@@ -142,26 +142,55 @@ class PlantChatUI:
 
             if not data:
                 logger.warning("No chat history data received")
+                st.sidebar.warning("No chat history available")
                 return None
 
-            chat_data = pd.DataFrame(data)
-            chat_data["timestamp"] = pd.to_datetime(chat_data["timestamp"], errors="coerce")
-            chat_data = chat_data.sort_values("timestamp")
+            # Process and flatten complex structures for CSV export
+            processed_data = []
+            for entry in data:
+                processed_entry = entry.copy()
 
-            if chat_data["timestamp"].isna().any():
-                logger.warning("Some timestamp values could not be parsed")
+                # Handle emotionality - could be dict, float or None
+                if isinstance(entry.get("emotionality"), dict):
+                    # Extract PAD values
+                    for key, value in entry["emotionality"].items():
+                        processed_entry[f"emotionality_{key}"] = value
+                    processed_entry.pop("emotionality", None)  # Remove the original dict
+
+                # Handle pre_emotionality similarly
+                if isinstance(entry.get("pre_emotionality"), dict):
+                    for key, value in entry["pre_emotionality"].items():
+                        processed_entry[f"pre_emotionality_{key}"] = value
+                    processed_entry.pop("pre_emotionality", None)
+
+                processed_data.append(processed_entry)
+
+            # Create DataFrame and handle timestamps
+            chat_data = pd.DataFrame(processed_data)
+
+            # Convert timestamps
+            if "timestamp" in chat_data.columns:
+                chat_data["timestamp"] = pd.to_datetime(chat_data["timestamp"], errors="coerce")
+                chat_data = chat_data.sort_values("timestamp")
+
+                if chat_data["timestamp"].isna().any():
+                    logger.warning("Some timestamp values could not be parsed")
 
             csv_buffer = io.StringIO()
             chat_data.to_csv(csv_buffer, index=False)
             return csv_buffer.getvalue()
 
         except requests.RequestException:
-            logger.exception("Request failed")
+            logger.exception("Request failed:")
             st.sidebar.error("Failed to download chat history. Please try again later.")
             return None
         except (pd.errors.EmptyDataError, ValueError, KeyError):
-            logger.exception("Data processing error in download_chat_history")
+            logger.exception("Data processing error in download_chat_history:")
             st.sidebar.error("Error processing chat history")
+            return None
+        except Exception as e:
+            logger.exception("Unexpected error in download_chat_history")
+            st.sidebar.error(f"Unexpected error: {e!s}")
             return None
 
     def download_sensor_data(self) -> str | None:

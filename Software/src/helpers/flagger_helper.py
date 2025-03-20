@@ -236,6 +236,11 @@ def process_flags(
         "huh": "Nothing happened in the last 30 minutes.",
         "hi": "",
     }
+    if flags.has_flag("hi"):
+        message = flags.message
+        if message:
+            return HumanMessage(content=message)
+
     messages = flags.check_if_in_mapping(flag_mappings)
     time_of_day = get_time_of_day()
 
@@ -252,13 +257,6 @@ def process_flags(
 
     # For single flag cases
     if flags.length() == 1:
-        if "hi" in flags.flags:
-            if flags.message:
-                return HumanMessage(content=flags.message)
-            msg = "No message found for 'hi' flag"
-            raise ValueError(msg)
-
-        # For single flag, add time context
         enhanced_message = f" It's currently {time_of_day} and {messages[0]}"
         return SystemMessage(content=enhanced_message)
 

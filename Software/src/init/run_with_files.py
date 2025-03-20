@@ -114,7 +114,7 @@ class TestRunner:
                     self.logger.info("Response for flags %s: %s", flags, response)
 
             # Get final chat history
-            messages = get_all_chat_history(db=db, plant_id=plant_id)
+            messages = get_all_chat_history(db=db, agent_id=agent.agent_id)
             self.logger.info("Final chat history downloaded. Total messages: %d", len(messages))
 
         finally:

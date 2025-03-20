@@ -1,5 +1,7 @@
 """Database getter functions for retrieving sensor and chat data from the database."""
 
+import json
+
 from src.errors import DatabaseError
 from src.used_types import (
     ChatMessage,
@@ -135,6 +137,7 @@ def get_sensor_id(db: Database, sensor_type: str, plant_id: int) -> int | None:
         raise DatabaseError(message=f"Failed to get sensor ID: {e}") from e
     else:
         return sensor_id
+
 
 # ---------- ALL SENSORS ----------
 
@@ -420,12 +423,12 @@ def get_specific_agent_chat(db: Database, plant_id: int, agent_id: int) -> list[
         return chat_messages
 
 
-def get_all_chat_history(db: Database, plant_id: int) -> list[ChatMessage]:
-    """Get the complete chat history for a given plant.
+def get_all_chat_history(db: Database, agent_id: int) -> list[dict]:
+    """Get the complete chat history for a given agent.
 
     Args:
         db: Database connection instance
-        plant_id: ID of the plant to query
+        agent_id: ID of the agent to query (previously plant_id)
 
     Returns:
         List of chat messages in chronological order
@@ -433,46 +436,77 @@ def get_all_chat_history(db: Database, plant_id: int) -> list[ChatMessage]:
     Raises:
         DatabaseError: If a database-related error occurs
     """
-    db.logger.debug("Getting all chat history for plant_id=%s", plant_id)
+    db.logger.debug("Getting all chat history for agent_id=%s", agent_id)
     query = """
         SELECT chat_id, agent_id, message_type, content,
                timestamp, emotionality, summary, interaction_time,
                pre_emotionality, tools_used
         FROM chat_history
-        WHERE plant_id = %s
+        WHERE agent_id = %s
         ORDER BY timestamp DESC
     """
     try:
-        response = db.execute_query(query, (plant_id,))
-        chat_messages: list[ChatMessage] = []
+        response = db.execute_query(query, (agent_id,))
+        chat_messages = []
 
         if not response:
-            db.logger.error("No chat history found for plant_id %s", plant_id)
+            db.logger.warning("No chat history found for agent_id %s", agent_id)
             return []
 
         for row in response:
-            chat_message: ChatMessage = {
+            # Base chat message with required fields
+            chat_message = {
                 "chat_id": int(row["chat_id"]),
                 "agent_id": int(row["agent_id"]),
                 "message_type": row["message_type"],
                 "content": row["content"],
-                "timestamp": row["timestamp"],
-                "emotionality": float(row["emotionality"]) if row["emotionality"] is not None else None,
+                "timestamp": row["timestamp"].isoformat() if hasattr(row["timestamp"], "isoformat") else row["timestamp"],
             }
 
-            # Add optional fields if they exist
+            # Process emotionality which might be a JSON string
+            if row["emotionality"] is not None:
+                try:
+                    # Try to handle as JSON first
+                    if isinstance(row["emotionality"], str) and (
+                        row["emotionality"].startswith("{") or row["emotionality"].startswith("[")
+                    ):
+                        chat_message["emotionality"] = json.loads(row["emotionality"])
+                    else:
+                        # If not JSON, treat as float
+                        chat_message["emotionality"] = float(row["emotionality"])
+                except (json.JSONDecodeError, ValueError):
+                    # If all parsing fails, keep as string
+                    chat_message["emotionality"] = str(row["emotionality"])
+                    db.logger.warning("Could not parse emotionality value: %s", row["emotionality"])
+            else:
+                chat_message["emotionality"] = None
+
+            # Add other optional fields
             if "summary" in row and row["summary"] is not None:
                 chat_message["summary"] = row["summary"]
+
             if "interaction_time" in row and row["interaction_time"] is not None:
                 chat_message["interaction_time"] = float(row["interaction_time"])
+
             if "pre_emotionality" in row and row["pre_emotionality"] is not None:
-                chat_message["pre_emotionality"] = float(row["pre_emotionality"])
+                try:
+                    # Handle pre_emotionality similar to emotionality
+                    if isinstance(row["pre_emotionality"], str) and (
+                        row["pre_emotionality"].startswith("{") or row["pre_emotionality"].startswith("[")
+                    ):
+                        chat_message["pre_emotionality"] = json.loads(row["pre_emotionality"])
+                    else:
+                        chat_message["pre_emotionality"] = float(row["pre_emotionality"])
+                except (json.JSONDecodeError, ValueError):
+                    chat_message["pre_emotionality"] = str(row["pre_emotionality"])
+                    db.logger.warning("Could not parse pre_emotionality value: %s", row["pre_emotionality"])
+
             if "tools_used" in row and row["tools_used"] is not None:
                 chat_message["tools_used"] = row["tools_used"]
 
             chat_messages.append(chat_message)
 
-        db.logger.debug("Retrieved %d total chat messages across all agents", len(chat_messages))
+        db.logger.debug("Retrieved %d total chat messages for agent_id %s", len(chat_messages), agent_id)
     except Exception as e:
         raise DatabaseError(message=f"Error retrieving chat history: {e}") from e
     else:

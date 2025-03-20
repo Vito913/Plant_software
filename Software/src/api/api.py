@@ -6,6 +6,8 @@ It handles request validation, error responses, and communicates with the
 plant monitoring system components.
 """
 
+import datetime
+
 from flask import Flask, Response, jsonify, request
 
 from src.database import Database, get_all_chat_history, get_all_sensor_information
@@ -107,7 +109,7 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: in
 
     @app.route("/chat/history", methods=["GET"])
     def get_chat() -> tuple[Response, int]:
-        """Retrieves chat history for all agents."""
+        """Retrieves chat history for a specific agent."""
         try:
             agent_id_param = request.args.get("agent_id")
             try:
@@ -115,12 +117,28 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: in
             except ValueError:
                 return jsonify({"error": "Agent ID must be an integer"}), 400
 
-            db: Database = plant_manager.get_plant_system(agent_id=agent_id).db
-            chat_history = get_all_chat_history(db, agent_id)
-            return jsonify({"status": "ok", "data": chat_history or []}), 200
-        except Exception:
-            logger.exception("Get chat history error")
-            return jsonify({"error": "Failed to get chat history"}), 500
+            try:
+                plant_system = plant_manager.get_plant_system(agent_id=agent_id)
+                if not plant_system:
+                    return jsonify({"error": f"No plant system found for agent_id {agent_id}"}), 404
+
+                db: Database = plant_system.db
+                chat_history = get_all_chat_history(db, agent_id)
+
+                # Convert any datetime objects to ISO format strings for JSON serialization
+                for entry in chat_history:
+                    if isinstance(entry.get("timestamp"), datetime.datetime):
+                        entry["timestamp"] = entry["timestamp"].isoformat()
+
+                return jsonify({"status": "ok", "data": chat_history}), 200
+
+            except ValueError as e:
+                logger.warning("Chat history retrieval error: %s", str(e))
+                return jsonify({"error": str(e)}), 404
+
+        except Exception as e:
+            logger.exception("Get chat history error:")
+            return jsonify({"error": f"Failed to get chat history: {e!s}"}), 500
 
     @app.route("/sensor/data", methods=["GET"])
     def get_sensor_data() -> tuple[Response, int]:
