@@ -225,12 +225,28 @@ class PlantChatUI:
             response.raise_for_status()
             data = response.json()
 
+            logger.info("Received sensor data response: %s", data)
+
+            if not data:
+                logger.warning("Empty data received from sensor endpoint")
+                st.sidebar.warning("No sensor data available for this plant")
+                return None
+
+            if "sensor_data" not in data:
+                logger.warning("Missing 'sensor_data' key in response. Keys found: %s", data.keys())
+                st.sidebar.warning("Sensor data format invalid - missing expected data")
+                return None
+
             if not data.get("sensor_data"):
-                logger.warning("No sensor data received")
+                logger.warning("Empty sensor_data received")
+                st.sidebar.warning("No sensor readings available for this plant")
                 return None
 
             all_readings = []
             for sensor_type, readings in data["sensor_data"].items():
+                if not readings:  # Skip empty sensor readings
+                    continue
+
                 transformed_readings = [
                     {
                         "sensor_type": sensor_type,
@@ -241,6 +257,11 @@ class PlantChatUI:
                     for reading in readings
                 ]
                 all_readings.extend(transformed_readings)
+
+            if not all_readings:
+                logger.warning("No readings found in any sensor")
+                st.sidebar.warning("No sensor readings found")
+                return None
 
             sensor_dataframe = pd.DataFrame(all_readings)
             sensor_dataframe["timestamp"] = pd.to_datetime(sensor_dataframe["timestamp"])
@@ -257,16 +278,18 @@ class PlantChatUI:
 
             csv_buffer = io.StringIO()
             final_df.to_csv(csv_buffer, index=False)
-            return csv_buffer.getvalue()
 
         except requests.RequestException:
             logger.exception("Request failed")
             st.sidebar.error("Failed to download sensor data. Please try again later.")
             return None
-        except Exception:
-            logger.exception("Error processing sensor data")
-            st.sidebar.error("Error processing sensor data")
+        except Exception as e:
+            msg = f"Error processing sensor data: {e}"
+            logger.exception(msg)
+            st.sidebar.error(msg)
             return None
+        else:
+            return csv_buffer.getvalue()
 
     def create_chat_interface(self, plant_info: PlantInfo) -> None:
         """Create chat interface for a specific plant.
