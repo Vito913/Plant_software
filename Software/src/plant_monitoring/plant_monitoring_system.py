@@ -273,7 +273,7 @@ class PlantMonitoringSystem:
 
         process_thread = threading.Thread(
             target=self.process_messages,
-            args=(True, True),
+            args=(False, True),
             daemon=True,
             name=f"ProcessThread-{self.agent.agent_id}",
         )

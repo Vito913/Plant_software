@@ -85,7 +85,7 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: in
                 # Add to shared queue
                 plant_system.shared_queue.put(message_obj)
                 # Process and get response
-                response = plant_system.process_messages(return_message=True, save_to_file=True)  # Change later
+                response = plant_system.process_messages(return_message=True, save_to_file=True)
                 if response:
                     return jsonify({"response": response}), 200
                 return jsonify({"status": "processing"}), 202
