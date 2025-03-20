@@ -86,72 +86,104 @@ def manage_chat_history(
     return chat_history, summarized_history
 
 
-def save_flags_to_file(flags: FlagList, filename: Path = Path("./json/flags.json")) -> None:
+def save_flags_to_file(flags: FlagList, filename: Path = Path("./json/flags.json"), run_id: str | None = None) -> None:
     """Save flags to a JSON file with timestamp.
 
     Args:
-        flags (FlagList): The flags to be saved.
-        filename (str, optional): The path where the flags should be saved. Defaults to "json/flags.json".
+        flags: The flags to be saved
+        filename: Base path for the flags file
+        run_id: Optional run identifier to save to a unique file
     """
+    if run_id:
+        # Create a unique filename with the run_id
+        stem = filename.stem
+        suffix = filename.suffix
+        filename = filename.with_name(f"{stem}_{run_id}{suffix}")
+
     new_data = {
         "flags": flags.flags,
         "flag_time": datetime.now(tz=timezone(offset=timedelta(hours=1), name="CET")).isoformat(),
     }
 
     try:
-        # Read the file first
-        with Path.open(filename, encoding="utf-8") as f:
-            existing_data = json.load(f)
-            if not isinstance(existing_data, list):
-                existing_data = [existing_data]
+        # Read the file first if it exists, otherwise create a new list
+        try:
+            with Path.open(filename, encoding="utf-8") as f:
+                existing_data = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError):
+            existing_data = []
+
+        # Ensure we have a list
+        if not isinstance(existing_data, list):
+            existing_data = [existing_data]
 
         # Then write back the updated data
         existing_data.append(new_data)
+
+        # Ensure directory exists
+        filename.parent.mkdir(parents=True, exist_ok=True)
+
         with Path.open(filename, "w", encoding="utf-8") as f:
             json.dump(existing_data, f, indent=2)
 
-    except FileNotFoundError:
-        logger.exception("Flags file not found at path: %s", filename)
-        # Create the file with initial empty list
-        with Path.open(filename, "w", encoding="utf-8") as f:
-            json.dump([new_data], f, indent=2)
-        logger.info("Created new flags file at: %s", filename)
+        logger.debug("Saved flags to %s", filename)
 
-    except json.JSONDecodeError:
-        logger.exception("Invalid JSON format in %s", filename)
-        # Backup the corrupted file and create a new one
-        backup_file = f"{filename}.bak"
-        shutil.copy2(filename, backup_file)
-        logger.info("Backed up corrupted file to %s", backup_file)
-        with Path.open(filename, "w", encoding="utf-8") as f:
-            json.dump([new_data], f, indent=2)
-        logger.info("Created new flags file with current data at: %s", filename)
+    except Exception:
+        logger.exception("Error saving flags to %s", filename)
+        # If there was an error, try to save to a backup file
+        backup_file = filename.with_name(f"{filename.stem}_backup{filename.suffix}")
+        try:
+            with Path.open(backup_file, "w", encoding="utf-8") as f:
+                json.dump([new_data], f, indent=2)
+            logger.info("Saved flags to backup file: %s", backup_file)
+        except Exception:
+            logger.exception("Failed to save flags to backup file")
 
 
-def save_data_to_file(data: dict[str, Any], filename: Path = Path("./json/data.json")) -> None:
-    """Saves data from the run of Agent to a JSON file."""
+def save_data_to_file(data: dict[str, Any], filename: Path = Path("./json/data.json"), run_id: str | None = None) -> None:
+    """Saves data from the run of Agent to a JSON file.
+
+    Args:
+        data: The data to be saved
+        filename: Base path for the data file
+        run_id: Optional run identifier to save to a unique file
+    """
+    if run_id:
+        # Create a unique filename with the run_id
+        stem = filename.stem
+        suffix = filename.suffix
+        filename = filename.with_name(f"{stem}_{run_id}{suffix}")
+
     try:
-        # Read the file first
-        with Path.open(filename, encoding="utf-8") as f:
-            existing_data = json.load(f)
+        # Read the file first if it exists, otherwise create a new list
+        try:
+            with Path.open(filename, encoding="utf-8") as f:
+                existing_data = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError):
+            existing_data = []
+
+        # Ensure we have a list
+        if not isinstance(existing_data, list):
+            existing_data = [existing_data]
 
         # Then write back the updated data
         existing_data.append(data)
+
+        # Ensure directory exists
+        filename.parent.mkdir(parents=True, exist_ok=True)
+
         with Path.open(filename, "w", encoding="utf-8") as f:
             json.dump(existing_data, f, indent=2)
 
-    except FileNotFoundError:
-        logger.exception("Data file not found at path: %s", filename)
-        # Create the file with initial empty list
-        with Path.open(filename, "w", encoding="utf-8") as f:
-            json.dump([data], f, indent=2)
-        logger.info("Created new data file at: %s", filename)
-    except json.JSONDecodeError:
-        logger.exception("Invalid JSON format in %s", filename)
-        # Backup the corrupted file and create a new one
-        backup_file = f"{filename}.bak"
-        shutil.copy2(filename, backup_file)
-        logger.info("Backed up corrupted file to %s", backup_file)
-        with Path.open(filename, "w", encoding="utf-8") as f:
-            json.dump([data], f, indent=2)
-        logger.info("Created new data file with current data at: %s", filename)
+        logger.debug("Saved data to %s", filename)
+
+    except Exception:
+        logger.exception("Error saving data to %s", filename)
+        # If there was an error, try to save to a backup file
+        backup_file = filename.with_name(f"{filename.stem}_backup{filename.suffix}")
+        try:
+            with Path.open(backup_file, "w", encoding="utf-8") as f:
+                json.dump([data], f, indent=2)
+            logger.info("Saved data to backup file: %s", backup_file)
+        except Exception:
+            logger.exception("Failed to save data to backup file")
