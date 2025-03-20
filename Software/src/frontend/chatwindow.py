@@ -232,18 +232,18 @@ class PlantChatUI:
                 st.sidebar.warning("No sensor data available for this plant")
                 return None
 
-            if "sensor_data" not in data:
+            if "data" not in data:
                 logger.warning("Missing 'sensor_data' key in response. Keys found: %s", data.keys())
                 st.sidebar.warning("Sensor data format invalid - missing expected data")
                 return None
 
-            if not data.get("sensor_data"):
+            if not data.get("data"):
                 logger.warning("Empty sensor_data received")
                 st.sidebar.warning("No sensor readings available for this plant")
                 return None
 
             all_readings = []
-            for sensor_type, readings in data["sensor_data"].items():
+            for sensor_type, readings in data["data"].items():
                 if not readings:  # Skip empty sensor readings
                     continue
 
