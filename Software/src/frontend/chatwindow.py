@@ -91,7 +91,6 @@ class PlantChatUI:
         Args:
             prompt: The message to send
             agent_id: The ID of the target plant agent
-
         Returns:
             Optional dict containing the response data
         """
@@ -105,21 +104,26 @@ class PlantChatUI:
                 response = requests.post(
                     f"{API_ENDPOINT}chat",
                     json={"agent_id": agent_id, "message": prompt},
-                    timeout=30,
+                    timeout=120,
                 )
                 response.raise_for_status()
                 response_data = response.json()
-
-                if response_data.get("response"):
-                    plant_response = cast("dict[str, str]", response_data["response"])
-                    st.session_state.plant_messages[agent_id].append({"role": "assistant", "content": plant_response})
-                    return plant_response
+                if not response_data.get("response"):
+                    logger.warning("No response data in API response")
+                    st.error("Received empty response from plant")
+                    return None
+                plant_response = cast("dict[str, str]", response_data["response"])
+                st.session_state.plant_messages[agent_id].append({"role": "assistant", "content": plant_response})
+            except requests.exceptions.Timeout:
+                logger.exception("Request timed out")
+                st.error("The server took too long to respond. The plant's thinking might be taking longer than usual.")
+                return None
             except requests.RequestException as e:
                 logger.exception("Failed to send message")
                 st.error(f"Failed to send message: {e}")
                 return None
             else:
-                return None
+                return plant_response
 
     def download_chat_history(self) -> str | None:
         """Download chat history for the current plant.
