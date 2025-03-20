@@ -51,9 +51,15 @@ class PlantChatUI:
             response.raise_for_status()
             data = response.json()
 
-            # Validate the response structure
-            if not isinstance(data, list):
-                logger.error("Expected list of plants, got %s", type(data))
+            # Handle both list and dictionary responses for better robustness
+            if isinstance(data, dict):
+                if "error" in data:
+                    logger.error("API returned an error: %s", data["error"])
+                    return []
+                logger.warning("API returned single plant as dict, converting to list")
+                data = [data]
+            elif not isinstance(data, list):
+                logger.error("Expected list or dict of plants, got %s", type(data))
                 return []
 
             # Validate each plant entry

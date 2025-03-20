@@ -147,10 +147,11 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: in
         """Gets information about the agents and their capabilities."""
         try:
             plant_system = plant_manager.get_all_systems()
-            if not plant_system:
-                return jsonify({"error": "No plant systems found"}), 404
+            return jsonify(plant_system), 200
 
-            return jsonify({"status": "ok", "data": plant_system}), 200
+        except ValueError as e:
+            logger.warning("No plant systems found: %s", str(e))
+            return jsonify([]), 404
         except Exception:
             logger.exception("Get plant info error")
             return jsonify({"error": "Failed to get plant information"}), 500
