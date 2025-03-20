@@ -17,7 +17,11 @@ class PlantSystemManager:
     """Manages multiple PlantMonitoringSystem instances."""
 
     def __init__(self, verbose: bool) -> None:
-        self.logger = get_component_logger("monitor", "manager", level=logging.DEBUG if verbose else logging.INFO)
+        self.logger = get_component_logger(
+            "monitor",
+            "manager",
+            level=logging.DEBUG if verbose else logging.INFO,
+        )
         self.logger.info("Initializing Plant System Manager")
         self.plant_systems: PlantSystems = {}
         self.threads: Threads = {}

@@ -65,7 +65,7 @@ class Database(DatabaseProtocol):
             cls._instance.create_pool()
             cls.logger.debug("Created new connection pool for existing instance")
         if verbose:
-            cls.logger.setLevel(level=logging.DEBUG)
+            cls.logger = get_component_logger("database", level=logging.DEBUG)
 
         return cls._instance
 

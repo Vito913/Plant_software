@@ -25,10 +25,10 @@ def main(verbose: bool) -> None:
         level=logging.DEBUG if verbose else logging.INFO,
     )
 
+    logger.info("Starting regular run of Plant Monitoring System")
+
     if verbose:
         logger.debug("Verbose logging enabled for regular run")
-
-    logger.info("Starting regular run of Plant Monitoring System")
 
     # Initialize core components
     db, emotion_pipeline, mqtt_service, configs, plant_id = initialize_main(logger=logger)

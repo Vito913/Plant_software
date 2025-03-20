@@ -38,7 +38,10 @@ class Flagger:
             plant_id (int): The identifier of the plant to monitor.
             verbose: Whether to enable verbose logging.
         """
-        self.logger = get_component_logger("flagger", level=logging.DEBUG if verbose else logging.INFO)
+        self.logger = get_component_logger(
+            "flagger",
+            level=logging.DEBUG if verbose else logging.INFO,
+        )
         self.logger.info("Initializing Flagger for plant")
         self.db: Database = db
         self.plant_id: int = plant_id
@@ -91,7 +94,12 @@ class Flagger:
 
             if current_temp and avg_temp:
                 # Check for draft conditions
-                draft_flags = check_draft(current_temp, avg_temp, current_humidity, avg_humidity)
+                draft_flags = check_draft(
+                    current_temp,
+                    avg_temp,
+                    current_humidity,
+                    avg_humidity,
+                )
                 if draft_flags.has_flags():
                     self.logger.info("Draft condition detected")
                 combined_flags.merge(draft_flags)
@@ -118,7 +126,11 @@ class Flagger:
 
         try:
             sensor_data = get_current_readings(self.db, self.plant_id)
-            avg_soil_moisture = get_average_sensor_reading(self.db, "soil_moisture", self.plant_id)
+            avg_soil_moisture = get_average_sensor_reading(
+                self.db,
+                "soil_moisture",
+                self.plant_id,
+            )
         except Exception:
             self.logger.exception("Failed to retrieve sensor data")
             return combined_flags
@@ -138,11 +150,16 @@ class Flagger:
         combined_flags.merge(soil_flags)
 
         if avg_soil_moisture and avg_soil_moisture > 0:
+            # get the soil moisture change percentage
             moisture_change_pct = abs(avg_soil_moisture - self.previous_moisture) / self.previous_moisture * 100
-            # Unless it's a valid watering event (detected in check_soil_moisture)
-            if moisture_change_pct < 50 or (moisture_change_pct > 30 and avg_soil_moisture > self.previous_moisture):
-                self.logger.debug("Updating previous moisture: %.2f -> %.2f", self.previous_moisture, avg_soil_moisture)
+            if moisture_change_pct < 30 or (moisture_change_pct > 20 and avg_soil_moisture > self.previous_moisture):
+                # update the last watered time if the moisture change is less than 30%
                 self.previous_moisture = avg_soil_moisture
+                self.logger.debug(
+                    "Updating previous moisture: %.2f -> %.2f",
+                    self.previous_moisture,
+                    avg_soil_moisture,
+                )
 
         # Temperature check
         if temperature:
@@ -167,7 +184,11 @@ class Flagger:
 
         # Check compound conditions that depend on multiple factors
         if temperature and humidity and avg_soil_moisture:
-            compound_flags = check_compound_conditions(temp=temperature, humidity=humidity, soil_moisture=avg_soil_moisture)
+            compound_flags = check_compound_conditions(
+                temp=temperature,
+                humidity=humidity,
+                soil_moisture=avg_soil_moisture,
+            )
             combined_flags.merge(compound_flags)
         else:
             self.logger.debug("Missing sensor data for compound condition checks")
@@ -203,28 +224,32 @@ class Flagger:
         combined = FlagList()
         current_time = get_time()
 
-        self.logger.debug("Starting comprehensive flag check")
-
-        if (current_time - self.last_immediate).seconds > 15:
+        if (current_time - self.last_immediate).seconds > 10:
+            self.logger.debug("Checking immediate conditions")
             immediate_flags = self.check_immediate_conditions()
             if immediate_flags.has_flags():
                 self.logger.info("Immediate flags detected")
+                self.logger.debug("Immediate flags: %s", immediate_flags.flags)
                 combined.merge(immediate_flags)
                 self.last_inactivity = current_time
             self.last_immediate = current_time
 
         if (current_time - self.last_environmental).seconds >= 300:
+            self.logger.debug("Checking environmental conditions")
             env_flags = self.check_environmental_status()
             if env_flags.has_flags():
                 self.logger.info("Environmental flags detected")
+                self.logger.debug("Environmental flags: %s", env_flags.flags)
                 combined.merge(env_flags)
                 self.last_inactivity = current_time
             self.last_environmental = current_time
 
         if (current_time - self.last_trend).seconds > 3600:
+            self.logger.debug("Checking trend conditions")
             trend_flags = self.check_trends()
             if trend_flags.has_flags():
                 self.logger.info("Trend flags detected")
+                self.logger.debug("Trend flags: %s", trend_flags.flags)
                 combined.merge(trend_flags)
             self.last_trend = current_time
 
