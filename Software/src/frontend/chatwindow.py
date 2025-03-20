@@ -233,51 +233,73 @@ class PlantChatUI:
                 return None
 
             if "data" not in data:
-                logger.warning("Missing 'sensor_data' key in response. Keys found: %s", data.keys())
+                logger.warning("Missing 'data' key in response. Keys found: %s", data.keys())
                 st.sidebar.warning("Sensor data format invalid - missing expected data")
                 return None
 
             if not data.get("data"):
-                logger.warning("Empty sensor_data received")
+                logger.warning("Empty data received")
                 st.sidebar.warning("No sensor readings available for this plant")
                 return None
 
-            all_readings = []
-            for sensor_type, readings in data["data"].items():
-                if not readings:  # Skip empty sensor readings
-                    continue
-
-                transformed_readings = [
-                    {
-                        "sensor_type": sensor_type,
-                        "value": reading["value"],
-                        "timestamp": reading["timestamp"],
-                        "comment": reading.get("comment", ""),
-                    }
-                    for reading in readings
-                ]
-                all_readings.extend(transformed_readings)
-
-            if not all_readings:
-                logger.warning("No readings found in any sensor")
+            # Handle data as a list (as returned by the API)
+            sensor_readings = data.get("data", [])
+            if not sensor_readings:
+                logger.warning("No sensor readings found")
                 st.sidebar.warning("No sensor readings found")
                 return None
 
-            sensor_dataframe = pd.DataFrame(all_readings)
+            # Convert the list directly to a DataFrame
+            sensor_dataframe = pd.DataFrame(sensor_readings)
+
+            # Verify required columns exist
+            required_columns = ["sensor_type", "value", "timestamp"]
+            if not all(col in sensor_dataframe.columns for col in required_columns):
+                missing = [col for col in required_columns if col not in sensor_dataframe.columns]
+                logger.warning("Missing required columns in sensor data: %s", missing)
+                st.sidebar.warning(f"Sensor data is missing required fields: {', '.join(missing)}")
+                return None
+
+            # Add comment column if not present
+            if "comment" not in sensor_dataframe.columns:
+                sensor_dataframe["comment"] = ""
+
+            # Convert timestamp
             sensor_dataframe["timestamp"] = pd.to_datetime(sensor_dataframe["timestamp"])
 
             # Create pivoted dataframes for values and comments
-            df_values = sensor_dataframe.pivot_table(index="timestamp", columns="sensor_type", values="value")
+            try:
+                # Pivot the data for better CSV presentation
+                df_values = sensor_dataframe.pivot_table(
+                    index="timestamp",
+                    columns="sensor_type",
+                    values="value",
+                    aggfunc="first",
+                )
 
-            df_comments = sensor_dataframe.pivot_table(index="timestamp", columns="sensor_type", values="comment").add_suffix("_comment")
+                df_comments = sensor_dataframe.pivot_table(
+                    index="timestamp",
+                    columns="sensor_type",
+                    values="comment",
+                    aggfunc="first",
+                ).add_suffix("_comment")
 
-            # Combine and format final dataframe
-            final_df = pd.concat([df_values, df_comments], axis=1)
-            final_df.reset_index()
-            final_df = final_df.sort_values(by="timestamp")
+                # Combine and format final dataframe
+                final_df = pd.concat([df_values, df_comments], axis=1)
+                final_df = final_df.reset_index()  # Fix: properly reset index
+                final_df = final_df.sort_values(by="timestamp")
 
-            csv_buffer = io.StringIO()
-            final_df.to_csv(csv_buffer, index=False)
+                csv_buffer = io.StringIO()
+                final_df.to_csv(csv_buffer, index=False)
+                return csv_buffer.getvalue()
+
+            except Exception as e:
+                logger.exception("Error pivoting sensor data")
+                st.sidebar.error(f"Error formatting sensor data: {e}")
+
+                csv_buffer = io.StringIO()
+                sensor_dataframe.to_csv(csv_buffer, index=False)
+                return csv_buffer.getvalue()
 
         except requests.RequestException:
             logger.exception("Request failed")
@@ -288,8 +310,6 @@ class PlantChatUI:
             logger.exception(msg)
             st.sidebar.error(msg)
             return None
-        else:
-            return csv_buffer.getvalue()
 
     def create_chat_interface(self, plant_info: PlantInfo) -> None:
         """Create chat interface for a specific plant.
