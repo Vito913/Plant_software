@@ -234,8 +234,8 @@ def process_flags(
         "or": "The environment is too humid and soil moisture is low.",
         # Misc
         "huh": "Nothing happened in the last 30 minutes.",
-        "hi": "",
     }
+
     if flags.has_flag("hi"):
         message = flags.message
         if message:
@@ -246,6 +246,7 @@ def process_flags(
 
     # Add emotional context if available
     emotional_context = ""
+
     if emo_response:
         try:
             pad_text = emo_response.get_pad_text()
@@ -271,6 +272,5 @@ def process_flags(
             "The message should reflect the observations as if experienced directly, like an internal monologue."
         ),
     )
-    response = llm.invoke([tool_message])
 
-    return SystemMessage(content=response.content)
+    return llm.invoke([tool_message])

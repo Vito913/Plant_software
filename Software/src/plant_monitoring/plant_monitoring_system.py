@@ -88,7 +88,7 @@ class PlantMonitoringSystem:
         while self.running:
             try:
                 # Get flags from queue or continue if empty
-                flags = self.shared_queue.get()
+                flags = self.shared_queue.get(timeout=1)
                 self.logger.debug("Retrieved flags from queue")
 
                 if save_to_file:
