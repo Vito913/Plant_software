@@ -87,16 +87,13 @@ class PlantMonitoringSystem:
 
         while self.running:
             try:
-                # Get flags from queue or continue if empty
                 flags = self.shared_queue.get(timeout=1)
                 self.logger.debug("Retrieved flags from queue")
 
                 if save_to_file:
-                    # Save flags to file if requested
                     save_flags_to_file(flags=flags)
                     self.logger.debug("Saved flags to file")
 
-                # Process the flags and get response
                 self.logger.debug("Processing flags")
                 message = self.process_agent(flags=flags, save_to_file=save_to_file)
 
@@ -131,15 +128,14 @@ class PlantMonitoringSystem:
         # Initialize used variables with proper typing
         collection: dict[str, object] = {}
         initial_pad_values: PadValues | None = None
-        new_pad_values: PadValues | None = None
+        post_pad_values: PadValues | None = None
         pre_pad_values: PadValues | None = None
         highest_pad_event: PadValues | None = None
 
         self.logger.info("Processing agent interaction")
 
         if self.agent.emotional_model and self.agent.profile.emodel:
-            initial_pad_values = self.agent.emotional_model.get_pad()
-            collection["pad_initial_message"] = initial_pad_values
+            initial_pad_values = self.agent.emotional_model.get_pad().copy()
             new_message = process_flags(flags=flags, llm=self.agent.llm, emo_response=self.agent.emotional_model)
         else:
             new_message = process_flags(flags=flags, llm=self.agent.llm)
@@ -170,7 +166,7 @@ class PlantMonitoringSystem:
         agent_output = self.agent.run(chat_history=full_chat_history)
         agent_elapsed = time.time() - agent_start_time
         self.logger.info("Agent run completed")
-        collection["agent_run_time"] = round(agent_elapsed * 1000, 3)
+        collection["agent_run_time"] = round(agent_elapsed, 3)
 
         if not agent_output or "final_message" not in agent_output:
             self.logger.warning("Agent output is empty or invalid")
@@ -182,8 +178,8 @@ class PlantMonitoringSystem:
         # Update emotional model and get PAD values if applicable
         if self.agent.emotional_model:
             if self.agent.profile.emodel:
-                new_pad_values = self.agent.emotional_model.get_pad()
-                collection["pad_agent_response"] = new_pad_values
+                post_pad_values = self.agent.emotional_model.get_pad().copy()
+                collection["pad_agent_response"] = post_pad_values
 
             if self.agent.profile.appraisal_type in {"pre", "both"}:
                 pre_pad_values = agent_output.get("pad_before")
@@ -197,13 +193,13 @@ class PlantMonitoringSystem:
             content=str(agent_output["final_message"].content),
             sender="ai",
             pre_pad_values=pre_pad_values,
-            pad_values=new_pad_values,
+            pad_values=post_pad_values,
             summary=False,
         )
         collection["agent_response"] = agent_output["final_message"].content
 
         if self.agent.profile.emodel and self.agent.emotional_model:
-            highest_pad_event = self.agent.emotional_model.get_highest_severity_event_pad()
+            highest_pad_event = self.agent.emotional_model.get_highest_severity_event_pad().copy()
             collection["highest_pad_event"] = highest_pad_event
 
         self.logger.debug("Managing chat history")

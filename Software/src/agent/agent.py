@@ -270,7 +270,7 @@ class PlantAgent:
         system_message = """
         You are a sentient {plant_type}. Your task is to think of responses that this plant would give based on your surroundings.
         The plant has the ability to sense its environment and that will be given to you as text input.
-        If the message comes from system then this is used for introspection,
+        If the message comes from AIMessage then this is used for introspection,
         if the user sends you a message you need to respond to it directly.
         """
         if self.profile.emodel:
