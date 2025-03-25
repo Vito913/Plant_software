@@ -162,7 +162,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         current_episode = self._get_most_severe_episode()
         if current_episode is None:
             self.logger.info("No active episodes found, returning current pad")
-            return self.current_pad
+            return self.current_pad.copy()
         self.logger.debug(
             "Returning PAD values from most severe episode: P=%f, A=%f, D=%f",
             current_episode.event.pad_values["pleasure"],
@@ -209,7 +209,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
             self.current_pad["arousal"],
             self.current_pad["dominance"],
         )
-        return self.current_pad
+        return self.current_pad.copy()
 
     def get_focused_emotional_state(self) -> FocusedState:
         """Returns focused view of current emotional state."""
@@ -494,16 +494,12 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.logger.debug("Input text length: %d characters", len(input_text))
 
         # Time the classifier execution
-        classifier_start = get_time()
         classifier_result = self.emotion_classifier(input_text)
-        classifier_time = (get_time() - classifier_start).total_seconds()
 
         if not classifier_result:
             self.logger.error("Classifier returned no results")
             msg = "Classifier returned no results"
             raise ValueError(msg)
-
-        self.logger.debug("Classifier completed in %f seconds", classifier_time)
 
         if isinstance(classifier_result, list):
             emo_values = classifier_result[0]
@@ -551,13 +547,11 @@ class EmotionalResponse(EmotionalResponseProtocol):
         }}
         """
 
-        llm_start = get_time()
         self.logger.debug("Sending prompt to LLM, length: %d characters", len(prompt))
 
         try:
             response = self.llm.invoke(prompt)
-            llm_time = (get_time() - llm_start).total_seconds()
-            self.logger.debug("LLM response received in %f seconds", llm_time)
+            self.logger.debug("LLM response received")
 
             response_content = str(response.content).strip()
             self.logger.debug("Raw LLM response: %s", response_content[:200])
@@ -575,7 +569,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
             analysis: LLMOutputDict = json.loads(json_str)
             analysis["pad_values"] = pad_values
 
-            self.logger.info("Emotional analysis complete in %f seconds", (get_time() - classifier_start).total_seconds())
+            self.logger.info("Emotional analysis complete")
 
         except (json.JSONDecodeError, AttributeError, ValueError):
             self.logger.exception("Failed to parse LLM response")

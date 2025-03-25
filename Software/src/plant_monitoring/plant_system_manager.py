@@ -29,7 +29,7 @@ class PlantSystemManager:
 
     def add_plant_system(self, plant_system: PlantMonitoringSystem) -> None:
         """Add a PlantMonitoringSystem to the manager."""
-        agent_id = plant_system.agent.agent_id
+        agent_id = plant_system.agent.profile.agent_id
         self.plant_systems[agent_id] = plant_system
         self.logger.info("Added PlantMonitoringSystem")
 

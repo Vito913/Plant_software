@@ -308,7 +308,6 @@ class BasePlantState(TypedDict):
 
     plant_type: str
     messages: Annotated[list, add_messages]
-    step_count: int
 
 
 class EmotionalPlantState(TypedDict):
@@ -329,9 +328,9 @@ class EmotionalPlantState(TypedDict):
     plant_type: str
     messages: Annotated[list, add_messages]
     pad_before: PadValues
+    pad_after: PadValues
     emotional_model: EmotionalResponseProtocol
     first_appraisal: bool
-    step_count: int
 
 
 # Type alias for union of possible plant states

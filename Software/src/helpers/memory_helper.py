@@ -18,16 +18,18 @@ import json
 import logging
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-from src.database import ChromaManager
-from src.used_types import FlagList, PadValues
+from src.used_types import FlagList
 from src.utils.logging_config import get_component_logger
 
 from .time_helpers import get_formatted_time
+
+if TYPE_CHECKING:
+    from src.plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
 
 type UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 
@@ -60,32 +62,44 @@ def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> 
 
 
 def manage_chat_history(
-    chat_history: list[BaseMessage],
-    llm: ChatOpenAI,
-    summarized_history: SystemMessage,
-    max_history: int = 15,
-    keep_history: int = 5,
-    chroma_manager: ChromaManager | None = None,
-    highest_pad_event: PadValues | None = None,
+    monitoring_system: "PlantMonitoringSystem",
 ) -> UpdatedChatHistory:
     """Manages chat history based on agent capabilities with type safety."""
+    chat_history = monitoring_system.chat_history
+    summarized_history = monitoring_system.summarized_history
+    max_history = monitoring_system.max_history
+    keep_history = monitoring_system.max_keep
+    chroma_manager = monitoring_system.chroma_manager
+    llm = monitoring_system.agent.profile.llm
+
+    highest_pad_event = None
+    if monitoring_system.agent.emotional_model and monitoring_system.agent.profile.emodel:
+        highest_pad_event = monitoring_system.agent.emotional_model.get_highest_severity_event_pad().copy()
+
     if len(chat_history) >= max_history:
-        logger.debug("Chat history length exceeded max_history. Trimming...")
+        monitoring_system.logger.debug("Chat history length exceeded max_history. Trimming...")
 
         if chroma_manager and highest_pad_event:
-            new_summary = summarize_chat_history(chat_history=chat_history, llm=llm)
-            chroma_manager.add_interaction(
-                time=get_formatted_time(),
-                emotionality=highest_pad_event,
-                summary=new_summary,
-            )
+            try:
+                new_summary = summarize_chat_history(chat_history=chat_history, llm=llm)
+                summarized_history = SystemMessage(content=new_summary)
+                chroma_manager.add_interaction(
+                    time=get_formatted_time(),
+                    emotionality=highest_pad_event,
+                    summary=new_summary,
+                )
+            except Exception:
+                monitoring_system.logger.exception("Error managing chat history")
 
-            summarized_history = SystemMessage(content=new_summary)
     chat_history = chat_history[-keep_history:]
     return chat_history, summarized_history
 
 
-def save_flags_to_file(flags: FlagList, filename: Path = Path("./json/flags.json"), run_id: str | None = None) -> None:
+def save_flags_to_file(
+    flags: FlagList,
+    filename: Path = Path("./json/flags.json"),
+    run_id: str | None = None,
+) -> None:
     """Save flags to a JSON file with timestamp.
 
     Args:
@@ -106,11 +120,8 @@ def save_flags_to_file(flags: FlagList, filename: Path = Path("./json/flags.json
 
     try:
         # Read the file first if it exists, otherwise create a new list
-        try:
-            with Path.open(filename, encoding="utf-8") as f:
-                existing_data = json.load(f)
-        except (FileNotFoundError, json.JSONDecodeError):
-            existing_data = []
+        with Path.open(filename, encoding="utf-8") as f:
+            existing_data = json.load(f)
 
         # Ensure we have a list
         if not isinstance(existing_data, list):
@@ -127,6 +138,12 @@ def save_flags_to_file(flags: FlagList, filename: Path = Path("./json/flags.json
 
         logger.debug("Saved flags to %s", filename)
 
+    except (FileNotFoundError, json.JSONDecodeError):
+        # If the file is missing or corrupted, save the new data
+        with Path.open(filename, "w", encoding="utf-8") as f:
+            json.dump([new_data], f, indent=2)
+        logger.debug("Saved flags to %s", filename)
+
     except Exception:
         logger.exception("Error saving flags to %s", filename)
         # If there was an error, try to save to a backup file
@@ -139,7 +156,11 @@ def save_flags_to_file(flags: FlagList, filename: Path = Path("./json/flags.json
             logger.exception("Failed to save flags to backup file")
 
 
-def save_data_to_file(data: dict[str, Any], filename: Path = Path("./json/data.json"), run_id: str | None = None) -> None:
+def save_data_to_file(
+    data: dict[str, Any],
+    filename: Path = Path("./json/data.json"),
+    run_id: str | None = None,
+) -> None:
     """Saves data from the run of Agent to a JSON file.
 
     Args:
@@ -155,11 +176,8 @@ def save_data_to_file(data: dict[str, Any], filename: Path = Path("./json/data.j
 
     try:
         # Read the file first if it exists, otherwise create a new list
-        try:
-            with Path.open(filename, encoding="utf-8") as f:
-                existing_data = json.load(f)
-        except (FileNotFoundError, json.JSONDecodeError):
-            existing_data = []
+        with Path.open(filename, encoding="utf-8") as f:
+            existing_data = json.load(f)
 
         # Ensure we have a list
         if not isinstance(existing_data, list):
@@ -174,6 +192,11 @@ def save_data_to_file(data: dict[str, Any], filename: Path = Path("./json/data.j
         with Path.open(filename, "w", encoding="utf-8") as f:
             json.dump(existing_data, f, indent=2)
 
+        logger.debug("Saved data to %s", filename)
+    except (FileNotFoundError, json.JSONDecodeError):
+        # If the file is missing or corrupted, save the new data
+        with Path.open(filename, "w", encoding="utf-8") as f:
+            json.dump([data], f, indent=2)
         logger.debug("Saved data to %s", filename)
 
     except Exception:

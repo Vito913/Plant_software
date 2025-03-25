@@ -30,17 +30,17 @@ class PlantMonitoringSystem:
         db: Database,
         agent: PlantAgent,
         verbose: bool,
-        max_history: int = 15,
-        max_keep: int = 5,
+        max_history: int = 16,
+        max_keep: int = 8,
     ) -> None:
         """Initialize the PlantMonitoringSystem.
 
         Args:
             db: Database instance for storing messages and flags.
             agent: PlantAgent instance for interacting with the plant.
+            verbose: Whether to enable verbose logging.
             max_history: Maximum number of messages to keep in chat history.
             max_keep: Maximum number of messages to keep in memory.
-            verbose: Whether to enable verbose logging.
         """
         # Setup logger
         self.logger = get_component_logger(
@@ -125,7 +125,6 @@ class PlantMonitoringSystem:
         Returns:
             The agent's response as a string
         """
-        # Initialize used variables with proper typing
         collection: dict[str, object] = {}
         initial_pad_values: PadValues | None = None
         post_pad_values: PadValues | None = None
@@ -136,9 +135,13 @@ class PlantMonitoringSystem:
 
         if self.agent.emotional_model and self.agent.profile.emodel:
             initial_pad_values = self.agent.emotional_model.get_pad().copy()
-            new_message = process_flags(flags=flags, llm=self.agent.llm, emo_response=self.agent.emotional_model)
+            new_message = process_flags(
+                flags=flags,
+                llm=self.agent.profile.llm,
+                emo_response=self.agent.emotional_model,
+            )
         else:
-            new_message = process_flags(flags=flags, llm=self.agent.llm)
+            new_message = process_flags(flags=flags, llm=self.agent.profile.llm)
         self.chat_history.append(new_message)
         full_chat_history = self.chat_history
         collection["flags"] = flags.flags
@@ -151,7 +154,7 @@ class PlantMonitoringSystem:
 
         add_message_to_db(
             db=self.db,
-            agent_id=self.agent.agent_id,
+            agent_id=self.agent.profile.agent_id,
             plant_id=self.plant_id,
             content=str(object=new_message.content),
             sender="human" if isinstance(new_message, HumanMessage) else "system",
@@ -162,12 +165,12 @@ class PlantMonitoringSystem:
         # Run agent
         agent_start_time = time.time()
         self.logger.info("Running agent with chat history")
-
         agent_output = self.agent.run(chat_history=full_chat_history)
         agent_elapsed = time.time() - agent_start_time
         self.logger.info("Agent run completed")
         collection["agent_run_time"] = round(agent_elapsed, 3)
 
+        # Check if agent output is valid
         if not agent_output or "final_message" not in agent_output:
             self.logger.warning("Agent output is empty or invalid")
             return "No response from agent"
@@ -178,7 +181,7 @@ class PlantMonitoringSystem:
         # Update emotional model and get PAD values if applicable
         if self.agent.emotional_model:
             if self.agent.profile.emodel:
-                post_pad_values = self.agent.emotional_model.get_pad().copy()
+                post_pad_values = agent_output.get("pad_after")
                 collection["pad_agent_response"] = post_pad_values
 
             if self.agent.profile.appraisal_type in {"pre", "both"}:
@@ -188,7 +191,7 @@ class PlantMonitoringSystem:
         # Save agent response to database
         add_message_to_db(
             db=self.db,
-            agent_id=self.agent.agent_id,
+            agent_id=self.agent.profile.agent_id,
             plant_id=self.plant_id,
             content=str(agent_output["final_message"].content),
             sender="ai",
@@ -196,6 +199,7 @@ class PlantMonitoringSystem:
             pad_values=post_pad_values,
             summary=False,
         )
+
         collection["agent_response"] = agent_output["final_message"].content
 
         if self.agent.profile.emodel and self.agent.emotional_model:
@@ -203,32 +207,20 @@ class PlantMonitoringSystem:
             collection["highest_pad_event"] = highest_pad_event
 
         self.logger.debug("Managing chat history")
-
-        new_history, new_summary = manage_chat_history(
-            chat_history=self.chat_history,
-            llm=self.agent.llm,
-            summarized_history=self.summarized_history,
-            chroma_manager=self.chroma_manager,
-            max_history=self.max_history,
-            keep_history=self.max_keep,
-            highest_pad_event=highest_pad_event,
-        )
-
-        summary_changed = self.summarized_history != new_summary
-
+        new_history, new_summary = manage_chat_history(monitoring_system=self)
         self.logger.debug("Chat history management complete")
 
         self.chat_history = new_history
-        self.summarized_history = new_summary
 
         # Save summary if applicable
-        if summary_changed:
-            summarized_content = str(self.summarized_history.content)
+        if self.summarized_history != new_summary:
             self.logger.info("History summary updated")
+            self.summarized_history = new_summary
+            summarized_content = str(self.summarized_history.content)
 
             add_message_to_db(
                 db=self.db,
-                agent_id=self.agent.agent_id,
+                agent_id=self.agent.profile.agent_id,
                 content=summarized_content,
                 plant_id=self.plant_id,
                 sender="system",
@@ -238,6 +230,7 @@ class PlantMonitoringSystem:
             collection["summary"] = summarized_content
 
         if save_to_file:
+            collection["metadata"] = agent_output.get("metadata")
             collection["interaction_time"] = datetime.now().isoformat()
             save_data_to_file(collection)
 
@@ -271,12 +264,12 @@ class PlantMonitoringSystem:
             target=self.process_messages,
             args=(False, True),
             daemon=True,
-            name=f"ProcessThread-{self.agent.agent_id}",
+            name=f"ProcessThread-{self.agent.profile.agent_id}",
         )
         flag_thread = threading.Thread(
             target=self.check_flags,
             daemon=True,
-            name=f"FlagThread-{self.agent.agent_id}",
+            name=f"FlagThread-{self.agent.profile.agent_id}",
         )
 
         self.logger.info("Starting monitoring threads")

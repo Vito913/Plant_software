@@ -2,7 +2,7 @@
 
 import json
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from src.database import (
@@ -22,6 +22,7 @@ from src.helpers import (
     check_soil_moisture,
     check_temperature,
     get_time,
+    get_time_of_day,
 )
 from src.used_types import FlagList
 from src.utils.logging_config import get_component_logger
@@ -47,7 +48,7 @@ class Flagger:
         self.plant_id: int = plant_id
         self.OPTIMAL_STATS: dict[str, int] = self._load_config()
         self.previous_moisture: float = 15.0
-
+        self.sleeping: bool = False
         # Store recent flags for checking
         self.last_immediate = get_time()
         self.last_environmental = get_time()
@@ -225,41 +226,104 @@ class Flagger:
 
         return all_flags
 
+    def check_night(self, current_time: datetime) -> FlagList:
+        """Check for critical conditions during night."""
+        flags = FlagList()
+        try:
+            # Get current sensor readings
+            current_data = get_current_readings(self.db, self.plant_id)
+            avg_soil_moisture = get_average_sensor_reading(
+                self.db,
+                "soil_moisture",
+                self.plant_id,
+            )
+
+            # Check for light disruptions at night
+            if current_data and "light" in current_data and current_data["light"] > 100:
+                self.logger.info("Night light disruption detected")
+                flags.add_flag("nlh")
+
+            # Check for watering events
+            if avg_soil_moisture and avg_soil_moisture > self.previous_moisture * 1.3:
+                self.logger.info("Night watering event detected")
+                flags.add_flag("nwat")
+                self.last_watered = current_time
+                self.previous_moisture = avg_soil_moisture
+
+            # Check for movement/shock
+            if current_data and "shock" in current_data and current_data["shock"] > 0:
+                self.logger.info("Night movement detected")
+                flags.add_flag("nmv")
+                update_shock(self.db, self.plant_id)
+
+        except Exception:
+            self.logger.exception("Error during night monitoring")
+            return flags
+
+        else:
+            self.logger.debug("Night monitoring complete")
+            if flags.has_flags():
+                self.sleeping = False
+            return flags
+
     def check_all(self) -> FlagList:
         """Checks all flag conditions based on timing thresholds and returns combined flags."""
         combined = FlagList()
         current_time = get_time()
+        time_of_day = get_time_of_day()
 
-        if (current_time - self.last_immediate).seconds > 10:
-            immediate_flags = self.check_immediate_conditions()
-            if immediate_flags.has_flags():
-                self.logger.info("Immediate flags detected")
-                self.logger.debug("Immediate flags: %s", immediate_flags.flags)
-                combined.merge(immediate_flags)
+        is_night = time_of_day == "night"
+        was_asleep = self.sleeping
+        if is_night and not was_asleep:
+            self.logger.info("Falling to sleep.")
+            combined.add_flag("sleep")
+            self.sleeping = True
+
+        elif not is_night and was_asleep:
+            self.logger.info("Waking up")
+            combined.add_flag("wake")
+            self.sleeping = False
+
+        if not is_night:
+            if (current_time - self.last_immediate).seconds > 10:
+                immediate_flags = self.check_immediate_conditions()
+                if immediate_flags.has_flags():
+                    self.logger.info("Immediate flags detected")
+                    self.logger.debug("Immediate flags: %s", immediate_flags.flags)
+                    combined.merge(immediate_flags)
+                    self.last_inactivity = current_time
+                self.last_immediate = current_time
+
+            if (current_time - self.last_environmental).seconds >= 300:
+                env_flags = self.check_environmental_status()
+                if env_flags.has_flags():
+                    self.logger.info("Environmental flags detected")
+                    self.logger.debug("Environmental flags: %s", env_flags.flags)
+                    combined.merge(env_flags)
+                    self.last_inactivity = current_time
+                self.last_environmental = current_time
+
+            if (current_time - self.last_trend).seconds > 3600:
+                trend_flags = self.check_trends()
+                if trend_flags.has_flags():
+                    self.logger.info("Trend flags detected")
+                    self.logger.debug("Trend flags: %s", trend_flags.flags)
+                    combined.merge(trend_flags)
+                self.last_trend = current_time
+
+            if (current_time - self.last_inactivity).seconds >= 1800:
+                combined.add_flag("huh")
+                self.logger.info("Inactivity flag added")
+                self.last_inactivity = current_time
+
+        elif (current_time - self.last_immediate).seconds > 60:
+            night_flags = self.check_night(current_time)
+            if night_flags.has_flags():
+                self.logger.info("Night flags detected")
+                self.logger.debug("Night flags: %s", night_flags.flags)
+                combined.merge(night_flags)
                 self.last_inactivity = current_time
             self.last_immediate = current_time
-
-        if (current_time - self.last_environmental).seconds >= 300:
-            env_flags = self.check_environmental_status()
-            if env_flags.has_flags():
-                self.logger.info("Environmental flags detected")
-                self.logger.debug("Environmental flags: %s", env_flags.flags)
-                combined.merge(env_flags)
-                self.last_inactivity = current_time
-            self.last_environmental = current_time
-
-        if (current_time - self.last_trend).seconds > 3600:
-            trend_flags = self.check_trends()
-            if trend_flags.has_flags():
-                self.logger.info("Trend flags detected")
-                self.logger.debug("Trend flags: %s", trend_flags.flags)
-                combined.merge(trend_flags)
-            self.last_trend = current_time
-
-        if (current_time - self.last_inactivity).seconds >= 1800:
-            combined.add_flag("huh")
-            self.logger.info("Inactivity flag added")
-            self.last_inactivity = current_time
         return combined
 
     @staticmethod

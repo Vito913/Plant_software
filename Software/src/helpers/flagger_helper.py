@@ -162,15 +162,15 @@ def check_soil_moisture(
 def check_light_levels(light: float) -> FlagList:
     """Check light level conditions."""
     if get_time_of_day() == "night":
-        if light > 200:
+        if light > 100:
             return FlagList(["nlh"])
     else:
         if light < 3:
             return FlagList(["ll"])
-        if light >= 200:
-            return FlagList(["lmh"])
-        if light > 500:
+        if light > 400:
             return FlagList(["vhl"])
+        if light >= 150:
+            return FlagList(["lmh"])
     return FlagList()
 
 
@@ -213,7 +213,6 @@ def process_flags(
         "ll": "Low light observed.",
         "lh": "Its bright in here.",
         "vhl": "High levels of ambient light detected.",
-        "nlh": "Nighttime conditions with anomalously bright illumination detected.",
         # Temperature
         "th": "The environment is uncomfortably warm.",
         "tl": "The environment is uncomfortably cold.",
@@ -232,8 +231,15 @@ def process_flags(
         "lvpd": "Low vapor pressure deficit observed; transpiration may be reduced.",
         "hvpd": "High vapor pressure deficit registered; accelerated water loss may occur.",
         "or": "The environment is too humid and soil moisture is low.",
-        # Misc
-        "huh": "Nothing happened in the last 30 minutes.",
+        # Nothing happened
+        "huh": "Nothing happened in the last 30 minutes. Look back at what happened and reflect on what has happened.",
+        # Sleep/Wake transitions
+        "sleep": "The light is fading. It's time to rest now. Your consciousness slowly drifts into plant dreams.",
+        "wake": "Light is returning. You're gradually waking up. What strange dreams did you have during the night?",
+        # Nighttime events
+        "nwat": "Someone is watering you during your sleep cycle. The cool moisture seeps into your roots.",
+        "nmv": "You're being moved or disturbed while you're trying to rest.",
+        "nlh": "Its night and the light is very bright waking you up.",
     }
 
     if flags.has_flag("hi"):

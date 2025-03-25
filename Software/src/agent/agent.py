@@ -57,11 +57,9 @@ class PlantAgent:
         )
         self.profile = profile
         self.plant_type = profile.plant_type
-        self.agent_id = profile.agent_id
-        self.llm = profile.llm
         self.call_count = 0
         self.tools = profile.tools
-        self.llm_with_tools = self.llm.bind_tools(tools=self.tools)
+        self.llm_with_tools = self.profile.llm.bind_tools(tools=self.tools)
         self.emotional_model = profile.emotional_model
         self.app = self.create_workflow()
         self.agent_prompt_template = self._create_prompt_template()
@@ -90,7 +88,7 @@ class PlantAgent:
                     emotional_text = self.emotional_model.get_pad_text()
                     prompt_vars["emotionality"] = emotional_text
                 else:
-                    pad_values = self.emotional_model.get_pad()
+                    pad_values = self.emotional_model.get_pad().copy()
                     prompt_vars["emotionality"] = (
                         f"Pleasure: {pad_values['pleasure']:.4f}, "
                         f"Arousal: {pad_values['arousal']:.4f}, "
@@ -132,11 +130,13 @@ class PlantAgent:
 
             self.logger.info("Performing appraisal")
 
-            state["emotional_model"].appraise(input_text=str(object=input_text))
+            state["emotional_model"].appraise(input_text=str(input_text))
 
             if state.get("first_appraisal"):
                 state["first_appraisal"] = False
-                state["pad_before"] = state["emotional_model"].get_pad()
+                state["pad_before"] = state["emotional_model"].get_pad().copy()
+            else:
+                state["pad_after"] = state["emotional_model"].get_pad().copy()
 
         except Exception as e:
             raise AgentRuntimeError(operation="appraisal", message=e) from e
@@ -164,10 +164,8 @@ class PlantAgent:
         if self.profile.appraisal_type in {"both", "pre"}:
             workflow.add_node("pre_appraise", self.appraise)
             workflow.add_edge("pre_appraise", "reasoner")
-            # If pre-appraisal, set the entry point to pre_appraise
             workflow.set_entry_point("pre_appraise")
         else:
-            # If no pre-appraisal, set the entry point to the reasoner
             workflow.set_entry_point("reasoner")
 
         # POST-APPRAISAL
@@ -199,7 +197,7 @@ class PlantAgent:
         Returns:
             Dictionary containing final message and metadata
         """
-        thread_id = f"{self.agent_id}_{self.call_count}"
+        thread_id = f"{self.profile.agent_id}_{self.call_count}"
         self.logger.info("Starting agent run")
 
         # Initialize appropriate state
@@ -208,16 +206,15 @@ class PlantAgent:
                 "messages": chat_history,
                 "plant_type": self.plant_type,
                 "pad_before": PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
+                "pad_after": PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
                 "emotional_model": self.emotional_model,
                 "first_appraisal": True,
-                "step_count": 1,
             }
             self.logger.debug("Initialized emotional state")
         else:
             state = {
                 "messages": chat_history,
                 "plant_type": self.plant_type,
-                "step_count": 1,
             }
             self.logger.debug("Initialized basic state")
 
@@ -244,6 +241,8 @@ class PlantAgent:
         # Add emotional data if available
         if self.profile.appraisal_type in {"both", "pre"}:
             result["pad_before"] = output.get("pad_before")
+        if self.profile.appraisal_type in {"both", "post"}:
+            result["pad_after"] = output.get("pad_after")
 
         # Add tool usage data if available
         if self.tools:
