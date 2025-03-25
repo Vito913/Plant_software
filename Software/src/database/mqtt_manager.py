@@ -121,6 +121,7 @@ class MQTTService:
         userdata: Any,
         rc: int,
         properties: Any = None,
+        packet_from_broker: bool = False,
     ) -> None:
         """Handle disconnection from the MQTT broker.
 

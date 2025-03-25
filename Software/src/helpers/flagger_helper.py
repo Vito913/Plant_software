@@ -218,14 +218,14 @@ def check_light_levels(light: float) -> FlagList:
         FlagList: Contains appropriate light level flags
     """
     if get_time_of_day() == "night":
-        if light > 100:
+        if light > 150:
             return FlagList(["nlh"])
     else:
         if light < 3:
             return FlagList(["ll"])
-        if light > 400:
+        if light > 700:
             return FlagList(["vhl"])
-        if light >= 150:
+        if light >= 400:
             return FlagList(["lmh"])
     return FlagList()
 

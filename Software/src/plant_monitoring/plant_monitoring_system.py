@@ -180,7 +180,7 @@ class PlantMonitoringSystem:
             self.logger.warning("Agent output is empty or invalid")
             return "No response from agent"
 
-        collection["tools_used"] = agent_output.get("tools_used")
+        collection["used_tools"] = agent_output.get("used_tools")
 
         # Add agent response to chat history
         self.chat_history.append(agent_output["final_message"])
