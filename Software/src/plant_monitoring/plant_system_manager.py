@@ -18,8 +18,9 @@ class PlantSystemManager:
 
     def __init__(self, verbose: bool) -> None:
         self.logger = get_component_logger(
-            "monitor",
-            "manager",
+            component="monitor",
+            name="manager",
+            tqdm_compatible=True,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.logger.info("Initializing Plant System Manager")

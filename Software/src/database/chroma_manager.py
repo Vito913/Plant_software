@@ -61,6 +61,7 @@ class ChromaManager:
         self.logger = get_component_logger(
             "chroma",
             name="manager",
+            tqdm_compatible=True,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.logger.debug("Initializing ChromaManager with collection '%s' at %s:%d", collection_name, host, port)

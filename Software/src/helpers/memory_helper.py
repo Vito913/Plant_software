@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 type UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 
-logger = get_component_logger("agent", "memory", level=logging.INFO)
+logger = get_component_logger(component="agent", name="memory", tqdm_compatible=True, level=logging.INFO)
 
 
 def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:

@@ -59,7 +59,9 @@ def chat_input_validation(data: dict, plant_manager: PlantSystemManager) -> Chat
 def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: int) -> None:
     """Sets up the routes for the API."""
     logger = get_component_logger(
-        "api",
+        component="api",
+        name=None,
+        tqdm_compatible=True,
         level=logger_level,
     )
 

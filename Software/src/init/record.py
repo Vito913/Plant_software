@@ -4,6 +4,8 @@ import logging
 import time
 from datetime import datetime, timedelta
 
+from tqdm import tqdm
+
 from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from src.utils.logging_config import get_component_logger
 
@@ -22,8 +24,9 @@ def recorder(duration: int, verbose: bool) -> None:
         verbose: Whether to enable verbose logging
     """
     logger = get_component_logger(
-        "monitoring",
-        "recorder",
+        component="monitoring",
+        name="recorder",
+        tqdm_compatible=True,
         level=logging.DEBUG if verbose else logging.INFO,
     )
 
@@ -76,15 +79,24 @@ def recorder(duration: int, verbose: bool) -> None:
     logger.info("Starting monitoring session")
 
     try:
+        total_seconds = int((end_time - start_time).total_seconds())
         plant_manager.start_all_systems()
-        while datetime.now() < end_time:
-            current_time = datetime.now()
-            elapsed = current_time - start_time
+        with tqdm(total=total_seconds, desc="Monitoring", unit="sec", unit_scale=True) as pbar:
+            elapsed_seconds = 0
+            while datetime.now() < end_time:
+                current_time = datetime.now()
+                new_elapsed = int((current_time - start_time).total_seconds())
 
-            if elapsed.seconds % 1200 == 0 and elapsed.seconds > 0:
-                logger.info("Time passed %s", elapsed)
+                # Update the progress bar only when time has changed
+                if new_elapsed > elapsed_seconds:
+                    pbar.update(new_elapsed - elapsed_seconds)
+                    elapsed_seconds = new_elapsed
 
-            time.sleep(1)
+                # Log time passed every 20 minutes (1200 seconds)
+                if elapsed_seconds % 1200 == 0 and elapsed_seconds > 0:
+                    logger.info("Time passed %s", current_time - start_time)
+
+                time.sleep(1)
 
         logger.info("Monitoring period complete")
 

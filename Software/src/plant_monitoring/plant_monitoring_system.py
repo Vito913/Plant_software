@@ -44,8 +44,9 @@ class PlantMonitoringSystem:
         """
         # Setup logger
         self.logger = get_component_logger(
-            "monitor",
-            "system",
+            component="monitor",
+            name="system",
+            tqdm_compatible=True,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.logger.info("Initializing Plant Monitoring System")
@@ -169,12 +170,17 @@ class PlantMonitoringSystem:
         agent_output = self.agent.run(chat_history=full_chat_history)
         agent_elapsed = time.time() - agent_start_time
         self.logger.info("Agent run completed")
-        collection["agent_run_time"] = round(agent_elapsed, 3)
+
+        # Add timing information to collection
+        collection["agent_run_time"] = round(number=agent_elapsed, ndigits=2)
+        collection["interaction_time"] = datetime.now().isoformat()
 
         # Check if agent output is valid
         if not agent_output or "final_message" not in agent_output:
             self.logger.warning("Agent output is empty or invalid")
             return "No response from agent"
+
+        collection["tools_used"] = agent_output.get("tools_used")
 
         # Add agent response to chat history
         self.chat_history.append(agent_output["final_message"])
@@ -232,7 +238,6 @@ class PlantMonitoringSystem:
 
         if save_to_file:
             collection["metadata"] = agent_output.get("metadata")
-            collection["interaction_time"] = datetime.now().isoformat()
             save_data_to_file(collection)
 
         self.logger.info("Agent processing complete")

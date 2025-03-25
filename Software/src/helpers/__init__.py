@@ -13,6 +13,7 @@ from .flagger_helper import (
     check_soil_moisture,
     check_temperature,
     process_flags,
+    update_average_soil_moisture,
 )
 from .memory_helper import manage_chat_history, save_data_to_file, save_flags_to_file, summarize_chat_history
 from .time_helpers import (
@@ -59,6 +60,7 @@ __all__ += [
     "check_soil_moisture",
     "check_temperature",
     "process_flags",
+    "update_average_soil_moisture",
 ]
 
 # File operation helpers

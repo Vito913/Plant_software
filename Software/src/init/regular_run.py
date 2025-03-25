@@ -20,8 +20,9 @@ def main(verbose: bool) -> None:
         verbose: Whether to enable verbose logging
     """
     logger = get_component_logger(
-        "system",
-        "regular_run",
+        component="system",
+        name="regular_run",
+        tqdm_compatible=True,
         level=logging.DEBUG if verbose else logging.INFO,
     )
 

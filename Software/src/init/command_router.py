@@ -152,7 +152,12 @@ def main() -> NoReturn:
 
     # Initialize logger with the appropriate level based on verbose flag
     log_level = logging.DEBUG if getattr(args, "verbose", False) else logging.INFO
-    logger = get_component_logger("system", "command_router", level=log_level)
+    logger = get_component_logger(
+        component="system",
+        name="command_router",
+        tqdm_compatible=True,
+        level=log_level,
+    )
 
     # Command routing
     if args.command == "record":

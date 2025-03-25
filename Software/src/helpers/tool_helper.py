@@ -13,7 +13,7 @@ from requests import Response
 from src.used_types import ProcessedInteraction
 from src.utils.logging_config import get_component_logger
 
-logger = get_component_logger("agent", "tool_helper", level=logging.INFO)
+logger = get_component_logger(component="agent", name="tool_helper", tqdm_compatible=True, level=logging.INFO)
 
 
 def get_access_token(client_id: str, client_secret: str) -> str:

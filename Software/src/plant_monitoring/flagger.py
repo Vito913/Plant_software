@@ -23,6 +23,7 @@ from src.helpers import (
     check_temperature,
     get_time,
     get_time_of_day,
+    update_average_soil_moisture,
 )
 from src.used_types import FlagList
 from src.utils.logging_config import get_component_logger
@@ -40,7 +41,9 @@ class Flagger:
             verbose: Whether to enable verbose logging.
         """
         self.logger = get_component_logger(
-            "flagger",
+            component="flagger",
+            name="class",
+            tqdm_compatible=True,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.logger.info("Initializing Flagger for plant")
@@ -156,19 +159,13 @@ class Flagger:
             logger=self.logger,
         )
         combined_flags.merge(soil_flags)
-
-        if avg_soil_moisture and avg_soil_moisture > 0:
-            # get the soil moisture change percentage
-            moisture_change_pct = abs(avg_soil_moisture - self.previous_moisture) / self.previous_moisture * 100
-            if moisture_change_pct < 30 or (moisture_change_pct > 20 and avg_soil_moisture > self.previous_moisture):
-                # update the last watered time if the moisture change is less than 30%
-                self.previous_moisture = avg_soil_moisture
-                self.logger.debug(
-                    "Updating previous moisture: %.2f -> %.2f",
-                    self.previous_moisture,
-                    avg_soil_moisture,
-                )
-
+        should_update = update_average_soil_moisture(
+            current_soil=avg_soil_moisture,
+            previous_soil=self.previous_moisture,
+            logger=self.logger,
+        )
+        if should_update and avg_soil_moisture:
+            self.previous_moisture = avg_soil_moisture
         # Temperature check
         if temperature:
             temp_flags = check_temperature(
@@ -249,18 +246,32 @@ class Flagger:
                 "soil_moisture",
                 self.plant_id,
             )
+            # get info for night watering
+            hours_since_watered = (get_time() - self.last_watered).total_seconds() / 3600
+            if not avg_soil_moisture or avg_soil_moisture == 0:
+                self.logger.warning("Invalid soil moisture reading: %s", avg_soil_moisture)
+                return flags
 
+            # Check for watering events
+            if avg_soil_moisture > self.previous_moisture * 1.3 and hours_since_watered > 4:
+                self.logger.info("Night watering event detected")
+                flags.add_flag("nwat")
+                self.last_watered = current_time
+
+            # check if soil moisture is updatable
+            should_update = update_average_soil_moisture(
+                current_soil=avg_soil_moisture,
+                previous_soil=self.previous_moisture,
+                logger=self.logger,
+            )
+            if should_update:
+                self.previous_moisture = avg_soil_moisture
+
+                self.logger.debug("Previous soil moisture updated to: %.2f", self.previous_moisture)
             # Check for light disruptions at night
             if current_data and "light" in current_data and current_data["light"] > 100:
                 self.logger.info("Night light disruption detected")
                 flags.add_flag("nlh")
-
-            # Check for watering events
-            if avg_soil_moisture and avg_soil_moisture > self.previous_moisture * 1.3:
-                self.logger.info("Night watering event detected")
-                flags.add_flag("nwat")
-                self.last_watered = current_time
-                self.previous_moisture = avg_soil_moisture
 
             # Check for movement/shock
             if current_data and "shock" in current_data and current_data["shock"] > 0:

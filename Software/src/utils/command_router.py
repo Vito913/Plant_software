@@ -10,10 +10,10 @@ from src.init.regular_run import main as live_main_module
 from src.init.run_with_files import TestRunner
 from src.utils.logging_config import get_component_logger
 
-logger = get_component_logger("cli")
+logger = get_component_logger(component="cli", name=None, tqdm_compatible=False)
 
 
-def run_recorder(duration: int, verbose: bool = False) -> None:
+def run_recorder(duration: int, verbose: bool) -> None:
     """Run the recorder for the specified duration.
 
     Args:
@@ -28,7 +28,7 @@ def run_recorder(duration: int, verbose: bool = False) -> None:
         sys.exit(1)
 
 
-def run_live_system(verbose: bool = False) -> None:
+def run_live_system(verbose: bool) -> None:
     """Run the live plant monitoring system.
 
     Args:
@@ -43,18 +43,18 @@ def run_live_system(verbose: bool = False) -> None:
 
 
 def run_simulation(
+    verbose: bool,
     config_path: Path | None = None,
     flags_path: Path | None = None,
     agent_id: int | None = None,
-    verbose: bool = False,
 ) -> None:
     """Run the simulation with the specified parameters.
 
     Args:
+        verbose: Whether to enable verbose logging
         config_path: Path to agent configuration file
         flags_path: Path to flags file
         agent_id: Specific agent ID to run (None runs all agents)
-        verbose: Whether to enable verbose logging
     """
     try:
         logger.info("Starting simulation with agent_id=%s, verbose=%s", agent_id, verbose)

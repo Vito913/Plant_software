@@ -339,8 +339,9 @@ class ToolManager:
             verbose: Whether to enable verbose logging
         """
         self.logger = get_component_logger(
-            "agent",
-            "tools",
+            component="agent",
+            name="tools",
+            tqdm_compatible=True,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.database: Database = database

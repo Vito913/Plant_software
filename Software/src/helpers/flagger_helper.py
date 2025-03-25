@@ -134,6 +134,26 @@ def check_humidity(humidity: float, optimal_stats: dict[str, int], logger: loggi
     return FlagList()
 
 
+def update_average_soil_moisture(current_soil: float | None, previous_soil: float, logger: logging.Logger) -> bool:
+    """Update the average soil moisture if the current reading is valid and significant.
+
+    Args:
+        current_soil: Current soil moisture reading
+        previous_soil: Previous soil moisture reading
+        logger: Logger object for logging messages
+
+    Returns:
+        bool: True if the average soil moisture should be updated, False otherwise
+    """
+    if current_soil and current_soil > 0:
+        # get the soil moisture change percentage
+        moisture_change_pct = abs(current_soil - previous_soil) / previous_soil * 100
+        if moisture_change_pct < 30 or (moisture_change_pct > 20 and current_soil > previous_soil):
+            logger.debug("Updating previous moisture: %.2f -> %.2f", previous_soil, current_soil)
+            return True
+    return False
+
+
 def check_soil_moisture(
     moisture: float | None,
     previous_moisture: float,
@@ -162,7 +182,7 @@ def check_soil_moisture(
     hours_since_watered = (get_time() - last_watered_time).total_seconds() / 3600
 
     # Detect significant moisture increase (possible watering event)
-    if moisture > previous_moisture * 1.3 and hours_since_watered > 3:
+    if moisture > previous_moisture * 1.3 and hours_since_watered > 4:
         logger.info(
             "Watering detected: current=%.2f, previous=%.2f",
             moisture,

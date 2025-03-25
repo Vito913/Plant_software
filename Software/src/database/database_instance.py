@@ -27,7 +27,7 @@ class Database(DatabaseProtocol):
 
     _instance: Self | None = None
     _pool: MySQLConnectionPool | None = None
-    logger = get_component_logger("database", level=logging.INFO)
+    logger: logging.Logger
 
     def __init__(self, credentials: dict[str, str]) -> None:
         """Initialize the database manager with connection credentials.
@@ -41,11 +41,13 @@ class Database(DatabaseProtocol):
         """
         self.logger = Database.logger
         self.credentials: dict[str, str] = credentials
-        self.logger.debug(
-            "Database instance initializing with host: %s, db: %s",
-            credentials.get("host", "unknown"),
-            credentials.get("database", "unknown"),
+        self.logger = get_component_logger(
+            component="database",
+            name="instance",
+            tqdm_compatible=True,
+            level=logging.INFO,
         )
+        self.logger.info("Database instance initializing")
         self.create_pool()
 
     @classmethod
@@ -65,7 +67,12 @@ class Database(DatabaseProtocol):
             cls._instance.create_pool()
             cls.logger.debug("Created new connection pool for existing instance")
         if verbose:
-            cls.logger = get_component_logger("database", level=logging.DEBUG)
+            cls.logger = get_component_logger(
+                component="database",
+                name="instance",
+                tqdm_compatible=True,
+                level=verbose,
+            )
 
         return cls._instance
 

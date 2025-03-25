@@ -19,15 +19,15 @@ class TqdmLoggingHandler(logging.Handler):
             msg = self.format(record)
             tqdm.write(msg)
             self.flush()
-        except Exception:
+        except OSError:
             self.handleError(record)
 
 
 def get_component_logger(
     component: str,
-    name: str | None = None,
+    name: str | None,
+    tqdm_compatible: bool,
     level: int = logging.INFO,
-    tqdm_compatible: bool = False,
 ) -> logging.Logger:
     """Get a logger for a specific component.
 
