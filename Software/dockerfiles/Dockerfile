@@ -24,7 +24,7 @@ COPY . .
 EXPOSE 5000
 
 # Set default duration to 24 hours if not provided
-ENV DURATION=8
+ENV DURATION=14
 
 # Command to run the recorder with the specified duration
 CMD python -m src.main record --duration ${DURATION} 
