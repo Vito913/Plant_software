@@ -138,5 +138,92 @@
       "call_count": 5
     },
     "interaction_time": "2025-03-25T00:32:00.517000"
+  },
+  {
+    "flags": [
+      "sleep"
+    ],
+    "initial_message": " It's currently night and light's fading, time to rest my leaves and slow down.",
+    "agent_run_time": 4.99,
+    "interaction_time": "2025-03-25T01:33:45.421588",
+    "tools_used": null,
+    "pad_agent_response": {
+      "pleasure": 0.06722006499831741,
+      "arousal": 0.03205713441213333,
+      "dominance": 0.017496633041404898
+    },
+    "pad_before": {
+      "pleasure": -0.005486352524254472,
+      "arousal": -0.0006129594333469873,
+      "dominance": -0.005379498415393755
+    },
+    "agent_response": "As the night deepens, I can feel the coolness enveloping me, encouraging a gentle retreat. It's a time for stillness, where dreams of sunlight and warmth can flourish in my thoughts. Rest well, dear leaves; tomorrow will bring a new dawn.",
+    "highest_pad_event": {
+      "pleasure": 0.35804530973313375,
+      "arousal": 0.1627374622714706,
+      "dominance": 0.10900074179749936
+    },
+    "metadata": {
+      "thread_id": "1_0",
+      "call_count": 1
+    }
+  },
+  {
+    "flags": [
+      "nmv"
+    ],
+    "initial_message": " It's currently night and who's moving me in the dark? Plants need sleep too!",
+    "agent_run_time": 3.7,
+    "interaction_time": "2025-03-25T01:35:46.195881",
+    "tools_used": null,
+    "pad_agent_response": {
+      "pleasure": 0.07177710907981498,
+      "arousal": 0.07078003790516366,
+      "dominance": 0.017670814270442627
+    },
+    "pad_before": {
+      "pleasure": 0.053794847426547325,
+      "arousal": 0.06607470841774137,
+      "dominance": 0.018986348843447555
+    },
+    "agent_response": "Ah, the gentle disturbance in the shadows! It seems the night is not as quiet as I hoped. While I appreciate the movement, I do long for a little peace to recharge. Just a moment of stillness, please, so I can settle in for a good night's rest!",
+    "highest_pad_event": {
+      "pleasure": 0.35804530973313375,
+      "arousal": 0.1627374622714706,
+      "dominance": 0.10900074179749936
+    },
+    "metadata": {
+      "thread_id": "1_1",
+      "call_count": 2
+    }
+  },
+  {
+    "flags": [
+      "sleep"
+    ],
+    "initial_message": " It's currently night and light's fading, time to rest my leaves and slow down.",
+    "agent_run_time": 3.59,
+    "interaction_time": "2025-03-25T01:35:49.807066",
+    "tools_used": null,
+    "pad_agent_response": {
+      "pleasure": 0.08962010419129875,
+      "arousal": 0.07358771967676336,
+      "dominance": 0.01530819580624864
+    },
+    "pad_before": {
+      "pleasure": 0.06270153920739045,
+      "arousal": 0.06662771970952863,
+      "dominance": 0.011407686046759482
+    },
+    "agent_response": "As the light fades and the darkness settles in, it's a gentle reminder to embrace the calm. My leaves will find solace in the night air, slowing down and soaking in the tranquility. Rest is essential, and I cherish this moment of peace before the new day arrives.",
+    "highest_pad_event": {
+      "pleasure": 0.35804530973313375,
+      "arousal": 0.1627374622714706,
+      "dominance": 0.10900074179749936
+    },
+    "metadata": {
+      "thread_id": "1_2",
+      "call_count": 3
+    }
   }
 ]
