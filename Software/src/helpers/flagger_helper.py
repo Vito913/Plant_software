@@ -9,15 +9,21 @@ from langchain_openai import ChatOpenAI
 
 from src.helpers.time_helpers import get_time
 from src.used_types import EmotionalResponseProtocol, FlagList
-from src.utils.logging_config import get_component_logger
 
 from .time_helpers import get_time_of_day
 
-logger = get_component_logger("monitor", "flag_help", level=logging.INFO)
 
+def check_temperature(temp: float, optimal_stats: dict[str, int], logger: logging.Logger) -> FlagList:
+    """Check temperature conditions.
 
-def check_temperature(temp: float, optimal_stats: dict[str, int]) -> FlagList:
-    """Check temperature conditions."""
+    Args:
+        temp (float): The current temperature reading.
+        optimal_stats (dict[str, int]): The optimal temperature statistics.
+        logger (logging.Logger): Logger object for logging messages.
+
+    Returns:
+        FlagList: Contains appropriate temperature flags.
+    """
     if temp < optimal_stats["min_temp"]:
         return FlagList(["tl"])
     if temp > optimal_stats["max_temp"]:
@@ -26,8 +32,17 @@ def check_temperature(temp: float, optimal_stats: dict[str, int]) -> FlagList:
     return FlagList()
 
 
-def check_humidity_shock(avr_humidity: float, cur_humidity: float) -> FlagList:
-    """Check for sudden humidity changes."""
+def check_humidity_shock(avr_humidity: float, cur_humidity: float, logger: logging.Logger) -> FlagList:
+    """Check for sudden humidity changes.
+
+    Args:
+        avr_humidity: Average humidity reading
+        cur_humidity: Current humidity reading
+        logger: Logger object for logging messages
+
+    Returns:
+        FlagList: Contains 'hs' flag if humidity shock is detected
+    """
     flags = FlagList()
 
     if cur_humidity in {None, 0} or avr_humidity in {None, 0}:
@@ -64,6 +79,7 @@ def check_draft(
     avg_temp: float,
     cur_humidity: float,
     avg_humidity: float,
+    logger: logging.Logger,
 ) -> FlagList:
     """Check for draft conditions based on temperature and humidity changes.
 
@@ -72,6 +88,7 @@ def check_draft(
         avg_temp: Average temperature reading
         cur_humidity: Current humidity reading
         avg_humidity: Average humidity reading
+        logger: Logger object for logging messages
 
     Returns:
         FlagList: Contains 'dr' flag if draft conditions are detected
@@ -97,12 +114,23 @@ def check_draft(
     return FlagList()
 
 
-def check_humidity(humidity: float, optimal_stats: dict[str, int]) -> FlagList:
-    """Check humidity levels."""
+def check_humidity(humidity: float, optimal_stats: dict[str, int], logger: logging.Logger) -> FlagList:
+    """Check humidity levels.
+
+    Args:
+        humidity: Current humidity reading
+        optimal_stats: Dictionary containing optimal humidity thresholds
+        logger: Logger object for logging messages
+
+    Returns:
+        FlagList: Contains appropriate humidity flags
+    """
     if humidity < optimal_stats["humidity_min"]:
         return FlagList(flags=["hl"])
     if humidity > optimal_stats["humidity_max"]:
+        logger.debug("Humidity above maximum threshold: %f (threshold: %d)", humidity, optimal_stats["humidity_max"])
         return FlagList(flags=["hh"])
+    logger.debug("Humidity is within optimal range: %f", humidity)
     return FlagList()
 
 
@@ -111,6 +139,7 @@ def check_soil_moisture(
     previous_moisture: float,
     optimal_stats: dict[str, int],
     last_watered_time: datetime,
+    logger: logging.Logger,
 ) -> FlagList:
     """Check soil moisture conditions with improved handling of sensor issues and watering detection.
 
@@ -119,6 +148,7 @@ def check_soil_moisture(
         optimal_stats: Dictionary containing optimal moisture thresholds
         previous_moisture: Previous moisture reading for comparison (optional)
         last_watered_time: Timestamp of last detected watering event (optional)
+        logger: Logger object for logging messages
 
     Returns:
         FlagList: Contains appropriate moisture flags
@@ -160,7 +190,13 @@ def check_soil_moisture(
 
 
 def check_light_levels(light: float) -> FlagList:
-    """Check light level conditions."""
+    """Check light level conditions.
+
+    Args:
+        light: Current light level reading
+    Returns:
+        FlagList: Contains appropriate light level flags
+    """
     if get_time_of_day() == "night":
         if light > 100:
             return FlagList(["nlh"])
@@ -175,15 +211,38 @@ def check_light_levels(light: float) -> FlagList:
 
 
 def calculate_vpd(temperature: float, relative_humidity: float) -> float:
-    """Calculate Vapor Pressure Deficit (VPD) in kPa."""
+    """Calculate Vapor Pressure Deficit (VPD) in kPa.
+
+    Args:
+        temperature: Temperature in Celsius
+        relative_humidity: Relative humidity in percentage
+    Returns:
+        float: VPD in kPa
+    """
     svp = 0.61078 * math.exp(17.27 * temperature / (temperature + 237.3))
     return svp * (1 - relative_humidity / 100)
 
 
-def check_compound_conditions(temp: float, humidity: float, soil_moisture: float) -> FlagList:
-    """Check compound environmental conditions."""
+def check_compound_conditions(temp: float, humidity: float, soil_moisture: float, logger: logging.Logger) -> FlagList:
+    """Check compound environmental conditions.
+
+    Args:
+        temp: Current temperature reading
+        humidity: Current humidity reading
+        soil_moisture: Current soil moisture reading
+        logger: Logger object for logging messages
+
+    Returns:
+        FlagList: Contains appropriate compound condition flags
+    """
     all_flags: FlagList = FlagList()
 
+    logger.debug(
+        "Checking compound conditions with temp: %f, humidity: %f, soil_moisture: %f",
+        temp,
+        humidity,
+        soil_moisture,
+    )
     if temp > 20 and humidity > 80:
         all_flags.add_flag("fr")
     vpd = calculate_vpd(temp, humidity)
@@ -201,45 +260,56 @@ def check_compound_conditions(temp: float, humidity: float, soil_moisture: float
 def process_flags(
     flags: FlagList,
     llm: ChatOpenAI,
+    logger: logging.Logger,
     emo_response: EmotionalResponseProtocol | None = None,
 ) -> BaseMessage:
-    """Process environmental flags into natural language responses."""
+    """Process environmental flags into natural language responses.
+
+    Args:
+        flags (FlagList): The flags generated from the environmental conditions.
+        llm (ChatOpenAI): The language model to generate responses.
+        logger (logging.Logger): Logger object for logging messages.
+        emo_response (EmotionalResponseProtocol): Emotional response from the plant.
+
+    Returns:
+        BaseMessage: The generated message based on the flags.
+    """
     flag_mappings = {
         # Soil moisture
-        "wl": "Soil moisture is low.",
-        "wh": "Soil moisture is high.",
-        "wat": "You have been watered.",
+        "wl": "my roots feel so dry, need water soon...",
+        "wh": "so much water around my roots, hope I don't drown.",
+        "wat": "ahh, fresh water soaking into my roots, just what I needed.",
         # Light levels
-        "ll": "Low light observed.",
-        "lh": "Its bright in here.",
-        "vhl": "High levels of ambient light detected.",
+        "ll": "it's getting dark, can barely photosynthesize in this light.",
+        "lh": "nice and bright today, perfect for making energy.",
+        "vhl": "too bright! My leaves might get scorched if this continues.",
         # Temperature
-        "th": "The environment is uncomfortably warm.",
-        "tl": "The environment is uncomfortably cold.",
-        "tu": "Ambient temperature fluctuations observed.",
+        "th": "it's getting uncomfortably warm in here, my leaves are drooping.",
+        "tl": "brr, too cold for comfort, slowing down my systems.",
+        "tu": "temperature keeps changing, making it hard to adjust.",
         # Humidity
-        "hl": "Low atmospheric humidity in the environment.",
-        "hh": "High atmospheric humidity in the environment.",
-        "hs": "Sudden humidity spike in the environment. Moisture levels are elevated.",
-        "hd": "Noticeable drop in humidity; moisture levels are reduced in the environment.",
+        "hl": "air feels dry, my leaves might crisp at the edges soon.",
+        "hh": "so humid I can barely transpire properly.",
+        "hs": "whoa, sudden moisture in the air! Where did that come from?",
+        "hd": "the air just got much drier, better conserve my water.",
         # Movement sensor
-        "mv": "Someone is moving the pot",
+        "mv": "someone's moving me! Hold on tight, roots!",
         # Compound conditions
-        "dr": "You feel a draft in the room.",
-        "lmh": "Moderately high light intensity in the environment.",
-        "fr": "Environmental conditions indicate an increased risk for fungal growth.",
-        "lvpd": "Low vapor pressure deficit observed; transpiration may be reduced.",
-        "hvpd": "High vapor pressure deficit registered; accelerated water loss may occur.",
-        "or": "The environment is too humid and soil moisture is low.",
+        "dr": "feel that breeze? Not sure if I like it.",
+        "lmh": "light's a bit intense but manageable.",
+        "fr": "this warm dampness feels concerning, hope no fungi take advantage.",
+        "lvpd": "having trouble releasing water vapor through my leaves today.",
+        "hvpd": "losing water too quickly in this air, need to conserve.",
+        "or": "too wet outside, too dry inside - confusing conditions today.",
         # Nothing happened
-        "huh": "Nothing happened in the last 30 minutes. Look back at what happened and reflect on what has happened.",
+        "huh": "quiet day so far, gives me time to reflect on recent changes.",
         # Sleep/Wake transitions
-        "sleep": "The light is fading. It's time to rest now. Your consciousness slowly drifts into plant dreams.",
-        "wake": "Light is returning. You're gradually waking up. What strange dreams did you have during the night?",
+        "sleep": "light's fading, time to rest my leaves and slow down.",
+        "wake": "light is returning. i'm gradually waking up. What was that dream, i remember...",
         # Nighttime events
-        "nwat": "Someone is watering you during your sleep cycle. The cool moisture seeps into your roots.",
-        "nmv": "You're being moved or disturbed while you're trying to rest.",
-        "nlh": "Its night and the light is very bright waking you up.",
+        "nwat": "midnight watering? Unusual, but I'll take the moisture.",
+        "nmv": "who's moving me in the dark? Plants need sleep too!",
+        "nlh": "too bright for nighttime! Can't rest with this much light.",
     }
 
     if flags.has_flag("hi"):
@@ -267,7 +337,19 @@ def process_flags(
         enhanced_message = f" It's currently {time_of_day} and {messages[0]}"
         return SystemMessage(content=enhanced_message)
 
-    # For multiple flags, create context-aware prompt for LLM
+    # Special handling for wake transition with dream generation
+    if flags.has_flag("wake"):
+        dream_prompt = SystemMessage(
+            content=(
+                "Generate a brief, whimsical plant dream sequence that could have occurred during the night. "
+                "Utilize recent interactions with the environment, to generate a dream sequence."
+                "Keep it under 3 sentences and make it feel like a hazy memory."
+            ),
+        )
+        dream_response = llm.invoke([dream_prompt])
+        wake_message = f"{flag_mappings['wake']} {dream_response.content}"
+        return SystemMessage(content=wake_message)
+
     context_info = f"Time of day: {time_of_day}. Currently feeling:{emotional_context}"
 
     tool_message = SystemMessage(

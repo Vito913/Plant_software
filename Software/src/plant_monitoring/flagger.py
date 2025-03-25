@@ -91,6 +91,7 @@ class Flagger:
             humidity_flags = check_humidity_shock(
                 avr_humidity=avg_humidity,
                 cur_humidity=current_humidity,
+                logger=self.logger,
             )
             if humidity_flags.has_flags():
                 self.logger.info("Humidity shock detected")
@@ -103,6 +104,7 @@ class Flagger:
                     avg_temp,
                     current_humidity,
                     avg_humidity,
+                    logger=self.logger,
                 )
                 if draft_flags.has_flags():
                     self.logger.info("Draft condition detected")
@@ -151,6 +153,7 @@ class Flagger:
             previous_moisture=self.previous_moisture,
             last_watered_time=self.last_watered,
             optimal_stats=self.OPTIMAL_STATS,
+            logger=self.logger,
         )
         combined_flags.merge(soil_flags)
 
@@ -168,14 +171,22 @@ class Flagger:
 
         # Temperature check
         if temperature:
-            temp_flags = check_temperature(temperature, self.OPTIMAL_STATS)
+            temp_flags = check_temperature(
+                temperature,
+                self.OPTIMAL_STATS,
+                logger=self.logger,
+            )
             combined_flags.merge(temp_flags)
         else:
             self.logger.debug("Temperature reading is missing")
 
         # Humidity check
         if humidity:
-            humidity_flags = check_humidity(humidity, self.OPTIMAL_STATS)
+            humidity_flags = check_humidity(
+                humidity,
+                self.OPTIMAL_STATS,
+                logger=self.logger,
+            )
             combined_flags.merge(humidity_flags)
         else:
             self.logger.debug("Humidity reading is missing")
@@ -193,6 +204,7 @@ class Flagger:
                 temp=temperature,
                 humidity=humidity,
                 soil_moisture=avg_soil_moisture,
+                logger=self.logger,
             )
             combined_flags.merge(compound_flags)
         else:

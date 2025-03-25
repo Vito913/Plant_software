@@ -139,9 +139,10 @@ class PlantMonitoringSystem:
                 flags=flags,
                 llm=self.agent.profile.llm,
                 emo_response=self.agent.emotional_model,
+                logger=self.logger,
             )
         else:
-            new_message = process_flags(flags=flags, llm=self.agent.profile.llm)
+            new_message = process_flags(flags=flags, llm=self.agent.profile.llm, logger=self.logger)
         self.chat_history.append(new_message)
         full_chat_history = self.chat_history
         collection["flags"] = flags.flags

@@ -1,3 +1,4 @@
+import logging
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -6,6 +7,8 @@ from src.database import Database
 from src.helpers import calculate_vpd, check_compound_conditions, check_draft, check_humidity, check_humidity_shock, check_light_levels
 from src.plant_monitoring import Flagger
 from src.used_types import FlagList
+
+logger = logging.getLogger(__name__)
 
 
 # Fixtures
@@ -59,61 +62,61 @@ def test_check_light_levels(mock_time):
 
 def test_check_humidity_shock():
     # Test significant humidity increase
-    assert check_humidity_shock(60.0, 80.0) == FlagList(["hs"])
+    assert check_humidity_shock(60.0, 80.0, logger=logger) == FlagList(["hs"])
     # Test significant humidity decrease
-    assert check_humidity_shock(60.0, 40.0) == FlagList(["hd"])
+    assert check_humidity_shock(60.0, 40.0, logger=logger) == FlagList(["hd"])
     # Test within normal range
-    assert check_humidity_shock(60.0, 65.0) == FlagList([])
+    assert check_humidity_shock(60.0, 65.0, logger=logger) == FlagList([])
     # Test edge cases
-    assert check_humidity_shock(60.0, 75.0) == FlagList([])  # Just below threshold
-    assert check_humidity_shock(60.0, 76.0) == FlagList(["hs"])  # Just above threshold
+    assert check_humidity_shock(60.0, 75.0, logger=logger) == FlagList([])  # Just below threshold
+    assert check_humidity_shock(60.0, 76.0, logger=logger) == FlagList(["hs"])  # Just above threshold
 
 
 def test_check_draft():
     # Test draft detected - both temperature and humidity changes exceed thresholds
-    assert check_draft(25.0, 22.0, 65.0, 55.0) == FlagList(["dr"])
-    assert check_draft(22.0, 25.0, 55.0, 65.0) == FlagList(["dr"])
+    assert check_draft(25.0, 22.0, 65.0, 55.0, logger=logger) == FlagList(["dr"])
+    assert check_draft(22.0, 25.0, 55.0, 65.0, logger=logger) == FlagList(["dr"])
 
     # Test no draft - only temperature change exceeds threshold
-    assert check_draft(25.0, 22.0, 62.0, 60.0) == FlagList()
+    assert check_draft(25.0, 22.0, 62.0, 60.0, logger=logger) == FlagList()
 
     # Test no draft - only humidity change exceeds threshold
-    assert check_draft(23.0, 22.0, 65.0, 55.0) == FlagList()
+    assert check_draft(23.0, 22.0, 65.0, 55.0, logger=logger) == FlagList()
 
     # Test no draft - both changes below thresholds
-    assert check_draft(23.0, 22.0, 62.0, 60.0) == FlagList()
+    assert check_draft(23.0, 22.0, 62.0, 60.0, logger=logger) == FlagList()
 
     # Test edge cases - exactly at threshold
     # temp change = 2, humidity change = 5
-    assert check_draft(24.0, 22.0, 65.0, 60.0) == FlagList()
+    assert check_draft(24.0, 22.0, 65.0, 60.0, logger=logger) == FlagList()
     # just above thresholds
-    assert check_draft(24.1, 22.0, 65.1, 60.0) == FlagList(["dr"])
+    assert check_draft(24.1, 22.0, 65.1, 60.0, logger=logger) == FlagList(["dr"])
     # Test with negative changes (absolute value should be used)
-    assert check_draft(20.0, 23.0, 50.0, 60.0) == FlagList(["dr"])
+    assert check_draft(20.0, 23.0, 50.0, 60.0, logger=logger) == FlagList(["dr"])
 
 
 def test_check_humidity(optimal_stats):
     # Test low humidity
-    assert check_humidity(30, optimal_stats) == FlagList(["hl"])
+    assert check_humidity(30, optimal_stats, logger=logger) == FlagList(["hl"])
     # Test high humidity
-    assert check_humidity(85, optimal_stats) == FlagList(["hh"])
+    assert check_humidity(85, optimal_stats, logger=logger) == FlagList(["hh"])
     # Test optimal humidity
-    assert check_humidity(60, optimal_stats) == FlagList([])
+    assert check_humidity(60, optimal_stats, logger=logger) == FlagList([])
     # Test boundary conditions
-    assert check_humidity(40, optimal_stats) == FlagList([])
-    assert check_humidity(80, optimal_stats) == FlagList([])
+    assert check_humidity(40, optimal_stats, logger=logger) == FlagList([])
+    assert check_humidity(80, optimal_stats, logger=logger) == FlagList([])
 
 
 def test_check_compound_conditions():
     # Test fungal risk conditions
 
     # Test overwatering risk
-    flags = check_compound_conditions(25, 85, 85)
+    flags = check_compound_conditions(25, 85, 85, logger=logger)
     assert "or" in flags.flags
     assert "fr" in flags.flags
 
     # Test optimal conditions
-    flags = check_compound_conditions(22, 60, 50)
+    flags = check_compound_conditions(22, 60, 50, logger=logger)
     assert len(flags.flags) == 0
 
 
