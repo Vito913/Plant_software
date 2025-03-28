@@ -75,13 +75,12 @@ def recorder(duration: int, verbose: bool) -> None:
     # Calculate monitoring period
     end_time = datetime.now() + timedelta(hours=duration)
     start_time = datetime.now()
-
-    logger.info("Starting monitoring session")
-
+    logger.info("Monitoring session will last %s hours", duration)
     try:
         total_seconds = int((end_time - start_time).total_seconds())
-        plant_manager.start_all_systems()
         with tqdm(total=total_seconds, desc="Monitoring", unit="sec", unit_scale=True) as pbar:
+            logger.info("Starting monitoring session")
+            plant_manager.start_all_systems()
             elapsed_seconds = 0
             while datetime.now() < end_time:
                 current_time = datetime.now()
@@ -108,7 +107,6 @@ def recorder(duration: int, verbose: bool) -> None:
         # Stop all systems with status tracking
         try:
             plant_manager.stop_all_systems()
-            mqtt_service.stop()
             logger.info("All systems stopped successfully")
         except Exception:
             logger.exception("Error stopping systems")

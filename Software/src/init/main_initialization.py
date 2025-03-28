@@ -269,32 +269,21 @@ def initialize_plant(db: Database, plant_name: str, logger: Logger) -> int:
         # Check for existing plant
         result = db.execute_query("SELECT plant_id FROM plants WHERE plant_name = %s", (plant_name,))
         if result:
-            plant_id = int(result[0]["plant_id"])
-            if plant_id < 1:
-                msg = f"Invalid plant ID {plant_id} retrieved for '{plant_name}'"
-                raise ValueError(msg)
-            return plant_id
-
+            return result[0]["plant_id"]
         db.execute_query("INSERT INTO plants (plant_name) VALUES (%s)", (plant_name,))
         result = db.execute_query("SELECT LAST_INSERT_ID() as plant_id", params=())
         if not result:
             msg = "No plant ID returned after insertion"
             raise ValueError(msg)
-
-        plant_id = int(result[0]["plant_id"])
-        if plant_id < 1:
-            msg = f"Invalid plant ID {plant_id} after insertion"
-            raise ValueError(msg)
-
     except ValueError as e:
         raise DatabaseError(message=f"Failed to initialize plant: {e}") from e
     else:
         add_sensors_to_plant(
             db=db,
-            plant_id=plant_id,
+            plant_id=result[0]["plant_id"],
             logger=logger,
         )
-        return plant_id
+        return result[0]["plant_id"]
 
 
 def add_sensors_to_plant(db: Database, plant_id: int, logger: Logger) -> None:
@@ -329,7 +318,10 @@ def add_sensors_to_plant(db: Database, plant_id: int, logger: Logger) -> None:
             raise ValueError(msg)
 
         # Check existing sensors
-        existing_result = db.execute_query("SELECT sensor_type FROM sensor WHERE plant_id = %s", (plant_id,))
+        existing_result = db.execute_query(
+            "SELECT sensor_type FROM sensor WHERE plant_id = %s",
+            (plant_id,),
+        )
         existing_sensors = [row["sensor_type"] for row in (existing_result or [])]
 
         # Add new sensors

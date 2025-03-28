@@ -204,7 +204,6 @@ class MQTTService:
                 # Skip shock sensor as it has its own handler
                 if sensor_type == "shock":
                     continue
-
                 try:
                     # Handle special case for light sensor
                     value = sensor_data.get("light_lux") if sensor_type == "light" else sensor_data.get(sensor_type)
@@ -215,7 +214,13 @@ class MQTTService:
 
                     # Validate sensor value against configured ranges
                     value_float = float(value)
-                    self.logger.debug("Processing %s sensor value: %f (range: %f-%f)", sensor_type, value_float, min_val, max_val)
+                    self.logger.debug(
+                        "Processing %s sensor value: %f (range: %f-%f)",
+                        sensor_type,
+                        value_float,
+                        min_val,
+                        max_val,
+                    )
 
                     if not min_val <= value_float <= max_val:
                         self.logger.warning(
@@ -302,7 +307,12 @@ class MQTTService:
 
             # Connect to broker
             self.logger.info("Connecting MQTT client...")
-            self.logger.debug("Attempting connection to %s:%d with keepalive=%d", self.host, self.mqtt_port, self.keepalive)
+            self.logger.debug(
+                "Attempting connection to %s:%d with keepalive=%d",
+                self.host,
+                self.mqtt_port,
+                self.keepalive,
+            )
             self.client.connect(self.host, self.mqtt_port, self.keepalive)
             self.client.loop_start()
 
