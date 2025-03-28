@@ -2,7 +2,6 @@ services:
   db:
     image: mysql:latest
     volumes:
-      - ./src/database/data:/var/lib/mysql
       - ./src/database/server.sql:/docker-entrypoint-initdb.d/server.sql
     env_file:
       - ./.secrets/credentials.env
@@ -44,8 +43,6 @@ services:
 
   chroma:
     image: ghcr.io/chroma-core/chroma:latest
-    volumes:
-      - ./chroma_data:/chroma/chroma
     ports:
       - "8000:8000"
     networks:
