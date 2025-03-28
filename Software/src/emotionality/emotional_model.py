@@ -53,8 +53,8 @@ class EmotionalResponse(EmotionalResponseProtocol):
         decay_rate: float = 0.02,
         emotional_stability: float = 0.5,
         max_event: int = 5,
-        max_episode_duration: timedelta = timedelta(hours=12),
-        episode_importance_threshold: float = 0.65,
+        max_episode_duration: timedelta = timedelta(hours=24),
+        episode_importance_threshold: float = 0.6,
     ) -> None:
         """Initialize EmotionalResponse.
 
@@ -92,7 +92,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
             self.logger.debug("Using provided initial PAD values: %s", self.current_pad)
 
         self.decay_rate: float = decay_rate
-        self.emotional_stability: float = emotional_stability
+        self.emotional_stability: float = 1 - emotional_stability
         self.max_episode_duration: timedelta = max_episode_duration
         self.emotional_episodes: list[EmotionalEpisode] = []
         self.max_event: int = max_event
@@ -291,19 +291,17 @@ class EmotionalResponse(EmotionalResponseProtocol):
         Raises:
             ValueError: If parameters are invalid
         """
-        if not 0.0 <= intensity <= 1.0:
-            self.logger.error("Invalid intensity value: %f (must be 0-1)", intensity)
-            msg = "Intensity must be between 0 and 1"
-            raise ValueError(msg)
-        if not 0.0 <= importance <= 1.0:
-            self.logger.error("Invalid importance value: %f (must be 0-1)", importance)
-            msg = "Importance must be between 0 and 1"
-            raise ValueError(msg)
+        # Validate input parameters
+        for param_name, param_value in [("intensity", intensity), ("importance", importance)]:
+            if not 0.0 <= param_value <= 1.0:
+                msg = f"Invalid {param_name} value: {param_value:.2f} (must be 0-1)"
+                self.logger.error(msg=msg)
+                raise ValueError(msg)
 
         self.logger.debug("Creating new emotional event")
-
         self._apply_decay()
 
+        # Create and store the event
         event = EmotionalEvent(
             stimulus=stimulus,
             pad_values=new_pad,
@@ -314,49 +312,33 @@ class EmotionalResponse(EmotionalResponseProtocol):
 
         self.latest_event = event
         self.emotional_events.append(self.latest_event)
+
+        # Manage event history
         if len(self.emotional_events) > self.max_event:
+            self.emotional_events.pop(0)  # Remove oldest event
             self.logger.debug("Removed oldest event from history")
 
+        # Update PAD values more efficiently
         pad_changes = {}
 
-        for dimension in ["pleasure", "arousal", "dominance"]:
-            if dimension == "pleasure":
-                old_value = self.current_pad["pleasure"]
-                change = (new_pad["pleasure"] - old_value) * intensity * (1 - self.emotional_stability)
-                self.current_pad["pleasure"] += change
-                pad_changes[dimension] = {
-                    "old": old_value,
-                    "new": self.current_pad["pleasure"],
-                    "change": change,
-                }
-            elif dimension == "arousal":
-                old_value = self.current_pad["arousal"]
-                change = (new_pad["arousal"] - old_value) * intensity * (1 - self.emotional_stability)
-                self.current_pad["arousal"] += change
-                pad_changes[dimension] = {
-                    "old": old_value,
-                    "new": self.current_pad["arousal"],
-                    "change": change,
-                }
-            elif dimension == "dominance":
-                old_value = self.current_pad["dominance"]
-                change = (new_pad["dominance"] - old_value) * intensity * (1 - self.emotional_stability)
-                self.current_pad["dominance"] += change
-                pad_changes[dimension] = {
-                    "old": old_value,
-                    "new": self.current_pad["dominance"],
-                    "change": change,
-                }
+        for dimension in ("pleasure", "arousal", "dominance"):
+            old_value = self.current_pad[dimension]
+            change = (new_pad[dimension] - old_value) * intensity * self.emotional_stability
+            self.current_pad[dimension] += change
+            pad_changes[dimension] = {
+                "old": old_value,
+                "new": self.current_pad[dimension],
+                "change": change,
+            }
 
         self.logger.debug(
-            "PAD values updated: P=%f, A=%f, D=%f",
+            "PAD values updated: P=%.3f, A=%.3f, D=%.3f",
             self.current_pad["pleasure"],
             self.current_pad["arousal"],
             self.current_pad["dominance"],
         )
 
         self._update_emotional_episodes(event)
-
         self.logger.info("Emotional state updated")
 
     def _update_emotional_episodes(self, event: EmotionalEvent) -> None:
@@ -518,16 +500,9 @@ class EmotionalResponse(EmotionalResponseProtocol):
             msg = "Unexpected classifier result format"
             raise TypeError(msg)
 
-        # Create prompt with truncated input if very long
-        max_input_len = 1000
-        truncated_input = input_text[:max_input_len]
-        if len(input_text) > max_input_len:
-            self.logger.debug("Input text truncated from %d to %d characters for LLM analysis", len(input_text), len(truncated_input))
-            truncated_input += "... (text truncated)"
-
         prompt = f"""
         You are tasked with analyzing the emotional content of the following text:
-        "{truncated_input}"
+        "{input_text}"
 
         For the emotionality you will be given PAD values that come from the text of the current event.
         The current PAD values are:
@@ -536,10 +511,15 @@ class EmotionalResponse(EmotionalResponseProtocol):
         - Arousal: {pad_values["arousal"]}
         - Dominance: {pad_values["dominance"]}
 
+        Focus on extracting the strongest emotional elements, including any subtle but significant emotions.
+        Be generous in your assessment of emotional intensity when it's warranted.
+`
         Analyze the text and return a JSON response that includes:
         1. An intensity value between 0 and 1 - based on how intense the emotions are
         2. An importance value between 0 and 1 - based on how important the event is to you
         3. A brief emotional description (1-3 words)
+
+        For extreme emotions, don't hesitate to use values above 0.7.
 
         Return strictly in this JSON format:
         {{
