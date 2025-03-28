@@ -40,7 +40,6 @@ float readTemperature() {
 float readHumidity() {
     return dht.readHumidity();
 }
-
 float readSoilMoisture() {
     Serial.println("Reading soil moisture...");
     int validReadings = 0;
@@ -48,12 +47,17 @@ float readSoilMoisture() {
 
     for (int i = 0; i < MOISTURE_SAMPLES; i++) {
         int reading = analogRead(CAPACITIVE_MOISTURE_SENSOR_PIN);
+        Serial.print("Raw moisture reading: ");
+        Serial.println(reading);
+        
+        // Accept any reading > MIN_VALID_READING
         if (reading > MIN_VALID_READING) {
             sumReadings += reading;
             validReadings++;
         }
         delay(SAMPLE_DELAY_MS);
     }
+    
     if (validReadings == 0) {
         Serial.println("Failed to read soil moisture!");
         return -1;
@@ -61,8 +65,16 @@ float readSoilMoisture() {
         
     // Calculate average of valid readings
     float avgReading = sumReadings / (float)validReadings;
+    Serial.print("Average reading: ");
+    Serial.println(avgReading);
+    
+    // Apply mapping - handle inverted scale (higher = drier)
     float moisturePercentage = map(avgReading, dry, wet, 0, 100.0);
     moisturePercentage = constrain(moisturePercentage, 0, 100);
+    
+    Serial.print("Calculated moisture %: ");
+    Serial.println(moisturePercentage);
+    
     return moisturePercentage;
 }
 
@@ -186,7 +198,7 @@ void initBH1745() {
     Serial.println("BH1745 initialized successfully!");
 }
 
-RawColorData getSingleColorReading() {    // Renamed from getSingleReading
+RawColorData getSingleColorReading() {   
     RawColorData reading = {0, 0, 0, 0};
     
     Wire.beginTransmission(BH1745_ADDR);

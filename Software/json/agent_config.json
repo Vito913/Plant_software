@@ -2,7 +2,7 @@
   "agent_config": [
     {
       "agent_id": 1,
-      "plant_type": "Great Basil",
+      "plant_type": "Senecio Archeri",
       "agent_type": "complex_text",
       "model_name": "gpt-4o-mini",
       "temperature": 0.7

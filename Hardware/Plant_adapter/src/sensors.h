@@ -5,15 +5,17 @@
 #include "DHT.h"
 
 // Sensor structs
-struct RawColorData {    // Contains the raw color data
+struct RawColorData
+{ // Contains the raw color data
     uint16_t red;
     uint16_t green;
     uint16_t blue;
     uint16_t clear;
 };
 
-struct ProcessedLightData {    // All of the light data combined
-    RawColorData rawData;      // Embed the raw data
+struct ProcessedLightData
+{
+    RawColorData rawData;
     float lux;
     float colorTemp;
     String dominantColor;
@@ -35,7 +37,7 @@ struct ProcessedLightData {    // All of the light data combined
 #define SCL_PIN 22
 
 #define SAMPLES_TO_AVERAGE 3
-#define MIN_VALID_READING 1
+#define MIN_VALID_READING 100
 #define LUX_CALIBRATION_FACTOR 5.0
 
 // BH1745 registers
@@ -50,15 +52,13 @@ struct ProcessedLightData {    // All of the light data combined
 
 // Function declarations
 void initSensors();
-void handleSensors();
 String dataPacketSensorData(int plant_id);
 bool checkSensor();
 bool writeRegister(uint8_t reg, uint8_t value);
 void dumpI2CRegister(uint8_t reg);
 void initBH1745();
-RawColorData getSingleColorReading();    
-ProcessedLightData readBH1745Data();     
-void initDHTSensor();
+RawColorData getSingleColorReading();
+ProcessedLightData readBH1745Data();
 float readTemperature();
 float readHumidity();
 

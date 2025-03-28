@@ -142,6 +142,7 @@ class PlantMonitoringSystem:
                 emo_response=self.agent.emotional_model,
                 logger=self.logger,
             )
+            collection["initial_pad"] = initial_pad_values
         else:
             new_message = process_flags(flags=flags, llm=self.agent.profile.llm, logger=self.logger)
         self.chat_history.append(new_message)

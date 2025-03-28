@@ -132,21 +132,23 @@ class ChromaManager:
             emotion_embedding=emotion_embedding,
             text_embedding=text_embedding,
         )
-
-        # Add to collection
-        self.collection.add(
-            metadatas=[
-                {
-                    "time": time,
-                    "emotionality": json.dumps(emotionality),
-                    "summary": summary,
-                },
-            ],
-            documents=[summary],
-            embeddings=combined_embedding,
-            ids=[f"interaction_{time}"],
-        )
-        self.logger.info("Successfully added interaction: %s", summary)
+        try:
+            # Add to collection
+            self.collection.add(
+                metadatas=[
+                    {
+                        "time": time,
+                        "emotionality": json.dumps(emotionality),
+                        "summary": summary,
+                    },
+                ],
+                documents=[summary],
+                embeddings=combined_embedding,
+                ids=[f"interaction_{time}"],
+            )
+            self.logger.info("Successfully added interaction: %s", summary)
+        except ValueError:
+            self.logger.exception("Failed to add interaction: %s", summary)
 
     def get_recent_interactions(self, n: int = 5) -> ProcessedResults:
         """Get the n most recent interactions."""

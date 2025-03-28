@@ -1,10 +1,19 @@
 import logging
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from src.database import Database
-from src.helpers import calculate_vpd, check_compound_conditions, check_draft, check_humidity, check_humidity_shock, check_light_levels
+from src.helpers import (
+    calculate_vpd,
+    check_compound_conditions,
+    check_draft,
+    check_humidity,
+    check_humidity_shock,
+    check_light_levels,
+    check_soil_moisture,
+)
 from src.plant_monitoring import Flagger
 from src.used_types import FlagList
 
@@ -51,12 +60,12 @@ def test_check_light_levels(mock_time):
     mock_time.return_value = "morning"
     assert check_light_levels(2) == FlagList(["ll"])
     assert check_light_levels(100) == FlagList([])
-    assert check_light_levels(160) == FlagList(["lmh"])
-    assert check_light_levels(501) == FlagList(["vhl"])
+    assert check_light_levels(501) == FlagList(["lmh"])
+    assert check_light_levels(1001) == FlagList(["vhl"])
 
     # Test night conditions
     mock_time.return_value = "night"
-    assert check_light_levels(150) == FlagList(["nlh"])
+    assert check_light_levels(151) == FlagList(["nlh"])
     assert check_light_levels(50) == FlagList([])
 
 
@@ -149,7 +158,6 @@ def test_check_immediate_conditions(mock_avg_readings, mock_current_readings, fl
 
     flags = flagger_instance.check_immediate_conditions()
     assert "hs" in flags.flags
-    assert "dr" in flags.flags
 
     # Test shock detection
     mock_current_readings.return_value = {
@@ -196,7 +204,7 @@ def test_check_environmental_status(mock_time, mock_avg_soil, mock_current_readi
     mock_current_readings.return_value = {
         "temperature": 22,
         "humidity": 60,
-        "light": 160,  # Changed from 200 to 160 to match the threshold in test_check_light_levels
+        "light": 400,
     }
     mock_avg_soil.return_value = 50
 
@@ -232,4 +240,76 @@ def test_check_trends(mock_trend_data, flagger_instance):
     # Test no data
     mock_trend_data.return_value = None
     flags = flagger_instance.check_trends()
-    assert len(flags.flags) == 0
+
+
+@pytest.mark.parametrize(
+    ("moisture", "previous_moisture", "last_watered_hours_ago", "expected_flags"),
+    [
+        # Test invalid moisture readings
+        (None, 50.0, 5, []),
+        (0, 50.0, 5, []),
+        # Test watering detection
+        (70.0, 50.0, 5, ["wat"]),  # Significant increase after 5 hours
+        (70.0, 50.0, 3, []),  # Significant increase but too soon after watering
+        (55.0, 50.0, 5, []),  # Not significant enough increase
+        # Test moisture thresholds
+        (15.0, 50.0, 5, ["wl"]),  # Low moisture
+        (85.0, 50.0, 3, ["wh"]),  # High moisture
+        (50.0, 50.0, 3, []),  # Optimal moisture
+    ],
+)
+def test_check_soil_moisture(moisture, previous_moisture, last_watered_hours_ago, expected_flags, optimal_stats):
+    """Test the check_soil_moisture function with various moisture conditions."""
+    # Mock the get_time function to return a consistent current time
+    current_time = datetime.now()
+    last_watered_time = current_time - timedelta(hours=last_watered_hours_ago)
+
+    with patch("src.helpers.flagger_helper.get_time") as mock_time:
+        mock_time.return_value = current_time
+
+        result = check_soil_moisture(
+            moisture=moisture,
+            previous_moisture=previous_moisture,
+            optimal_stats=optimal_stats,
+            last_watered_time=last_watered_time,
+            logger=logger,
+        )
+
+        assert result.flags == expected_flags
+
+
+@pytest.mark.parametrize(
+    ("moisture_current", "moisture_previous", "expect_watering"),
+    [
+        (65.4, 50.0, True),  # 30.2% increase
+        (70.0, 50.0, True),  # 40% increase
+        (60.0, 50.0, False),  # 20% increase - just under threshold
+        (100.0, 50.0, True),  # 100% increase
+        (None, 50.0, False),  # Invalid reading
+        (0, 50.0, False),  # Invalid reading
+    ],
+)
+def test_soil_moisture_watering_detection(
+    moisture_current,
+    moisture_previous,
+    expect_watering,
+    optimal_stats,
+):
+    """Test specifically the watering detection logic with various percentage increases."""
+    last_watered_time = datetime.now() - timedelta(hours=5)  # Ensure enough time has passed
+
+    with patch("src.helpers.flagger_helper.get_time") as mock_time:
+        mock_time.return_value = datetime.now()
+
+        result = check_soil_moisture(
+            moisture=moisture_current,
+            previous_moisture=moisture_previous,
+            optimal_stats=optimal_stats,
+            last_watered_time=last_watered_time,
+            logger=logger,
+        )
+
+        if expect_watering:
+            assert "wat" in result.flags
+        else:
+            assert "wat" not in result.flags

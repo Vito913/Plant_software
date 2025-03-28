@@ -93,12 +93,16 @@ def check_draft(
     Returns:
         FlagList: Contains 'dr' flag if draft conditions are detected
     """
+    # Check if we have valid readings
+    if None in {cur_temp, avg_temp, cur_humidity, avg_humidity}:
+        logger.debug("Missing data for draft detection")
+        return FlagList()
+
     # Calculate changes in temperature and humidity
     temp_change = abs(cur_temp - avg_temp)
     humidity_change = abs(cur_humidity - avg_humidity)
 
-    # Check if changes exceed draft thresholds
-    if temp_change > 2 and humidity_change > 5:
+    if temp_change > 3.5 and humidity_change > 10:
         logger.debug(
             "Draft detected - Temperature change: %.2f°C, Humidity change: %.2f%%",
             temp_change,
@@ -106,11 +110,12 @@ def check_draft(
         )
         return FlagList(flags=["dr"])
 
-    logger.debug(
-        "No draft detected - Temperature change: %.2f°C, Humidity change: %.2f%%",
-        temp_change,
-        humidity_change,
-    )
+    if temp_change > 1.5 or humidity_change > 5:
+        logger.debug(
+            "Minor environmental changes - Temperature change: %.2f°C, Humidity change: %.2f%%",
+            temp_change,
+            humidity_change,
+        )
     return FlagList()
 
 
@@ -173,11 +178,9 @@ def check_soil_moisture(
     Returns:
         FlagList: Contains appropriate moisture flags
     """
-    flags = FlagList()
-
     if not moisture or moisture == 0:
         logger.warning("Invalid soil moisture reading: %s", moisture)
-        return flags
+        return FlagList()
 
     hours_since_watered = (get_time() - last_watered_time).total_seconds() / 3600
 
@@ -197,16 +200,17 @@ def check_soil_moisture(
             moisture,
             optimal_stats["soil_moisture_min"],
         )
-        flags.add_flag("wl")
+        return FlagList(flags=["wl"])
 
-    elif moisture > optimal_stats["soil_moisture_max"]:
+    if moisture > optimal_stats["soil_moisture_max"]:
         logger.debug(
             "High soil moisture: %.2f (threshold: %d)",
             moisture,
             optimal_stats["soil_moisture_max"],
         )
-        flags.add_flag("wh")
-    return flags
+        return FlagList(flags=["wh"])
+
+    return FlagList()
 
 
 def check_light_levels(light: float) -> FlagList:
@@ -223,7 +227,7 @@ def check_light_levels(light: float) -> FlagList:
     else:
         if light < 3:
             return FlagList(["ll"])
-        if light > 700:
+        if light >= 1000:
             return FlagList(["vhl"])
         if light >= 400:
             return FlagList(["lmh"])
@@ -296,40 +300,40 @@ def process_flags(
     """
     flag_mappings = {
         # Soil moisture
-        "wl": "my roots feel so dry, need water soon...",
-        "wh": "so much water around my roots, hope I don't drown.",
-        "wat": "ahh, fresh water soaking into my roots, just what I needed.",
+        "wl": "my roots are feeling quite dry, the soil moisture is low and i need watering soon...",
+        "wh": "there's excess water around my roots, possibly too much moisture in the soil which might affect me.",
+        "wat": "fresh water is soaking into my roots now, the soil moisture has increased noticeably.",
         # Light levels
-        "ll": "it's getting dark, can barely photosynthesize in this light.",
-        "lh": "nice and bright today, perfect for making energy.",
-        "vhl": "too bright! My leaves might get scorched if this continues.",
+        "ll": "light levels around me are very low, making it difficult to photosynthesize efficiently.",
+        "lh": "the brightness level is just right for me, allowing good photosynthesis.",
+        "vhl": "the light is extremely intense right now, potentially too bright for optimal functioning.",
         # Temperature
-        "th": "it's getting uncomfortably warm in here, my leaves are drooping.",
-        "tl": "brr, too cold for comfort, slowing down my systems.",
-        "tu": "temperature keeps changing, making it hard to adjust.",
+        "th": "the temperature around me is higher than optimal, making conditions somewhat challenging.",
+        "tl": "i'm experiencing temperatures below my optimal range, which slows my processes.",
+        "tu": "i sense the temperature changing too quickly, creating unstable conditions.",
         # Humidity
-        "hl": "air feels dry, my leaves might crisp at the edges soon.",
-        "hh": "so humid I can barely transpire properly.",
-        "hs": "whoa, sudden moisture in the air! Where did that come from?",
-        "hd": "the air just got much drier, better conserve my water.",
+        "hl": "the air around my leaves feels quite dry, lower humidity than i prefer.",
+        "hh": "humidity levels are unusually high around me, making the air feel heavy.",
+        "hs": "the air has suddenly become more humid, a noticeable shift in moisture levels.",
+        "hd": "the air is quickly becoming drier around me, a significant drop in humidity.",
         # Movement sensor
-        "mv": "someone's moving me! Hold on tight, roots!",
+        "mv": "i sense movement nearby, my position seems to be changing.",
         # Compound conditions
-        "dr": "feel that breeze? Not sure if I like it.",
-        "lmh": "light's a bit intense but manageable.",
-        "fr": "this warm dampness feels concerning, hope no fungi take advantage.",
-        "lvpd": "having trouble releasing water vapor through my leaves today.",
-        "hvpd": "losing water too quickly in this air, need to conserve.",
-        "or": "too wet outside, too dry inside - confusing conditions today.",
+        "dr": "a current of air is brushing against my leaves, creating a draft effect.",
+        "lmh": "the light is moderately bright now, good conditions for energy production.",
+        "fr": "warm and damp conditions are present, potentially favorable for fungal growth.",
+        "lvpd": "the vapor pressure deficit is low, which might slow transpiration from my leaves.",
+        "hvpd": "water loss through my leaves might be accelerated due to high vapor pressure deficit.",
+        "or": "there seems to be a conflict between soil moisture and air humidity levels.",
         # Nothing happened
-        "huh": "quiet day so far, gives me time to reflect on recent changes.",
+        "huh": "no significant changes have occurred recently in my environment.",
         # Sleep/Wake transitions
-        "sleep": "light's fading, time to rest my leaves and slow down.",
-        "wake": "light is returning. i'm gradually waking up. What was that dream, i remember...",
+        "sleep": "light levels are decreasing now, signaling time to reduce photosynthetic activity.",
+        "wake": "light is returning and i'm beginning to increase my metabolic processes. during the night i dreamt about..",
         # Nighttime events
-        "nwat": "midnight watering? Unusual, but I'll take the moisture.",
-        "nmv": "who's moving me in the dark? Plants need sleep too!",
-        "nlh": "too bright for nighttime! Can't rest with this much light.",
+        "nwat": "unusual to receive water during dark hours, though the moisture is being absorbed.",
+        "nmv": "movement detected during darkness when metabolic processes are normally slowed.",
+        "nlh": "light levels are too high for nighttime, potentially disrupting circadian rhythms.",
     }
 
     if flags.has_flag("hi"):

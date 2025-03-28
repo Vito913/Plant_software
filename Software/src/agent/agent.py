@@ -222,8 +222,8 @@ class PlantAgent:
 
         # Run workflow
         config = RunnableConfig(configurable={"thread_id": thread_id})
+        self.logger.debug("Invoking agent workflow")
         try:
-            self.logger.debug("Invoking agent workflow")
             output = self.app.invoke(input=state, config=config)
             self.logger.debug("Workflow completed successfully")
         except Exception as e:

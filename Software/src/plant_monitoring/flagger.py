@@ -159,6 +159,12 @@ class Flagger:
             logger=self.logger,
         )
         combined_flags.merge(soil_flags)
+
+        # Update last watered time if watering condition is detected
+        if soil_flags.has_flags() and "wat" in soil_flags.flags:
+            self.logger.info("Watering condition detected")
+            self.last_watered = get_time()
+        # Check if soil moisture is updatable
         should_update = update_average_soil_moisture(
             current_soil=avg_soil_moisture,
             previous_soil=self.previous_moisture,

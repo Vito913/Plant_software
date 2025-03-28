@@ -78,20 +78,17 @@ def manage_chat_history(
 
     if len(chat_history) >= max_history:
         monitoring_system.logger.debug("Chat history length exceeded max_history. Trimming...")
-
+        new_summary = summarize_chat_history(chat_history=chat_history, llm=llm)
+        chat_history = chat_history[-keep_history:]
         if chroma_manager and highest_pad_event:
-            try:
-                new_summary = summarize_chat_history(chat_history=chat_history, llm=llm)
-                summarized_history = SystemMessage(content=new_summary)
-                chroma_manager.add_interaction(
-                    time=get_formatted_time(),
-                    emotionality=highest_pad_event,
-                    summary=new_summary,
-                )
-            except Exception:
-                monitoring_system.logger.exception("Error managing chat history")
 
-    chat_history = chat_history[-keep_history:]
+            summarized_history = SystemMessage(content=new_summary)
+            chroma_manager.add_interaction(
+                time=get_formatted_time(),
+                emotionality=highest_pad_event,
+                summary=new_summary,
+            )
+
     return chat_history, summarized_history
 
 
