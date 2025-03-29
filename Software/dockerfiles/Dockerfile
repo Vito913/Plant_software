@@ -24,4 +24,4 @@ COPY . .
 EXPOSE 5000
 
 # Command to run the recorder with the specified duration
-CMD python -m src.main record --duration 24
+CMD python -m src.main record --duration 28 -v

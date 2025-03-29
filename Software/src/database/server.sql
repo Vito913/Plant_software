@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS plants (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_plant_name (plant_name)
-) 
+) AUTO_INCREMENT = 1;
 -- Create the sensor table
 CREATE TABLE IF NOT EXISTS sensor (
     sensor_id INT AUTO_INCREMENT PRIMARY KEY,
