@@ -249,41 +249,45 @@ def check_database(
 
 
 def initialize_plant(db: Database, plant_name: str, logger: Logger) -> int:
-    """Initialize or retrieve plant record.
-
-    Args:
-        db: Database connection
-        plant_name: Name of the plant to initialize
-        logger: Logger instance
-
-    Returns:
-        ID of initialized plant
-
-    Raises:
-        DatabaseError: If database operations fail
-        ValueError: If plant ID cannot be retrieved
-    """
+    """Initialize or retrieve plant record."""
     logger.info("Initializing plant '%s'", plant_name)
 
     try:
         # Check for existing plant
         result = db.execute_query("SELECT plant_id FROM plants WHERE plant_name = %s", (plant_name,))
         if result:
-            return result[0]["plant_id"]
-        db.execute_query("INSERT INTO plants (plant_name) VALUES (%s)", (plant_name,))
-        result = db.execute_query("SELECT LAST_INSERT_ID() as plant_id", params=())
-        if not result:
-            msg = "No plant ID returned after insertion"
-            raise ValueError(msg)
+            plant_id = result[0]["plant_id"]
+            logger.info("Found existing plant with ID %s", plant_id)
+            return plant_id
+
+        # Try to insert with ID=1 first (for the first plant in system)
+        try:
+            # This will fail if ID 1 already exists but isn't this plant
+            db.execute_query("INSERT INTO plants (plant_id, plant_name) VALUES (1, %s)", (plant_name,))
+            logger.info("Created new plant with explicit ID 1")
+            plant_id = 1
+        except DatabaseError:
+            # Fall back to auto-increment if ID 1 is taken
+            logger.info("Could not use ID 1, falling back to auto-increment")
+            db.execute_query("INSERT INTO plants (plant_name) VALUES (%s)", (plant_name,))
+            result = db.execute_query("SELECT LAST_INSERT_ID() as plant_id", params=())
+
+            if not result or "plant_id" not in result[0]:
+                msg = "No plant ID returned after insertion"
+                raise ValueError(msg)
+
+            plant_id = result[0]["plant_id"]
+            logger.info("Created new plant with auto-assigned ID %s", {plant_id})
+
     except ValueError as e:
         raise DatabaseError(message=f"Failed to initialize plant: {e}") from e
     else:
         add_sensors_to_plant(
             db=db,
-            plant_id=result[0]["plant_id"],
+            plant_id=plant_id,
             logger=logger,
         )
-        return result[0]["plant_id"]
+        return plant_id
 
 
 def add_sensors_to_plant(db: Database, plant_id: int, logger: Logger) -> None:
