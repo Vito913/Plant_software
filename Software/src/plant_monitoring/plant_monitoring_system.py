@@ -1,10 +1,10 @@
 """Used to create a PlantMonitoringSystem class that monitors plant conditions."""
 
+from datetime import datetime
 import logging
+from queue import Empty, Queue
 import threading
 import time
-from datetime import datetime
-from queue import Empty, Queue
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
@@ -46,7 +46,7 @@ class PlantMonitoringSystem:
         self.logger = get_component_logger(
             component="monitor",
             name="system",
-            tqdm_compatible=True,
+            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.logger.info("Initializing Plant Monitoring System")
@@ -61,6 +61,7 @@ class PlantMonitoringSystem:
         self.chroma_manager = agent.profile.chroma
         self.max_history = max_history
         self.max_keep = max_keep
+        self.can_remember = agent.profile.memory_enabled
 
         # setup data structures
         self.shared_queue: Queue[FlagList] = Queue()
@@ -74,17 +75,18 @@ class PlantMonitoringSystem:
 
         self.logger.info("Plant Monitoring System initialized")
 
-    def process_messages(self, return_message: bool, save_to_file: bool) -> str | None:
+    def process_messages(self, return_message: bool, save_to_file: bool, run_id: str) -> str | None:
         """Processes messages from the shared queue based on agent capabilities.
 
         Args:
             return_message: Whether to return the processed message.
             save_to_file: Whether to save the processed data to a file
+            run_id: Unique identifier for the run
 
         Returns:
             The processed message if return_message is True, otherwise an empty string.
         """
-        self.logger.info("Starting message processing thread")
+        self.logger.info("Starting message processing thread with run_id: %s", run_id)
 
         while self.running:
             try:
@@ -92,7 +94,7 @@ class PlantMonitoringSystem:
                 self.logger.debug("Retrieved flags from queue")
 
                 if save_to_file:
-                    save_flags_to_file(flags=flags)
+                    save_flags_to_file(flags=flags, run_id=run_id)
                     self.logger.debug("Saved flags to file")
 
                 self.logger.debug("Processing flags")
@@ -145,14 +147,16 @@ class PlantMonitoringSystem:
             collection["initial_pad"] = initial_pad_values
         else:
             new_message = process_flags(flags=flags, llm=self.agent.profile.llm, logger=self.logger)
+
         self.chat_history.append(new_message)
         full_chat_history = self.chat_history
+
         collection["flags"] = flags.flags
         collection["initial_message"] = new_message.content
 
         self.logger.debug("Created message from flags")
 
-        if self.agent.profile.memory_enabled:
+        if self.can_remember:
             full_chat_history = [self.summarized_history, *full_chat_history]
 
         add_message_to_db(
@@ -168,7 +172,10 @@ class PlantMonitoringSystem:
         # Run agent
         agent_start_time = time.time()
         self.logger.info("Running agent with chat history")
-        agent_output = self.agent.run(chat_history=full_chat_history)
+        agent_output = self.agent.run(
+            chat_history=full_chat_history,
+            recent_interaction=self.summarized_history if self.can_remember else None,
+        )
         agent_elapsed = time.time() - agent_start_time
         self.logger.info("Agent run completed")
 
@@ -182,6 +189,7 @@ class PlantMonitoringSystem:
             return "No response from agent"
 
         collection["used_tools"] = agent_output.get("used_tools")
+        collection["tool_responses"] = agent_output.get("tool_responses")
 
         # Add agent response to chat history
         self.chat_history.append(agent_output["final_message"])
@@ -269,7 +277,7 @@ class PlantMonitoringSystem:
 
         process_thread = threading.Thread(
             target=self.process_messages,
-            args=(False, True),
+            args=(False, True, "base"),
             daemon=True,
             name=f"ProcessThread-{self.agent.profile.agent_id}",
         )

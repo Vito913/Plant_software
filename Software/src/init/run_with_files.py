@@ -3,14 +3,14 @@
 Processes flags from flags.json file and uses timestamps for running simulations.
 """
 
+from datetime import datetime
 import json
 import logging
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from src.database import get_all_chat_history
-from src.helpers import set_current_time
+from src.helpers import get_time, reset_time_override, set_current_time
 from src.init import initialize_agent_from_config, initialize_main
 from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from src.used_types import FlagList
@@ -37,11 +37,14 @@ class TestRunner:
         self.logger = get_component_logger(
             component="simulation",
             name="test_runner",
-            tqdm_compatible=True,
+            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         if verbose:
             self.logger.debug("Verbose mode enabled for TestRunner")
+
+        # Ensure we start with a clean time state
+        reset_time_override()
 
     def load_config(self) -> list[dict[str, Any]]:
         """Load agent configuration from the specified file.
@@ -107,9 +110,24 @@ class TestRunner:
                 current_time = datetime.fromisoformat(flag_entry["flag_time"])
                 set_current_time(current_time)
 
+                # Verify time was correctly set
+                actual_time = get_time()
+                self.logger.debug("Time set to: %s (Verification: %s)", current_time.isoformat(), actual_time.isoformat())
+
                 flags = FlagList(flag_entry["flags"])
                 plant_system.shared_queue.put(flags)
-                response = plant_system.process_messages(return_message=True, save_to_file=True)
+
+                # Log before processing to ensure time is still correct
+                self.logger.debug("Before processing flags, time is: %s", get_time().isoformat())
+
+                response = plant_system.process_messages(
+                    return_message=True,
+                    save_to_file=True,
+                    run_id=agent.profile.agent_type,
+                )
+
+                # Log after processing to check if time remains consistent
+                self.logger.debug("After processing flags, time is: %s", get_time().isoformat())
 
                 if response:
                     self.logger.info("Response for flags %s: %s", flags, response)
@@ -122,6 +140,8 @@ class TestRunner:
             # Ensure proper cleanup
             plant_system.running = False
             plant_manager.stop_all()
+            # Reset time override to not affect other runs
+            reset_time_override()
 
     def run_all_agents(self) -> None:
         """Run all agents in sequence using flags from flags.json."""
@@ -129,5 +149,7 @@ class TestRunner:
         for config in configs:
             self.logger.info("Running agent %s", config["agent_id"])
             self.run_agent(config)
+            # Reset time override between agent runs
+            reset_time_override()
 
         self.logger.info("All agents have been executed.")

@@ -1,10 +1,10 @@
 """Utility functions for managing emotional state and episodes."""
 
+from datetime import datetime, timedelta
 import json
 import logging
 import math
 import re
-from datetime import datetime, timedelta
 from typing import cast
 
 from langchain_openai import ChatOpenAI
@@ -73,7 +73,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.logger = get_component_logger(
             component="emotional_model",
             name="class",
-            tqdm_compatible=True,
+            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.logger.debug(
@@ -104,11 +104,12 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.episode_importance_threshold: float = max(0.0, min(1.0, episode_importance_threshold))
         self.logger.info("EmotionalResponse initialized with model_name=%s", getattr(llm, "model_name", "unknown"))
 
-    def appraise(self, input_text: str) -> None:
+    def appraise(self, input_text: str, recent_occurance: str | None) -> None:
         """Appraises emotional content of input text and updates emotional state.
 
         Args:
             input_text: Text to analyze for emotional content
+            recent_occurance: Optional recent occurrence to consider in analysis
         """
         self.logger.info("Starting emotional appraisal")
         self.logger.debug("Appraising text of length %d: %s...", len(input_text), input_text[:50])
@@ -118,7 +119,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
             raise AgentRuntimeError(operation="appraisal", message=Exception("Input text is empty"))
 
         self.logger.debug("Requesting LLM emotional analysis")
-        llm_analysis = self._llm_emotional_analysis(input_text)
+        llm_analysis = self._llm_emotional_analysis(input_text=input_text, recent_occurance=recent_occurance)
 
         new_pad: PadValues = cast("PadValues", llm_analysis["pad_values"])
         self.logger.debug(
@@ -461,11 +462,16 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.logger.debug("Most severe episode: severity=%f, age=%s", most_severe.severity, get_time() - most_severe.start_time)
         return most_severe
 
-    def _llm_emotional_analysis(self, input_text: str) -> dict[str, float | str | PadValues]:
+    def _llm_emotional_analysis(
+        self,
+        input_text: str,
+        recent_occurance: str | None,
+    ) -> dict[str, float | str | PadValues]:
         """Analyzes emotional content using LLM and classifier.
 
         Args:
             input_text: Text to analyze
+            recent_occurance: Optional recent occurrence to consider in analysis
 
         Returns:
             Dictionary with emotional analysis results
@@ -510,23 +516,25 @@ class EmotionalResponse(EmotionalResponseProtocol):
         - Pleasure: {pad_values["pleasure"]}
         - Arousal: {pad_values["arousal"]}
         - Dominance: {pad_values["dominance"]}
+        """
 
-        Focus on extracting the strongest emotional elements, including any subtle but significant emotions.
-        Be generous in your assessment of emotional intensity when it's warranted.
-`
+        if recent_occurance:
+            prompt += f"""
+                Recent context to consider: {recent_occurance}
+                """
+
+        prompt += """
         Analyze the text and return a JSON response that includes:
         1. An intensity value between 0 and 1 - based on how intense the emotions are
         2. An importance value between 0 and 1 - based on how important the event is to you
         3. A brief emotional description (1-3 words)
 
-        For extreme emotions, don't hesitate to use values above 0.7.
-
         Return strictly in this JSON format:
-        {{
+        {
             "intensity": <float>,
             "importance": <float>,
             "emotional_description": "Max 3 words",
-        }}
+        }
         """
 
         self.logger.debug("Sending prompt to LLM, length: %d characters", len(prompt))

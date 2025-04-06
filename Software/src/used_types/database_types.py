@@ -7,6 +7,7 @@ from typing import Any, Final, NotRequired, Protocol, Self, TypedDict
 from mysql.connector.pooling import PooledMySQLConnection
 
 type QueryResult = list[dict[str, Any]] | None
+type FormattedSensorData = dict[str, dict[str, str | float]]
 
 
 class ChatMessage(TypedDict):

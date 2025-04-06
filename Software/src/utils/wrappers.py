@@ -41,7 +41,7 @@ def log_tool_usage(func: Callable[P, R]) -> Callable[P, R]:
     @wraps(func)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         """Wrapper function to log tool usage and handle exceptions."""
-        logger = get_component_logger(component="agent", name="tools", tqdm_compatible=True)
+        logger = get_component_logger(component="agent", name="tools", tqdm_compatible=False)
         tool_name = getattr(func, "__name__", "unknown")
 
         logger.info("Tool called: %s", tool_name)

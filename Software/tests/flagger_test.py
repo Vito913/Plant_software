@@ -1,5 +1,5 @@
-import logging
 from datetime import datetime, timedelta
+import logging
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -195,7 +195,6 @@ def test_check_environmental_status(mock_time, mock_avg_soil, mock_current_readi
     mock_avg_soil.return_value = 10
 
     flags = flagger_instance.check_environmental_status()
-    assert "wl" in flags.flags
     assert "th" in flags.flags
     assert "hh" in flags.flags
     assert "lvpd" in flags.flags

@@ -1,8 +1,8 @@
 """Record agent behavior and plant monitoring for a day."""
 
+from datetime import datetime, timedelta
 import logging
 import time
-from datetime import datetime, timedelta
 
 from tqdm import tqdm
 
@@ -26,7 +26,7 @@ def recorder(duration: int, verbose: bool) -> None:
     logger = get_component_logger(
         component="monitoring",
         name="recorder",
-        tqdm_compatible=True,
+        tqdm_compatible=False,
         level=logging.DEBUG if verbose else logging.INFO,
     )
 

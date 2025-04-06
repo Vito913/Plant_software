@@ -21,7 +21,7 @@ import logging
 from typing import TYPE_CHECKING, Final, cast
 
 from chromadb import HttpClient
-from chromadb.api.types import GetResult, IncludeEnum, QueryResult
+from chromadb.api.types import GetResult, QueryResult
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
 
@@ -61,10 +61,17 @@ class ChromaManager:
         self.logger = get_component_logger(
             "chroma",
             name="manager",
-            tqdm_compatible=True,
+            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
-        self.logger.debug("Initializing ChromaManager with collection '%s' at %s:%d", collection_name, host, port)
+
+        self.logger.debug(
+            "Initializing ChromaManager with collection '%s' at %s:%d",
+            collection_name,
+            host,
+            port,
+        )
+
         self.client: ClientAPI = HttpClient(host=host, port=port, settings=Settings(allow_reset=True))
 
         # Get the embedding dimension from OpenAI model
@@ -89,7 +96,11 @@ class ChromaManager:
     @staticmethod
     def emotionality_to_embedding(emotionality: PadValues) -> Embedding:
         """Convert PAD values to a normalized embedding."""
-        return [emotionality["pleasure"], emotionality["arousal"], emotionality["dominance"]]
+        return [
+            emotionality["pleasure"],
+            emotionality["arousal"],
+            emotionality["dominance"],
+        ]
 
     def combine_embeddings(self, emotion_embedding: Embedding, text_embedding: Embedding) -> Embedding:
         """Combine emotion and text embeddings into a single vector.
@@ -207,7 +218,7 @@ class ChromaManager:
         results = self.collection.query(
             query_embeddings=query_embedding,
             n_results=n,
-            include=[IncludeEnum.metadatas, IncludeEnum.documents, IncludeEnum.distances],
+            include=["metadatas", "documents", "distances"],
         )
         self.logger.debug("Query returned %d results", len(results["ids"][0]) if results["ids"] else 0)
 
@@ -215,7 +226,12 @@ class ChromaManager:
 
     def search_by_text_and_emotion(self, query_text: str, emotionality: PadValues, n: int = 3) -> ProcessedResults:
         """Search for similar interactions by both text and emotional state."""
-        self.logger.debug("Searching for %d interactions by text and emotion: %s, %s", n, query_text, emotionality)
+        self.logger.debug(
+            "Searching for %d interactions by text and emotion: %s, %s",
+            n,
+            query_text,
+            emotionality,
+        )
 
         emotion_embedding = self.emotionality_to_embedding(emotionality)
 
@@ -226,7 +242,7 @@ class ChromaManager:
         results = self.collection.query(
             query_embeddings=query_embedding,
             n_results=n,
-            include=[IncludeEnum.metadatas, IncludeEnum.documents],
+            include=["metadatas", "documents"],
         )
         self.logger.debug("Query returned %d results", len(results["ids"][0]) if results["ids"] else 0)
 

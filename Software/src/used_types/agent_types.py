@@ -323,6 +323,7 @@ class EmotionalPlantState(TypedDict):
         emotional_model: Reference to the emotional model instance
         first_appraisal: Whether this is the first emotional appraisal
         step_count: The current step count in the conversation history
+        recent_interaction: The most recent interaction string or None
     """
 
     plant_type: str
@@ -331,6 +332,7 @@ class EmotionalPlantState(TypedDict):
     pad_after: PadValues
     emotional_model: EmotionalResponseProtocol
     first_appraisal: bool
+    recent_interaction: str | None
 
 
 # Type alias for union of possible plant states

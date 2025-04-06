@@ -1,7 +1,6 @@
 """Centralized logging configuration for the plant monitoring system."""
 
 import logging
-import logging.handlers
 
 from tqdm import tqdm
 

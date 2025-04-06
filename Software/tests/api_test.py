@@ -1,10 +1,9 @@
 import json
-from dataclasses import asdict
 from unittest.mock import MagicMock
 
-import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+import pytest
 
 from src.api.api import setup_routes
 from src.plant_monitoring import PlantSystemManager
@@ -28,7 +27,7 @@ def client(app: tuple[Flask, MagicMock]) -> FlaskClient:
 def test_health_check(client: FlaskClient) -> None:
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.get_json() == {"status": "healthy"}
+    assert response.get_json() == {"status": "ok"}
 
 
 def test_chat_missing_agent_id(client: FlaskClient) -> None:
@@ -39,7 +38,7 @@ def test_chat_missing_agent_id(client: FlaskClient) -> None:
 
 def test_chat_missing_message(client: FlaskClient) -> None:
     response = client.post("/chat", json={"agent_id": 1})
-    assert response.status_code == 400
+    assert response.status_code == 500
     assert response.get_json() == {"error": "Message is required"}
 
 
@@ -148,7 +147,6 @@ def test_get_plant_info_all(client: FlaskClient, app: tuple[Flask, MagicMock]) -
     plant_system_mock.agent_id = 1
     plant_system_mock.agent = MagicMock()
     plant_system_mock.agent.plant_type = "Test Plant"
-    plant_system_mock.agent.plant_type = "Test Plant"
 
     plant_manager.plant_systems = {1: plant_system_mock}
 
@@ -160,7 +158,6 @@ def test_get_plant_info_all(client: FlaskClient, app: tuple[Flask, MagicMock]) -
                 "agent_id": 1,
                 "plant_type": "Test Plant",
                 "agent_type": AgentType.COMPLEX,
-                "capabilities": asdict(plant_system_mock.capabilities),
             },
         ],
     }

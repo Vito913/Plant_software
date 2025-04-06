@@ -1,8 +1,8 @@
 """This module provides functionality for monitoring and flagging conditions of plants based on sensor data."""
 
+from datetime import datetime, timedelta
 import json
 import logging
-from datetime import datetime, timedelta
 from pathlib import Path
 
 from src.database import (
@@ -43,7 +43,7 @@ class Flagger:
         self.logger = get_component_logger(
             component="flagger",
             name="class",
-            tqdm_compatible=True,
+            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.logger.info("Initializing Flagger for plant")

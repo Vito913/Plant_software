@@ -1,5 +1,5 @@
-import logging
 from datetime import datetime
+import logging
 from unittest.mock import MagicMock, patch
 
 import pytest

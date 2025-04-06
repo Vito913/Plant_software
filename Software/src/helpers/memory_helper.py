@@ -14,9 +14,9 @@ Functions:
         Save data from the run of Agent to a JSON file.
 """
 
+from datetime import datetime, timedelta, timezone
 import json
 import logging
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 type UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 
-logger = get_component_logger(component="agent", name="memory", tqdm_compatible=True, level=logging.INFO)
+logger = get_component_logger(component="agent", name="memory", tqdm_compatible=False, level=logging.INFO)
 
 
 def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
@@ -81,7 +81,6 @@ def manage_chat_history(
         new_summary = summarize_chat_history(chat_history=chat_history, llm=llm)
         chat_history = chat_history[-keep_history:]
         if chroma_manager and highest_pad_event:
-
             summarized_history = SystemMessage(content=new_summary)
             chroma_manager.add_interaction(
                 time=get_formatted_time(),

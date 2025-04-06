@@ -155,7 +155,7 @@ def main() -> NoReturn:
     logger = get_component_logger(
         component="system",
         name="command_router",
-        tqdm_compatible=True,
+        tqdm_compatible=False,
         level=log_level,
     )
 

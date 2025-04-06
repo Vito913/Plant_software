@@ -20,7 +20,7 @@ class PlantSystemManager:
         self.logger = get_component_logger(
             component="monitor",
             name="manager",
-            tqdm_compatible=True,
+            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.logger.info("Initializing Plant System Manager")
@@ -151,7 +151,7 @@ class PlantSystemManager:
             except Exception:
                 self.logger.exception("Error stopping system")
 
-        self.logger.info("Completed stopping all systems")
+        self.logger.info("Completed stopping all systems. Stopped count: %d", stopped_count)
 
     def get_status(self, agent_id: int) -> str:
         """Get the status of the PlantMonitoringSystem for the given agent ID."""
@@ -164,7 +164,7 @@ class PlantSystemManager:
         else:
             status = "not found"
 
-        self.logger.debug("System status")
+        self.logger.debug("System status: %s", status)
 
         return status
 

@@ -55,7 +55,7 @@ class EmotionalResponseProtocol(Protocol):
 
     last_update: datetime
 
-    def appraise(self, input_text: str) -> None:
+    def appraise(self, input_text: str, recent_occurance: str | None) -> None:
         """Appraises emotional content of input text and updates emotional state."""
         ...
 

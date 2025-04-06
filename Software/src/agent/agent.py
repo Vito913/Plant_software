@@ -54,7 +54,7 @@ class PlantAgent:
         self.logger = get_component_logger(
             component="agent",
             name=None,
-            tqdm_compatible=True,
+            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.profile = profile
@@ -131,9 +131,10 @@ class PlantAgent:
             input_text = state["messages"][-1].content
 
             self.logger.info("Performing appraisal")
-
-            state["emotional_model"].appraise(input_text=str(input_text))
-
+            state["emotional_model"].appraise(
+                input_text=str(input_text),
+                recent_occurance=state["recent_interaction"],
+            )
             if state.get("first_appraisal"):
                 state["first_appraisal"] = False
                 state["pad_before"] = state["emotional_model"].get_pad().copy()
@@ -190,11 +191,12 @@ class PlantAgent:
             raise AgentConfigError(component="Workflow compilation", message=e) from e
         return graph
 
-    def run(self, chat_history: list[BaseMessage]) -> dict[str, Any]:
+    def run(self, chat_history: list[BaseMessage], recent_interaction: BaseMessage | None) -> dict[str, Any]:
         """Run the agent with the given chat history.
 
         Args:
             chat_history: List of previous messages
+            recent_interaction: Optional recent interaction to consider
 
         Returns:
             Dictionary containing final message and metadata
@@ -211,6 +213,7 @@ class PlantAgent:
                 "pad_after": PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
                 "emotional_model": self.emotional_model,
                 "first_appraisal": True,
+                "recent_interaction": recent_interaction,
             }
             self.logger.debug("Initialized emotional state")
         else:
@@ -249,6 +252,7 @@ class PlantAgent:
         # Add tool usage data if available
         if self.tools:
             used_tools = []
+            tool_responses = {}
             for msg in output["messages"]:
                 tool_calls = getattr(msg, "additional_kwargs", {}).get("tool_calls", [])
                 if tool_calls:
@@ -256,11 +260,21 @@ class PlantAgent:
                         tool_name = call.get("function", {}).get("name")
                         if tool_name:
                             used_tools.append(tool_name)
-            if used_tools:
-                result["used_tools"] = used_tools
-                self.logger.info("Tools used in this run: %s", used_tools)
-            else:
-                self.logger.debug("No tools used in this run")
+
+                # Check for tool responses
+                tool_call_id = getattr(msg, "tool_call_id", None)
+                if tool_call_id and hasattr(msg, "content"):
+                    tool_responses[tool_call_id] = msg.content
+
+                if used_tools:
+                    result["used_tools"] = used_tools
+                    self.logger.info("Tools used in this run: %s", used_tools)
+
+                if tool_responses:
+                    result["tool_responses"] = tool_responses
+                    self.logger.info("Tool responses captured: %d", len(tool_responses))
+                else:
+                    self.logger.debug("No tool responses in this run")
         self.logger.info("Agent run completed")
 
         return result
@@ -270,14 +284,15 @@ class PlantAgent:
         # Base system message
         system_message = """
         You are a sentient {plant_type}. Your task is to think of responses that this plant would give based on your surroundings.
-        The plant has the ability to sense its environment and that will be given to you as text input.
+        You have the ability to sense its environment and that information will be given to you as text input.
         If the message comes from AIMessage then this is used for introspection,
         if the user sends you a message you need to respond to it directly.
         """
         if self.profile.emodel:
             system_message += """
-            Your responses should be based on the current emotionality.
-            Don't cite numbers or technical terms but use them to generate your final response.
+            Your responses should be based on how you are currently feeling.
+            If you are not feeling well, you should reflect on your emotional state and how it affects your responses.
+            You can also use the tools available to you to help with this.
             """
             if self.profile.pad_text:
                 system_message += """
@@ -296,7 +311,7 @@ class PlantAgent:
         system_message += """
         Keep your reflections brief and sincere as this will be you talking to yourself.
         Be sure to use tools often even if you don't need them.
-        Share only what feels meaningful, avoiding excessive detail and technical detail or exact values.
+        Share only what feels meaningful, and don't cite numbers or technical terms but use them to generate your final response.
         """
 
         self.logger.debug("Created prompt template")

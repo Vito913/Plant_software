@@ -9,6 +9,9 @@ from .emotion_types import (
 from .tool_types import (
     ProcessedInteraction,
     ProcessedResults,
+    PlantInfoInput,
+    RecentInteractionsInput,
+    RememberInput,
 )
 
 from .database_types import (
@@ -22,6 +25,7 @@ from .database_types import (
     SensorResults,
     SensorTrend,
     TableSchema,
+    FormattedSensorData,
 )
 from .agent_types import (
     AgentProfile,
@@ -43,6 +47,7 @@ __all__ = [
 __all__ += [
     "DatabaseProtocol",
     "DatabaseSchemaValidator",
+    "FormattedSensorData",
     "QueryResult",
     "SensorConfig",
     "TableSchema",
@@ -68,8 +73,11 @@ __all__ += [
 ]
 __all__ += [
     # Interaction and processing types
+    "PlantInfoInput",
     "ProcessedInteraction",
     "ProcessedResults",
+    "RecentInteractionsInput",
+    "RememberInput",
 ]
 __all__ += [
     # Message types

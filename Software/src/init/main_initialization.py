@@ -12,16 +12,16 @@ is initialized independently with proper error handling and validation.
 """
 
 import json
+from logging import Logger
 import os
+from pathlib import Path
 import threading
 import time
-from logging import Logger
-from pathlib import Path
 from typing import Any, Final
 
 from flask import Flask
 from langchain_openai import ChatOpenAI
-from transformers.pipelines import Pipeline, pipeline  # type: ignore
+from transformers import Pipeline, pipeline
 
 from src.agent import PlantAgent, ToolManager
 from src.api.api import setup_routes
@@ -308,7 +308,7 @@ def add_sensors_to_plant(db: Database, plant_id: int, logger: Logger) -> None:
         plant_result = db.execute_query("SELECT plant_id FROM plants WHERE plant_id = %s", (plant_id,))
         if not plant_result:
             msg = f"Plant with ID {plant_id} does not exist"
-            raise ValueError(msg)
+            raise ValueError(msg) from None
 
         # Get sensor configuration
         sensor_config = SensorConfig()

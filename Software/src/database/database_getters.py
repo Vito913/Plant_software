@@ -5,6 +5,7 @@ import json
 from src.errors import DatabaseError
 from src.used_types import (
     ChatMessage,
+    FormattedSensorData,
     SensorInfo,
     SensorReadings,
     SensorTrend,
@@ -510,3 +511,53 @@ def get_all_chat_history(db: Database, agent_id: int) -> list[dict]:
 
     db.logger.debug("Retrieved %d total chat messages for agent_id %s", len(chat_messages), agent_id)
     return chat_messages
+
+
+def get_formatted_sensor_data(db: Database, plant_id: int) -> FormattedSensorData:
+    """Get formatted sensor data for a given plant with unit annotations and average soil moisture.
+
+    Args:
+        db: Database connection instance
+        plant_id: ID of the plant to query
+
+    Returns:
+        Dictionary mapping sensor types to a dictionary containing:
+            - value: The current sensor reading
+            - unit: Unit of measurement (e.g., lux, %, °C)
+            - average: Average soil moisture value (only for soil_moisture), if available
+
+    Raises:
+        DatabaseError: If a database-related error occurs.
+    """
+    db.logger.debug("Getting formatted sensor data for plant_id=%s", plant_id)
+    try:
+        sensor_data = get_all_sensor_information(db, plant_id)
+        formatted_data: dict[str, dict] = {}
+
+        units = {
+            "shock": "g",
+            "light": "lux",
+            "humidity": "%",
+            "temperature": "°C",
+            "soil_moisture": "%",
+        }
+
+        for sensor in sensor_data:
+            sensor_type = sensor["sensor_type"]
+            value = sensor["value"]
+            unit = units.get(sensor_type, "")
+            formatted_sensor = {"value": value, "unit": unit}
+
+            # If the sensor is soil_moisture, also get its average value
+            if sensor_type == "soil_moisture":
+                avg_value = get_average_sensor_reading(db, sensor_type, plant_id)
+                if avg_value is not None:
+                    formatted_sensor["value"] = avg_value
+
+            formatted_data[sensor_type] = formatted_sensor
+
+        db.logger.debug("Formatted sensor data: %s", formatted_data)
+    except Exception as e:
+        raise DatabaseError(message=f"Error retrieving formatted sensor data: {e}") from e
+    else:
+        return formatted_data

@@ -32,6 +32,12 @@ dependencies = [
     "tqdm",
     "torch",
     "streamlit",
+    "asyncio",
+    "pandas",
+    "numpy",
+    "httpx",
+    "ruff",
+    "pytest-cov",
 ]
 
 [build-system]
@@ -50,6 +56,14 @@ exclude = [
     ".github/*",
     ".secrets/*",
 ]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["*"]
+exclude = ["tests*"]
 
 [tool.ruff]
 line-length = 140
@@ -180,6 +194,7 @@ section-order = [
     "local-folder",
 ]
 combine-as-imports = true
+force-sort-within-sections = true
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -189,6 +204,8 @@ max-complexity = 15
 
 [tool.ruff.lint.pylint]
 max-statements = 60
+max-branches = 15
+max-returns = 7
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = [
@@ -198,6 +215,7 @@ max-statements = 60
     "SLF001",
     "DTZ001",
     "ERA001",
+    "PT011",
 
 ] # Ignore assertions in tests, type annotations and some docstring requirements
 "**/__init__.py" = ["F401", "I001"] # Unused imports in __init__.py files

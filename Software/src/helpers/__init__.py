@@ -16,17 +16,19 @@ from .flagger_helper import (
     update_average_soil_moisture,
 )
 from .memory_helper import manage_chat_history, save_data_to_file, save_flags_to_file, summarize_chat_history
-from .time_helpers import (
-    get_formatted_time,
-    get_time,
-    get_time_of_day,
-    set_current_time,
-)
+from .time_helpers import get_formatted_time, get_time, get_time_of_day, set_current_time, reset_time_override
 from .tool_helper import (
     format_interactions,
     get_access_token,
     get_plant_details,
     search_plants,
+    SensorDataTool,
+    TimeNowTool,
+    PlantInformationTool,
+    RecentInteractionsTool,
+    RememberTool,
+    EmotionalSearchTool,
+    EmotionalStateTool,
 )
 
 LOG_DIR = Path("logs")
@@ -40,6 +42,7 @@ __all__ += [
     "get_formatted_time",
     "get_time",
     "get_time_of_day",
+    "reset_time_override",
     "set_current_time",
 ]
 
@@ -68,13 +71,23 @@ __all__ += [
     "save_data_to_file",
     "save_flags_to_file",
 ]
-
 # Tool helpers
 __all__ += [
     "format_interactions",
     "get_access_token",
     "get_plant_details",
     "search_plants",
+]
+
+# Tools
+__all__ += [
+    "EmotionalSearchTool",
+    "EmotionalStateTool",
+    "PlantInformationTool",
+    "RecentInteractionsTool",
+    "RememberTool",
+    "SensorDataTool",
+    "TimeNowTool",
 ]
 
 # Memory management

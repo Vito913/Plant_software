@@ -112,3 +112,4 @@ def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -
         db.logger.debug("Completed adding sensors to plant_id=%d", plant_id)
     except DatabaseError:
         db.logger.exception("Error adding sensors to plant_id=%d", plant_id)
+

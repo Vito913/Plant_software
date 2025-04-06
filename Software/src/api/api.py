@@ -45,9 +45,13 @@ def chat_input_validation(data: dict, plant_manager: PlantSystemManager) -> Chat
     if not agent_id:
         return None, (jsonify({"error": "Agent ID is required"}), 400)
 
-    message = str(data.get("message"))
+    message = data.get("message")
+    if message is None:
+        return None, (jsonify({"error": "Message is required"}), 500)
+
+    message = str(message)
     if not message:
-        return None, (jsonify({"error": "Message is required"}), 400)
+        return None, (jsonify({"error": "Message cannot be empty"}), 400)
 
     plant_system = validate_agent(plant_manager=plant_manager, agent_id=agent_id)
     if not plant_system[0]:
@@ -61,7 +65,7 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: in
     logger = get_component_logger(
         component="api",
         name=None,
-        tqdm_compatible=True,
+        tqdm_compatible=False,
         level=logger_level,
     )
 
@@ -87,7 +91,11 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: in
                 # Add to shared queue
                 plant_system.shared_queue.put(message_obj)
                 # Process and get response
-                response = plant_system.process_messages(return_message=True, save_to_file=True)
+                response = plant_system.process_messages(
+                    return_message=True,
+                    save_to_file=True,
+                    run_id=plant_system.agent.profile.agent_type,
+                )
                 if response:
                     return jsonify({"response": response}), 200
                 return jsonify({"status": "processing"}), 202
@@ -147,17 +155,19 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: in
         """Gets sensor data for a given agent or uses agent_id=1 by default."""
         try:
             agent_id_param = request.args.get("agent_id")
-            try:
-                agent_id = int(agent_id_param) if agent_id_param else 1
-            except ValueError:
-                return jsonify({"error": "Agent ID must be an integer"}), 400
 
+            if agent_id_param is None:
+                return jsonify({"error": "Agent ID is required"}), 400
+            agent_id = int(agent_id_param)
             plant_system = plant_manager.get_plant_system(agent_id=agent_id)
             if not plant_system:
-                return jsonify({"error": "No plant system found"}), 404
+                return jsonify({"error": "No agent with provided agent_id"}), 404
 
             sensor_data = get_all_sensor_information(plant_system.db, agent_id)
-            return jsonify({"status": "ok", "data": sensor_data or []}), 200
+            return jsonify({"status": "ok", "data": sensor_data}), 200
+
+        except ValueError:
+            return jsonify({"error": "Agent ID must be an integer"}), 400
         except Exception:
             logger.exception("Get sensor data error")
             return jsonify({"error": "Failed to get sensor data"}), 500
@@ -166,12 +176,32 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: in
     def get_plant_info() -> tuple[Response, int]:
         """Gets information about the agents and their capabilities."""
         try:
-            plant_system = plant_manager.get_all_systems()
-            return jsonify(plant_system), 200
+            agent_id_param = request.args.get("agent_id")
+            if agent_id_param is not None:
+                try:
+                    plant_system = plant_manager.get_plant_system(agent_id=int(agent_id_param))
+                    if not plant_system:
+                        return jsonify({"error": "No plant system found for the given Agent ID"}), 404
+                    return jsonify({
+                        "plant_type": plant_system.agent.plant_type,
+                        "agent_type": plant_system.agent.profile.agent_type,
+                    }), 200
+                except ValueError:
+                    return jsonify({"error": "Agent ID must be an integer"}), 400
+            else:
+                plant_systems = plant_manager.get_all_systems()
+            if not plant_systems:
+                logger.warning("No plant systems available to display")
+                return jsonify({"error": "No plant systems available"}), 404
+            return jsonify(plant_systems), 200
 
         except ValueError as e:
-            logger.warning("No plant systems found: %s", str(e))
-            return jsonify([]), 404
-        except Exception:
-            logger.exception("Get plant info error")
-            return jsonify({"error": "Failed to get plant information"}), 500
+            logger.warning("Invalid data encountered when retrieving plant systems: %s", str(e))
+            return jsonify({"error": "Invalid plant system data", "details": str(e)}), 400
+
+        except Exception as e:
+            logger.exception("Unexpected error while retrieving plant information")
+            return jsonify({
+                "error": "Unexpected error retrieving plant information",
+                "details": str(e),
+            }), 500
