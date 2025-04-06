@@ -52,6 +52,7 @@ class Flagger:
         self.OPTIMAL_STATS: dict[str, int] = self._load_config()
         self.previous_moisture: float = 15.0
         self.sleeping: bool = False
+        self.draft_active: bool = False  # Track if a draft is currently active
         # Store recent flags for checking
         self.last_immediate = get_time()
         self.last_environmental = get_time()
@@ -101,16 +102,24 @@ class Flagger:
             combined_flags.merge(humidity_flags)
 
             if current_temp and avg_temp:
-                # Check for draft conditions
+                # Check for draft conditions, passing the current draft state
                 draft_flags = check_draft(
                     current_temp,
                     avg_temp,
                     current_humidity,
                     avg_humidity,
                     logger=self.logger,
+                    draft_active=self.draft_active,
                 )
-                if draft_flags.has_flags():
+
+                # Update draft state based on returned flags
+                if draft_flags.has_flag("dr"):
                     self.logger.info("Draft condition detected")
+                    self.draft_active = True
+                elif draft_flags.has_flag("drs"):
+                    self.logger.info("Draft has stopped")
+                    self.draft_active = False
+
                 combined_flags.merge(draft_flags)
 
         if current_shock and current_shock > 0:
@@ -133,6 +142,8 @@ class Flagger:
         """
         combined_flags = FlagList()
         self.logger.debug("Checking environmental conditions")
+        if self.draft_active:
+            combined_flags.add_flag("dr")
 
         try:
             sensor_data = get_current_readings(self.db, self.plant_id)
@@ -145,7 +156,6 @@ class Flagger:
             self.logger.exception("Failed to retrieve sensor data")
             return combined_flags
 
-        # Extract required values (may be None if sensors not available)
         temperature = sensor_data.get("temperature")
         humidity = sensor_data.get("humidity")
         light_data = sensor_data.get("light")

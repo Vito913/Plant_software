@@ -83,25 +83,25 @@ def test_check_humidity_shock():
 
 def test_check_draft():
     # Test draft detected - both temperature and humidity changes exceed thresholds
-    assert check_draft(25.0, 22.0, 65.0, 55.0, logger=logger) == FlagList(["dr"])
-    assert check_draft(22.0, 25.0, 55.0, 65.0, logger=logger) == FlagList(["dr"])
+    assert check_draft(25.0, 22.0, 65.0, 55.0, logger=logger, draft_active=False) == FlagList(["dr"])
+    assert check_draft(22.0, 25.0, 65.0, 55.0, logger=logger, draft_active=False) == FlagList(["dr"])
 
     # Test no draft - only temperature change exceeds threshold
-    assert check_draft(25.0, 22.0, 62.0, 60.0, logger=logger) == FlagList()
+    assert check_draft(25.0, 22.0, 62.0, 60.0, logger=logger, draft_active=False) == FlagList()
 
     # Test no draft - only humidity change exceeds threshold
-    assert check_draft(23.0, 22.0, 65.0, 55.0, logger=logger) == FlagList()
+    assert check_draft(23.0, 22.0, 65.0, 55.0, logger=logger, draft_active=False) == FlagList()
 
     # Test no draft - both changes below thresholds
-    assert check_draft(23.0, 22.0, 62.0, 60.0, logger=logger) == FlagList()
+    assert check_draft(23.0, 22.0, 62.0, 60.0, logger=logger, draft_active=False) == FlagList()
 
     # Test edge cases - exactly at threshold
     # temp change = 2, humidity change = 5
-    assert check_draft(24.0, 22.0, 65.0, 60.0, logger=logger) == FlagList()
+    assert check_draft(24.0, 22.0, 65.0, 60.0, logger=logger, draft_active=False) == FlagList()
     # just above thresholds
-    assert check_draft(24.1, 22.0, 65.1, 60.0, logger=logger) == FlagList(["dr"])
+    assert check_draft(24.1, 22.0, 65.1, 60.0, logger=logger, draft_active=False) == FlagList(["dr"])
     # Test with negative changes (absolute value should be used)
-    assert check_draft(20.0, 23.0, 50.0, 60.0, logger=logger) == FlagList(["dr"])
+    assert check_draft(20.0, 23.0, 50.0, 60.0, logger=logger, draft_active=False) == FlagList(["dr"])
 
 
 def test_check_humidity(optimal_stats):

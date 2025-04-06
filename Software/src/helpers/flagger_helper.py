@@ -1,8 +1,8 @@
 """Environmental monitoring and flag processing module for plant monitoring system."""
 
+from datetime import datetime
 import logging
 import math
-from datetime import datetime
 
 from langchain.schema.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
@@ -80,6 +80,7 @@ def check_draft(
     cur_humidity: float,
     avg_humidity: float,
     logger: logging.Logger,
+    draft_active: bool,
 ) -> FlagList:
     """Check for draft conditions based on temperature and humidity changes.
 
@@ -89,9 +90,11 @@ def check_draft(
         cur_humidity: Current humidity reading
         avg_humidity: Average humidity reading
         logger: Logger object for logging messages
+        draft_active: Whether a draft was previously detected
 
     Returns:
-        FlagList: Contains 'dr' flag if draft conditions are detected
+        FlagList: Contains 'dr' flag if draft conditions are detected,
+                  or 'drs' flag if draft was active but has stopped
     """
     # Check if we have valid readings
     if None in {cur_temp, avg_temp, cur_humidity, avg_humidity}:
@@ -102,20 +105,17 @@ def check_draft(
     temp_change = abs(cur_temp - avg_temp)
     humidity_change = abs(cur_humidity - avg_humidity)
 
-    if temp_change > 3.5 and humidity_change > 10:
+    if temp_change > 3.5 and humidity_change > 12:
         logger.debug(
             "Draft detected - Temperature change: %.2f°C, Humidity change: %.2f%%",
             temp_change,
             humidity_change,
         )
         return FlagList(flags=["dr"])
+    if draft_active:
+        logger.debug("Draft has stopped")
+        return FlagList(flags=["drs"])
 
-    if temp_change > 1.5 or humidity_change > 5:
-        logger.debug(
-            "Minor environmental changes - Temperature change: %.2f°C, Humidity change: %.2f%%",
-            temp_change,
-            humidity_change,
-        )
     return FlagList()
 
 
@@ -320,6 +320,7 @@ def process_flags(
         "mv": "i sense movement nearby, my position seems to be changing.",
         # Compound conditions
         "dr": "a current of air is brushing against my leaves, creating a draft effect.",
+        "drs": "the draft has stopped, the air around me is now still.",
         "lmh": "the light is moderately bright now, good conditions for energy production.",
         "fr": "warm and damp conditions are present, potentially favorable for fungal growth.",
         "lvpd": "the vapor pressure deficit is low, which might slow transpiration from my leaves.",
