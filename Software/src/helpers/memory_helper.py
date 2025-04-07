@@ -52,7 +52,7 @@ def determine_output_dir() -> Path:
         return output_dir
 
     # Default path for non-Docker environments
-    output_dir = Path("./json")
+    output_dir = Path("./output")
     output_dir.mkdir(parents=True, exist_ok=True)
     return output_dir
 

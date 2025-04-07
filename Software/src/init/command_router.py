@@ -58,8 +58,8 @@ def run_live_system(logger: logging.Logger, verbose: bool) -> None:
 def run_simulation(
     logger: logging.Logger,
     verbose: bool,
-    config_path: str | Path,
-    flags_path: str | Path,
+    config_path: str | Path | None = None,
+    flags_path: str | Path | None = None,
     agent_id: int | None = None,
     mode: str = "sequential",
     duration: int = 60,
@@ -72,27 +72,47 @@ def run_simulation(
     Args:
         logger: Logger instance for this function
         verbose: Whether to enable verbose logging
-        config_path: Path to agent configuration file
-        flags_path: Path to flags file
+        config_path: Path to agent configuration file (default: None, will use "./configs/agent_config.json")
+        flags_path: Path to flags file (default: None, will use "./configs/finalized_flags.json")
         agent_id: Specific agent ID to run (default: None, runs all agents)
         mode: Execution mode - "sequential", "concurrent", or "flags-concurrent" (default: "sequential")
         duration: Duration in seconds for concurrent execution modes (default: 60)
     """
     try:
+        # Define default paths
+        default_config_path = Path("./configs/agent_config.json")
+        default_flags_path = Path("./configs/finalized_flags.json")
+
         # Convert path strings to Path objects if provided
-        config_path_arg = Path(config_path) if config_path else None
-        flags_path_arg = Path(flags_path) if flags_path else None
+        config_path_arg = Path(config_path) if config_path else default_config_path
+        flags_path_arg = Path(flags_path) if flags_path else default_flags_path
 
         # Log the paths and mode being used
-        if verbose:
-            logger.debug("Using config path: %s", config_path_arg)
-            logger.debug("Using flags path: %s", flags_path_arg)
-            logger.debug("Running in %s mode with duration %d seconds", mode, duration)
+        logger.info("Using config path: %s", config_path_arg.absolute())
+        logger.info("Using flags path: %s", flags_path_arg.absolute())
+        logger.info("Running in %s mode with duration %d seconds", mode, duration)
+
+        # Check if files exist before initializing the runner
+        if not config_path_arg.exists():
+            logger.warning("Config file not found at: %s", config_path_arg.absolute())
+            # List available JSON files in the config directory
+            parent_dir = config_path_arg.parent
+            available_files = list(parent_dir.glob("*.json"))
+            if available_files:
+                logger.info("Available JSON files in config directory: %s", [f.name for f in available_files])
+
+        if not flags_path_arg.exists():
+            logger.warning("Flags file not found at: %s", flags_path_arg.absolute())
+            # List available JSON files in the flags directory
+            parent_dir = flags_path_arg.parent
+            available_files = list(parent_dir.glob("*.json"))
+            if available_files:
+                logger.info("Available JSON files in flags directory: %s", [f.name for f in available_files])
 
         # Initialize the TestRunner with resolved paths
         runner = TestRunner(
-            config_path=config_path_arg or Path("./configs/agent_config.json"),
-            flags_path=flags_path_arg or Path("./configs/finalized_flags.json"),
+            config_path=config_path_arg,
+            flags_path=flags_path_arg,
             verbose=verbose,
         )
 
@@ -119,8 +139,8 @@ def run_simulation(
             logger.info("Running all agents sequentially")
             runner.run_all_agents()
 
-    except FileNotFoundError:
-        logger.exception("File not found")
+    except FileNotFoundError as e:
+        logger.exception("File not found: %s", str(e))
         sys.exit(1)
     except json.JSONDecodeError:
         logger.exception("Invalid JSON file")

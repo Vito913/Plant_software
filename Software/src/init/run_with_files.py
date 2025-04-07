@@ -58,12 +58,54 @@ class TestRunner:
     def load_flags(self) -> list[dict[str, Any]]:
         """Load flag entries from the specified file.
 
+        If the primary flags path fails, tries alternative filenames
+        in the same directory.
+
         Returns:
             list[dict[str, Any]]: List of flag entries with timestamps and flags.
+
+        Raises:
+            FileNotFoundError: If no valid flags file can be found.
         """
-        with Path.open(self.flags_path, encoding="utf-8") as f:
-            flags_data: list[dict[str, Any]] = json.load(f)
-        return list(flags_data)
+        # Log the path we're trying to use
+        self.logger.debug("Attempting to load flags from: %s", self.flags_path)
+
+        try:
+            # Try the primary path first
+            with Path.open(self.flags_path, encoding="utf-8") as f:
+                flags_data: list[dict[str, Any]] = json.load(f)
+                return list(flags_data)
+        except FileNotFoundError as err:
+            # If the original path failed, try alternative filenames
+            self.logger.warning("Could not find flags at: %s. Trying alternative filenames.", self.flags_path)
+
+            # Create a list of alternative paths to try
+            alt_paths = []
+            parent_dir = self.flags_path.parent
+
+            # Add alternative file names to try
+            if self.flags_path.name == "finalized_flags.json":
+                alt_paths.append(parent_dir / "flags.json")
+            elif self.flags_path.name == "flags.json":
+                alt_paths.append(parent_dir / "finalized_flags.json")
+
+            # Try each alternative path
+            for alt_path in alt_paths:
+                self.logger.debug("Trying alternative path: %s", alt_path)
+                try:
+                    with Path.open(alt_path, encoding="utf-8") as f:
+                        flags_data = json.load(f)
+                        self.logger.info("Successfully loaded flags from alternative path: %s", alt_path)
+                        return list(flags_data)
+                except FileNotFoundError:
+                    continue
+
+            # If we got here, none of the paths worked
+            available_files = list(parent_dir.glob("*.json"))
+            msg = f"""Could not find flags file. Tried: {self.flags_path}, and {alt_paths}.
+            Available JSON files in directory:{[f.name for f in available_files]}"""
+            self.logger.exception(msg=msg)
+            raise FileNotFoundError(msg) from err
 
     def run_agent(self, agent_config: dict[str, Any]) -> None:
         """Uses the agent configuration to initialize and run a plant monitoring system.
