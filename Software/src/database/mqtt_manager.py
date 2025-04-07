@@ -139,7 +139,7 @@ class MQTTService:
                 self.handle_sensor_message(msg.payload)
             elif msg.topic == "shock":
                 self.logger.debug("Processing 'shock' message")
-                self.handle_shock_message()
+                self.handle_shock_message(msg.payload)
             else:
                 self.logger.warning("Received message on unknown topic: %s", msg.topic)
         except Exception as e:
@@ -181,6 +181,25 @@ class MQTTService:
             sensor_data = json.loads(payload)
             self.logger.info("Processing sensor data")
             self.logger.debug("Parsed sensor data: %s", sensor_data)
+
+            # Extract plant_id from the payload if it exists, otherwise use the default
+            plant_id_from_data = sensor_data.get("plant_id")
+
+            # Use plant_id from sensor data if it's valid, otherwise use the default
+            if plant_id_from_data and plant_id_from_data != 0:
+                plant_id = plant_id_from_data
+                if plant_id != self.plant_id:
+                    self.logger.warning(
+                        "Plant ID from sensor data (%d) differs from configured plant ID (%d)",
+                        plant_id,
+                        self.plant_id,
+                    )
+            else:
+                plant_id = self.plant_id
+                if plant_id_from_data == 0:
+                    self.logger.warning("Received plant_id=0 from device, using configured plant_id=%d instead", self.plant_id)
+
+            self.logger.info("Using plant_id=%d for sensor data processing", plant_id)
 
             sensor_config = SensorConfig()
 
@@ -225,7 +244,7 @@ class MQTTService:
                     sensor_id = get_sensor_id(
                         self.database,
                         sensor_type=sensor_type,
-                        plant_id=self.plant_id,
+                        plant_id=plant_id,  # Use the determined plant_id, not self.plant_id
                     )
 
                     reading_data: dict[str, Any] = {
@@ -294,14 +313,36 @@ class MQTTService:
         except Exception as e:
             raise MQTTError(message=f"Error processing sensor data: {e}", topic="sensors") from e
 
-    def handle_shock_message(self) -> None:
-        """Process a shock detection event and log it to the database."""
-        self.logger.info("Shock detected")
-        self.logger.debug("Getting sensor_id for shock sensor, plant_id=%d", self.plant_id)
+    def handle_shock_message(self, payload: bytes | None = None) -> None:
+        """Process a shock detection event and log it to the database.
 
-        sensor_id = get_sensor_id(self.database, sensor_type="shock", plant_id=self.plant_id)
+        Args:
+            payload: Optional raw message payload that might contain plant_id
+        """
+        self.logger.info("Shock detected")
+
+        # Determine which plant_id to use
+        plant_id = self.plant_id
+
+        # Try to extract plant_id from payload if available
+        if payload:
+            try:
+                sensor_data = json.loads(payload)
+                plant_id_from_data = sensor_data.get("plant_id")
+
+                # Use plant_id from sensor data if it's valid
+                if plant_id_from_data and plant_id_from_data != 0:
+                    plant_id = plant_id_from_data
+                    if plant_id != self.plant_id:
+                        self.logger.warning("Plant ID from shock data (%d) differs from configured plant ID (%d)", plant_id, self.plant_id)
+            except json.JSONDecodeError:
+                self.logger.warning("Could not parse shock payload as JSON, using default plant_id")
+
+        self.logger.debug("Getting sensor_id for shock sensor, plant_id=%d", plant_id)
+
+        sensor_id = get_sensor_id(self.database, sensor_type="shock", plant_id=plant_id)
         if sensor_id is None:
-            self.logger.error("No sensor_id found for shock sensor, plant_id=%d", self.plant_id)
+            self.logger.error("No sensor_id found for shock sensor, plant_id=%d", plant_id)
             return
         self.logger.debug("Inserting shock reading with value=1 for sensor_id=%d", sensor_id)
         self.database.insert_data(

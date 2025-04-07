@@ -257,12 +257,8 @@ class PlantMonitoringSystem:
         """Monitors plant conditions by checking various sensor flags using Flagger.check_all()."""
         self.logger.info("Starting flag checking thread")
 
-        # Number of flags to process (this could be dynamic based on your configuration)
-        total_flags = 154  # Set this to the actual number of flags you expect
-
-        # Initialize tqdm progress bar at the start
         progress_bar = tqdm(
-            total=total_flags,
+            total=100,
             desc="Processing Flags",
             position=0,
             leave=True,
@@ -270,25 +266,37 @@ class PlantMonitoringSystem:
         )
 
         flags_processed = 0
+        update_interval = 0.5
+        last_update_time = time.time()
 
         while self.running:
             flags = self.flagger.check_all()
 
-            # Update the progress bar
+            # Update the progress bar when flags are found
+            current_time = time.time()
+            time_to_update = current_time - last_update_time >= update_interval
+
             if flags.has_flags():
                 num_new_flags = len(flags.flags)
                 flags_processed += num_new_flags
+
+                # Ensure the progress bar's total is always ahead of processed count
+                if flags_processed >= progress_bar.total - 10:
+                    new_total = flags_processed + 50
+                    progress_bar.total = new_total
+
                 progress_bar.update(num_new_flags)
-                progress_bar.set_description(f"Processing Flags: {', '.join(flags.flags[:3])}")
+                progress_bar.set_description(f"Processing Flags: {', '.join(flags.flags[:2])}")
                 self.logger.info("Flags detected during check: %s", flags.flags)
                 self.shared_queue.put(flags)
+                last_update_time = current_time
+            elif time_to_update:
+                # Even when no new flags, update the display to keep it responsive
+                progress_bar.set_description(f"Monitoring ({flags_processed} flags processed)")
+                progress_bar.refresh()
+                last_update_time = current_time
 
-            # Reset progress bar if needed
-            if flags_processed >= total_flags:
-                flags_processed = 0
-                progress_bar.reset()
-
-            time.sleep(1)
+            time.sleep(0.1)  # Small sleep to prevent CPU hogging
 
         # Close the progress bar when done
         progress_bar.close()

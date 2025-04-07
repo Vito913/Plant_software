@@ -33,7 +33,7 @@ class TqdmLoggingHandler(logging.Handler):
             if record.levelname in self.color_config:
                 msg = f"{self.color_config[record.levelname]}{msg}\033[0m"
 
-            tqdm.write(msg)
+            tqdm.write(msg, end="\n")
             self.flush()
         except OSError:
             self.handleError(record)
@@ -95,7 +95,7 @@ def get_component_logger(
     component: str,
     name: str | None = None,
     *,
-    tqdm_compatible: bool = False,
+    tqdm_compatible: bool = True,
     level: int = logging.INFO,
 ) -> logging.Logger:
     """Get a logger for a specific component.

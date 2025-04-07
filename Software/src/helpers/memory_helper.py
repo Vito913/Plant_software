@@ -114,7 +114,7 @@ def manage_chat_history(
 
 def save_flags_to_file(
     flags: FlagList,
-    filename: Path = Path("./configs/flags.json"),
+    filename: Path = Path("./output/flags.json"),
     run_id: str | None = None,
 ) -> None:
     """Save flags to a JSON file with timestamp.
@@ -128,7 +128,7 @@ def save_flags_to_file(
     output_dir = determine_output_dir()
 
     # Replace default path if it's the standard one
-    if str(filename) == "./configs/flags.json":
+    if str(filename) == "./output/flags.json":
         filename = output_dir / "flags.json"
 
     if run_id:
@@ -182,7 +182,7 @@ def save_flags_to_file(
 
 def save_data_to_file(
     data: dict[str, Any],
-    filename: Path = Path("./configs/data.json"),
+    filename: Path = Path("./output/data.json"),
     run_id: str | None = None,
 ) -> None:
     """Saves data from the run of Agent to a JSON file.
@@ -196,7 +196,7 @@ def save_data_to_file(
     output_dir = determine_output_dir()
 
     # Replace default path if it's the standard one
-    if str(filename) == "./configs/data.json":
+    if str(filename) == "./output/data.json":
         filename = output_dir / "data.json"
 
     if run_id:

@@ -603,6 +603,16 @@ def get_formatted_sensor_data(db: Database, plant_id: int) -> FormattedSensorDat
         sensor_data = get_all_sensor_information(db, plant_id)
         formatted_data: dict[str, dict] = {}
 
+        # If no sensor data found, return default minimal data structure
+        if not sensor_data:
+            db.logger.warning("No sensor data found for plant_id=%s, returning empty dataset", plant_id)
+            return {
+                "temperature": {"value": 0, "unit": "°C"},
+                "humidity": {"value": 0, "unit": "%"},
+                "light": {"value": 0, "unit": "lux"},
+                "soil_moisture": {"value": 0, "unit": "%"},
+            }
+
         units = {
             "shock": "g",
             "light": "lux",

@@ -51,7 +51,7 @@ services:
       - ./output:/app/output
     environment:
       - CONFIG_PATH=/app/configs/agent_config.json
-      - FLAGS_PATH=/app/configs/flags.json
+      - FLAGS_PATH=/app/configs/finalized_flags.json
       - RUN_MODE=flags-concurrent
       - PYTHONPATH=/app
       - VERBOSE=false

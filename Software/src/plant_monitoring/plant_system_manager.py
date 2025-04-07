@@ -250,7 +250,13 @@ class PlantSystemManager:
                     set_current_time(current_time)
 
                     flags = FlagList(flag_entry["flags"])
-                    self.logger.debug("Processing flag %d/%d: %s at time: %s", flag_index + 1, total_flags, flags, current_time.isoformat())
+                    self.logger.debug(
+                        "Processing flag %d/%d: %s at time: %s",
+                        flag_index + 1,
+                        total_flags,
+                        flags,
+                        current_time.isoformat(),
+                    )
 
                     # Add flags to each plant system's queue and process messages
                     for agent_id, plant_system in self.plant_systems.items():
