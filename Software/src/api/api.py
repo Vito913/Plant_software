@@ -78,8 +78,8 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: in
         try:
             data = request.get_json()
             validator = chat_input_validation(data=data, plant_manager=plant_manager)
-            if validator[1]:
-                return validator[1]
+            if error := validator[1]:
+                return error
             if validator[0]:
                 agent_id, message, plant_system = validator[0]
 

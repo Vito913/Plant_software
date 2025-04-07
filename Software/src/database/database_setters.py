@@ -56,7 +56,7 @@ def add_message_to_db(
     if pre_pad_values is not None:
         data["pre_emotionality"] = json.dumps(pre_pad_values)
     try:
-        db.insert_data("chat_history", data)
+        db.insert_data(table="chat_history", data=data, return_id=False)
     except DatabaseError:
         db.logger.exception("Error adding message to database")
     else:
@@ -112,4 +112,3 @@ def add_sensors_to_plant(db: Database, plant_id: int, sensor_types: list[str]) -
         db.logger.debug("Completed adding sensors to plant_id=%d", plant_id)
     except DatabaseError:
         db.logger.exception("Error adding sensors to plant_id=%d", plant_id)
-

@@ -181,7 +181,7 @@ ignore = [
     "FBT001",  # 
     "S608",    # Useful but not working when SystemMessage is used 
     "S104",    # Kinda weird with the current implementation of 
-
+    "ARG002",  # Unused argument
 ]
 
 [tool.ruff.lint.isort]
@@ -206,6 +206,7 @@ max-complexity = 15
 max-statements = 60
 max-branches = 15
 max-returns = 7
+max-positional-args = 10
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = [

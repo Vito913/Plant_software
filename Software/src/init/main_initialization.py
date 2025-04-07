@@ -21,7 +21,8 @@ from typing import Any, Final
 
 from flask import Flask
 from langchain_openai import ChatOpenAI
-from transformers import Pipeline, pipeline
+from transformers.pipelines import pipeline
+from transformers.pipelines.base import Pipeline
 
 from src.agent import PlantAgent, ToolManager
 from src.api.api import setup_routes
@@ -266,7 +267,7 @@ def initialize_plant(db: Database, plant_name: str, logger: Logger) -> int:
             db.execute_query("INSERT INTO plants (plant_id, plant_name) VALUES (1, %s)", (plant_name,))
             logger.info("Created new plant with explicit ID 1")
             plant_id = 1
-        except DatabaseError:
+        except DatabaseError as err:
             # Fall back to auto-increment if ID 1 is taken
             logger.info("Could not use ID 1, falling back to auto-increment")
             db.execute_query("INSERT INTO plants (plant_name) VALUES (%s)", (plant_name,))
@@ -274,7 +275,7 @@ def initialize_plant(db: Database, plant_name: str, logger: Logger) -> int:
 
             if not result or "plant_id" not in result[0]:
                 msg = "No plant ID returned after insertion"
-                raise ValueError(msg)
+                raise ValueError(msg) from err
 
             plant_id = result[0]["plant_id"]
             logger.info("Created new plant with auto-assigned ID %s", {plant_id})

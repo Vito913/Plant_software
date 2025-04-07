@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "description": "Schema for generating realistic syntetic data for agent run",
+  "properties": {
+    "flags": {
+      "type": "array",
+      "description": "list of flag occurrences",
+      "items": {
+        "type": "string"
+      }
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The time when the data was generated"
+    }
+  },
+  "required": ["flags", "timestamp"]
+}

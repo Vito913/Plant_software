@@ -8,7 +8,7 @@ from .flagger_helper import (
     check_compound_conditions,
     check_draft,
     check_humidity,
-    check_humidity_shock,
+    check_humidity_spike,
     check_light_levels,
     check_soil_moisture,
     check_temperature,
@@ -29,6 +29,8 @@ from .tool_helper import (
     RememberTool,
     EmotionalSearchTool,
     EmotionalStateTool,
+    CheckLightColoursTool,
+    FullSearchTool,
 )
 
 LOG_DIR = Path("logs")
@@ -58,7 +60,7 @@ __all__ += [
     "check_compound_conditions",
     "check_draft",
     "check_humidity",
-    "check_humidity_shock",
+    "check_humidity_spike",
     "check_light_levels",
     "check_soil_moisture",
     "check_temperature",
@@ -81,8 +83,10 @@ __all__ += [
 
 # Tools
 __all__ += [
+    "CheckLightColoursTool",
     "EmotionalSearchTool",
     "EmotionalStateTool",
+    "FullSearchTool",
     "PlantInformationTool",
     "RecentInteractionsTool",
     "RememberTool",

@@ -38,3 +38,9 @@ class RememberInput(BaseModel):
 
     query: str = Field(..., description="The text to search for in memory")
     n: int = Field(5, description="Maximum number of matching interactions to return")
+
+
+class RememberAllInput(BaseModel):
+    """Input schema for remember all tool."""
+
+    occurance: str = Field(..., description="occurance you want to remember")

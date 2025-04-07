@@ -59,6 +59,75 @@ def get_individual_sensor_reading(
         return value
 
 
+def get_light_color_data(db: Database, plant_id: int, minutes: int = 5) -> dict:
+    """Get light color data for a given plant.
+
+    Args:
+        db: Database connection instance
+        plant_id: ID of the plant to query
+        minutes: Time window in minutes to look back (default: 5)
+
+    Returns:
+        Dictionary containing light and color data
+
+    Raises:
+        DatabaseError: If a database-related error occurs
+    """
+    db.logger.debug("Getting light color data for plant_id=%s, minutes=%s", plant_id, minutes)
+    query = """
+        SELECT rd.metadata
+        FROM reading r
+        JOIN sensor s ON r.sensor_id = s.sensor_id
+        JOIN reading_details rd ON r.reading_id = rd.reading_id
+        WHERE s.sensor_type = 'light' AND s.plant_id = %s
+        AND r.timestamp >= NOW() - INTERVAL %s MINUTE
+        ORDER BY r.timestamp DESC
+        LIMIT 1
+    """
+    try:
+        result = db.execute_query(query, (plant_id, minutes))
+
+        if not result or not result[0]["metadata"]:
+            db.logger.warning("No light color data found for plant_id %s", plant_id)
+            return {}
+
+        metadata = result[0]["metadata"]
+
+        # If metadata is stored as string, parse it
+        if isinstance(metadata, str):
+            try:
+                metadata = json.loads(metadata)
+            except json.JSONDecodeError:
+                db.logger.exception("Invalid JSON in light sensor metadata")
+                return {}
+
+        light_data = {}
+
+        # Extract basic light data
+        if "light_lux" in metadata:
+            light_data["lux"] = metadata["light_lux"]
+
+        if "color_temperature" in metadata:
+            light_data["color_temperature"] = metadata["color_temperature"]
+
+        if "dominant_color" in metadata:
+            light_data["dominant_color"] = metadata["dominant_color"]
+
+        if "light_status" in metadata:
+            light_data["light_status"] = metadata["light_status"]
+
+        # Extract RGB data if available
+        if "light_rgb" in metadata:
+            light_data["rgb"] = metadata["light_rgb"]
+
+    except Exception as e:
+        db.logger.exception("Error retrieving light color data")
+        raise DatabaseError(message=f"Error retrieving light color data: {e}") from e
+    else:
+        db.logger.debug("Retrieved light color data: %s", light_data)
+        return light_data
+
+
 def get_average_sensor_reading(
     db: Database,
     sensor_type: str,

@@ -4,7 +4,6 @@ plant_keys.json
 .vscode
 credentials.json
 credentials.env
-__pycache__/
 **/__pycache__/
 *.pyc
 .secrets
@@ -16,3 +15,5 @@ chroma_data
 .github
 database/data
 Software/src/database/data/
+*.egg-info
+**/mcp/data/

@@ -11,8 +11,10 @@ from langchain_core.tools import BaseTool
 from src.database import ChromaManager, Database
 from src.errors import InitializationError
 from src.helpers import (
+    CheckLightColoursTool,
     EmotionalSearchTool,
     EmotionalStateTool,
+    FullSearchTool,
     PlantInformationTool,
     RecentInteractionsTool,
     RememberTool,
@@ -88,6 +90,11 @@ class ToolManager:
         self._tools.append(plant_info_tool)
         self.logger.debug("Added get_plant_information tool")
 
+        # Add light colors tool
+        light_colors_tool = CheckLightColoursTool(database=self.database, plant_id=self.profile.plant_id, logger=self.logger)
+        self._tools.append(light_colors_tool)
+        self.logger.debug("Added check_light_colors tool")
+
         # Add memory tools if enabled
         if self.profile.memory_enabled:
             self.logger.info("Adding memory-related tools")
@@ -112,6 +119,15 @@ class ToolManager:
                     )
                     self._tools.append(emotional_search)
                     self.logger.debug("Added search_by_emotionality tool")
+
+                    # Add full search tool (text + emotional similarity)
+                    full_search_tool = FullSearchTool(
+                        emotional_model=self.emotional_model,
+                        chroma_manager=self.chroma_manager,
+                        logger=self.logger,
+                    )
+                    self._tools.append(full_search_tool)
+                    self.logger.debug("Added full_search tool")
 
         # Add emotion tools if emotional model is enabled
         if self.profile.emotional_model:

@@ -8,15 +8,16 @@ Functions:
     manage_memory(
         max_keep: int = 4
         Manage the agent's memory by combining recent interactions and summarized history.
-    save_flags_to_file(flags: FlagList, filename: str = "./json/flags.json") -> None:
+    save_flags_to_file(flags: FlagList, filename) -> None:
         Save flags to a JSON file with a timestamp.
-    save_data_to_file(data: dict[str, Any], filename: str = "./json/data.json") -> None:
+    save_data_to_file(data: dict[str, Any], filename: str) -> None:
         Save data from the run of Agent to a JSON file.
 """
 
 from datetime import datetime, timedelta, timezone
 import json
 import logging
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -34,6 +35,26 @@ if TYPE_CHECKING:
 type UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 
 logger = get_component_logger(component="agent", name="memory", tqdm_compatible=False, level=logging.INFO)
+
+
+def determine_output_dir() -> Path:
+    """Determine the appropriate output directory based on environment.
+
+    Returns:
+        Path: The path to use for output files
+    """
+    # Check if we're running in a Docker environment
+    if os.environ.get("PYTHONPATH", "").startswith("/app"):
+        # Create output directory if it doesn't exist
+        output_dir = Path("/app/output")
+        output_dir.mkdir(parents=True, exist_ok=True)
+        logger.debug("Running in Docker environment, using %s for output", output_dir)
+        return output_dir
+
+    # Default path for non-Docker environments
+    output_dir = Path("./json")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    return output_dir
 
 
 def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
@@ -93,7 +114,7 @@ def manage_chat_history(
 
 def save_flags_to_file(
     flags: FlagList,
-    filename: Path = Path("./json/flags.json"),
+    filename: Path = Path("./configs/flags.json"),
     run_id: str | None = None,
 ) -> None:
     """Save flags to a JSON file with timestamp.
@@ -103,6 +124,13 @@ def save_flags_to_file(
         filename: Base path for the flags file
         run_id: Optional run identifier to save to a unique file
     """
+    # Use the determined output directory
+    output_dir = determine_output_dir()
+
+    # Replace default path if it's the standard one
+    if str(filename) == "./configs/flags.json":
+        filename = output_dir / "flags.json"
+
     if run_id:
         # Create a unique filename with the run_id
         stem = filename.stem
@@ -154,7 +182,7 @@ def save_flags_to_file(
 
 def save_data_to_file(
     data: dict[str, Any],
-    filename: Path = Path("./json/data.json"),
+    filename: Path = Path("./configs/data.json"),
     run_id: str | None = None,
 ) -> None:
     """Saves data from the run of Agent to a JSON file.
@@ -164,6 +192,13 @@ def save_data_to_file(
         filename: Base path for the data file
         run_id: Optional run identifier to save to a unique file
     """
+    # Use the determined output directory
+    output_dir = determine_output_dir()
+
+    # Replace default path if it's the standard one
+    if str(filename) == "./configs/data.json":
+        filename = output_dir / "data.json"
+
     if run_id:
         # Create a unique filename with the run_id
         stem = filename.stem

@@ -32,7 +32,7 @@ def check_temperature(temp: float, optimal_stats: dict[str, int], logger: loggin
     return FlagList()
 
 
-def check_humidity_shock(avr_humidity: float, cur_humidity: float, logger: logging.Logger) -> FlagList:
+def check_humidity_spike(avr_humidity: float, cur_humidity: float, logger: logging.Logger) -> FlagList:
     """Check for sudden humidity changes.
 
     Args:
@@ -41,7 +41,7 @@ def check_humidity_shock(avr_humidity: float, cur_humidity: float, logger: loggi
         logger: Logger object for logging messages
 
     Returns:
-        FlagList: Contains 'hs' flag if humidity shock is detected
+        FlagList: Contains 'hs' flag if humidity spike is detected
     """
     flags = FlagList()
 
@@ -58,19 +58,11 @@ def check_humidity_shock(avr_humidity: float, cur_humidity: float, logger: loggi
         flag_type = "hs" if cur_humidity > avr_humidity else "hd"
         flags.add_flag(flag_type)
         logger.debug(
-            "Humidity shock detected: delta=%f, current=%f, average=%f",
+            "Humidity spike detected: delta=%f, current=%f, average=%f",
             delta,
             cur_humidity,
             avr_humidity,
         )
-        return flags
-
-    logger.debug(
-        "No humidity shock detected: delta=%f, current=%f, average=%f",
-        delta,
-        cur_humidity,
-        avr_humidity,
-    )
     return flags
 
 
@@ -185,7 +177,7 @@ def check_soil_moisture(
     hours_since_watered = (get_time() - last_watered_time).total_seconds() / 3600
 
     # Detect significant moisture increase (possible watering event)
-    if moisture > previous_moisture * 1.3 and hours_since_watered > 4:
+    if moisture > previous_moisture * 1.3 and hours_since_watered > 3:
         logger.info(
             "Watering detected: current=%.2f, previous=%.2f",
             moisture,
@@ -300,41 +292,40 @@ def process_flags(
     """
     flag_mappings = {
         # Soil moisture
-        "wl": "my roots are feeling quite dry, the soil moisture is low and i need watering soon...",
-        "wh": "there's excess water around my roots, possibly too much moisture in the soil which might affect me.",
-        "wat": "fresh water is soaking into my roots now, the soil moisture has increased noticeably.",
+        "wl": "soil's getting a bit dry. Should probably get some water.",
+        "wh": "soil's pretty soggy. Might need to ease up on watering.",
+        "wat": "someone just watered me. Nice and refreshing.",
         # Light levels
-        "ll": "light levels around me are very low, making it difficult to photosynthesize efficiently.",
-        "lh": "the brightness level is just right for me, allowing good photosynthesis.",
-        "vhl": "the light is extremely intense right now, potentially too bright for optimal functioning.",
+        "ll": "it's pretty dark in here.",
+        "lmh": "i can feel the light. Just what I need for a productive day.",
+        "vhl": "ah, all this sunlight! Excellent for photosynthesis. Soaking it all up!",
         # Temperature
-        "th": "the temperature around me is higher than optimal, making conditions somewhat challenging.",
-        "tl": "i'm experiencing temperatures below my optimal range, which slows my processes.",
-        "tu": "i sense the temperature changing too quickly, creating unstable conditions.",
+        "th": "getting a bit too warm for comfort here.",
+        "tl": "it's chilly. Everything's slowing down.",
+        "tu": "temperature's shifting a bit. Nothing major though.",
         # Humidity
-        "hl": "the air around my leaves feels quite dry, lower humidity than i prefer.",
-        "hh": "humidity levels are unusually high around me, making the air feel heavy.",
-        "hs": "the air has suddenly become more humid, a noticeable shift in moisture levels.",
-        "hd": "the air is quickly becoming drier around me, a significant drop in humidity.",
+        "hl": "air's feeling pretty dry.",
+        "hh": "it feels so humid I can almost swim through the air.",
+        "hs": "sudden humidity spike.",
+        "hd": "humidity just dropped.",
         # Movement sensor
-        "mv": "i sense movement nearby, my position seems to be changing.",
+        "mv": "i am being moved or at least i sense someone directly interacting with me.",
         # Compound conditions
-        "dr": "a current of air is brushing against my leaves, creating a draft effect.",
-        "drs": "the draft has stopped, the air around me is now still.",
-        "lmh": "the light is moderately bright now, good conditions for energy production.",
-        "fr": "warm and damp conditions are present, potentially favorable for fungal growth.",
-        "lvpd": "the vapor pressure deficit is low, which might slow transpiration from my leaves.",
-        "hvpd": "water loss through my leaves might be accelerated due to high vapor pressure deficit.",
+        "dr": "is that a draft? I can feel the air moving.",
+        "drs": "the draft stopped. The air is still again.",
+        "fr": "warm and damp... not ideal. This could lead to fungus issues.",
+        "lvpd": "air's pretty saturated. Transpiration's going to be slow today.",
+        "hvpd": "dry air's making me lose water faster.",
         "or": "there seems to be a conflict between soil moisture and air humidity levels.",
         # Nothing happened
-        "huh": "no significant changes have occurred recently in my environment.",
+        "huh": "nothing much happening. Just another quiet moment.",
         # Sleep/Wake transitions
-        "sleep": "light levels are decreasing now, signaling time to reduce photosynthetic activity.",
-        "wake": "light is returning and i'm beginning to increase my metabolic processes. during the night i dreamt about..",
+        "sleep": "im feeling tired. Time to slow down for the night.",
+        "wake": "morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... ",
         # Nighttime events
-        "nwat": "unusual to receive water during dark hours, though the moisture is being absorbed.",
-        "nmv": "movement detected during darkness when metabolic processes are normally slowed.",
-        "nlh": "light levels are too high for nighttime, potentially disrupting circadian rhythms.",
+        "nwat": "water? At this hour? Unusual timing.",
+        "nmv": "someone's moving around at night. Not the usual schedule.",
+        "nlh": "why is it so bright? It should be dark now.",
     }
 
     if flags.has_flag("hi"):
@@ -347,15 +338,19 @@ def process_flags(
 
     # Add emotional context if available
     emotional_context = ""
-
+    context_info = ""
     if emo_response:
         try:
             pad_text = emo_response.get_pad_text()
             if pad_text:
                 emotional_context = f"Currently feeling: {pad_text}."
                 logger.debug("Added emotional context: %s", pad_text)
+                context_info = f"Time of day: {time_of_day}. Currently feeling:{emotional_context}"
+
         except Exception:
             logger.exception("Failed to get emotional context")
+    else:
+        context_info = f"Time of day: {time_of_day}."
 
     # For single flag cases
     if flags.length() == 1:
@@ -374,8 +369,6 @@ def process_flags(
         dream_response = llm.invoke([dream_prompt])
         wake_message = f"{flag_mappings['wake']} {dream_response.content}"
         return SystemMessage(content=wake_message)
-
-    context_info = f"Time of day: {time_of_day}. Currently feeling:{emotional_context}"
 
     tool_message = SystemMessage(
         content=(

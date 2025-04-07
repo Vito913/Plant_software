@@ -30,6 +30,15 @@ CREATE TABLE IF NOT EXISTS reading (
     FOREIGN KEY (sensor_id) REFERENCES sensor(sensor_id),
     INDEX idx_sensor_timestamp (sensor_id, timestamp)
 );
+-- Create the reading_details table to store extended sensor metadata (like color information)
+CREATE TABLE IF NOT EXISTS reading_details (
+    detail_id INT AUTO_INCREMENT PRIMARY KEY,
+    reading_id INT NOT NULL,
+    metadata JSON,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (reading_id) REFERENCES reading(reading_id) ON DELETE CASCADE,
+    INDEX idx_reading_id (reading_id)
+);
 -- Create the chat_history table with default plant_id set to 1
 CREATE TABLE IF NOT EXISTS chat_history (
     chat_id INT AUTO_INCREMENT PRIMARY KEY,

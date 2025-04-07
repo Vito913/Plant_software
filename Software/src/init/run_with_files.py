@@ -9,7 +9,6 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from src.database import get_all_chat_history
 from src.helpers import get_time, reset_time_override, set_current_time
 from src.init import initialize_agent_from_config, initialize_main
 from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
@@ -132,15 +131,8 @@ class TestRunner:
                 if response:
                     self.logger.info("Response for flags %s: %s", flags, response)
 
-            # Get final chat history
-            messages = get_all_chat_history(db=db, agent_id=agent.profile.agent_id)
-            self.logger.info("Final chat history downloaded. Total messages: %d", len(messages))
-
         finally:
-            # Ensure proper cleanup
-            plant_system.running = False
             plant_manager.stop_all()
-            # Reset time override to not affect other runs
             reset_time_override()
 
     def run_all_agents(self) -> None:
@@ -149,7 +141,129 @@ class TestRunner:
         for config in configs:
             self.logger.info("Running agent %s", config["agent_id"])
             self.run_agent(config)
-            # Reset time override between agent runs
+        self.logger.info("All agents have been executed.")
+
+    def setup_all_agents_for_concurrent_run(self) -> PlantSystemManager:
+        """Initialize all agents from configuration and prepare them for concurrent execution.
+
+        Returns:
+            PlantSystemManager: A manager with all plant systems ready to run.
+        """
+        configs = self.load_config()
+        self.logger.info("Setting up %d agents for concurrent execution", len(configs))
+
+        # Initialize a single plant system manager for all agents
+        plant_manager = PlantSystemManager(verbose=self.verbose)
+
+        # Shared components can be initialized once
+        db, emotion_pipeline, _, _, plant_id = initialize_main(logger=self.logger)
+
+        # Initialize all agents and add them to the manager
+        for config in configs:
+            agent_id = config["agent_id"]
+            self.logger.info("Initializing agent %s of type %s", agent_id, config["agent_type"])
+
+            try:
+                # Initialize agent from config
+                agent = initialize_agent_from_config(
+                    config=config,
+                    db=db,
+                    emotion_pipeline=emotion_pipeline,
+                    plant_id=plant_id,
+                    logger=self.logger,
+                )
+
+                # Create plant monitoring system for the agent
+                plant_system = PlantMonitoringSystem(
+                    db=db,
+                    agent=agent,
+                    max_history=15,
+                    max_keep=5,
+                    verbose=self.verbose,
+                )
+
+                # Add the plant system to the manager
+                plant_manager.add_plant_system(plant_system)
+                self.logger.debug("Agent %s added to plant manager", agent_id)
+
+            except Exception:
+                self.logger.exception("Failed to initialize agent %s", agent_id)
+
+        self.logger.info("Successfully set up %d agents for concurrent execution", len(plant_manager.plant_systems))
+        return plant_manager
+
+    def run_all_agents_concurrently(self, duration: int = 60) -> None:
+        """Run all agents concurrently using PlantSystemManager.
+
+        This method initializes all agents from the config file, sets them up
+        in a PlantSystemManager, and runs them concurrently with a progress bar.
+
+        Args:
+            duration: Duration of the monitoring session in seconds.
+        """
+        self.logger.info("Starting concurrent execution of all agents")
+
+        try:
+            # Set up all agents in a plant manager
+            plant_manager = self.setup_all_agents_for_concurrent_run()
+
+            # Get the count of successfully initialized agents
+            agent_count = len(plant_manager.plant_systems)
+            self.logger.info("Running %d agents concurrently for %d seconds", agent_count, duration)
+
+            if agent_count == 0:
+                self.logger.error("No agents were successfully initialized. Aborting execution.")
+                return
+
+            # Run the concurrent execution with a progress bar
+            plant_manager.run_all_agents_concurrently(duration=duration)
+
+            self.logger.info("Concurrent execution of all agents completed")
+
+        except Exception:
+            self.logger.exception("Error during concurrent execution")
+        finally:
+            # Ensure we reset the time override
             reset_time_override()
 
-        self.logger.info("All agents have been executed.")
+    def process_flags_concurrently(self) -> None:
+        """Process flags from the flags.json file for all agents concurrently.
+
+        This method initializes all agents, loads flags, and processes them for all agents
+        in parallel until all flags are processed. Progress tracking is based on completed
+        flags rather than time duration.
+        """
+        self.logger.info("Processing flags concurrently for all agents")
+
+        try:
+            # Set up all agents in a plant manager
+            plant_manager = self.setup_all_agents_for_concurrent_run()
+
+            # Get the count of successfully initialized agents
+            agent_count = len(plant_manager.plant_systems)
+            if agent_count == 0:
+                self.logger.error("No agents were successfully initialized. Aborting execution.")
+                return
+
+            self.logger.info("Processing flags for %d agents concurrently", agent_count)
+
+            # Load flags from JSON file
+            flags_data = self.load_flags()
+            if not flags_data:
+                self.logger.warning("No flags found in the flags file. Nothing to process.")
+                return
+
+            # Log flags loading information
+            self.logger.info("Loaded %d flags from %s", len(flags_data), self.flags_path)
+
+            # Use the PlantSystemManager to process all flags concurrently
+            plant_manager.process_flags_concurrently(flags_data)
+
+            self.logger.info("All flags have been processed for all agents")
+
+        except Exception:
+            self.logger.exception("Error during concurrent flag processing")
+        finally:
+            # Ensure we reset the time override
+            reset_time_override()
+            self.logger.info("Concurrent flag processing completed")

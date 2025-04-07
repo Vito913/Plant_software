@@ -164,12 +164,16 @@ class Database(DatabaseProtocol):
                 connection.close()
                 self.logger.debug("Database connection returned to pool")
 
-    def insert_data(self, table: str, data: dict[str, Any]) -> None:
+    def insert_data(self, table: str, data: dict[str, Any], return_id: bool) -> int | None:
         """Add data to a specified table.
 
         Args:
             table: The name of the table to insert into
             data: Dictionary containing column names and values
+            return_id: If True, returns the last inserted ID (for auto-increment keys)
+
+        Returns:
+            The last inserted ID if return_id is True, otherwise None
 
         Raises:
             DatabaseError: If the insert operation fails
@@ -179,8 +183,28 @@ class Database(DatabaseProtocol):
         placeholders = ", ".join(["%s"] * len(data))
         query = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"
         self.logger.debug("Generated INSERT query: %s", query)
+
+        connection = None
+        cursor = None
         try:
-            self.execute_query(query, tuple(data.values()))
-        except DatabaseError:
+            connection = self.get_connection()
+            with connection.cursor() as cursor:
+                cursor.execute(query, tuple(data.values()))
+                connection.commit()
+
+                if return_id:
+                    # Get the last inserted ID
+                    last_id = cursor.lastrowid
+                    self.logger.debug("Inserted record with ID: %s", last_id)
+                    return last_id
+                return None
+
+        except Error as e:
+            if connection:
+                connection.rollback()
             self.logger.exception("Failed to insert data into %s", table)
-            raise
+            raise DatabaseError(message=f"Insert failed: {e}", query=query) from e
+        finally:
+            if connection:
+                connection.close()
+                self.logger.debug("Database connection returned to pool")

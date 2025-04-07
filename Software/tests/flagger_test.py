@@ -10,7 +10,7 @@ from src.helpers import (
     check_compound_conditions,
     check_draft,
     check_humidity,
-    check_humidity_shock,
+    check_humidity_spike,
     check_light_levels,
     check_soil_moisture,
 )
@@ -71,14 +71,14 @@ def test_check_light_levels(mock_time):
 
 def test_check_humidity_shock():
     # Test significant humidity increase
-    assert check_humidity_shock(60.0, 80.0, logger=logger) == FlagList(["hs"])
+    assert check_humidity_spike(60.0, 80.0, logger=logger) == FlagList(["hs"])
     # Test significant humidity decrease
-    assert check_humidity_shock(60.0, 40.0, logger=logger) == FlagList(["hd"])
+    assert check_humidity_spike(60.0, 40.0, logger=logger) == FlagList(["hd"])
     # Test within normal range
-    assert check_humidity_shock(60.0, 65.0, logger=logger) == FlagList([])
+    assert check_humidity_spike(60.0, 65.0, logger=logger) == FlagList([])
     # Test edge cases
-    assert check_humidity_shock(60.0, 75.0, logger=logger) == FlagList([])  # Just below threshold
-    assert check_humidity_shock(60.0, 76.0, logger=logger) == FlagList(["hs"])  # Just above threshold
+    assert check_humidity_spike(60.0, 75.0, logger=logger) == FlagList([])  # Just below threshold
+    assert check_humidity_spike(60.0, 76.0, logger=logger) == FlagList(["hs"])  # Just above threshold
 
 
 def test_check_draft():

@@ -17,7 +17,7 @@ from src.helpers import (
     check_compound_conditions,
     check_draft,
     check_humidity,
-    check_humidity_shock,
+    check_humidity_spike,
     check_light_levels,
     check_soil_moisture,
     check_temperature,
@@ -92,7 +92,7 @@ class Flagger:
 
         if current_humidity and avg_humidity:
             # Check for humidity shock and draft conditions
-            humidity_flags = check_humidity_shock(
+            humidity_flags = check_humidity_spike(
                 avr_humidity=avg_humidity,
                 cur_humidity=current_humidity,
                 logger=self.logger,
@@ -368,7 +368,7 @@ class Flagger:
     @staticmethod
     def _load_config() -> dict[str, int]:
         """Load the plant configuration from JSON file."""
-        config_path = Path("./json/plant.json")
+        config_path = Path("./configs/plant.json")
         with config_path.open(encoding="utf-8") as f:
             config_data = json.load(f)
         return {key: int(value) for key, value in config_data.items()}

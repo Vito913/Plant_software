@@ -19,6 +19,7 @@ from src.database import (
     ChromaManager,
     Database,
     get_formatted_sensor_data,
+    get_light_color_data,
 )
 from src.helpers.time_helpers import (
     get_formatted_time,
@@ -29,6 +30,7 @@ from src.used_types import (
     PlantInfoInput,
     ProcessedInteraction,
     RecentInteractionsInput,
+    RememberAllInput,
     RememberInput,
 )
 from src.utils.logging_config import get_component_logger
@@ -354,6 +356,43 @@ class RememberTool(BaseTool):
         return self._run(query, n)
 
 
+class FullSearchTool(BaseTool):
+    """Tool to search memory by text query and emotional similarity."""
+
+    name: str = "full_search"
+    description: str = "Search memory by text query and emotional similarity."
+    args_schema: ArgsSchema | None = RememberAllInput
+
+    class Config:
+        """Configuration for the tool."""
+
+        extra = "allow"
+
+    def __init__(
+        self,
+        emotional_model: EmotionalResponseProtocol,
+        chroma_manager: ChromaManager,
+        logger: logging.Logger,
+    ) -> None:
+        super().__init__(emotional_model=emotional_model, logger=logger)
+        self.emotional_model = emotional_model
+        self.chroma_manager = chroma_manager
+        self.logger = logger
+
+    def _run(self, occurance: str, run_manager: CallbackManagerForToolRun | None = None) -> str:
+        """Get focused emotional state."""
+        self.logger.debug("Getting focused emotional state")
+        pad = self.emotional_model.get_pad()
+        memories = self.chroma_manager.search_by_text_and_emotion(query_text=occurance, emotionality=pad)
+        return format_interactions(memories)
+
+    async def _arun(self, occurance: str, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
+        """Run the tool asynchronously."""
+        if run_manager:
+            return self._run(occurance=occurance, run_manager=run_manager.get_sync())
+        return self._run(occurance=occurance)
+
+
 class EmotionalSearchTool(BaseTool):
     """Tool to search memory by emotional similarity."""
 
@@ -408,8 +447,64 @@ class EmotionalStateTool(BaseTool):
         """Get focused emotional state."""
         self.logger.debug("Getting focused emotional state")
         emotionality_info = self.emotional_model.get_focused_emotional_state()
-
         return str(emotionality_info)
+
+    async def _arun(self, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
+        """Run the tool asynchronously."""
+        if run_manager:
+            return self._run(run_manager=run_manager.get_sync())
+        return self._run()
+
+
+class CheckLightColoursTool(BaseTool):
+    """Tool to check light colors."""
+
+    name: str = "check_light_colors"
+    description: str = "Check the colours of the light around you."
+
+    class Config:
+        """Configuration for the tool."""
+
+        extra = "allow"
+
+    def __init__(self, database: Database, plant_id: int, logger: logging.Logger) -> None:
+        super().__init__(database=database, plant_id=plant_id, logger=logger)
+        self.database = database
+        self.plant_id = plant_id
+        self.logger = logger
+
+    def _run(self, run_manager: CallbackManagerForToolRun | None = None) -> str:
+        """Get the light color information."""
+        self.logger.debug("Retrieving light color information")
+        try:
+            light_data = get_light_color_data(self.database, self.plant_id)
+            if not light_data:
+                return "I can't detect any light or color information right now."
+
+            response = "Light information:\n"
+            response += f"- Brightness: {light_data.get('lux', 'unknown')} lux\n"
+
+            if "dominant_color" in light_data:
+                response += f"- Dominant color: {light_data.get('dominant_color')}\n"
+
+            if "color_temperature" in light_data:
+                response += f"- Color temperature: {light_data.get('color_temperature')} K\n"
+
+            if "light_status" in light_data:
+                response += f"- Light status: {light_data.get('light_status')}\n"
+
+            if "rgb" in light_data:
+                rgb = light_data["rgb"]
+                response += f"- RGB values: Red={rgb.get('red', 0)}, Green={rgb.get('green', 0)}, Blue={rgb.get('blue', 0)}"
+                if "clear" in rgb:
+                    response += f", Clear={rgb.get('clear', 0)}"
+                response += "\n"
+
+        except Exception:
+            self.logger.exception("Error retrieving light color information")
+            return "I'm having trouble detecting the light and colors around me right now."
+        else:
+            return response
 
     async def _arun(self, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
         """Run the tool asynchronously."""

@@ -1,8 +1,8 @@
 """Used to route commands to different modules in the plant monitoring system."""
 
 import argparse
-import sys
 from pathlib import Path
+import sys
 from typing import NoReturn
 
 from src.init.record import recorder as record_module
@@ -59,9 +59,9 @@ def run_simulation(
     try:
         logger.info("Starting simulation with agent_id=%s, verbose=%s", agent_id, verbose)
         if config_path is None:
-            config_path = Path("./json/agent_config.json")
+            config_path = Path("./configs/agent_config.json")
         if flags_path is None:
-            flags_path = Path("./json/flags.json")
+            flags_path = Path("./configs/flags.json")
         runner = TestRunner(config_path=config_path, flags_path=flags_path, verbose=verbose)
 
         if agent_id is not None:
@@ -97,19 +97,55 @@ def main() -> NoReturn:
 
     # Create parser for the "record" command
     record_parser = subparsers.add_parser("record", help="Record agent behavior and plant monitoring")
-    record_parser.add_argument("--duration", "-d", type=int, required=True, help="Duration of the monitoring session in hours")
-    record_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
+    record_parser.add_argument(
+        "--duration",
+        "-d",
+        type=int,
+        required=True,
+        help="Duration of the monitoring session in hours",
+    )
+    record_parser.add_argument(
+        "--verbose",
+        "-v",
+        action="store_true",
+        help="Enable verbose logging",
+    )
 
     # Create parser for the "live" command
     live_parser = subparsers.add_parser("live", help="Run the live monitoring system")
-    live_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
+    live_parser.add_argument(
+        "--verbose",
+        "-v",
+        action="store_true",
+        help="Enable verbose logging",
+    )
 
     # Create parser for the "simulate" command
     simulate_parser = subparsers.add_parser("simulate", help="Run simulation using flag files")
-    simulate_parser.add_argument("--config", "-c", type=str, help="Path to agent configuration file (default: ./json/agent_config.json)")
-    simulate_parser.add_argument("--flags", "-f", type=str, help="Path to flags file (default: ./json/flags.json)")
-    simulate_parser.add_argument("--agent-id", "-a", type=int, help="Specific agent ID to run (runs all agents if not specified)")
-    simulate_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
+    simulate_parser.add_argument(
+        "--config",
+        "-c",
+        type=str,
+        help="Path to agent configuration file (default: ./configs/agent_config.json)",
+    )
+    simulate_parser.add_argument(
+        "--flags",
+        "-f",
+        type=str,
+        help="Path to flags file (default: ./configs/flags.json)",
+    )
+    simulate_parser.add_argument(
+        "--agent-id",
+        "-a",
+        type=int,
+        help="Specific agent ID to run (runs all agents if not specified)",
+    )
+    simulate_parser.add_argument(
+        "--verbose",
+        "-v",
+        action="store_true",
+        help="Enable verbose logging",
+    )
 
     # Parse arguments
     args = parser.parse_args()

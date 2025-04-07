@@ -3,12 +3,12 @@
 Provides the MQTTService class to manage broker connections and message handling.
 """
 
+from collections import deque
 import json
 import logging
 import socket
-import time
-from collections import deque
 from threading import Lock
+import time
 from typing import Any
 
 import paho.mqtt.client as mqtt
@@ -89,14 +89,7 @@ class MQTTService:
         self.client.on_disconnect = self._on_disconnect
         self.client.on_message = self._on_message
 
-    def _on_connect(
-        self,
-        client: mqtt.Client,
-        userdata: Any,
-        flags: dict[str, Any],
-        rc: int,
-        properties: Any = None,
-    ) -> None:
+    def _on_connect(self, client, userdata, flags, rc, properties) -> None:
         """Handle connection to the MQTT broker.
 
         Args:
@@ -115,14 +108,7 @@ class MQTTService:
             self.connected = False
             self.logger.error("Failed to connect to MQTT broker with result code %d", rc)
 
-    def _on_disconnect(
-        self,
-        client: mqtt.Client,
-        userdata: Any,
-        rc: int,
-        properties: Any = None,
-        packet_from_broker: bool = False,
-    ) -> None:
+    def _on_disconnect(self, client, userdata, rc, properties) -> None:
         """Handle disconnection from the MQTT broker.
 
         Args:
@@ -134,7 +120,7 @@ class MQTTService:
         self.logger.warning("Disconnected from MQTT broker with result code %d", rc)
         self.connected = False
 
-    def _on_message(self, client: mqtt.Client, userdata: Any, msg: mqtt.MQTTMessage) -> None:
+    def _on_message(self, client, userdata, msg) -> None:
         """Handle incoming MQTT messages.
 
         Args:
@@ -252,7 +238,43 @@ class MQTTService:
                     if comment:
                         reading_data["comment"] = comment
 
-                    self.database.insert_data(table="reading", data=reading_data)
+                    # Insert the basic reading
+                    reading_id = self.database.insert_data(table="reading", data=reading_data, return_id=True)
+
+                    # For light sensor, store detailed color information
+                    if sensor_type == "light" and reading_id:
+                        # Extract all relevant light and color data
+                        light_details = {}
+
+                        # Standard light data
+                        light_details["light_lux"] = value_float
+
+                        # Color temperature if available
+                        if "color_temperature" in sensor_data:
+                            light_details["color_temperature"] = sensor_data["color_temperature"]
+
+                        # Dominant color if available
+                        if "dominant_color" in sensor_data:
+                            light_details["dominant_color"] = sensor_data["dominant_color"]
+
+                        # Light status categorization if available
+                        if "light_status" in sensor_data:
+                            light_details["light_status"] = sensor_data["light_status"]
+
+                        # RGB data if available
+                        if "light_rgb" in sensor_data:
+                            light_details["light_rgb"] = sensor_data["light_rgb"]
+
+                        # Store all detailed light data in the reading_details table
+                        metadata_json = json.dumps(light_details)
+                        self.database.insert_data(
+                            table="reading_details",
+                            data={"reading_id": reading_id, "metadata": metadata_json},
+                            return_id=False,
+                        )
+
+                        self.logger.debug("Stored detailed light data: %s", light_details)
+
                     self.logger.debug(
                         "Inserted reading for sensor %s: %s",
                         sensor_type,
@@ -282,13 +304,14 @@ class MQTTService:
         if sensor_id is None:
             self.logger.error("No sensor_id found for shock sensor, plant_id=%d", self.plant_id)
             return
-        self.logger.debug("Inserting shock reading with value=1.0 for sensor_id=%d", sensor_id)
+        self.logger.debug("Inserting shock reading with value=1 for sensor_id=%d", sensor_id)
         self.database.insert_data(
             table="reading",
             data={
                 "sensor_id": sensor_id,
-                "value": 1.0,  # Explicit float casting for consistency
+                "value": 1.0,
             },
+            return_id=False,
         )
 
     def start(self) -> None:

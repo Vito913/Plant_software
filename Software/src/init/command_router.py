@@ -13,8 +13,8 @@ The module handles argument parsing, command routing, and proper error handling.
 import argparse
 import json
 import logging
-import sys
 from pathlib import Path
+import sys
 from typing import NoReturn
 
 from src.utils.logging_config import get_component_logger
@@ -61,39 +61,44 @@ def run_simulation(
     config_path: str | Path,
     flags_path: str | Path,
     agent_id: int | None = None,
+    mode: str = "sequential",
+    duration: int = 60,
 ) -> None:
     """Run the simulation with the specified parameters.
 
-    This function initializes a TestRunner with the provided paths and runs either
-    a specific agent or all agents as specified.
+    This function initializes a TestRunner with the provided paths and runs agents
+    according to the specified mode.
 
     Args:
         logger: Logger instance for this function
-        config_path: Path to agent configuration file (default: None, uses TestRunner default)
-        flags_path: Path to flags file (default: None, uses TestRunner default)
+        verbose: Whether to enable verbose logging
+        config_path: Path to agent configuration file
+        flags_path: Path to flags file
         agent_id: Specific agent ID to run (default: None, runs all agents)
-        verbose: Whether to enable verbose logging (default: False)
+        mode: Execution mode - "sequential", "concurrent", or "flags-concurrent" (default: "sequential")
+        duration: Duration in seconds for concurrent execution modes (default: 60)
     """
     try:
         # Convert path strings to Path objects if provided
         config_path_arg = Path(config_path) if config_path else None
         flags_path_arg = Path(flags_path) if flags_path else None
 
-        # Log the paths being used
+        # Log the paths and mode being used
         if verbose:
             logger.debug("Using config path: %s", config_path_arg)
             logger.debug("Using flags path: %s", flags_path_arg)
+            logger.debug("Running in %s mode with duration %d seconds", mode, duration)
 
         # Initialize the TestRunner with resolved paths
         runner = TestRunner(
-            config_path=Path(config_path_arg) if config_path_arg else Path("./json/agent_config.json"),
-            flags_path=Path(flags_path_arg) if flags_path_arg else Path("./json/flags.json"),
+            config_path=config_path_arg or Path("./configs/agent_config.json"),
+            flags_path=flags_path_arg or Path("./configs/flags.json"),
             verbose=verbose,
         )
 
         if agent_id is not None:
-            # Run a specific agent if agent_id is provided
-            logger.info("Running simulation for agent ID: %s", agent_id)
+            # If a specific agent ID is provided, run only that agent regardless of mode
+            logger.info("Running simulation for specific agent ID: %s", agent_id)
             configs = runner.load_config()
             target_config = next((config for config in configs if config["agent_id"] == agent_id), None)
 
@@ -102,9 +107,16 @@ def run_simulation(
             else:
                 logger.error("Agent ID %s not found in config file", agent_id)
                 sys.exit(1)
-        else:
-            # Run all agents
-            logger.info("Running simulation for all agents")
+
+        # Run according to the specified mode
+        if mode == "concurrent":
+            logger.info("Running all agents concurrently for %d seconds", duration)
+            runner.run_all_agents_concurrently(duration=duration)
+        elif mode == "flags-concurrent":
+            logger.info("Processing all flags concurrently for all agents")
+            runner.process_flags_concurrently()  # No duration needed for flag processing
+        else:  # sequential mode
+            logger.info("Running all agents sequentially")
             runner.run_all_agents()
 
     except FileNotFoundError:
@@ -142,9 +154,24 @@ def main() -> NoReturn:
 
     # Create parser for the "simulate" command
     simulate_parser = subparsers.add_parser("simulate", help="Run simulation using flag files")
-    simulate_parser.add_argument("--config", "-c", type=str, help="Path to agent configuration file (default: ./json/agent_config.json)")
-    simulate_parser.add_argument("--flags", "-f", type=str, help="Path to flags file (default: ./json/flags.json)")
+    simulate_parser.add_argument("--config", "-c", type=str, help="Path to agent configuration file (default: ./configs/agent_config.json)")
+    simulate_parser.add_argument("--flags", "-f", type=str, help="Path to flags file (default: ./configs/flags.json)")
     simulate_parser.add_argument("--agent-id", "-a", type=int, help="Specific agent ID to run (runs all agents if not specified)")
+    simulate_parser.add_argument(
+        "--mode",
+        "-m",
+        type=str,
+        choices=["sequential", "concurrent", "flags-concurrent"],
+        default="sequential",
+        help="Execution mode (default: sequential)",
+    )
+    simulate_parser.add_argument(
+        "--duration",
+        "-t",
+        type=int,
+        default=60,
+        help="Duration in seconds for concurrent execution modes (default: 60)",
+    )
     simulate_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
 
     # Parse arguments
@@ -165,7 +192,15 @@ def main() -> NoReturn:
     elif args.command == "live":
         run_live_system(logger=logger, verbose=args.verbose)
     elif args.command == "simulate":
-        run_simulation(logger=logger, config_path=args.config, flags_path=args.flags, agent_id=args.agent_id, verbose=args.verbose)
+        run_simulation(
+            logger=logger,
+            config_path=args.config,
+            flags_path=args.flags,
+            agent_id=args.agent_id,
+            mode=args.mode,
+            duration=args.duration,
+            verbose=args.verbose,
+        )
     else:
         parser.print_help()
         sys.exit(1)

@@ -3,43 +3,36 @@
 from datetime import datetime
 
 _current_time_override: datetime | None = None
-_last_time_check: datetime | None = None
+_override_start_real_time: datetime | None = None
 
 
 def set_current_time(new_time: datetime) -> None:
-    """Override the current time (e.g. for tests or experiments).
+    """Override the current time and mark the reference real time.
 
-    Also tracks the last time update for consistency checks.
+    Instead of updating the override time at every call, we keep a fixed
+    simulated base (new_time) and record when it was set. The effective
+    simulated time is then computed by adding the elapsed real time.
     """
-    global _current_time_override, _last_time_check
+    global _current_time_override, _override_start_real_time
     _current_time_override = new_time
-    _last_time_check = datetime.now()
+    _override_start_real_time = datetime.now()
 
 
 def get_time() -> datetime:
-    """Return the overridden time if set; otherwise return the real current time.
+    """Return the effective time based on the override, if set.
 
-    If using overridden time, applies time delta since last check.
+    Computes simulated time as:
+      simulated_time = _current_time_override + (now - _override_start_real_time)
+    If no override is set, returns the real current time.
     """
-    global _current_time_override, _last_time_check
-
-    if not _current_time_override:
+    if _current_time_override is None or _override_start_real_time is None:
         return datetime.now()
-
-    if _last_time_check:
-        # Calculate elapsed time since last check
-        now = datetime.now()
-        elapsed = now - _last_time_check
-        _last_time_check = now
-        # Add elapsed time to the override time
-        _current_time_override += elapsed
-
-    return _current_time_override
+    return _current_time_override + (datetime.now() - _override_start_real_time)
 
 
 def reset_time_override() -> None:
     """Reset the current time override so that real time is used."""
-    global _current_time_override, _last_time_check
+    global _current_time_override, _override_start_real_time
     _current_time_override = None
     _last_time_check = None
 

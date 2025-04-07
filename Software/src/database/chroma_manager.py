@@ -21,7 +21,7 @@ import logging
 from typing import TYPE_CHECKING, Final, cast
 
 from chromadb import HttpClient
-from chromadb.api.types import GetResult, QueryResult
+from chromadb.api.types import GetResult, IncludeEnum, QueryResult
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
 
@@ -218,7 +218,6 @@ class ChromaManager:
         results = self.collection.query(
             query_embeddings=query_embedding,
             n_results=n,
-            include=["metadatas", "documents", "distances"],
         )
         self.logger.debug("Query returned %d results", len(results["ids"][0]) if results["ids"] else 0)
 
@@ -242,7 +241,7 @@ class ChromaManager:
         results = self.collection.query(
             query_embeddings=query_embedding,
             n_results=n,
-            include=["metadatas", "documents"],
+            include=[IncludeEnum.metadatas, IncludeEnum.documents],
         )
         self.logger.debug("Query returned %d results", len(results["ids"][0]) if results["ids"] else 0)
 

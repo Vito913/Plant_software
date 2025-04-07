@@ -90,8 +90,8 @@ class DatabaseProtocol(Protocol):
         """Execute a query and return the result."""
         ...
 
-    def insert_data(self, table: str, data: dict[str, Any]) -> None:
-        """Insert data into a table and return the inserted ID."""
+    def insert_data(self, table: str, data: dict[str, Any], return_id: bool) -> int | None:
+        """Insert data into the specified table."""
         ...
 
     def get_connection(self) -> PooledMySQLConnection:

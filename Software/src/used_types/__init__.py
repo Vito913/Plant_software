@@ -12,6 +12,7 @@ from .tool_types import (
     PlantInfoInput,
     RecentInteractionsInput,
     RememberInput,
+    RememberAllInput,
 )
 
 from .database_types import (
@@ -77,6 +78,7 @@ __all__ += [
     "ProcessedInteraction",
     "ProcessedResults",
     "RecentInteractionsInput",
+    "RememberAllInput",
     "RememberInput",
 ]
 __all__ += [

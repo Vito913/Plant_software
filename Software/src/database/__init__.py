@@ -14,6 +14,7 @@ from .database_getters import (
     get_individual_sensor_reading,
     get_specific_agent_chat,
     get_trend_data,
+    get_light_color_data,
 )
 from .database_instance import Database
 from .database_setters import (
@@ -47,6 +48,7 @@ __all__ += [
     "get_formatted_sensor_data",
     "get_full_average_reading",
     "get_individual_sensor_reading",
+    "get_light_color_data",
     "get_specific_agent_chat",
     "get_trend_data",
 ]
