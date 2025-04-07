@@ -68,8 +68,8 @@ class PlantMonitoringSystem:
         self.shared_queue: Queue[FlagList] = Queue()
         self.chat_history: list[BaseMessage] = []
         self.summarized_history = SystemMessage(content="You just awoke from your slumber.")
-        self.no_flagger = no_flagger
-        if self.no_flagger:
+        self.skip_threads = no_flagger
+        if self.skip_threads:
             self.logger.info("Flagger disabled")
             self.flagger = None
         else:
@@ -281,19 +281,12 @@ class PlantMonitoringSystem:
     def run(self, started_event: threading.Event | None = None) -> None:
         """Starts the main loop and threads for message processing and flag checking."""
         self.logger.info("Starting plant monitoring system")
-
+        process_thread = None
         self.running = True
         if started_event:
             started_event.set()
             self.logger.debug("Started event set")
-
-        process_thread = threading.Thread(
-            target=self.process_messages,
-            args=(False, True, "base"),
-            daemon=True,
-            name=f"ProcessThread-{self.agent.profile.agent_id}",
-        )
-        if not self.no_flagger:
+        if not self.skip_threads:
             flag_thread = threading.Thread(
                 target=self.check_flags,
                 daemon=True,
@@ -301,11 +294,17 @@ class PlantMonitoringSystem:
             )
             flag_thread.start()
 
-        self.logger.info("Starting monitoring threads")
-
-        process_thread.start()
-
-        self.logger.info("Monitoring threads started successfully")
+            self.logger.info("Starting monitoring threads")
+            process_thread = threading.Thread(
+                target=self.process_messages,
+                args=(False, True, self.agent.profile.agent_type),
+                daemon=True,
+                name=f"ProcessThread-{self.agent.profile.agent_id}",
+            )
+            process_thread.start()
+            self.logger.info("Monitoring threads started successfully")
+        else:
+            self.logger.info("Monitoring threads skipped due to configuration.")
 
         try:
             while self.running:
