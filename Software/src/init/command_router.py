@@ -92,7 +92,7 @@ def run_simulation(
         # Initialize the TestRunner with resolved paths
         runner = TestRunner(
             config_path=config_path_arg or Path("./configs/agent_config.json"),
-            flags_path=flags_path_arg or Path("./configs/flags.json"),
+            flags_path=flags_path_arg or Path("./configs/finalized_flags.json"),
             verbose=verbose,
         )
 
@@ -145,7 +145,13 @@ def main() -> NoReturn:
 
     # Create parser for the "record" command
     record_parser = subparsers.add_parser("record", help="Record agent behavior and plant monitoring")
-    record_parser.add_argument("--duration", "-d", type=int, required=True, help="Duration of the monitoring session in hours")
+    record_parser.add_argument(
+        "--duration",
+        "-d",
+        type=int,
+        required=True,
+        help="Duration of the monitoring session in hours",
+    )
     record_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
 
     # Create parser for the "live" command
@@ -154,9 +160,24 @@ def main() -> NoReturn:
 
     # Create parser for the "simulate" command
     simulate_parser = subparsers.add_parser("simulate", help="Run simulation using flag files")
-    simulate_parser.add_argument("--config", "-c", type=str, help="Path to agent configuration file (default: ./configs/agent_config.json)")
-    simulate_parser.add_argument("--flags", "-f", type=str, help="Path to flags file (default: ./configs/flags.json)")
-    simulate_parser.add_argument("--agent-id", "-a", type=int, help="Specific agent ID to run (runs all agents if not specified)")
+    simulate_parser.add_argument(
+        "--config",
+        "-c",
+        type=str,
+        help="Path to agent configuration file (default: ./configs/agent_config.json)",
+    )
+    simulate_parser.add_argument(
+        "--flags",
+        "-f",
+        type=str,
+        help="Path to flags file (default: ./configs/finalized_flags.json)",
+    )
+    simulate_parser.add_argument(
+        "--agent-id",
+        "-a",
+        type=int,
+        help="Specific agent ID to run (runs all agents if not specified)",
+    )
     simulate_parser.add_argument(
         "--mode",
         "-m",
