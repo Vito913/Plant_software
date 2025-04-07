@@ -37,6 +37,7 @@ def get_individual_sensor_reading(
         DatabaseError: If a database-related error occurs
     """
     db.logger.debug("Getting individual reading for plant_id=%s, sensor_type=%s, minutes=%s", plant_id, sensor_type, minutes)
+
     query = """
         SELECT r.value
         FROM reading r
@@ -74,6 +75,7 @@ def get_light_color_data(db: Database, plant_id: int, minutes: int = 5) -> dict:
         DatabaseError: If a database-related error occurs
     """
     db.logger.debug("Getting light color data for plant_id=%s, minutes=%s", plant_id, minutes)
+
     query = """
         SELECT rd.metadata
         FROM reading r
@@ -154,6 +156,7 @@ def get_average_sensor_reading(
         sensor_type,
         minutes,
     )
+
     query = """
         SELECT AVG(r.value) as avg_value
         FROM reading r

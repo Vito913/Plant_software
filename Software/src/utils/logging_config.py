@@ -95,7 +95,7 @@ def get_component_logger(
     component: str,
     name: str | None = None,
     *,
-    tqdm_compatible: bool = True,
+    tqdm_compatible: bool = False,
     level: int = logging.INFO,
 ) -> logging.Logger:
     """Get a logger for a specific component.

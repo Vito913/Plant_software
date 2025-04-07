@@ -7,7 +7,6 @@ import threading
 import time
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
-from tqdm import tqdm
 
 from src.agent import PlantAgent
 from src.database import Database, add_message_to_db
@@ -257,50 +256,37 @@ class PlantMonitoringSystem:
         """Monitors plant conditions by checking various sensor flags using Flagger.check_all()."""
         self.logger.info("Starting flag checking thread")
 
-        progress_bar = tqdm(
-            total=100,
-            desc="Processing Flags",
-            position=0,
-            leave=True,
-            ncols=100,
-        )
-
+        # Use a simpler progress tracking approach for Docker environments
         flags_processed = 0
-        update_interval = 0.5
         last_update_time = time.time()
+        update_interval = 0.5  # Update progress display every 0.5 seconds
 
-        while self.running:
-            flags = self.flagger.check_all()
+        try:
+            while self.running:
+                # Check for flags
+                flags = self.flagger.check_all()
 
-            # Update the progress bar when flags are found
-            current_time = time.time()
-            time_to_update = current_time - last_update_time >= update_interval
+                # Process flags if available
+                if flags.has_flags():
+                    num_new_flags = len(flags.flags)
+                    flags_processed += num_new_flags
+                    self.logger.info("Flags detected: %s (Total: %d)", ", ".join(flags.flags[:3]), flags_processed)
+                    self.shared_queue.put(flags)
 
-            if flags.has_flags():
-                num_new_flags = len(flags.flags)
-                flags_processed += num_new_flags
+                # Update status display regularly
+                current_time = time.time()
+                if current_time - last_update_time >= update_interval:
+                    # Print status update without tqdm
+                    print("Processing Flags: %d processed so far", flags_processed)
+                    last_update_time = current_time
 
-                # Ensure the progress bar's total is always ahead of processed count
-                if flags_processed >= progress_bar.total - 10:
-                    new_total = flags_processed + 50
-                    progress_bar.total = new_total
+                # Brief sleep to prevent CPU hogging
+                time.sleep(0.1)
 
-                progress_bar.update(num_new_flags)
-                progress_bar.set_description(f"Processing Flags: {', '.join(flags.flags[:2])}")
-                self.logger.info("Flags detected during check: %s", flags.flags)
-                self.shared_queue.put(flags)
-                last_update_time = current_time
-            elif time_to_update:
-                # Even when no new flags, update the display to keep it responsive
-                progress_bar.set_description(f"Monitoring ({flags_processed} flags processed)")
-                progress_bar.refresh()
-                last_update_time = current_time
-
-            time.sleep(0.1)  # Small sleep to prevent CPU hogging
-
-        # Close the progress bar when done
-        progress_bar.close()
-        self.logger.info("Exiting flag checking thread")
+        except Exception:
+            self.logger.exception("Error in flag checking thread")
+        finally:
+            self.logger.info("Exiting flag checking thread. Total flags processed: %d", flags_processed)
 
     def run(self, started_event: threading.Event | None = None) -> None:
         """Starts the main loop and threads for message processing and flag checking."""

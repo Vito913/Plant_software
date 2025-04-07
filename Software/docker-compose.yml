@@ -63,7 +63,7 @@ services:
     networks:
       - app-network
     profiles:
-      - testing
+      - rerun
 
   chroma:
     image: ghcr.io/chroma-core/chroma:latest
