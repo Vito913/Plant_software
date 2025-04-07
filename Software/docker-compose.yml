@@ -54,7 +54,7 @@ services:
       - FLAGS_PATH=/app/configs/finalized_flags.json
       - RUN_MODE=flags-concurrent
       - PYTHONPATH=/app
-      - VERBOSE=false
+      - VERBOSE=true
       - HF_HUB_DOWNLOAD_TIMEOUT=500
       - HF_HUB_DOWNLOAD_RETRY_COUNT=5
     depends_on:

@@ -54,12 +54,12 @@ def initialize_main(logger: Logger) -> InitializedServices:
     Args:
         logger: Logger instance
     Returns:
-        Tuple containing:
+        Tuple[Database, Pipeline, MQTTService, list[AgentConfig], int]: output tuple containing:
             - Database connection
-            - Emotion pipeline
-            - MQTT service
-            - List of agent configurations (each is a dictionary)
-            - Plant ID
+            - Emotion classification pipeline
+            - MQTT service instance
+            - List of agent configurations
+            - Plant ID for the initialized plant
 
     Raises:
         InitializationError: If any component fails to initialize

@@ -321,20 +321,31 @@ def process_flags(
         "huh": "nothing much happening. Just another quiet moment.",
         # Sleep/Wake transitions
         "sleep": "im feeling tired. Time to slow down for the night.",
-        "wake": "morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... ",
+        "wake": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... ",
         # Nighttime events
         "nwat": "water? At this hour? Unusual timing.",
         "nmv": "someone's moving around at night. Not the usual schedule.",
         "nlh": "why is it so bright? It should be dark now.",
     }
+    messages = flags.check_if_in_mapping(flag_mappings)
+    time_of_day = get_time_of_day()
 
     if flags.has_flag("hi"):
         message = flags.message
         if message:
             return HumanMessage(content=message)
-
-    messages = flags.check_if_in_mapping(flag_mappings)
-    time_of_day = get_time_of_day()
+    if flags.has_flag("wake"):
+        dream_prompt = """Generate a brief, whimsical plant dream sequence that could have occurred during the night.
+                Utilize recent interactions with the environment, to generate a dream sequence.
+                Keep it under 3 sentences and make it feel like a hazy memory."""
+        if emo_response:
+            dream_prompt += f" you are plant is currently feeling: {emo_response.get_pad_text()}."
+        prompt = SystemMessage(
+            content=(dream_prompt),
+        )
+        dream_response = llm.invoke([prompt])
+        wake_message = f"{flag_mappings['wake']}{dream_response.content}"
+        return SystemMessage(content=wake_message)
 
     # Add emotional context if available
     emotional_context = ""
@@ -345,7 +356,7 @@ def process_flags(
             if pad_text:
                 emotional_context = f"Currently feeling: {pad_text}."
                 logger.debug("Added emotional context: %s", pad_text)
-                context_info = f"Time of day: {time_of_day}. Currently feeling:{emotional_context}"
+                context_info = f"Time of day: {time_of_day}. Currently feeling: {emotional_context}"
 
         except Exception:
             logger.exception("Failed to get emotional context")
@@ -356,19 +367,6 @@ def process_flags(
     if flags.length() == 1:
         enhanced_message = f" It's currently {time_of_day} and {messages[0]}"
         return SystemMessage(content=enhanced_message)
-
-    # Special handling for wake transition with dream generation
-    if flags.has_flag("wake"):
-        dream_prompt = SystemMessage(
-            content=(
-                "Generate a brief, whimsical plant dream sequence that could have occurred during the night. "
-                "Utilize recent interactions with the environment, to generate a dream sequence."
-                "Keep it under 3 sentences and make it feel like a hazy memory."
-            ),
-        )
-        dream_response = llm.invoke([dream_prompt])
-        wake_message = f"{flag_mappings['wake']} {dream_response.content}"
-        return SystemMessage(content=wake_message)
 
     tool_message = SystemMessage(
         content=(

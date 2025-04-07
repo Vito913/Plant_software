@@ -32,6 +32,8 @@ class PlantMonitoringSystem:
         verbose: bool,
         max_history: int = 16,
         max_keep: int = 8,
+        *,
+        no_flagger: bool = False,
     ) -> None:
         """Initialize the PlantMonitoringSystem.
 
@@ -41,6 +43,7 @@ class PlantMonitoringSystem:
             verbose: Whether to enable verbose logging.
             max_history: Maximum number of messages to keep in chat history.
             max_keep: Maximum number of messages to keep in memory.
+            no_flagger: Whether to disable the Flagger component.
         """
         # Setup logger
         self.logger = get_component_logger(
@@ -49,7 +52,6 @@ class PlantMonitoringSystem:
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.logger.info("Initializing Plant Monitoring System")
-
         # Agent information
         self.agent = agent
         self.plant_id = agent.profile.plant_id
@@ -66,12 +68,14 @@ class PlantMonitoringSystem:
         self.shared_queue: Queue[FlagList] = Queue()
         self.chat_history: list[BaseMessage] = []
         self.summarized_history = SystemMessage(content="You just awoke from your slumber.")
+        self.no_flagger = no_flagger
+        if self.no_flagger:
+            self.logger.info("Flagger disabled")
+            self.flagger = None
+        else:
+            self.flagger = Flagger(db=db, plant_id=self.plant_id, verbose=verbose)
 
-        # Setup Flagger
-        self.flagger = Flagger(db=db, plant_id=self.plant_id, verbose=verbose)
-        # set running to False
         self.running = False
-
         self.logger.info("Plant Monitoring System initialized")
 
     def process_messages(self, return_message: bool, save_to_file: bool, run_id: str) -> str | None:
@@ -257,19 +261,14 @@ class PlantMonitoringSystem:
         """Monitors plant conditions by checking various sensor flags using Flagger.check_all()."""
         self.logger.info("Starting flag checking thread")
 
-        # Use a simpler progress tracking approach for Docker environments
-        flags_processed = 0
-
         try:
             while self.running:
                 # Check for flags
-                flags = self.flagger.check_all()
+                flags = self.flagger.check_all() if self.flagger else FlagList(flags=[])
 
                 # Process flags if available
                 if flags.has_flags():
-                    num_new_flags = len(flags.flags)
-                    flags_processed += num_new_flags
-                    self.logger.info("Flags detected: %s (Total: %d)", ", ".join(flags.flags[:3]), flags_processed)
+                    self.logger.info("Flags detected: %s", ", ".join(flags.flags[:3]))
                     self.shared_queue.put(flags)
 
                 time.sleep(0.1)
@@ -277,7 +276,7 @@ class PlantMonitoringSystem:
         except Exception:
             self.logger.exception("Error in flag checking thread")
         finally:
-            self.logger.info("Exiting flag checking thread. Total flags processed: %d", flags_processed)
+            self.logger.info("Exiting flag checking thread.")
 
     def run(self, started_event: threading.Event | None = None) -> None:
         """Starts the main loop and threads for message processing and flag checking."""
@@ -294,16 +293,17 @@ class PlantMonitoringSystem:
             daemon=True,
             name=f"ProcessThread-{self.agent.profile.agent_id}",
         )
-        flag_thread = threading.Thread(
-            target=self.check_flags,
-            daemon=True,
-            name=f"FlagThread-{self.agent.profile.agent_id}",
-        )
+        if not self.no_flagger:
+            flag_thread = threading.Thread(
+                target=self.check_flags,
+                daemon=True,
+                name=f"FlagThread-{self.agent.profile.agent_id}",
+            )
+            flag_thread.start()
 
         self.logger.info("Starting monitoring threads")
 
         process_thread.start()
-        flag_thread.start()
 
         self.logger.info("Monitoring threads started successfully")
 

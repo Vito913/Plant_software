@@ -7,6 +7,7 @@ from datetime import datetime
 import json
 import logging
 from pathlib import Path
+import threading
 from typing import Any
 
 from src.helpers import get_time, reset_time_override, set_current_time
@@ -150,14 +151,6 @@ class TestRunner:
                 current_time = datetime.fromisoformat(flag_entry["flag_time"])
                 set_current_time(current_time)
 
-                # Verify time was correctly set
-                actual_time = get_time()
-                self.logger.debug(
-                    "Time set to: %s (Verification: %s)",
-                    current_time.isoformat(),
-                    actual_time.isoformat(),
-                )
-
                 flags = FlagList(flag_entry["flags"])
                 plant_system.shared_queue.put(flags)
 
@@ -171,12 +164,6 @@ class TestRunner:
                     return_message=True,
                     save_to_file=True,
                     run_id=agent.profile.agent_type,
-                )
-
-                # Log after processing to check if time remains consistent
-                self.logger.debug(
-                    "After processing flags, time is: %s",
-                    get_time().isoformat(),
                 )
 
                 if response:
@@ -207,7 +194,12 @@ class TestRunner:
         plant_manager = PlantSystemManager(verbose=self.verbose)
 
         # Shared components can be initialized once
-        db, emotion_pipeline, _, _, plant_id = initialize_main(logger=self.logger)
+        db, emotion_pipeline, mqtt_service, _, plant_id = initialize_main(logger=self.logger)
+
+        # Start the MQTT service in a separate thread
+        mqtt_thread = threading.Thread(target=mqtt_service.start, daemon=True)
+        mqtt_thread.start()
+        self.logger.info("MQTT service thread started")
 
         # Initialize all agents and add them to the manager
         for config in configs:
