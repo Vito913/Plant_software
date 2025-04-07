@@ -258,8 +258,6 @@ class PlantMonitoringSystem:
 
         # Use a simpler progress tracking approach for Docker environments
         flags_processed = 0
-        last_update_time = time.time()
-        update_interval = 0.5  # Update progress display every 0.5 seconds
 
         try:
             while self.running:
@@ -273,14 +271,6 @@ class PlantMonitoringSystem:
                     self.logger.info("Flags detected: %s (Total: %d)", ", ".join(flags.flags[:3]), flags_processed)
                     self.shared_queue.put(flags)
 
-                # Update status display regularly
-                current_time = time.time()
-                if current_time - last_update_time >= update_interval:
-                    # Print status update without tqdm
-                    print("Processing Flags: %d processed so far", flags_processed)
-                    last_update_time = current_time
-
-                # Brief sleep to prevent CPU hogging
                 time.sleep(0.1)
 
         except Exception:

@@ -7,7 +7,6 @@ from datetime import datetime
 import json
 import logging
 from pathlib import Path
-import time
 from typing import Any
 
 from src.helpers import get_time, reset_time_override, set_current_time
@@ -266,7 +265,6 @@ class TestRunner:
             if agent_count == 0:
                 self.logger.error("No agents were successfully initialized. Aborting execution.")
                 return
-            time.sleep(20)
             # Run the concurrent execution with a progress bar
             plant_manager.run_all_agents_concurrently(duration=duration)
 
@@ -296,9 +294,6 @@ class TestRunner:
             if agent_count == 0:
                 self.logger.error("No agents were successfully initialized. Aborting execution.")
                 return
-
-            # wait for the database to catch up
-            time.sleep(20)
 
             self.logger.info("Processing flags for %d agents concurrently", agent_count)
             # Load flags from JSON file
