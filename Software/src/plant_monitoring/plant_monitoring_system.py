@@ -7,6 +7,7 @@ import threading
 import time
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from tqdm import tqdm
 
 from src.agent import PlantAgent
 from src.database import Database, add_message_to_db
@@ -257,13 +258,41 @@ class PlantMonitoringSystem:
         """Monitors plant conditions by checking various sensor flags using Flagger.check_all()."""
         self.logger.info("Starting flag checking thread")
 
+        # Number of flags to process (this could be dynamic based on your configuration)
+        total_flags = 154  # Set this to the actual number of flags you expect
+
+        # Initialize tqdm progress bar at the start
+        progress_bar = tqdm(
+            total=total_flags,
+            desc="Processing Flags",
+            position=0,
+            leave=True,
+            ncols=100,
+        )
+
+        flags_processed = 0
+
         while self.running:
             flags = self.flagger.check_all()
+
+            # Update the progress bar
             if flags.has_flags():
-                self.logger.info("Flags detected during check")
+                num_new_flags = len(flags.flags)
+                flags_processed += num_new_flags
+                progress_bar.update(num_new_flags)
+                progress_bar.set_description(f"Processing Flags: {', '.join(flags.flags[:3])}")
+                self.logger.info("Flags detected during check: %s", flags.flags)
                 self.shared_queue.put(flags)
+
+            # Reset progress bar if needed
+            if flags_processed >= total_flags:
+                flags_processed = 0
+                progress_bar.reset()
+
             time.sleep(1)
 
+        # Close the progress bar when done
+        progress_bar.close()
         self.logger.info("Exiting flag checking thread")
 
     def run(self, started_event: threading.Event | None = None) -> None:

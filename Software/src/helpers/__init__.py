@@ -15,8 +15,20 @@ from .flagger_helper import (
     process_flags,
     update_average_soil_moisture,
 )
-from .memory_helper import manage_chat_history, save_data_to_file, save_flags_to_file, summarize_chat_history
-from .time_helpers import get_formatted_time, get_time, get_time_of_day, set_current_time, reset_time_override
+from .memory_helper import (
+    manage_chat_history,
+    save_data_to_file,
+    save_flags_to_file,
+    summarize_chat_history,
+)
+from .time_helpers import (
+    get_formatted_time,
+    get_time,
+    get_time_of_day,
+    set_current_time,
+    reset_time_override,
+    ensure_timezone_aware,
+)
 from .tool_helper import (
     format_interactions,
     get_access_token,
@@ -33,14 +45,10 @@ from .tool_helper import (
     FullSearchTool,
 )
 
-LOG_DIR = Path("logs")
-# Core paths
-__all__ = [
-    "LOG_DIR",
-]
 
 # Time helpers
-__all__ += [
+__all__ = [
+    "ensure_timezone_aware",
     "get_formatted_time",
     "get_time",
     "get_time_of_day",

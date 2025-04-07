@@ -21,6 +21,7 @@ from src.helpers import (
     check_light_levels,
     check_soil_moisture,
     check_temperature,
+    ensure_timezone_aware,
     get_time,
     get_time_of_day,
     update_average_soil_moisture,
@@ -53,12 +54,14 @@ class Flagger:
         self.previous_moisture: float = 15.0
         self.sleeping: bool = False
         self.draft_active: bool = False  # Track if a draft is currently active
-        # Store recent flags for checking
-        self.last_immediate = get_time()
-        self.last_environmental = get_time()
-        self.last_trend = get_time()
-        self.last_inactivity = get_time()
-        self.last_watered = get_time() - timedelta(hours=1)
+
+        # Store recent flags for checking - ensure all are timezone-aware
+        current_time = get_time()  # This now returns a timezone-aware datetime
+        self.last_immediate = current_time
+        self.last_environmental = current_time
+        self.last_trend = current_time
+        self.last_inactivity = current_time
+        self.last_watered = current_time - timedelta(hours=1)
 
         self.logger.info("Flagger initialization complete")
 
@@ -262,8 +265,13 @@ class Flagger:
                 "soil_moisture",
                 self.plant_id,
             )
-            # get info for night watering
-            hours_since_watered = (get_time() - self.last_watered).total_seconds() / 3600
+
+            # Ensure current_time is timezone-aware
+            current_time = ensure_timezone_aware(current_time)
+
+            # get info for night watering - ensure timezone consistency
+            hours_since_watered = (current_time - ensure_timezone_aware(self.last_watered)).total_seconds() / 3600
+
             if not avg_soil_moisture or avg_soil_moisture == 0:
                 self.logger.warning("Invalid soil moisture reading: %s", avg_soil_moisture)
                 return flags
@@ -308,7 +316,7 @@ class Flagger:
     def check_all(self) -> FlagList:
         """Checks all flag conditions based on timing thresholds and returns combined flags."""
         combined = FlagList()
-        current_time = get_time()
+        current_time = get_time()  # This is now timezone-aware
         time_of_day = get_time_of_day()
 
         is_night = time_of_day == "night"
@@ -323,8 +331,14 @@ class Flagger:
             combined.add_flag("wake")
             self.sleeping = False
 
+        # Ensure all datetime objects are timezone-aware before comparison
+        last_immediate_aware = ensure_timezone_aware(self.last_immediate)
+        last_environmental_aware = ensure_timezone_aware(self.last_environmental)
+        last_trend_aware = ensure_timezone_aware(self.last_trend)
+        last_inactivity_aware = ensure_timezone_aware(self.last_inactivity)
+
         if not is_night:
-            if (current_time - self.last_immediate).seconds > 10:
+            if (current_time - last_immediate_aware).total_seconds() > 10:
                 immediate_flags = self.check_immediate_conditions()
                 if immediate_flags.has_flags():
                     self.logger.info("Immediate flags detected")
@@ -333,7 +347,7 @@ class Flagger:
                     self.last_inactivity = current_time
                 self.last_immediate = current_time
 
-            if (current_time - self.last_environmental).seconds >= 300:
+            if (current_time - last_environmental_aware).total_seconds() >= 300:
                 env_flags = self.check_environmental_status()
                 if env_flags.has_flags():
                     self.logger.info("Environmental flags detected")
@@ -342,7 +356,7 @@ class Flagger:
                     self.last_inactivity = current_time
                 self.last_environmental = current_time
 
-            if (current_time - self.last_trend).seconds > 3600:
+            if (current_time - last_trend_aware).total_seconds() > 3600:
                 trend_flags = self.check_trends()
                 if trend_flags.has_flags():
                     self.logger.info("Trend flags detected")
@@ -350,12 +364,12 @@ class Flagger:
                     combined.merge(trend_flags)
                 self.last_trend = current_time
 
-            if (current_time - self.last_inactivity).seconds >= 1800:
+            if (current_time - last_inactivity_aware).total_seconds() >= 1800:
                 combined.add_flag("huh")
                 self.logger.info("Inactivity flag added")
                 self.last_inactivity = current_time
 
-        elif (current_time - self.last_immediate).seconds > 60:
+        elif (current_time - last_immediate_aware).total_seconds() > 60:
             night_flags = self.check_night(current_time)
             if night_flags.has_flags():
                 self.logger.info("Night flags detected")

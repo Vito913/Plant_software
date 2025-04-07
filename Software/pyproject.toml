@@ -182,6 +182,7 @@ ignore = [
     "S608",    # Useful but not working when SystemMessage is used 
     "S104",    # Kinda weird with the current implementation of 
     "ARG002",  # Unused argument
+    "PLW0603", # Allow for globals
 ]
 
 [tool.ruff.lint.isort]
