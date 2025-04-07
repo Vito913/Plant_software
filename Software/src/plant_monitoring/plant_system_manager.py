@@ -233,7 +233,8 @@ class PlantSystemManager:
 
         # Start all systems
         self.start_all_systems()
-
+        # Sleep for 3 minutes to allow sensor information be added to the database
+        time.sleep(180)
         pbar = None
         try:
             # Create a progress bar showing flags processed out of total
