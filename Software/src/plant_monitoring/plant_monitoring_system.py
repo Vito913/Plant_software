@@ -97,7 +97,7 @@ class PlantMonitoringSystem:
                     self.logger.debug("Saved flags to file")
 
                 self.logger.debug("Processing flags")
-                message = self.process_agent(flags=flags, save_to_file=save_to_file)
+                message = self.process_agent(flags=flags, save_to_file=save_to_file, run_id=run_id)
 
                 self.logger.debug("Completed flag processing cycle")
 
@@ -117,12 +117,13 @@ class PlantMonitoringSystem:
         self.logger.info("Message processing thread stopped")
         return None
 
-    def process_agent(self, flags: FlagList, save_to_file: bool) -> str:
+    def process_agent(self, flags: FlagList, save_to_file: bool, run_id: str) -> str:
         """Processes a message using the agent, adapting to the agent's capabilities.
 
         Args:
             flags: The flag list containing sensor or event flags to process
             save_to_file: Whether to save the processed data to a file
+            run_id: Unique identifier for the run
 
         Returns:
             The agent's response as a string
@@ -246,7 +247,7 @@ class PlantMonitoringSystem:
 
         if save_to_file:
             collection["metadata"] = agent_output.get("metadata")
-            save_data_to_file(collection)
+            save_data_to_file(data=collection, run_id=run_id)
 
         self.logger.info("Agent processing complete")
 
