@@ -53,8 +53,7 @@ class PlantAgent:
         self.verbose = verbose
         self.logger = get_component_logger(
             component="agent",
-            name=None,
-            tqdm_compatible=False,
+            name=f"number:{profile.agent_id}",
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.profile = profile

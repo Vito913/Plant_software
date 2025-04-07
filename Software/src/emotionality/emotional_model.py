@@ -73,7 +73,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.logger = get_component_logger(
             component="emotional_model",
             name="class",
-            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.logger.debug(

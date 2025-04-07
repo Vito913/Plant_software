@@ -139,8 +139,8 @@ def run_simulation(
             logger.info("Running all agents sequentially")
             runner.run_all_agents()
 
-    except FileNotFoundError as e:
-        logger.exception("File not found: %s", str(e))
+    except FileNotFoundError:
+        logger.exception("File not found")
         sys.exit(1)
     except json.JSONDecodeError:
         logger.exception("Invalid JSON file")
@@ -219,12 +219,10 @@ def main() -> NoReturn:
     args = parser.parse_args()
 
     # Initialize logger with the appropriate level based on verbose flag
-    log_level = logging.DEBUG if getattr(args, "verbose", False) else logging.INFO
     logger = get_component_logger(
         component="system",
         name="command_router",
-        tqdm_compatible=False,
-        level=log_level,
+        level=logging.DEBUG if getattr(args, "verbose", False) else logging.INFO,
     )
 
     # Command routing

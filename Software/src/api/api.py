@@ -65,7 +65,6 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: in
     logger = get_component_logger(
         component="api",
         name=None,
-        tqdm_compatible=False,
         level=logger_level,
     )
 

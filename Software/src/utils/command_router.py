@@ -10,7 +10,7 @@ from src.init.regular_run import main as live_main_module
 from src.init.run_with_files import TestRunner
 from src.utils.logging_config import get_component_logger
 
-logger = get_component_logger(component="cli", name=None, tqdm_compatible=False)
+logger = get_component_logger(component="cli", name=None)
 
 
 def run_recorder(duration: int, verbose: bool) -> None:

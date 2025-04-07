@@ -65,7 +65,6 @@ class MQTTService:
         self.logger = get_component_logger(
             component="mqtt",
             name="service",
-            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.processed_messages: deque[str] = deque(maxlen=20)

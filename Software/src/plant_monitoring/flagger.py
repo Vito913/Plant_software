@@ -44,7 +44,6 @@ class Flagger:
         self.logger = get_component_logger(
             component="flagger",
             name="class",
-            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.logger.info("Initializing Flagger for plant")

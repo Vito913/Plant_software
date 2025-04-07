@@ -30,7 +30,6 @@ class Database(DatabaseProtocol):
     logger: logging.Logger = get_component_logger(
         component="database",
         name="instance",
-        tqdm_compatible=False,
         level=logging.INFO,
     )
 
@@ -69,7 +68,6 @@ class Database(DatabaseProtocol):
             cls.logger = get_component_logger(
                 component="database",
                 name="instance",
-                tqdm_compatible=False,
                 level=verbose,
             )
 

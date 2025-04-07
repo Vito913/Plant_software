@@ -1,8 +1,8 @@
 """Wrappers for logging and timing functions."""
 
-import time
 from collections.abc import Callable
 from functools import wraps
+import time
 from typing import ParamSpec, TypeVar, cast
 
 from src.utils.logging_config import get_component_logger
@@ -12,7 +12,7 @@ P = ParamSpec("P")
 R = TypeVar("R")
 
 
-def timing_decorator(func: Callable[P, R]) -> Callable[P, R]:
+def timing_decorator(func: "Callable[P, R]") -> Callable[P, R]:
     """Decorator to log the execution time of a function.
 
     Args:
@@ -31,7 +31,7 @@ def timing_decorator(func: Callable[P, R]) -> Callable[P, R]:
     return cast("Callable[P, R]", wrapper)
 
 
-def log_tool_usage(func: Callable[P, R]) -> Callable[P, R]:
+def log_tool_usage(func: "Callable[P, R]") -> Callable[P, R]:
     """Log the usage of a tool function.
 
     Args:
@@ -41,7 +41,7 @@ def log_tool_usage(func: Callable[P, R]) -> Callable[P, R]:
     @wraps(func)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         """Wrapper function to log tool usage and handle exceptions."""
-        logger = get_component_logger(component="agent", name="tools", tqdm_compatible=False)
+        logger = get_component_logger(component="agent", name="tools")
         tool_name = getattr(func, "__name__", "unknown")
 
         logger.info("Tool called: %s", tool_name)

@@ -12,7 +12,7 @@ from src.helpers import ekman_to_pad, pad_to_text
 from src.used_types import EmotionalEpisode, EmotionalEvent, PadValues
 from src.utils.logging_config import get_component_logger
 
-logger = get_component_logger(component="tests", name="emotions", tqdm_compatible=False, level=logging.INFO)
+logger = get_component_logger(component="tests", name="emotions", level=logging.INFO)
 
 
 @pytest.fixture

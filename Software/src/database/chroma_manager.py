@@ -61,7 +61,6 @@ class ChromaManager:
         self.logger = get_component_logger(
             "chroma",
             name="manager",
-            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
 

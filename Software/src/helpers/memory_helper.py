@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 
 type UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 
-logger = get_component_logger(component="agent", name="memory", tqdm_compatible=False, level=logging.INFO)
+logger = get_component_logger(component="agent", name="memory", level=logging.INFO)
 
 
 def determine_output_dir() -> Path:

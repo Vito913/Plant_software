@@ -27,7 +27,6 @@ class PlantSystemManager:
         self.logger = get_component_logger(
             component="monitor",
             name="manager",
-            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.logger.info("Initializing Plant System Manager")

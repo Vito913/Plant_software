@@ -42,7 +42,6 @@ class ToolManager:
         self.logger = get_component_logger(
             component="agent",
             name="tools",
-            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         self.database: Database = database

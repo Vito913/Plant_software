@@ -26,7 +26,6 @@ def recorder(duration: int, verbose: bool) -> None:
     logger = get_component_logger(
         component="monitoring",
         name="recorder",
-        tqdm_compatible=False,
         level=logging.DEBUG if verbose else logging.INFO,
     )
 

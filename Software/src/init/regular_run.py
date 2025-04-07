@@ -22,7 +22,6 @@ def main(verbose: bool) -> None:
     logger = get_component_logger(
         component="system",
         name="regular_run",
-        tqdm_compatible=False,
         level=logging.DEBUG if verbose else logging.INFO,
     )
 

@@ -36,7 +36,6 @@ class TestRunner:
         self.logger = get_component_logger(
             component="simulation",
             name="test_runner",
-            tqdm_compatible=False,
             level=logging.DEBUG if verbose else logging.INFO,
         )
         if verbose:
