@@ -134,6 +134,7 @@ class TestRunner:
             max_history=16,
             max_keep=6,
             verbose=self.verbose,
+            no_flagger=True,
         )
 
         plant_manager = PlantSystemManager(verbose=self.verbose)
@@ -223,6 +224,7 @@ class TestRunner:
                     max_history=15,
                     max_keep=5,
                     verbose=self.verbose,
+                    no_flagger=True,
                 )
 
                 # Add the plant system to the manager
