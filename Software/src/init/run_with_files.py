@@ -7,6 +7,7 @@ from datetime import datetime
 import json
 import logging
 from pathlib import Path
+import time
 from typing import Any
 
 from src.helpers import get_time, reset_time_override, set_current_time
@@ -130,8 +131,8 @@ class TestRunner:
         plant_system = PlantMonitoringSystem(
             db=db,
             agent=agent,
-            max_history=15,
-            max_keep=5,
+            max_history=16,
+            max_keep=6,
             verbose=self.verbose,
         )
 
@@ -152,13 +153,20 @@ class TestRunner:
 
                 # Verify time was correctly set
                 actual_time = get_time()
-                self.logger.debug("Time set to: %s (Verification: %s)", current_time.isoformat(), actual_time.isoformat())
+                self.logger.debug(
+                    "Time set to: %s (Verification: %s)",
+                    current_time.isoformat(),
+                    actual_time.isoformat(),
+                )
 
                 flags = FlagList(flag_entry["flags"])
                 plant_system.shared_queue.put(flags)
 
                 # Log before processing to ensure time is still correct
-                self.logger.debug("Before processing flags, time is: %s", get_time().isoformat())
+                self.logger.debug(
+                    "Before processing flags, time is: %s",
+                    get_time().isoformat(),
+                )
 
                 response = plant_system.process_messages(
                     return_message=True,
@@ -167,7 +175,10 @@ class TestRunner:
                 )
 
                 # Log after processing to check if time remains consistent
-                self.logger.debug("After processing flags, time is: %s", get_time().isoformat())
+                self.logger.debug(
+                    "After processing flags, time is: %s",
+                    get_time().isoformat(),
+                )
 
                 if response:
                     self.logger.info("Response for flags %s: %s", flags, response)
@@ -255,7 +266,7 @@ class TestRunner:
             if agent_count == 0:
                 self.logger.error("No agents were successfully initialized. Aborting execution.")
                 return
-
+            time.sleep(20)
             # Run the concurrent execution with a progress bar
             plant_manager.run_all_agents_concurrently(duration=duration)
 
@@ -286,8 +297,10 @@ class TestRunner:
                 self.logger.error("No agents were successfully initialized. Aborting execution.")
                 return
 
-            self.logger.info("Processing flags for %d agents concurrently", agent_count)
+            # wait for the database to catch up
+            time.sleep(20)
 
+            self.logger.info("Processing flags for %d agents concurrently", agent_count)
             # Load flags from JSON file
             flags_data = self.load_flags()
             if not flags_data:
