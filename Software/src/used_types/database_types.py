@@ -119,7 +119,7 @@ class SensorConfig:
 
         if not self.ranges:
             self.ranges = {
-                "light": (0, 1000),  # lux - adjusted for indoor plant values
+                "light": (0, 40000),  # lux - adjusted for indoor plant values
                 "humidity": (0, 100),  # percentage
                 "temperature": (-20, 50),  # celsius
                 "soil_moisture": (0, 100),  # percentage
