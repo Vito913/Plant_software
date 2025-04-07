@@ -2,7 +2,7 @@ services:
   db:
     image: mysql:latest
     volumes:
-      - ./src/database/server.sql:/docker-entrypoint-initdb.d/server.sql
+      - ./configs/server.sql:/docker-entrypoint-initdb.d/server.sql
     env_file:
       - ./.secrets/credentials.env
     networks:
@@ -14,7 +14,7 @@ services:
       - "1883:1883"
       - "9001:9001"
     volumes:
-      - ./src/database/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - ./configs/mosquitto.conf:/mosquitto/config/mosquitto.conf
     networks:
       - app-network
 

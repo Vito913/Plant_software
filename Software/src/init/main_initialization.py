@@ -42,7 +42,7 @@ type AppThreads = tuple[threading.Thread, threading.Thread]
 SECRETS_DIR: Final[Path] = Path("./.secrets")
 DB_RETRY_DELAY: Final[int] = 15
 MAX_DB_RETRIES: Final[int] = 5
-CONFIG_DIR: Final[Path] = Path("./json")
+CONFIG_DIR: Final[Path] = Path("./configs")
 
 
 # Configure module logger
