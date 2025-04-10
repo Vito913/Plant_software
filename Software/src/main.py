@@ -26,14 +26,15 @@ def get_env_args() -> list[str]:
         "RUN_MODE": "--mode",
         "DURATION": "--duration",
         "VERBOSE": "--verbose",
+        "RUN_SIMULATION": "--dry-run",
     }
 
     # Add arguments from environment variables if they're set
     for env_var, arg_name in env_vars.items():
         if env_var in os.environ:
             value = os.environ[env_var]
-            if env_var == "VERBOSE":
-                # Handle flag argument
+            # Handle flag arguments (boolean flags)
+            if env_var in {"VERBOSE", "RUN_SIMULATION"}:
                 if value.lower() in {"true", "1", "yes"}:
                     cmd_args.append(arg_name)
             else:

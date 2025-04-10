@@ -66,16 +66,28 @@ def get_time_of_day() -> str:
     """Return a descriptor for the current time period.
 
     Returns:
-        str: Description of the current time of day (morning, afternoon, evening, or night)
+        str: Description of the current time of day with more granular differentiation.
     """
     hour = get_time().hour
-    if 6 <= hour < 12:
-        return "morning"
-    if 12 <= hour < 17:
-        return "afternoon"
-    if 17 <= hour < 22:
-        return "evening"
-    return "night"
+    time_string = None
+    match hour:
+        case _ if 0 <= hour < 3:
+            time_string = "midnight"
+        case _ if 3 <= hour < 6:
+            time_string = "pre-dawn"
+        case _ if 6 <= hour < 9:
+            time_string = "early morning"
+        case _ if 9 <= hour < 12:
+            time_string = "late morning"
+        case _ if 12 <= hour < 15:
+            time_string = "early afternoon"
+        case _ if 15 <= hour < 18:
+            time_string = "late afternoon"
+        case _ if 18 <= hour < 21:
+            time_string = "early evening"
+        case _:
+            time_string = "late evening"
+    return time_string
 
 
 def ensure_timezone_aware(time: dt.datetime) -> dt.datetime:

@@ -1,18 +1,4 @@
-"""This module provides helper functions for managing chat memory and interacting with a database.
-
-Functions:
-    summarize_chat(chat_history: list[BaseMessage], llm: ChatOpenAI) -> BaseMessage:
-    summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
-        Summarize the chat history to a shorter form for memory,
-        focusing on key events, emotions, and actions.
-    manage_memory(
-        max_keep: int = 4
-        Manage the agent's memory by combining recent interactions and summarized history.
-    save_flags_to_file(flags: FlagList, filename) -> None:
-        Save flags to a JSON file with a timestamp.
-    save_data_to_file(data: dict[str, Any], filename: str) -> None:
-        Save data from the run of Agent to a JSON file.
-"""
+"""This module provides helper functions for managing chat memory and interacting with a database."""
 
 from datetime import datetime, timedelta, timezone
 import json
@@ -24,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-from src.used_types import FlagList
+from src.used_types import EmotionalResponseProtocol, FlagList
 from src.utils.logging_config import get_component_logger
 
 from .time_helpers import get_formatted_time
@@ -57,25 +43,67 @@ def determine_output_dir() -> Path:
     return output_dir
 
 
-def summarize_chat_history(chat_history: list[BaseMessage], llm: ChatOpenAI) -> str:
+def summarize_chat_history(
+    chat_history: list[BaseMessage],
+    llm: ChatOpenAI,
+    emodel: EmotionalResponseProtocol | None,
+) -> str:
     """Summarize the chat history to a shorter form for memory."""
     chat_str = "\n".join([f"{msg.__class__.__name__}: {msg.content}" for msg in chat_history])
-    prompt = f"""
-    Reflect on the following chat history and summarize it in a few concise sentences.
-    Use the first person to describe key events, emotions, and actions that occurred during the conversation,
-    as if you're recounting your own participation.
-    The response needs to be used as memory for the agent.
+    # Count message types to understand context
+    human_messages = sum(1 for msg in chat_history if hasattr(msg, "__class__") and msg.__class__.__name__ == "HumanMessage")
+    ai_messages = sum(1 for msg in chat_history if hasattr(msg, "__class__") and msg.__class__.__name__ == "AIMessage")
 
+    # Base prompt for summarization
+    prompt = """
+    Create a brief, natural first-person memory of my recent experiences.
+    Use the first person to describe key events, emotions, and actions that occurred during the interactions,
+    as if you're recounting your own participation.
+
+    Memory context:
+    """
+
+    # Add context about what type of interaction this was
+    if human_messages > 0 and ai_messages > 0:
+        prompt += """
+        These messages include both environmental information the agent sensed AND conversation with a human.
+        When recalling this experience, distinguish between what the agent sensed about his environment
+        versus what a person said to him or asked him to do.
+        """
+    elif human_messages > 0:
+        prompt += """
+        These messages primarily contain interaction with a human.
+        When recalling this experience, focus on what the person said or asked,
+        and how the agent responded to them.
+        """
+    else:
+        prompt += """
+        These messages primarily contain environmental information the agent sensed.
+        When recalling this experience, focus on what the agent detected about his surroundings
+        and how he processed or responded to this information.
+        """
+
+    # Add emotional model context if available
+    if emodel:
+        prompt += f"""
+        When summarizing, take into account how the agent felt during the interactions, not being explicit
+        on the emotionality but let these values influence your summary.
+        The emotionality values are:
+        {emodel.get_focused_emotional_state()}
+        """
+    # Common instructions for the summary format
+    prompt += f"""
     Focus on:
-    1. Major events or turning points in the conversation.
-    2. Notable emotions that were expressed in the exchange.
-    3. Actions taken or decisions made by me (the model) during the conversation.
-    4. Make sure to describe it as if you, the model, are narrating your involvement in the conversation.
-    5. Maximum 4 sentences in the summary.
-    Chat History:
+    1. Write in natural first-person as if a human is remembering what just happened
+    2. Include only what would actually stand out in short-term memory
+    3. Actions taken or decisions made by the agent during the interactions.
+    4. Make sure to describe it as if you, the model, are narrating your involvement in the interaction.
+    5. Use simple, direct language that feels genuine
+    6. Generate anywhere from a sentence to four sentences in the summary, feel out the length based on what sticks out.
+    Interactions with people or environment:
     {chat_str}
 
-    Summary (in first-person):
+    Your memory (in natural first-person):
     """
 
     summary = llm.invoke([prompt])
@@ -92,14 +120,14 @@ def manage_chat_history(
     keep_history = monitoring_system.max_keep
     chroma_manager = monitoring_system.chroma_manager
     llm = monitoring_system.agent.profile.llm
-
+    emodel = monitoring_system.agent.profile.emotional_model
     highest_pad_event = None
-    if monitoring_system.agent.emotional_model and monitoring_system.agent.profile.emodel:
-        highest_pad_event = monitoring_system.agent.emotional_model.get_highest_severity_event_pad().copy()
+    if emodel:
+        highest_pad_event = emodel.get_highest_severity_event_pad().copy()
 
     if len(chat_history) >= max_history:
         monitoring_system.logger.debug("Chat history length exceeded max_history. Trimming...")
-        new_summary = summarize_chat_history(chat_history=chat_history, llm=llm)
+        new_summary = summarize_chat_history(chat_history=chat_history, llm=llm, emodel=emodel)
         chat_history = chat_history[-keep_history:]
         if chroma_manager and highest_pad_event:
             summarized_history = SystemMessage(content=new_summary)

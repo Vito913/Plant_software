@@ -34,9 +34,9 @@ from src.used_types import AgentProfile, AgentType, DatabaseSchemaValidator, Sen
 
 # Type definitions
 type AgentConfig = dict[str, Any]
-type InitializedServices = tuple[Database, Pipeline, MQTTService, list[AgentConfig], int]
+type InitializedServices = tuple[Database, Pipeline, MQTTService | None, list[AgentConfig], int]
 type DbCredentials = dict[str, str]
-type AppThreads = tuple[threading.Thread, threading.Thread]
+type AppThreads = tuple[threading.Thread | None, threading.Thread]
 
 # Constants
 SECRETS_DIR: Final[Path] = Path("./.secrets")
@@ -48,16 +48,18 @@ CONFIG_DIR: Final[Path] = Path("./configs")
 # Configure module logger
 
 
-def initialize_main(logger: Logger) -> InitializedServices:
+def initialize_main(logger: Logger, *, dry_run: bool = False) -> InitializedServices:
     """Initialize main system components.
 
     Args:
         logger: Logger instance
+        dry_run: Whether to skip MQTT service initialization (for simulation mode)
+
     Returns:
         Tuple[Database, Pipeline, MQTTService, list[AgentConfig], int]: output tuple containing:
             - Database connection
             - Emotion classification pipeline
-            - MQTT service instance
+            - MQTT service instance (or None if skip_mqtt is True)
             - List of agent configurations
             - Plant ID for the initialized plant
 
@@ -92,11 +94,16 @@ def initialize_main(logger: Logger) -> InitializedServices:
             logger=logger,
         )
 
-        try:
-            mqtt_service = MQTTService(database=db, plant_id=plant_id, verbose=verbose)
-            logger.info("MQTT service initialized")
-        except Exception as e:
-            raise InitializationError(component="MQTT", message=f"Failed to initialize MQTT service: {e}") from e
+        # Initialize MQTT service unless skipped (for simulation mode)
+        mqtt_service = None
+        if not dry_run:
+            try:
+                mqtt_service = MQTTService(database=db, plant_id=plant_id, verbose=verbose)
+                logger.info("MQTT service initialized")
+            except Exception as e:
+                raise InitializationError(component="MQTT", message=f"Failed to initialize MQTT service: {e}") from e
+        else:
+            logger.info("MQTT service initialization skipped (simulation mode)")
 
     except Exception as e:
         logger.exception("System initialization failed")
@@ -384,8 +391,7 @@ def get_config(logger: Logger) -> list[AgentConfig]:
             result.append(config)
 
     except FileNotFoundError as err:
-        msg = "Agent configuration file not found"
-        raise FileNotFoundError(msg) from err
+        raise InitializationError(component="Config", message="Agent configuration file not found") from err
     except json.JSONDecodeError as e:
         raise InitializationError(component="Config", message=f"Invalid JSON in agent_config.json: {e}") from e
     else:
@@ -399,6 +405,8 @@ def initialize_agent_from_config(
     emotion_pipeline: Pipeline,
     plant_id: int,
     logger: Logger,
+    *,
+    simulation_mode: bool = False,
 ) -> PlantAgent:
     """Initialize agent and related components from configuration.
 
@@ -408,7 +416,7 @@ def initialize_agent_from_config(
         emotion_pipeline: Emotion classification pipeline
         plant_id: Plant ID for the agent
         logger: Logger instance
-        verbose: Whether to enable verbose
+        simulation_mode: Whether to enable simulation mode
     Returns:
         - Initialized agent
 
@@ -470,7 +478,12 @@ def initialize_agent_from_config(
             verbose=verbose,
         )
     # Initialize tools
-    tool_manager = ToolManager(profile=agent_profile, verbose=verbose, database=db)
+    tool_manager = ToolManager(
+        profile=agent_profile,
+        verbose=verbose,
+        database=db,
+        simulation_mode=simulation_mode,
+    )
     agent_profile.tools = tool_manager.get_tools()
     # Create the agent
     agent = PlantAgent(profile=agent_profile, verbose=verbose)
@@ -480,7 +493,7 @@ def initialize_agent_from_config(
 
 
 def initialize_app_and_services(
-    mqtt_service: MQTTService,
+    mqtt_service: MQTTService | None,
     plant_manager: PlantSystemManager,
     logger: Logger,
 ) -> AppThreads:
@@ -497,22 +510,23 @@ def initialize_app_and_services(
             - MQTT service thread
             - API thread
     """
+    mqtt_thread = None
     try:
-        # Initialize Flask app
+        # Initialize api
         app = Flask(__name__)
-
         setup_routes(plant_manager, app, logger.level)
-
-        # Start MQTT service thread
-        mqtt_thread = threading.Thread(target=mqtt_service.start, daemon=True)
-        mqtt_thread.start()
-        logger.info("MQTT service thread started")
-
         # Create API thread
         api_thread = threading.Thread(target=app.run, kwargs={"host": "0.0.0.0", "port": 5000}, daemon=True)
         # Start API thread
         api_thread.start()
         logger.info("API thread started")
+        # Start MQTT service thread
+        if mqtt_service:
+            mqtt_thread = threading.Thread(target=mqtt_service.start, daemon=True)
+            mqtt_thread.start()
+            logger.info("MQTT service thread started")
+        else:
+            logger.warning("MQTT service is not initialized, skipping MQTT thread start.")
 
     except Exception as e:
         raise InitializationError(component="AppServices", message=f"Failed to initialize app and services: {e}") from e

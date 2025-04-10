@@ -7,7 +7,7 @@ from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
 
 from src.errors import DatabaseError, InitializationError
-from src.used_types import DatabaseProtocol, QueryResult
+from src.used_types import Credentials, DatabaseProtocol, QueryResult
 from src.utils.logging_config import get_component_logger
 
 
@@ -33,7 +33,7 @@ class Database(DatabaseProtocol):
         level=logging.INFO,
     )
 
-    def __init__(self, credentials: dict[str, str]) -> None:
+    def __init__(self, credentials: Credentials) -> None:
         """Initialize the database manager with connection credentials.
 
         Args:
@@ -44,12 +44,12 @@ class Database(DatabaseProtocol):
             DatabaseError: If connection pool creation fails
         """
         self.logger = Database.logger
-        self.credentials: dict[str, str] = credentials
+        self.credentials: Credentials = credentials
         self.logger.info("Database instance initializing")
         self.create_pool()
 
     @classmethod
-    def get_instance(cls, credentials: dict[str, str], verbose: bool) -> Self:
+    def get_instance(cls, credentials: Credentials, verbose: bool) -> Self:
         """Get or create the singleton instance of the database manager.
 
         Args:

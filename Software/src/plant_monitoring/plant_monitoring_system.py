@@ -33,7 +33,7 @@ class PlantMonitoringSystem:
         max_history: int = 16,
         max_keep: int = 8,
         *,
-        no_flagger: bool = False,
+        simulation_mode: bool = False,
     ) -> None:
         """Initialize the PlantMonitoringSystem.
 
@@ -44,6 +44,7 @@ class PlantMonitoringSystem:
             max_history: Maximum number of messages to keep in chat history.
             max_keep: Maximum number of messages to keep in memory.
             no_flagger: Whether to disable the Flagger component.
+            simulation_mode: Whether the system is running in simulation mode with flag-based data.
         """
         # Setup logger
         self.logger = get_component_logger(
@@ -68,8 +69,8 @@ class PlantMonitoringSystem:
         self.shared_queue: Queue[FlagList] = Queue()
         self.chat_history: list[BaseMessage] = []
         self.summarized_history = SystemMessage(content="You just awoke from your slumber.")
-        self.skip_threads = no_flagger
-        if self.skip_threads:
+        self.simulation_mode = simulation_mode
+        if self.simulation_mode:
             self.logger.info("Flagger disabled")
             self.flagger = None
         else:
@@ -96,7 +97,7 @@ class PlantMonitoringSystem:
                 flags = self.shared_queue.get(timeout=1)
                 self.logger.debug("Retrieved flags from queue")
 
-                if save_to_file:
+                if save_to_file and not self.simulation_mode:
                     save_flags_to_file(flags=flags, run_id=run_id)
                     self.logger.debug("Saved flags to file")
 
@@ -179,6 +180,7 @@ class PlantMonitoringSystem:
         agent_output = self.agent.run(
             chat_history=full_chat_history,
             recent_interaction=self.summarized_history if self.can_remember else None,
+            run_simulation=self.simulation_mode,
         )
         agent_elapsed = time.time() - agent_start_time
         self.logger.info("Agent run completed")
@@ -283,10 +285,14 @@ class PlantMonitoringSystem:
         self.logger.info("Starting plant monitoring system")
         process_thread = None
         self.running = True
+
         if started_event:
             started_event.set()
             self.logger.debug("Started event set")
-        if not self.skip_threads:
+
+        # Skip flag checking thread if we're in simulation mode or threads are disabled
+        if not self.simulation_mode:
+            self.logger.info("Starting flag checking thread")
             flag_thread = threading.Thread(
                 target=self.check_flags,
                 daemon=True,
@@ -303,8 +309,9 @@ class PlantMonitoringSystem:
             )
             process_thread.start()
             self.logger.info("Monitoring threads started successfully")
+
         else:
-            self.logger.info("Monitoring threads skipped due to configuration.")
+            self.logger.info("Monitoring threads skipped due to configuration")
 
         try:
             while self.running:

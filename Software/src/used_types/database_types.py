@@ -8,6 +8,8 @@ from mysql.connector.pooling import PooledMySQLConnection
 
 type QueryResult = list[dict[str, Any]] | None
 type FormattedSensorData = dict[str, dict[str, str | float]]
+type Embedding = list[float]
+type Credentials = dict[str, str]
 
 
 class ChatMessage(TypedDict):

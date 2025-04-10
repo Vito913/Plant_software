@@ -1,23 +1,18 @@
 """Manages multiple PlantMonitoringSystem instances."""
 
-from collections.abc import Sequence
-from datetime import datetime
+import datetime as dt
 import logging
 import threading
 import time
-from typing import Any
-
-from tqdm import tqdm
 
 from src.helpers import set_current_time
-from src.used_types import FlagList, PlantInfo
+from src.used_types import FlagInitialList, FlagList, PlantInfo
 from src.utils.logging_config import get_component_logger
 
 from .plant_monitoring_system import PlantMonitoringSystem
 
 type PlantSystems = dict[int, PlantMonitoringSystem]
 type Threads = dict[int, threading.Thread]
-type FlagEntry = dict[str, Any]
 
 
 class PlantSystemManager:
@@ -29,6 +24,7 @@ class PlantSystemManager:
             name="manager",
             level=logging.DEBUG if verbose else logging.INFO,
         )
+        self.verbose = verbose
         self.logger.info("Initializing Plant System Manager")
         self.plant_systems: PlantSystems = {}
         self.threads: Threads = {}
@@ -195,12 +191,10 @@ class PlantSystemManager:
         self.start_all_systems()
 
         try:
-            with tqdm(total=duration, desc="Running Agents", unit="sec", unit_scale=True) as pbar:
-                elapsed_time = 0
-                while elapsed_time < duration:
-                    time.sleep(1)
-                    elapsed_time += 1
-                    pbar.update(1)
+            elapsed_time = 0
+            while elapsed_time < duration:
+                time.sleep(1)
+                elapsed_time += 1
         except KeyboardInterrupt:
             self.logger.warning("Keyboard interrupt received. Stopping all systems.")
         finally:
@@ -208,7 +202,12 @@ class PlantSystemManager:
             self.stop_all_systems()
             self.logger.info("All agents stopped.")
 
-    def process_flags_concurrently(self, flags_data: Sequence[FlagEntry]) -> None:
+    def process_flags_concurrently(
+        self,
+        flags_data: list[FlagInitialList],
+        *,
+        run_simulation: bool = False,
+    ) -> None:
         """Process flags for all agents concurrently.
 
         This method processes each flag entry for all agents in parallel and displays
@@ -216,6 +215,7 @@ class PlantSystemManager:
 
         Args:
             flags_data: List of flag entries with timestamps and flags.
+            run_simulation: If True, processes flags without executing actions.
         """
         if not flags_data:
             self.logger.warning("No flags provided for processing.")
@@ -234,72 +234,60 @@ class PlantSystemManager:
         # Start all systems
         self.start_all_systems()
         # Sleep for 3 minutes to allow sensor information be added to the database
-        time.sleep(180)
-        pbar = None
+        if not run_simulation:
+            self.logger.info("Sleeping for 3 minutes to allow sensor information to be added to the database")
+            time.sleep(60)
+            self.logger.info("2 more minutes")
+            time.sleep(60)
+            self.logger.info("1 more minute")
+            time.sleep(60)
+            self.logger.info("Processing flags now")
         try:
-            # Create a progress bar showing flags processed out of total
-            with tqdm(
-                total=total_flags,
-                desc="Processing Flags",
-                unit="flag",
-                bar_format="{desc}: {percentage:3.0f}%|{bar}| {n_fmt}/{total_fmt} flags [{elapsed}<{remaining}, {rate_fmt}]",
-            ) as pbar:
-                # Process each flag entry for all agents concurrently
-                for flag_index, flag_entry in enumerate(flags_data):
-                    # Update system time
-                    current_time = datetime.fromisoformat(flag_entry["flag_time"])
-                    set_current_time(current_time)
+            # Process each flag entry for all agents concurrently
+            for flag_index, flag_entry in enumerate(flags_data):
+                # Update system time
 
-                    flags = FlagList(flag_entry["flags"])
-                    self.logger.debug(
-                        "Processing flag %d/%d: %s at time: %s",
-                        flag_index + 1,
-                        total_flags,
-                        flags,
-                        current_time.isoformat(),
+                # Parse string timestamp to datetime object
+                current_time_str = flag_entry["flag_time"]
+                try:
+                    # Parse ISO format timestamp string to datetime
+                    current_time = dt.datetime.fromisoformat(str(current_time_str))
+                    self.logger.debug("Parsed time from %s to %s", current_time_str, current_time)
+                    set_current_time(current_time)
+                except (ValueError, TypeError):
+                    self.logger.exception("Failed to parse time from string %r", current_time_str)
+                    continue
+
+                flags = FlagList(list(flag_entry["flags"]))
+                self.logger.debug(
+                    "Processing flag %d/%d: %s at time: %s",
+                    flag_index + 1,
+                    total_flags,
+                    flags,
+                    flag_entry["flag_time"],
+                )  # Add flags to each plant system's queue and process messages
+                for agent_id, plant_system in self.plant_systems.items():
+                    plant_system.shared_queue.put(flags)
+
+                    # Process messages for this plant system
+                    response = plant_system.process_messages(
+                        return_message=True,
+                        save_to_file=True,
+                        run_id=plant_system.agent.profile.agent_type,
                     )
 
-                    # Add flags to each plant system's queue and process messages
-                    for agent_id, plant_system in self.plant_systems.items():
-                        plant_system.shared_queue.put(flags)
-
-                        # Process messages for this plant system
-                        response = plant_system.process_messages(
-                            return_message=True,
-                            save_to_file=True,
-                            run_id=plant_system.agent.profile.agent_type,
-                        )
-
-                        if response and self.logger.level <= logging.DEBUG:
-                            truncated_response = response[:50] + "..." if len(response) > 50 else response
-                            self.logger.debug(
-                                "Agent %d response to flag %d/%d: %s",
-                                agent_id,
-                                flag_index + 1,
-                                total_flags,
-                                truncated_response,
-                            )
-
-                    # Update progress bar after all agents have processed this flag
-                    pbar.update(1)
-
-                    # Calculate and display ETA based on completion percentage
-                    completion_percentage = (flag_index + 1) / total_flags * 100
-                    if flag_index > 0 and flag_index % 10 == 0:
-                        self.logger.info(
-                            "Progress: %.1f%% complete (%d/%d flags processed)",
-                            completion_percentage,
+                    if response and self.logger.level <= logging.DEBUG:
+                        truncated_response = response[:50] + "..." if len(response) > 50 else response
+                        self.logger.debug(
+                            "Agent %d response to flag %d/%d: %s",
+                            agent_id,
                             flag_index + 1,
                             total_flags,
+                            truncated_response,
                         )
+
         except KeyboardInterrupt:
             self.logger.warning("Keyboard interrupt received. Stopping all agents.")
         finally:
             self.logger.info("Stopping all agents after flag processing.")
             self.stop_all_systems()
-            processed_flags = pbar.n if pbar is not None else 0
-            self.logger.info(
-                "All agents stopped. Processed %d/%d flags.",
-                min(processed_flags, total_flags),
-                total_flags,
-            )

@@ -43,6 +43,7 @@ from .tool_helper import (
     EmotionalStateTool,
     CheckLightColoursTool,
     FullSearchTool,
+    FlagBasedSensorDataTool,
 )
 
 
@@ -94,6 +95,7 @@ __all__ += [
     "CheckLightColoursTool",
     "EmotionalSearchTool",
     "EmotionalStateTool",
+    "FlagBasedSensorDataTool",
     "FullSearchTool",
     "PlantInformationTool",
     "RecentInteractionsTool",

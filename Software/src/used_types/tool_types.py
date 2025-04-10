@@ -1,10 +1,13 @@
 """Type definitions for the tool types used in the application."""
 
+from datetime import datetime
 from typing import NotRequired, TypedDict
 
 from pydantic import BaseModel, Field
 
 from .emotion_types import PadValues
+
+type ProcessedResults = list[ProcessedInteraction]
 
 
 class ProcessedInteraction(TypedDict):
@@ -17,7 +20,29 @@ class ProcessedInteraction(TypedDict):
     distance: NotRequired[float]
 
 
-ProcessedResults = list[ProcessedInteraction]
+class FlagBasedSensorData(TypedDict):
+    """Type definition for sensor data based on flag values."""
+
+    temperature: float
+    humidity: float
+    soil_moisture: float
+    light_level: float
+    timestamp: str
+    flag: str
+
+
+class FlagEntry(TypedDict):
+    """Type definition for a flag entry with timestamp and flags."""
+
+    flag_time: datetime
+    flags: list[str]
+
+
+class FlagInitialList(TypedDict):
+    """Type definition for a list of flags."""
+
+    flags: list[str]
+    flag_time: str
 
 
 class PlantInfoInput(BaseModel):

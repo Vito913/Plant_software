@@ -4,12 +4,14 @@ This combined module provides the core implementation of plant agents with diffe
 capabilities including emotional modeling, reasoning, and tool usage.
 """
 
+from collections.abc import Sequence
 import logging
 from typing import Any, TypeVar
 
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import BaseMessage
 from langchain_core.runnables.config import RunnableConfig
+from langchain_core.tools import BaseTool
 from langgraph.constants import END
 from langgraph.graph import StateGraph
 from langgraph.graph.graph import CompiledGraph
@@ -128,8 +130,9 @@ class PlantAgent:
         """
         try:
             input_text = state["messages"][-1].content
+            appraisal_type = self.profile.appraisal_type
 
-            self.logger.info("Performing appraisal")
+            self.logger.info("Performing %s appraisal", appraisal_type)
             state["emotional_model"].appraise(
                 input_text=str(input_text),
                 recent_occurance=state["recent_interaction"],
@@ -190,19 +193,40 @@ class PlantAgent:
             raise AgentConfigError(component="Workflow compilation", message=e) from e
         return graph
 
-    def run(self, chat_history: list[BaseMessage], recent_interaction: BaseMessage | None) -> dict[str, Any]:
+    def update_tools(self, tools: Sequence[BaseTool]) -> None:
+        """Update the agent's tools from the tool_manager.
+
+        This is especially useful during simulation when flags change.
+        """
+        self.llm_with_tools = self.profile.llm.bind_tools(tools=tools)
+        # Rebuild the workflow graph with updated tools
+        self.app = self.create_workflow()
+        self.logger.debug("Tools and workflow updated successfully")
+
+    def run(
+        self,
+        chat_history: list[BaseMessage],
+        recent_interaction: BaseMessage | None,
+        *,
+        run_simulation: bool = False,
+    ) -> dict[str, Any]:
         """Run the agent with the given chat history.
 
         Args:
             chat_history: List of previous messages
             recent_interaction: Optional recent interaction to consider
+            run_simulation: Flag to indicate if the run is a simulation
+
 
         Returns:
             Dictionary containing final message and metadata
         """
+        # Update tools before running to ensure we have the latest tools
+        # This is particularly important for simulation runs where flags change
+
         thread_id = f"{self.profile.agent_id}_{self.call_count}"
         self.logger.info("Starting agent run")
-
+        has_pre_appraisal = self.profile.appraisal_type in {"both", "pre"}
         # Initialize appropriate state
         if self.emotional_model:
             state = {
@@ -211,7 +235,7 @@ class PlantAgent:
                 "pad_before": PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
                 "pad_after": PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
                 "emotional_model": self.emotional_model,
-                "first_appraisal": True,
+                "first_appraisal": has_pre_appraisal,
                 "recent_interaction": recent_interaction,
             }
             self.logger.debug("Initialized emotional state")
@@ -243,11 +267,10 @@ class PlantAgent:
         }
 
         # Add emotional data if available
-        if self.profile.appraisal_type in {"both", "pre"}:
+        if has_pre_appraisal:
             result["pad_before"] = output.get("pad_before")
         if self.profile.appraisal_type in {"both", "post"}:
             result["pad_after"] = output.get("pad_after")
-
         # Add tool usage data if available
         if self.tools:
             used_tools = []
@@ -267,15 +290,14 @@ class PlantAgent:
 
                 if used_tools:
                     result["used_tools"] = used_tools
-                    self.logger.info("Tools used in this run: %s", used_tools)
 
                 if tool_responses:
                     result["tool_responses"] = tool_responses
-                    self.logger.info("Tool responses captured: %d", len(tool_responses))
                 else:
                     self.logger.debug("No tool responses in this run")
-        self.logger.info("Agent run completed")
 
+            self.logger.info("Tool responses captured: %d", len(tool_responses))
+            self.logger.info("Tools used in this run: %s", used_tools)
         return result
 
     def _create_prompt_template(self) -> ChatPromptTemplate:

@@ -183,7 +183,7 @@ def check_soil_moisture(
             moisture,
             previous_moisture,
         )
-        return FlagList(flags=["wat"])
+        return FlagList(["wat"])
 
     # Standard moisture threshold checks
     if moisture < optimal_stats["soil_moisture_min"]:
@@ -192,7 +192,7 @@ def check_soil_moisture(
             moisture,
             optimal_stats["soil_moisture_min"],
         )
-        return FlagList(flags=["wl"])
+        return FlagList(["wl"])
 
     if moisture > optimal_stats["soil_moisture_max"]:
         logger.debug(
@@ -200,7 +200,7 @@ def check_soil_moisture(
             moisture,
             optimal_stats["soil_moisture_max"],
         )
-        return FlagList(flags=["wh"])
+        return FlagList(["wh"])
 
     return FlagList()
 
@@ -213,7 +213,7 @@ def check_light_levels(light: float) -> FlagList:
     Returns:
         FlagList: Contains appropriate light level flags
     """
-    if get_time_of_day() == "night":
+    if get_time_of_day() in {"midnight", "pre-dawn", "late evening"}:
         if light > 150:
             return FlagList(["nlh"])
     else:

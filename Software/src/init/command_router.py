@@ -8,6 +8,7 @@ providing different operation modes:
 
 Each command has specific parameters and can be run with verbose logging.
 The module handles argument parsing, command routing, and proper error handling.
+This module uses the unified PlantRunner to execute all commands.
 """
 
 import argparse
@@ -15,13 +16,11 @@ import json
 import logging
 from pathlib import Path
 import sys
-from typing import NoReturn
+from typing import Literal, NoReturn
 
 from src.utils.logging_config import get_component_logger
 
-from .record import recorder as record_module
-from .regular_run import main as live_main_module
-from .run_with_files import TestRunner
+from .plant_runner import PlantRunner
 
 
 def run_recorder(logger: logging.Logger, duration: int, verbose: bool) -> None:
@@ -34,7 +33,8 @@ def run_recorder(logger: logging.Logger, duration: int, verbose: bool) -> None:
     """
     try:
         logger.info("Starting recording session for %s hours", duration)
-        record_module(duration=duration, verbose=verbose)
+        runner = PlantRunner(run_mode="record", verbose=verbose)
+        runner.run_recorder(duration=duration)
     except Exception:
         logger.exception("Error running recorder")
         sys.exit(1)
@@ -49,7 +49,8 @@ def run_live_system(logger: logging.Logger, verbose: bool) -> None:
     """
     try:
         logger.info("Starting live system")
-        live_main_module(verbose=verbose)
+        runner = PlantRunner(run_mode="live", verbose=verbose)
+        runner.run_live_system()
     except Exception:
         logger.exception("Error running live system")
         sys.exit(1)
@@ -61,13 +62,15 @@ def run_simulation(
     config_path: str | Path | None = None,
     flags_path: str | Path | None = None,
     agent_id: int | None = None,
-    mode: str = "sequential",
+    mode: Literal["sequential", "concurrent", "flags-concurrent"] = "sequential",
     duration: int = 60,
+    *,
+    dry_run: bool = False,
 ) -> None:
     """Run the simulation with the specified parameters.
 
-    This function initializes a TestRunner with the provided paths and runs agents
-    according to the specified mode.
+    This function initializes a PlantRunner with the provided parameters and runs
+    the simulation according to the specified mode.
 
     Args:
         logger: Logger instance for this function
@@ -77,6 +80,7 @@ def run_simulation(
         agent_id: Specific agent ID to run (default: None, runs all agents)
         mode: Execution mode - "sequential", "concurrent", or "flags-concurrent" (default: "sequential")
         duration: Duration in seconds for concurrent execution modes (default: 60)
+        dry_run: Whether to spoof the sensors by not sending MQTT messages (default: False)
     """
     try:
         # Define default paths
@@ -92,52 +96,17 @@ def run_simulation(
         logger.info("Using flags path: %s", flags_path_arg.absolute())
         logger.info("Running in %s mode with duration %d seconds", mode, duration)
 
-        # Check if files exist before initializing the runner
-        if not config_path_arg.exists():
-            logger.warning("Config file not found at: %s", config_path_arg.absolute())
-            # List available JSON files in the config directory
-            parent_dir = config_path_arg.parent
-            available_files = list(parent_dir.glob("*.json"))
-            if available_files:
-                logger.info("Available JSON files in config directory: %s", [f.name for f in available_files])
+        # Initialize a unified PlantRunner with simulation mode
+        runner = PlantRunner(run_mode="simulate", verbose=verbose, simulation_mode=dry_run)
 
-        if not flags_path_arg.exists():
-            logger.warning("Flags file not found at: %s", flags_path_arg.absolute())
-            # List available JSON files in the flags directory
-            parent_dir = flags_path_arg.parent
-            available_files = list(parent_dir.glob("*.json"))
-            if available_files:
-                logger.info("Available JSON files in flags directory: %s", [f.name for f in available_files])
-
-        # Initialize the TestRunner with resolved paths
-        runner = TestRunner(
+        # Run the simulation with the provided parameters
+        runner.run_simulation(
             config_path=config_path_arg,
             flags_path=flags_path_arg,
-            verbose=verbose,
+            agent_id=agent_id,
+            mode=mode,
+            duration=duration,
         )
-
-        if agent_id is not None:
-            # If a specific agent ID is provided, run only that agent regardless of mode
-            logger.info("Running simulation for specific agent ID: %s", agent_id)
-            configs = runner.load_config()
-            target_config = next((config for config in configs if config["agent_id"] == agent_id), None)
-
-            if target_config:
-                runner.run_agent(target_config)
-            else:
-                logger.error("Agent ID %s not found in config file", agent_id)
-                sys.exit(1)
-
-        # Run according to the specified mode
-        if mode == "concurrent":
-            logger.info("Running all agents concurrently for %d seconds", duration)
-            runner.run_all_agents_concurrently(duration=duration)
-        elif mode == "flags-concurrent":
-            logger.info("Processing all flags concurrently for all agents")
-            runner.process_flags_concurrently()  # No duration needed for flag processing
-        else:  # sequential mode
-            logger.info("Running all agents sequentially")
-            runner.run_all_agents()
 
     except FileNotFoundError:
         logger.exception("File not found")
@@ -163,8 +132,12 @@ def main() -> NoReturn:
     )
     subparsers = parser.add_subparsers(dest="command", help="Command to execute")
 
-    # Create parser for the "record" command
+    # Create all parsers
+    live_parser = subparsers.add_parser("live", help="Run the live monitoring system")
     record_parser = subparsers.add_parser("record", help="Record agent behavior and plant monitoring")
+    simulate_parser = subparsers.add_parser("simulate", help="Run simulation using flag files")
+
+    # Add record parser commands
     record_parser.add_argument(
         "--duration",
         "-d",
@@ -172,14 +145,24 @@ def main() -> NoReturn:
         required=True,
         help="Duration of the monitoring session in hours",
     )
-    record_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
+    record_parser.add_argument(
+        "--verbose",
+        "-v",
+        action="store_true",
+        default=False,
+        help="Enable verbose logging",
+    )
 
-    # Create parser for the "live" command
-    live_parser = subparsers.add_parser("live", help="Run the live monitoring system")
-    live_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
+    # Add arguments for the "live" command
+    live_parser.add_argument(
+        "--verbose",
+        "-v",
+        default=False,
+        action="store_true",
+        help="Enable verbose logging",
+    )
 
-    # Create parser for the "simulate" command
-    simulate_parser = subparsers.add_parser("simulate", help="Run simulation using flag files")
+    # Add arguments for the "simulate" command
     simulate_parser.add_argument(
         "--config",
         "-c",
@@ -213,7 +196,19 @@ def main() -> NoReturn:
         default=60,
         help="Duration in seconds for concurrent execution modes (default: 60)",
     )
-    simulate_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
+    simulate_parser.add_argument(
+        "--dry-run",
+        "-sm",
+        action="store_true",
+        help="Spoof the sensors by not sending MQTT messages (useful for testing without hardware)",
+    )
+    simulate_parser.add_argument(
+        "--verbose",
+        "-v",
+        default=False,
+        action="store_true",
+        help="Enable verbose logging",
+    )
 
     # Parse arguments
     args = parser.parse_args()
@@ -233,19 +228,16 @@ def main() -> NoReturn:
     elif args.command == "simulate":
         run_simulation(
             logger=logger,
+            verbose=args.verbose,
             config_path=args.config,
             flags_path=args.flags,
             agent_id=args.agent_id,
             mode=args.mode,
             duration=args.duration,
-            verbose=args.verbose,
+            dry_run=args.dry_run,
         )
     else:
         parser.print_help()
         sys.exit(1)
 
     sys.exit(0)
-
-
-if __name__ == "__main__":
-    main()

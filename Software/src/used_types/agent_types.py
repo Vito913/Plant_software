@@ -11,9 +11,11 @@ from langgraph.graph.message import add_messages
 from .emotion_types import EmotionalResponseProtocol, PadValues
 
 if TYPE_CHECKING:
+    from src.agent.tools import ToolManager
     from src.database import ChromaManager
 
 type SensorData = dict[str, str]
+type PlantState = BasePlantState | EmotionalPlantState
 
 
 class AgentType(StrEnum):
@@ -44,6 +46,104 @@ class AgentCapabilityDict(TypedDict):
     emotional_episodes: bool
 
 
+class PlantInfo(TypedDict):
+    """Information about a plant agent instance.
+
+    Attributes:
+        agent_id: Unique identifier for the agent
+        plant_type: The type/species of the plant
+        agent_type: The type of agent implementation used
+    """
+
+    agent_id: int
+    plant_type: str
+    agent_type: str
+
+
+class BasePlantState(TypedDict):
+    """Base state type for plant agents.
+
+    This represents the minimum required state for a plant agent
+    to function, containing the plant type and message history.
+
+    Attributes:
+        plant_type: The type/species of the plant being simulated
+        messages: List of messages in the conversation history,
+            annotated with add_messages for LangGraph compatibility
+    """
+
+    plant_type: str
+    messages: Annotated[list, add_messages]
+
+
+class EmotionalPlantState(TypedDict):
+    """Extended state type for emotional plant agents.
+
+    Includes all base state fields plus additional fields
+    needed for emotional processing and tracking.
+
+    Attributes:
+        plant_type: The type/species of the plant being simulated
+        messages: List of messages in the conversation history
+        pad_before: The PAD values before the most recent update
+        emotional_model: Reference to the emotional model instance
+        first_appraisal: Whether this is the first emotional appraisal
+        step_count: The current step count in the conversation history
+        recent_interaction: The most recent interaction string or None
+    """
+
+    plant_type: str
+    messages: Annotated[list, add_messages]
+    pad_before: PadValues
+    pad_after: PadValues
+    emotional_model: EmotionalResponseProtocol
+    first_appraisal: bool
+    recent_interaction: str | None
+
+
+@dataclass
+class AgentCapabilities:
+    """Agent capabilities configuration based on type.
+
+    Attributes:
+        raw_input: Whether the agent processes raw sensor data
+        emodel: Whether emotional modeling is enabled
+        pad_text: Whether PAD values are represented as text
+        appraisal_type: The type of emotional appraisal used
+        memory_enabled: Whether memory/history is enabled
+        emotional_episodes: Whether emotional episodes are tracked
+    """
+
+    raw_input: bool
+    emodel: bool
+    pad_text: bool
+    appraisal_type: Literal["none", "pre", "post", "both"]
+    memory_enabled: bool
+    emotional_episodes: bool
+
+
+@dataclass
+class AgentConfig:
+    """Configuration for initializing an Agent.
+
+    Attributes:
+        agent_id: Unique identifier for the agent
+        plant_type: The type/species of the plant
+        llm: The language model to use
+        capabilities: The capabilities configuration for the agent
+        tools: List of tool functions available to the agent
+        emotional_model: The emotional model instance if enabled
+    """
+
+    agent_type: AgentType
+    agent_id: int
+    plant_type: str
+    llm: ChatOpenAI
+    capabilities: AgentCapabilities
+    tools: list[Callable]
+    emotional_model: EmotionalResponseProtocol | None
+
+
 @dataclass
 class AgentProfile:
     """Combined agent configuration class that handles agent type, capabilities, and configuration.
@@ -69,6 +169,7 @@ class AgentProfile:
     tools: Sequence[Callable] = field(default_factory=list)
     emotional_model: EmotionalResponseProtocol | None = None
     chroma: "ChromaManager | None" = None
+    tool_manager: "ToolManager | None" = None
     _capabilities: AgentCapabilityDict = field(init=False)
 
     # Class variable for capability mappings
@@ -235,105 +336,3 @@ class AgentProfile:
     def get_capabilities_for_type(cls, agent_type: AgentType) -> AgentCapabilityDict:
         """Get capabilities dictionary for a specific agent type."""
         return cls._capabilities_map[agent_type].copy()
-
-
-@dataclass
-class AgentCapabilities:
-    """Agent capabilities configuration based on type.
-
-    Attributes:
-        raw_input: Whether the agent processes raw sensor data
-        emodel: Whether emotional modeling is enabled
-        pad_text: Whether PAD values are represented as text
-        appraisal_type: The type of emotional appraisal used
-        memory_enabled: Whether memory/history is enabled
-        emotional_episodes: Whether emotional episodes are tracked
-    """
-
-    raw_input: bool
-    emodel: bool
-    pad_text: bool
-    appraisal_type: Literal["none", "pre", "post", "both"]
-    memory_enabled: bool
-    emotional_episodes: bool
-
-
-@dataclass
-class AgentConfig:
-    """Configuration for initializing an Agent.
-
-    Attributes:
-        agent_id: Unique identifier for the agent
-        plant_type: The type/species of the plant
-        llm: The language model to use
-        capabilities: The capabilities configuration for the agent
-        tools: List of tool functions available to the agent
-        emotional_model: The emotional model instance if enabled
-    """
-
-    agent_type: AgentType
-    agent_id: int
-    plant_type: str
-    llm: ChatOpenAI
-    capabilities: AgentCapabilities
-    tools: list[Callable]
-    emotional_model: EmotionalResponseProtocol | None
-
-
-class PlantInfo(TypedDict):
-    """Information about a plant agent instance.
-
-    Attributes:
-        agent_id: Unique identifier for the agent
-        plant_type: The type/species of the plant
-        agent_type: The type of agent implementation used
-    """
-
-    agent_id: int
-    plant_type: str
-    agent_type: str
-
-
-class BasePlantState(TypedDict):
-    """Base state type for plant agents.
-
-    This represents the minimum required state for a plant agent
-    to function, containing the plant type and message history.
-
-    Attributes:
-        plant_type: The type/species of the plant being simulated
-        messages: List of messages in the conversation history,
-            annotated with add_messages for LangGraph compatibility
-    """
-
-    plant_type: str
-    messages: Annotated[list, add_messages]
-
-
-class EmotionalPlantState(TypedDict):
-    """Extended state type for emotional plant agents.
-
-    Includes all base state fields plus additional fields
-    needed for emotional processing and tracking.
-
-    Attributes:
-        plant_type: The type/species of the plant being simulated
-        messages: List of messages in the conversation history
-        pad_before: The PAD values before the most recent update
-        emotional_model: Reference to the emotional model instance
-        first_appraisal: Whether this is the first emotional appraisal
-        step_count: The current step count in the conversation history
-        recent_interaction: The most recent interaction string or None
-    """
-
-    plant_type: str
-    messages: Annotated[list, add_messages]
-    pad_before: PadValues
-    pad_after: PadValues
-    emotional_model: EmotionalResponseProtocol
-    first_appraisal: bool
-    recent_interaction: str | None
-
-
-# Type alias for union of possible plant states
-PlantState = BasePlantState | EmotionalPlantState

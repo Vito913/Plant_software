@@ -25,14 +25,11 @@ from chromadb.api.types import GetResult, IncludeEnum, QueryResult
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
 
-from src.used_types.emotion_types import PadValues
-from src.used_types.tool_types import ProcessedInteraction, ProcessedResults
+from src.used_types import Embedding, PadValues, ProcessedInteraction, ProcessedResults
 from src.utils.logging_config import get_component_logger
 
 if TYPE_CHECKING:
     from chromadb.api import ClientAPI
-
-type Embedding = list[float]
 
 
 class ChromaManager:
@@ -179,7 +176,7 @@ class ChromaManager:
             interaction: ProcessedInteraction = {
                 "id": results["ids"][i],
                 "summary": results["documents"][i] if results["documents"] else None,
-                "time": cast("str | None", time_value),
+                "time": str(time_value),
             }
             if emotionality != "{}":
                 interaction["emotionality"] = cast("PadValues", json.loads(str(emotionality)))

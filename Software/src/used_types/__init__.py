@@ -13,10 +13,14 @@ from .tool_types import (
     RecentInteractionsInput,
     RememberInput,
     RememberAllInput,
+    FlagBasedSensorData,
+    FlagInitialList,
+    FlagEntry,
 )
 
 from .database_types import (
     ChatMessage,
+    Credentials,
     DatabaseProtocol,
     DatabaseSchemaValidator,
     QueryResult,
@@ -27,6 +31,7 @@ from .database_types import (
     SensorTrend,
     TableSchema,
     FormattedSensorData,
+    Embedding,
 )
 from .agent_types import (
     AgentProfile,
@@ -48,6 +53,7 @@ __all__ = [
 __all__ += [
     "DatabaseProtocol",
     "DatabaseSchemaValidator",
+    "Embedding",
     "FormattedSensorData",
     "QueryResult",
     "SensorConfig",
@@ -74,6 +80,10 @@ __all__ += [
 ]
 __all__ += [
     # Interaction and processing types
+    "Credentials",
+    "FlagBasedSensorData",
+    "FlagEntry",
+    "FlagInitialList",
     "PlantInfoInput",
     "ProcessedInteraction",
     "ProcessedResults",
