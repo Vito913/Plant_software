@@ -6,68 +6,31 @@
 This chapter finalizes the evaluation of the plant agent system, focusing on the outputs of the agents and their emotional models.
 To evaluate the emotionality of the agents, we will compare the emotionality of the agent's messages with a model that classifies emotions from sentences. We will use a dataset of chat messages and metadata to evaluate the performance of our emotional models. We go over how to even evaluate emotionality in~\ref{how-to-evaluate-emotions}, how the data was preprocessed in~\ref{data-processing}, how the topic modeling was done in~\ref{topic-modeling}, and finally how the sentiment classification was done in~\ref{sentiment-classification}.
 
+\section{Agent Performance Metrics}
+
+Before diving into the emotional evaluation, we first analyze the computational performance of the plant agent system. Understanding the efficiency of agent execution is crucial for assessing the system's practical viability.
+
+\subsection{Run Time Distribution}
+
+The execution efficiency of agents is a critical aspect of the system's overall performance. Figure \ref{fig:run_time} presents the distribution of agent run times, capturing how quickly the agents process inputs and generate responses.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{IMAGES/run-time.png}
+    \caption{Distribution of agent execution times. The majority of runs complete in 4-5 seconds, with a mean of 4.73s and median of 4.48s. Four outlier runs exceeding 20 seconds (maximum 67.63s) were excluded from this visualization for clarity.}
+    \label{fig:run_time}
+\end{figure}
+
+As shown in Figure \ref{fig:run_time}, the agent execution times follow a right-skewed distribution with most runs completing between 4 and 5 seconds. The mean run time is 4.73 seconds, with a median of 4.48 seconds, indicating that the majority of agent interactions can be processed in under 5 seconds. The distribution has a tail extending to approximately 20 seconds, with a small number of outlier cases (4 instances) exceeding this threshold, reaching a maximum of 67.63 seconds.
+
+This performance profile demonstrates that the plant agent system operates with reasonable efficiency for an interactive application, with consistent response times suitable for simulating plant behaviors and emotional responses. The limited number of outliers suggests the system is generally stable, though occasional longer processing times may occur under specific conditions.
+
 \subsection{How to evaluate emotions}\label{how-to-evaluate-emotions}
 
 Now that we have reviewed how each part works, why it works, and why the project should work, we need a way to compare the emotionality of each model to some ground truth.
 To have some unbiased results, we would need to compare the affect of the occurrence to a model that classifies emotions from sentences.
 The evaluation of computational emotions presents significant challenges due to their subjective nature. This was further discussed in~\ref{emo_detector}.
 We will be focusing on the results of the most advanced agent, and afterwards we will compare the results of the other less complex agents to this one.
-
-\subsection{Data and Preprocessing}\label{data-processing}
-
-For our analysis, we collected chat data from agent interactions over a continuous period.
-Table~\ref{tab:chat_data_columns} describes the structure of the collected chat data and how each field will be used for our analysis.
-
-\begin{table}[htbp]
-    \centering
-    \caption{Chat History Dataset Column Descriptions}\label{tab:chat_data_columns}
-    \begin{tabular}{@{}p{0.18\textwidth}@{}p{0.38\textwidth}@{}p{0.35\textwidth}@{}}
-        \toprule
-        \textbf{Column Name} & \textbf{Description}                                                                         & \textbf{Why collect?}                                                            \\
-        \midrule
-        message type         & Categorizes messages as ``ai'' (agent-generated) or ``system'' (environmental notifications) & Used to differentiate between ai and system messages                             \\
-        \midrule
-        content              & Content of the message                                                                       & Primary data for text analysis                                                   \\
-        \midrule
-        timestamp            & Date and time the message was created                                                        & Allows for temporal analysis of emotional patterns and agent responses over time \\
-        \midrule
-        emotionality         & pleasure, arousal, and dominance scores for input                                            & Used to determine emotional model generation ability                             \\
-        \midrule
-        pre emotionality     & Emotional state before reasoner run                                                          & Allows analysis of emotional state changes in response to environmental stimuli  \\
-        \bottomrule
-    \end{tabular}
-\end{table}
-
-Alongside the chat data, flags that trigger interactions were collected. These flags will be used to create a reusable dataset for further experiments to run different models without different stimuli.
-The flags file consists of
-
-\begin{itemize}
-    \item \textbf{timestamp}: The date and time the flag was triggered.
-    \item \textbf{flag}: The name of the flag that was triggered.
-    \item \textbf{message}: The message that was sent to the agent.
-\end{itemize}
-The timestamp and flag are the most important fields, as with them we can determine the time of the event and the type of event that was triggered. Timing is crucial for our emotional model so when re-running the experiments we can use the same time delta between the events for the different models.
-The message field is not used for the analysis but is included for reuse of input data that was generated by an llm so we don't need to waste tokens regenerating a response.
-
-The chat data was cleaned and pre-processed through a pipeline designed to transform text data into a format suitable for sentiment analysis and topic modeling.
-This pipeline included the following steps:
-
-\begin{enumerate}
-    \item \textbf{Text Cleaning}: We used regular expressions to remove all emojis and non-alphabetic characters and special symbols that could introduce noise in the text analysis.
-
-    \item \textbf{Stopword Removal}: Common English stopwords were removed using NLTK's stopwords list, as these high-frequency words typically add little semantic value while increasing computational complexity.
-
-    \item \textbf{Tokenization}: The cleaned text was split into individual tokens using NLTK's word\_tokenize function, providing a basis for further linguistic processing.
-
-    \item \textbf{Normalization}: All tokens were converted to lowercase to ensure consistent processing regardless of capitalization variations in the original text.
-
-    \item \textbf{Lemmatization}: Words were reduced to their base or dictionary form using WordNetLemmatizer, used for grouping different forms of the same word together.
-
-    \item \textbf{Token Recombination}: The processed tokens were rejoined at the end to form a single string for each message.
-    \item \textbf{JSON Conversion}: PadValues were converted from JSON to being a number below a column that is the same as the key in the JSON
-\end{enumerate}
-
-This preprocessing step ensures that the data we are using is clean and compatible with the models we are using; additionally, it allows us to remove any noise that could affect the results of the analysis.
 
 \subsection{Topic Modeling and Emotional Trends}\label{topic-modeling}
 

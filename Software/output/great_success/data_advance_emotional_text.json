@@ -155,7 +155,7 @@
     ],
     "initial_message": " It's currently early morning and it's pretty dark in here.",
     "agent_run_time": 4.36,
-    "interaction_time": "2025-04-10T02:32:16.078468",
+
     "used_tools": null,
     "tool_responses": null,
     "pad_agent_response": {

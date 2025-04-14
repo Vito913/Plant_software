@@ -231,11 +231,16 @@ max-locals = 20
 "notebooks/*.ipynb" = [
     "D103",
     "ANN201",
-    "E501",   # Line too long
-    "F401",   # Unused imports
-    "F841",   # Local variable is assigned to but never used
-    "F405",   # Name may be undefined, or defined from star imports: module
-    "F841",   # Local variable is assigned to but never used
+    "E501",    # Line too long
+    "F401",    # Unused imports
+    "F841",    # Local variable is assigned to but never used
+    "F405",    # Name may be undefined, or defined from star imports: module
+    "F841",    # Local variable is assigned to but never used
+    "ANN001",  # Unused type annotation
+    "FBT003",  # Unused variable
+    "PLR1702",
+    "G004",    # Global variable
+
 ]
 
 
