@@ -50,7 +50,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         classifier: Pipeline,
         verbose: bool,
         initial_pad: PadValues | None = None,
-        decay_rate: float = 0.02,
+        decay_rate: float = 0.145,
         emotional_stability: float = 0.5,
         max_event: int = 5,
         max_episode_duration: timedelta = timedelta(hours=24),
@@ -91,6 +91,11 @@ class EmotionalResponse(EmotionalResponseProtocol):
             self.logger.debug("Using provided initial PAD values: %s", self.current_pad)
 
         self.decay_rate: float = decay_rate
+        # Per-dimension decay rates (slightly shifted)
+        self.decay_rate_P: float = decay_rate
+        self.decay_rate_A: float = decay_rate * 0.95
+        self.decay_rate_D: float = decay_rate * 1.05
+
         self.emotional_stability: float = 1 - emotional_stability
         self.max_episode_duration: timedelta = max_episode_duration
         self.emotional_episodes: list[EmotionalEpisode] = []
@@ -103,12 +108,19 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.episode_importance_threshold: float = max(0.0, min(1.0, episode_importance_threshold))
         self.logger.info("EmotionalResponse initialized with model_name=%s", getattr(llm, "model_name", "unknown"))
 
-    def appraise(self, input_text: str, recent_occurance: str | None) -> None:
+        # For sigmoid smoothing
+        self._smoothing_active: bool = False
+        self._smoothing_start_time: datetime | None = None
+        self._smoothing_duration: float = 3.0  # seconds for transition
+        self._pad_before: PadValues | None = None
+        self._pad_target: PadValues | None = None
+
+    def appraise(self, input_text: str, recent_occurrence: str | None) -> None:
         """Appraises emotional content of input text and updates emotional state.
 
         Args:
             input_text: Text to analyze for emotional content
-            recent_occurance: Optional recent occurrence to consider in analysis
+            recent_occurrence: Optional recent occurrence to consider in analysis
         """
         self.logger.info("Starting emotional appraisal")
         self.logger.debug("Appraising text of length %d: %s...", len(input_text), input_text[:50])
@@ -118,7 +130,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
             raise AgentRuntimeError(operation="appraisal", message=Exception("Input text is empty"))
 
         self.logger.debug("Requesting LLM emotional analysis")
-        llm_analysis = self._llm_emotional_analysis(input_text=input_text, recent_occurance=recent_occurance)
+        llm_analysis = self._llm_emotional_analysis(input_text=input_text, recent_occurrence=recent_occurrence)
 
         new_pad: PadValues = cast("PadValues", llm_analysis["pad_values"])
         self.logger.debug(
@@ -203,15 +215,60 @@ class EmotionalResponse(EmotionalResponseProtocol):
         self.logger.debug("Current PAD text description: %s", text)
         return text
 
+    def _decayed_pad_sum(self, now: datetime | None = None) -> PadValues:
+        """Compute the sum of all event PADs, each decayed by time since the event, using per-dimension decay rates.
+
+        Args:
+            now: The current time to use for decay calculations. If None, uses current system time.
+
+        Returns:
+            PadValues: The decayed sum of PAD values from all events.
+        """
+        if now is None:
+            now = get_time()
+        # Use explicit string keys for TypedDict compatibility
+        pleasure = 0.0
+        arousal = 0.0
+        dominance = 0.0
+        for event in self.emotional_events:
+            dt = (now - event.timestamp).total_seconds() / 3600  # hours
+            pleasure += event.pad_values["pleasure"] * math.exp(-self.decay_rate_P * dt)
+            arousal += event.pad_values["arousal"] * math.exp(-self.decay_rate_A * dt)
+            dominance += event.pad_values["dominance"] * math.exp(-self.decay_rate_D * dt)
+        return PadValues(pleasure=pleasure, arousal=arousal, dominance=dominance)
+
+    @staticmethod
+    def _sigmoid(t: float, k: float = 2.0) -> float:
+        """Standard sigmoid function for smoothing (0 <= t <= 1).
+
+        Args:
+            t: Normalized time value between 0 and 1.
+            k: Steepness parameter for the sigmoid curve (default 2.0).
+
+        Returns:
+            Smoothed value between 0 and 1.
+        """
+        return 1.0 / (1.0 + math.exp(-k * (t - 0.5)))
+
     def get_pad(self) -> PadValues:
-        """Returns current PAD values."""
-        self.logger.debug(
-            "Getting current PAD values: P=%f, A=%f, D=%f",
-            self.current_pad["pleasure"],
-            self.current_pad["arousal"],
-            self.current_pad["dominance"],
-        )
-        return self.current_pad.copy()
+        """Returns current PAD values, using additive decaying events and sigmoid smoothing if active.
+
+        Returns:
+            PadValues: The current PAD values after decay and smoothing.
+        """
+        now = get_time()
+        pad_target = self._decayed_pad_sum(now)
+        if self._smoothing_active and self._smoothing_start_time and self._pad_before:
+            elapsed = (now - self._smoothing_start_time).total_seconds()
+            t = min(max(elapsed / self._smoothing_duration, 0.0), 1.0)
+            s = self._sigmoid(t)
+            pleasure = self._pad_before["pleasure"] + (pad_target["pleasure"] - self._pad_before["pleasure"]) * s
+            arousal = self._pad_before["arousal"] + (pad_target["arousal"] - self._pad_before["arousal"]) * s
+            dominance = self._pad_before["dominance"] + (pad_target["dominance"] - self._pad_before["dominance"]) * s
+            if t >= 1.0:
+                self._smoothing_active = False
+            return PadValues(pleasure=pleasure, arousal=arousal, dominance=dominance)
+        return pad_target
 
     def get_focused_emotional_state(self) -> FocusedState:
         """Returns focused view of current emotional state."""
@@ -317,6 +374,11 @@ class EmotionalResponse(EmotionalResponseProtocol):
         if len(self.emotional_events) > self.max_event:
             self.emotional_events.pop(0)  # Remove oldest event
             self.logger.debug("Removed oldest event from history")
+
+        # Start sigmoid smoothing transition
+        self._pad_before = self.get_pad()
+        self._smoothing_start_time = get_time()
+        self._smoothing_active = True
 
         # Update PAD values more efficiently
         pad_changes = {}
@@ -464,13 +526,13 @@ class EmotionalResponse(EmotionalResponseProtocol):
     def _llm_emotional_analysis(
         self,
         input_text: str,
-        recent_occurance: str | None,
+        recent_occurrence: str | None,
     ) -> dict[str, float | str | PadValues]:
         """Analyzes emotional content using LLM and classifier.
 
         Args:
             input_text: Text to analyze
-            recent_occurance: Optional recent occurrence to consider in analysis
+            recent_occurrence: Optional recent occurrence to consider in analysis
 
         Returns:
             Dictionary with emotional analysis results
@@ -517,9 +579,9 @@ class EmotionalResponse(EmotionalResponseProtocol):
         - Dominance: {pad_values["dominance"]}
         """
 
-        if recent_occurance:
+        if recent_occurrence:
             prompt += f"""
-                Recent context to consider: {recent_occurance}
+                Recent context to consider: {recent_occurrence}
                 """
 
         prompt += """

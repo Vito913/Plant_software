@@ -133,7 +133,10 @@ class PlantMonitoringSystem:
         Returns:
             The agent's response as a string
         """
-        collection: dict[str, object] = {}
+        # Only include keys that are actually present in the agent output and relevant to the workflow
+        collection: dict[str, object] = {
+            "flags": flags.flags,
+        }
         initial_pad_values: PadValues | None = None
         post_pad_values: PadValues | None = None
         pre_pad_values: PadValues | None = None
@@ -156,7 +159,6 @@ class PlantMonitoringSystem:
         self.chat_history.append(new_message)
         full_chat_history = self.chat_history
 
-        collection["flags"] = flags.flags
         collection["initial_message"] = new_message.content
 
         self.logger.debug("Created message from flags")
@@ -168,7 +170,7 @@ class PlantMonitoringSystem:
             db=self.db,
             agent_id=self.agent.profile.agent_id,
             plant_id=self.plant_id,
-            content=str(object=new_message.content),
+            content=str(new_message.content),
             sender="human" if isinstance(new_message, HumanMessage) else "system",
             pad_values=initial_pad_values,
             summary=False,
@@ -186,7 +188,7 @@ class PlantMonitoringSystem:
         self.logger.info("Agent run completed")
 
         # Add timing information to collection
-        collection["agent_run_time"] = round(number=agent_elapsed, ndigits=2)
+        collection["agent_run_time"] = round(agent_elapsed, 2)
         collection["interaction_time"] = datetime.now().isoformat()
 
         # Check if agent output is valid
@@ -194,19 +196,26 @@ class PlantMonitoringSystem:
             self.logger.warning("Agent output is empty or invalid")
             return "No response from agent"
 
-        collection["used_tools"] = agent_output.get("used_tools")
-        collection["tool_responses"] = agent_output.get("tool_responses")
+        # Add tool usage and reasoning info if present
+        if "used_tools" in agent_output:
+            collection["used_tools"] = agent_output["used_tools"]
+        if "tool_responses" in agent_output:
+            collection["tool_responses"] = agent_output["tool_responses"]
+        if "reasoning" in agent_output:
+            collection["reasoning"] = agent_output["reasoning"]
+        if "tool_calls" in agent_output:
+            collection["tool_calls"] = agent_output["tool_calls"]
 
         # Add agent response to chat history
         self.chat_history.append(agent_output["final_message"])
 
         # Update emotional model and get PAD values if applicable
         if self.agent.emotional_model:
-            if self.agent.profile.emodel:
+            if self.agent.profile.emodel and "pad_after" in agent_output:
                 post_pad_values = agent_output.get("pad_after")
                 collection["pad_agent_response"] = post_pad_values
 
-            if self.agent.profile.appraisal_type in {"pre", "both"}:
+            if self.agent.profile.appraisal_type in {"pre", "both"} and "pad_before" in agent_output:
                 pre_pad_values = agent_output.get("pad_before")
                 collection["pad_before"] = pre_pad_values
 
@@ -252,7 +261,8 @@ class PlantMonitoringSystem:
             collection["summary"] = summarized_content
 
         if save_to_file:
-            collection["metadata"] = agent_output.get("metadata")
+            if "metadata" in agent_output:
+                collection["metadata"] = agent_output["metadata"]
             save_data_to_file(data=collection, run_id=run_id)
 
         self.logger.info("Agent processing complete")

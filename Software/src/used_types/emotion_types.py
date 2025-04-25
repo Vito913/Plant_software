@@ -55,7 +55,7 @@ class EmotionalResponseProtocol(Protocol):
 
     last_update: datetime
 
-    def appraise(self, input_text: str, recent_occurance: str | None) -> None:
+    def appraise(self, input_text: str, recent_occurrence: str | None) -> None:
         """Appraises emotional content of input text and updates emotional state."""
         ...
 
@@ -64,7 +64,11 @@ class EmotionalResponseProtocol(Protocol):
         ...
 
     def get_pad(self) -> PadValues:
-        """Returns current PAD values."""
+        """Returns current PAD values, using additive decaying events and sigmoid smoothing if active.
+
+        Returns:
+            PadValues: The current PAD values after decay and smoothing.
+        """
         ...
 
     def get_focused_emotional_state(self) -> dict[str, Any]:

@@ -4,77 +4,77 @@
       "agent_id": 1,
       "plant_type": "Senecio Archeri",
       "agent_type": "basic_agent",
-      "model_name": "gpt-4o-mini",
+      "model_name": "gpt-4.1-mini",
       "temperature": 1
     },
     {
       "agent_id": 2,
       "plant_type": "Senecio Archeri",
       "agent_type": "post_basic",
-      "model_name": "gpt-4o-mini",
+      "model_name": "gpt-4.1-mini",
       "temperature": 1
     },
     {
       "agent_id": 3,
       "plant_type": "Senecio Archeri",
       "agent_type": "post_basic_text",
-      "model_name": "gpt-4o-mini",
+      "model_name": "gpt-4.1-mini",
       "temperature": 1
     },
     {
       "agent_id": 4,
       "plant_type": "Senecio Archeri",
       "agent_type": "pre_basic",
-      "model_name": "gpt-4o-mini",
+      "model_name": "GPT-4.1 mini",
       "temperature": 1
     },
     {
       "agent_id": 5,
       "plant_type": "Senecio Archeri",
       "agent_type": "pre_basic_text",
-      "model_name": "gpt-4o-mini",
+      "model_name": "gpt-4.1-mini",
       "temperature": 1
     },
     {
       "agent_id": 6,
       "plant_type": "Senecio Archeri",
       "agent_type": "both_basic",
-      "model_name": "gpt-4o-mini",
+      "model_name": "gpt-4.1-mini",
       "temperature": 1
     },
     {
       "agent_id": 7,
       "plant_type": "Senecio Archeri",
       "agent_type": "both_basic_text",
-      "model_name": "gpt-4o-mini",
+      "model_name": "gpt-4.1-mini",
       "temperature": 1
     },
     {
       "agent_id": 8,
       "plant_type": "Senecio Archeri",
       "agent_type": "advance_emotional",
-      "model_name": "gpt-4o-mini",
+      "model_name": "gpt-4.1-mini",
       "temperature": 1
     },
     {
       "agent_id": 9,
       "plant_type": "Senecio Archeri",
       "agent_type": "advance_emotional_text",
-      "model_name": "gpt-4o-mini",
+      "model_name": "gpt-4.1-mini",
       "temperature": 1
     },
     {
       "agent_id": 10,
       "plant_type": "Senecio Archeri",
       "agent_type": "complex",
-      "model_name": "gpt-4o-mini",
+      "model_name": "gpt-4.1-mini",
       "temperature": 1
     },
     {
       "agent_id": 11,
       "plant_type": "Senecio Archeri",
       "agent_type": "complex_text",
-      "model_name": "gpt-4o-mini",
+      "model_name": "gpt-4.1-mini",
       "temperature": 1
     }
   ]

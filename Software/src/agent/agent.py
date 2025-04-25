@@ -135,7 +135,7 @@ class PlantAgent:
             self.logger.info("Performing %s appraisal", appraisal_type)
             state["emotional_model"].appraise(
                 input_text=str(input_text),
-                recent_occurance=state["recent_interaction"],
+                recent_occurrence=state["recent_interaction"],
             )
             if state.get("first_appraisal"):
                 state["first_appraisal"] = False
@@ -271,33 +271,48 @@ class PlantAgent:
             result["pad_before"] = output.get("pad_before")
         if self.profile.appraisal_type in {"both", "post"}:
             result["pad_after"] = output.get("pad_after")
-        # Add tool usage data if available
-        if self.tools:
-            used_tools = []
-            tool_responses = {}
-            for msg in output["messages"]:
-                tool_calls = getattr(msg, "additional_kwargs", {}).get("tool_calls", [])
-                if tool_calls:
-                    for call in tool_calls:
-                        tool_name = call.get("function", {}).get("name")
-                        if tool_name:
-                            used_tools.append(tool_name)
 
-                # Check for tool responses
-                tool_call_id = getattr(msg, "tool_call_id", None)
-                if tool_call_id and hasattr(msg, "content"):
-                    tool_responses[tool_call_id] = msg.content
+        # Add tool usage and tool call/response info
+        used_tools = []
+        tool_calls = []
+        tool_responses = {}
+        for msg in output["messages"]:
+            # Tool calls (OpenAI tool calling format)
+            tool_call_list = getattr(msg, "additional_kwargs", {}).get("tool_calls", [])
+            if tool_call_list:
+                for call in tool_call_list:
+                    # Standardize tool call info
+                    tool_info = {
+                        "name": call.get("function", {}).get("name"),
+                        "args": call.get("function", {}).get("arguments"),
+                        "id": call.get("id"),
+                        "type": call.get("type"),
+                    }
+                    tool_calls.append(tool_info)
+                    if tool_info["name"]:
+                        used_tools.append(tool_info["name"])
+            # Tool responses (ToolMessage)
+            tool_call_id = getattr(msg, "tool_call_id", None)
+            if tool_call_id and hasattr(msg, "content"):
+                tool_responses[tool_call_id] = msg.content
 
-                if used_tools:
-                    result["used_tools"] = used_tools
+        if tool_calls:
+            result["tool_calls"] = tool_calls
+        if used_tools:
+            result["used_tools"] = used_tools
+        if tool_responses:
+            result["tool_responses"] = tool_responses
 
-                if tool_responses:
-                    result["tool_responses"] = tool_responses
-                else:
-                    self.logger.debug("No tool responses in this run")
+        # Add reasoning output if available
+        reasoning_blocks = []
+        final_msg = result["final_message"]
+        additional_kwargs = getattr(final_msg, "additional_kwargs", {})
+        reasoning = additional_kwargs.get("reasoning")
+        if reasoning and "summary" in reasoning:
+            reasoning_blocks = [block["text"] for block in reasoning["summary"] if "text" in block]
+        if reasoning_blocks:
+            result["reasoning"] = reasoning_blocks
 
-            self.logger.info("Tool responses captured: %d", len(tool_responses))
-            self.logger.info("Tools used in this run: %s", used_tools)
         return result
 
     def _create_prompt_template(self) -> ChatPromptTemplate:
@@ -328,10 +343,15 @@ class PlantAgent:
                 Here given are current moods that are affecting you.
                 How you are feeling overall: {current_episodes}.
                 """
-
+        if self.profile.chroma:
+            system_message += """
+            You have access to your memories and if something happened and nothing in the memory is relevant to the current situation,
+            use try to remember if it happened in the past.
+            If you remember something relevant, use it to help you with your response.
+            """
         system_message += """
         Keep your reflections brief and sincere as this will be you talking to yourself.
-        Be sure to use tools often even if you don't need them.
+        Be sure to use tools often .
         Share only what feels meaningful, and don't cite numbers or technical terms but use them to generate your final response.
         """
 

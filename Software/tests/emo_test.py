@@ -101,7 +101,7 @@ def test_create_event_invalid_input(emotional_response: EmotionalResponse) -> No
 
 def test_appraise(emotional_response: EmotionalResponse, mock_llm: Mock) -> None:
     test_input = "I am very happy"
-    emotional_response.appraise(test_input, recent_occurance=None)
+    emotional_response.appraise(test_input, recent_occurrence=None)
 
     assert len(emotional_response.emotional_events) > 0
     assert mock_llm.invoke.called
@@ -275,7 +275,7 @@ def test_ekman_to_pad_conversion() -> None:
 def test_empty_input_to_emotional_response(emotional_response: EmotionalResponse) -> None:
     """Test that empty inputs are properly handled."""
     with pytest.raises(Exception):
-        emotional_response.appraise(input_text="", recent_occurance=None)
+        emotional_response.appraise(input_text="", recent_occurrence=None)
 
 
 def test_get_pad_text_neutral(emotional_response: EmotionalResponse) -> None:
