@@ -25,9 +25,9 @@ from chromadb.api.types import GetResult, IncludeEnum, QueryResult
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
 
-from utils.time_utils import get_formatted_time
 from src.used_types import Embedding, PadValues, ProcessedInteraction, ProcessedResults
 from src.utils.logging_config import get_component_logger
+from src.utils.time_utils import get_formatted_time
 
 if TYPE_CHECKING:
     from chromadb.api import ClientAPI

@@ -35,7 +35,7 @@ from src.used_types import (
     RememberInput,
 )
 from src.utils.logging_config import get_component_logger
-from utils.time_utils import (
+from src.utils.time_utils import (
     get_formatted_time,
     get_time,
 )
