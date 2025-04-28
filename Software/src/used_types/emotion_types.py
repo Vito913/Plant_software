@@ -90,7 +90,3 @@ class EmotionalResponseProtocol(Protocol):
     def get_highest_severity_event_pad(self) -> PadValues:
         """Returns PAD values of current most severe emotional event."""
         ...
-
-    def get_highest_severity_event(self) -> EmotionalEvent | None:
-        """Returns the most severe emotional event."""
-        ...

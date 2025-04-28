@@ -163,7 +163,7 @@ class ChromaManager:
 
         interactions: ProcessedResults = []
         for i in range(len(results["ids"])):
-            metadata = results["metadatas"][i] if results["metadatas"] else {}
+            metadata = results["metadatas"][i] if results["metadatas"] else {}  # type: ignore
             emotionality = metadata.get("emotionality", "{}")
             time_value = metadata.get("time")
             self.logger.debug(
@@ -175,7 +175,7 @@ class ChromaManager:
 
             interaction: ProcessedInteraction = {
                 "id": results["ids"][i],
-                "summary": results["documents"][i] if results["documents"] else None,
+                "summary": results["documents"][i] if results["documents"] else None,  # type: ignore
                 "time": str(time_value),
             }
             if emotionality != "{}":

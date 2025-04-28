@@ -216,26 +216,33 @@ class EmotionalResponse(EmotionalResponseProtocol):
         return text
 
     def _decayed_pad_sum(self, now: datetime | None = None) -> PadValues:
-        """Compute the sum of all event PADs, each decayed by time since the event, using per-dimension decay rates.
-
-        Args:
-            now: The current time to use for decay calculations. If None, uses current system time.
-
-        Returns:
-            PadValues: The decayed sum of PAD values from all events.
-        """
         if now is None:
             now = get_time()
-        # Use explicit string keys for TypedDict compatibility
-        pleasure = 0.0
-        arousal = 0.0
-        dominance = 0.0
+        weighted = {"pleasure": 0.0, "arousal": 0.0, "dominance": 0.0}
+        total_weight = {"pleasure": 0.0, "arousal": 0.0, "dominance": 0.0}
         for event in self.emotional_events:
             dt = (now - event.timestamp).total_seconds() / 3600  # hours
-            pleasure += event.pad_values["pleasure"] * math.exp(-self.decay_rate_P * dt)
-            arousal += event.pad_values["arousal"] * math.exp(-self.decay_rate_A * dt)
-            dominance += event.pad_values["dominance"] * math.exp(-self.decay_rate_D * dt)
-        return PadValues(pleasure=pleasure, arousal=arousal, dominance=dominance)
+            wp = math.exp(-self.decay_rate_P * dt)
+            wa = math.exp(-self.decay_rate_A * dt)
+            wd = math.exp(-self.decay_rate_D * dt)
+            weighted["pleasure"] += event.pad_values["pleasure"] * wp
+            weighted["arousal"] += event.pad_values["arousal"] * wa
+            weighted["dominance"] += event.pad_values["dominance"] * wd
+            total_weight["pleasure"] += wp
+            total_weight["arousal"] += wa
+            total_weight["dominance"] += wd
+        pad = {}
+        for dim in ("pleasure", "arousal", "dominance"):
+            if total_weight[dim] > 0:
+                pad[dim] = weighted[dim] / total_weight[dim]
+            else:
+                pad[dim] = 0.0
+        # No need to clip, as the weighted average of values in [-1, 1] will always be in [-1, 1]
+        return PadValues(
+            pleasure=pad["pleasure"],
+            arousal=pad["arousal"],
+            dominance=pad["dominance"],
+        )
 
     @staticmethod
     def _sigmoid(t: float, k: float = 2.0) -> float:
@@ -314,21 +321,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
             }
 
         return state
-
-    def get_highest_severity_event(self) -> EmotionalEvent | None:
-        """Returns the most severe emotional event."""
-        if not self.emotional_events:
-            self.logger.debug("No emotional events to evaluate")
-            return None
-
-        highest_event = max(self.emotional_events, key=lambda event: event.intensity * event.importance)
-        self.logger.debug(
-            "Highest severity event: intensity=%f, importance=%f, combined=%f",
-            highest_event.intensity,
-            highest_event.importance,
-            highest_event.intensity * highest_event.importance,
-        )
-        return highest_event
 
     def _create_event(
         self,
