@@ -13,14 +13,16 @@ from langchain_core.tools import BaseTool
 
 from src.database import ChromaManager, Database
 from src.errors import InitializationError
-from src.helpers import (
+from src.helpers.tool_helper import (
     CheckLightColoursTool,
     EmotionalSearchTool,
     EmotionalStateTool,
     FlagBasedSensorDataTool,
     FullSearchTool,
+    MemorizeTool,
     PlantInformationTool,
     RecentInteractionsTool,
+    RememberSomethingSpecific,
     RememberTool,
     SensorDataTool,
     TimeNowTool,
@@ -247,6 +249,25 @@ class ToolManager:
             )
             self._tools.append(emotional_state)
             self.logger.debug("Added check_how_you_feel tool")
+
+        # Add MemorizeTool if memory and emotional model are available
+        if self.profile.memory_enabled and self.chroma_manager and self.emotional_model:
+            memorize_tool = MemorizeTool(
+                chroma_manager=self.chroma_manager,
+                logger=self.logger,
+                emotional_model=self.emotional_model,
+            )
+            self._tools.append(memorize_tool)
+            self.logger.debug("Added memorize something tool")
+
+        # Add RememberSomethingSpecific if memory is enabled and chroma_manager is available
+        if self.profile.memory_enabled and self.chroma_manager:
+            remember_specific_tool = RememberSomethingSpecific(
+                chroma_manager=self.chroma_manager,
+                logger=self.logger,
+            )
+            self._tools.append(remember_specific_tool)
+            self.logger.debug("Added remember something specific tool")
 
         self.logger.info("Created %s tools for agent", len(self._tools))
 

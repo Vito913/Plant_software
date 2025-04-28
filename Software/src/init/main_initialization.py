@@ -131,7 +131,7 @@ def initialize_language_model(logger: Logger) -> None:
 
         os.environ.update(
             {
-                "LANGCHAIN_TRACING_V2": "true",
+                "LANGCHAIN_TRACING_V2": "false",
                 "LANGCHAIN_API_KEY": langsmith_key,
                 "LANGCHAIN_PROJECT": "plant",
                 "OPENAI_API_KEY": openai_key,

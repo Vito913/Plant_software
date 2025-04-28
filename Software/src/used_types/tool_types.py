@@ -68,4 +68,10 @@ class RememberInput(BaseModel):
 class RememberAllInput(BaseModel):
     """Input schema for remember all tool."""
 
-    occurance: str = Field(..., description="occurance you want to remember")
+    occurrence: str = Field(..., description="occurrence you want to remember")
+
+
+class MemorizeSomethingInput(BaseModel):
+    """Input schema for memorize something tool."""
+
+    text: str = Field(..., description="The text you want to memorize")

@@ -25,6 +25,7 @@ from chromadb.api.types import GetResult, IncludeEnum, QueryResult
 from chromadb.config import Settings
 from langchain_openai import OpenAIEmbeddings
 
+from src.helpers.time_helpers import get_formatted_time
 from src.used_types import Embedding, PadValues, ProcessedInteraction, ProcessedResults
 from src.utils.logging_config import get_component_logger
 
@@ -42,7 +43,7 @@ class ChromaManager:
     def __init__(
         self,
         verbose: bool,
-        collection_name: str = "agent_interactions",
+        collection_name: str,
         host: str = "chroma",
         port: int = 8000,
     ) -> None:
@@ -87,6 +88,11 @@ class ChromaManager:
             name=collection_name,
             metadata={"dimension": self.total_dim},
         )
+        # Add a separate collection for explicit agent memories
+        self.memory_collection = self.client.get_or_create_collection(
+            name=f"{collection_name}_memories",
+            metadata={"dimension": self.total_dim},
+        )
         self.logger.debug("ChromaManager initialization complete")
 
     @staticmethod
@@ -121,7 +127,7 @@ class ChromaManager:
 
         return final_embedding
 
-    def add_interaction(self, time: str, emotionality: PadValues, summary: str) -> None:
+    def add_interaction(self, emotionality: PadValues, summary: str) -> None:
         """Add an interaction with combined emotion and text embeddings.
 
         Args:
@@ -129,6 +135,7 @@ class ChromaManager:
             emotionality: Emotional state values (PAD: Pleasure, Arousal, Dominance)
             summary: Text summary of the interaction
         """
+        time = get_formatted_time()
         self.logger.debug("Adding interaction at time %s with summary: %s", time, summary)
 
         # Generate embeddings
@@ -291,3 +298,46 @@ class ChromaManager:
 
         self.logger.debug("Processed %d interactions from query results", len(interactions))
         return interactions
+
+    def add_memory(self, summary: str, emotionality: PadValues) -> None:
+        """Add an explicit memory to the memory collection."""
+        time = get_formatted_time()
+        self.logger.debug("Adding memory at time %s with summary: %s", time, summary)
+        text_embedding = self.embeddings.embed_query(text=summary)
+        emotion_embedding = self.emotionality_to_embedding(emotionality=emotionality)
+        combined_embedding = self.combine_embeddings(
+            emotion_embedding=emotion_embedding,
+            text_embedding=text_embedding,
+        )
+        try:
+            self.memory_collection.add(
+                metadatas=[
+                    {
+                        "time": time,
+                        "emotionality": json.dumps(emotionality),
+                        "summary": summary,
+                    },
+                ],
+                documents=[summary],
+                embeddings=combined_embedding,
+                ids=[f"memory_{time}"],
+            )
+            self.logger.info("Successfully added memory: %s", summary)
+        except ValueError:
+            self.logger.exception("Failed to add memory: %s", summary)
+
+    def get_memories(self, query_text: str, n: int = 3) -> ProcessedResults:
+        """Get memories related to a specific query."""
+        self.logger.debug("Searching for %d memories by text: %s", n, query_text)
+        emotion_padding = [0.0] * self.emotion_dim
+        text_embedding = self.embeddings.embed_query(query_text)
+        query_embedding = self.combine_embeddings(emotion_embedding=emotion_padding, text_embedding=text_embedding)
+
+        results = self.memory_collection.query(
+            query_embeddings=query_embedding,
+            n_results=n,
+            include=[IncludeEnum.documents],
+        )
+        self.logger.debug("Query returned %d results", len(results["ids"][0]) if results["ids"] else 0)
+
+        return self._process_query_results(results)

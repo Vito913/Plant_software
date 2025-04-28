@@ -132,7 +132,6 @@ def manage_chat_history(
         if chroma_manager and highest_pad_event:
             summarized_history = SystemMessage(content=new_summary)
             chroma_manager.add_interaction(
-                time=get_formatted_time(),
                 emotionality=highest_pad_event,
                 summary=new_summary,
             )

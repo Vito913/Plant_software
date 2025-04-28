@@ -50,7 +50,7 @@ class EmotionalResponse(EmotionalResponseProtocol):
         classifier: Pipeline,
         verbose: bool,
         initial_pad: PadValues | None = None,
-        decay_rate: float = 0.145,
+        decay_rate: float = 0.1,
         emotional_stability: float = 0.5,
         max_event: int = 5,
         max_episode_duration: timedelta = timedelta(hours=24),
@@ -237,7 +237,6 @@ class EmotionalResponse(EmotionalResponseProtocol):
                 pad[dim] = weighted[dim] / total_weight[dim]
             else:
                 pad[dim] = 0.0
-        # No need to clip, as the weighted average of values in [-1, 1] will always be in [-1, 1]
         return PadValues(
             pleasure=pad["pleasure"],
             arousal=pad["arousal"],

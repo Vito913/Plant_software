@@ -31,6 +31,7 @@ from src.used_types import (
     FlagBasedSensorData,
     FlagEntry,
     FormattedSensorData,
+    MemorizeSomethingInput,
     PlantInfoInput,
     ProcessedInteraction,
     RecentInteractionsInput,
@@ -155,7 +156,7 @@ def format_interactions(interactions: list[ProcessedInteraction]) -> str:
             pleasure = emotionality.get("pleasure")
             arousal = emotionality.get("arousal")
             dominance = emotionality.get("dominance")
-            entry += f"Emotionality: Pleasure={pleasure}, Aroual={arousal}, Dominance={dominance}\n"
+            entry += f"Emotionality: Pleasure={pleasure}, Arousal={arousal}, Dominance={dominance}\n"
 
         formatted_entries.append(entry.strip())
     # Join all formatted entries with double newlines
@@ -548,18 +549,18 @@ class FullSearchTool(BaseTool):
         self.chroma_manager = chroma_manager
         self.logger = logger
 
-    def _run(self, occurance: str, run_manager: CallbackManagerForToolRun | None = None) -> str:
+    def _run(self, occurrence: str, run_manager: CallbackManagerForToolRun | None = None) -> str:
         """Get focused emotional state."""
         self.logger.debug("Getting focused emotional state")
         pad = self.emotional_model.get_pad()
-        memories = self.chroma_manager.search_by_text_and_emotion(query_text=occurance, emotionality=pad)
+        memories = self.chroma_manager.search_by_text_and_emotion(query_text=occurrence, emotionality=pad)
         return format_interactions(memories)
 
-    async def _arun(self, occurance: str, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
+    async def _arun(self, occurrence: str, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
         """Run the tool asynchronously."""
         if run_manager:
-            return self._run(occurance=occurance, run_manager=run_manager.get_sync())
-        return self._run(occurance=occurance)
+            return self._run(occurrence=occurrence, run_manager=run_manager.get_sync())
+        return self._run(occurrence=occurrence)
 
 
 class EmotionalSearchTool(BaseTool):
@@ -845,3 +846,76 @@ class FlagBasedSensorDataTool(BaseTool):
         if run_manager:
             return self._run(run_manager=run_manager.get_sync())
         return self._run()
+
+
+class MemorizeTool(BaseTool):
+    """Tool to memorize a specific interaction."""
+
+    name: str = "memorize something"
+    description: str = "Memorize a specific interaction."
+    args_schema: ArgsSchema | None = MemorizeSomethingInput
+
+    class Config:
+        """Configuration for the tool."""
+
+        extra = "allow"
+
+    def __init__(self, chroma_manager: ChromaManager, logger: logging.Logger, emotional_model: EmotionalResponseProtocol) -> None:
+        super().__init__(chroma_manager=chroma_manager, logger=logger)
+        self.chroma_manager = chroma_manager
+        self.emotional_model = emotional_model
+        self.logger = logger
+
+    def _run(self, interaction: str, run_manager: CallbackManagerForToolRun | None = None) -> str:
+        """Memorize a specific interaction."""
+        self.logger.debug("Memorizing interaction: %s", interaction)
+        emotionality = self.emotional_model.get_pad()
+        self.chroma_manager.add_memory(summary=interaction, emotionality=emotionality)
+        return "You have successfully memorized what you said"
+
+    async def _arun(self, interaction: str, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
+        """Run the tool asynchronously."""
+        if run_manager:
+            return self._run(interaction, run_manager=run_manager.get_sync())
+        return self._run(interaction)
+
+
+class RememberSomethingSpecific(BaseTool):
+    """Tool to remember something specific."""
+
+    name: str = "remember something specific"
+    description: str = "Remember something specific."
+    args_schema: ArgsSchema | None = RememberInput
+
+    class Config:
+        """Configuration for the tool."""
+
+        extra = "allow"
+
+    def __init__(self, chroma_manager: ChromaManager, logger: logging.Logger) -> None:
+        super().__init__(chroma_manager=chroma_manager, logger=logger)
+        self.chroma_manager = chroma_manager
+        self.logger = logger
+
+    def _run(self, query: str, n: int, run_manager: CallbackManagerForToolRun | None = None) -> str:
+        """Remember something specific: returns both memories and interactions."""
+        self.logger.debug("Remembering something specific: %s", query)
+        # Get explicit memories
+        memories = self.chroma_manager.get_memories(query_text=query, n=n)
+        # Get general interactions
+        interactions = self.chroma_manager.search_by_text(query_text=query, n=n)
+        # Format both, label them
+        result = []
+        if memories:
+            result.append("[Memories (explicitly kept)]\n" + format_interactions(memories))
+        if interactions:
+            result.append("[Interactions (general history)]\n" + format_interactions(interactions))
+        if not result:
+            return "Couldn't remember anything specific about that."
+        return "\n\n".join(result)
+
+    async def _arun(self, query: str, n: int, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
+        """Run the tool asynchronously."""
+        if run_manager:
+            return self._run(query, n, run_manager=run_manager.get_sync())
+        return self._run(query, n)

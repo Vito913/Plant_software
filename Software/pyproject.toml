@@ -44,22 +44,6 @@ dependencies = [
 requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
-[tool.mypy]
-plugins = ["pydantic.mypy"]
-exclude = [
-    "__pycache__/*",
-    ".mypy_cache/*",
-    ".pytest_cache/*",
-    ".ruff_cache/*",
-    ".vscode/*",
-    ".git/*",
-    ".github/*",
-    ".secrets/*",
-    "notebooks/*",
-    "output/*",
-    "configs/*",
-]
-
 [tool.setuptools]
 package-dir = { "" = "src" }
 
@@ -82,6 +66,7 @@ exclude = [
     ".secrets/*",
     "output/*",
     "configs/*",
+    "processed_data/*",
 ]
 extend-include = ["*.ipynb"]
 fix = true
@@ -265,3 +250,23 @@ omit = [
 [tool.pytest.ini_options]
 minversion = "6.0"
 testpaths = ["tests"]
+
+[tool.pylance]
+# Exclude folders from analysis to improve performance and avoid getting stuck
+exclude = [
+    "**/output/**",
+    "**/processed_data/**",
+    "**/__pycache__/**",
+    "**/.mypy_cache/**",
+    "**/.pytest_cache/**",
+    "**/.ruff_cache/**",
+    "**/.vscode/**",
+    "**/.git/**",
+    "**/.github/**",
+    "**/.secrets/**",
+    "**/notebooks/**",
+    "**/configs/**",
+    "**/output/**",
+    "**/processed_data/**",
+]
+logLevel = "Information"

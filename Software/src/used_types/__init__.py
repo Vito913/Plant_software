@@ -16,6 +16,7 @@ from .tool_types import (
     FlagBasedSensorData,
     FlagInitialList,
     FlagEntry,
+    MemorizeSomethingInput,
 )
 
 from .database_types import (
@@ -84,6 +85,7 @@ __all__ += [
     "FlagBasedSensorData",
     "FlagEntry",
     "FlagInitialList",
+    "MemorizeSomethingInput",
     "PlantInfoInput",
     "ProcessedInteraction",
     "ProcessedResults",

@@ -199,8 +199,6 @@ class PlantMonitoringSystem:
         # Add tool usage and reasoning info if present
         if "used_tools" in agent_output:
             collection["used_tools"] = agent_output["used_tools"]
-        if "tool_responses" in agent_output:
-            collection["tool_responses"] = agent_output["tool_responses"]
         if "reasoning" in agent_output:
             collection["reasoning"] = agent_output["reasoning"]
         if "tool_calls" in agent_output:

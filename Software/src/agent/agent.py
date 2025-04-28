@@ -273,35 +273,26 @@ class PlantAgent:
             result["pad_after"] = output.get("pad_after")
 
         # Add tool usage and tool call/response info
-        used_tools = []
-        tool_calls = []
-        tool_responses = {}
+        tool_calls_with_output = []
+        # Collect all tool calls and their outputs
         for msg in output["messages"]:
-            # Tool calls (OpenAI tool calling format)
             tool_call_list = getattr(msg, "additional_kwargs", {}).get("tool_calls", [])
-            if tool_call_list:
-                for call in tool_call_list:
-                    # Standardize tool call info
-                    tool_info = {
-                        "name": call.get("function", {}).get("name"),
-                        "args": call.get("function", {}).get("arguments"),
-                        "id": call.get("id"),
-                        "type": call.get("type"),
-                    }
-                    tool_calls.append(tool_info)
-                    if tool_info["name"]:
-                        used_tools.append(tool_info["name"])
-            # Tool responses (ToolMessage)
-            tool_call_id = getattr(msg, "tool_call_id", None)
-            if tool_call_id and hasattr(msg, "content"):
-                tool_responses[tool_call_id] = msg.content
-
-        if tool_calls:
-            result["tool_calls"] = tool_calls
-        if used_tools:
-            result["used_tools"] = used_tools
-        if tool_responses:
-            result["tool_responses"] = tool_responses
+            for call in tool_call_list:
+                call_id = call.get("id")
+                tool_output = None
+                # Find the response for this tool call id
+                for resp_msg in output["messages"]:
+                    if getattr(resp_msg, "tool_call_id", None) == call_id and hasattr(resp_msg, "content"):
+                        tool_output = resp_msg.content
+                        break
+                tool_calls_with_output.append({
+                    "name": call.get("function", {}).get("name"),
+                    "args": call.get("function", {}).get("arguments"),
+                    "output": tool_output,
+                    "type": call.get("type"),
+                })
+        if tool_calls_with_output:
+            result["tool_calls"] = tool_calls_with_output
 
         # Add reasoning output if available
         reasoning_blocks = []
@@ -337,6 +328,7 @@ class PlantAgent:
             else:
                 system_message += """
                 Your emotional state (PAD values): {emotionality}
+                Each ranges from -1 (low) to 1 (high).
                 """
                 if self.profile.emotional_episodes:
                     system_message += """
