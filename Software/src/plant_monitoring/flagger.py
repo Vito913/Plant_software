@@ -21,12 +21,14 @@ from src.helpers import (
     check_light_levels,
     check_soil_moisture,
     check_temperature,
-    ensure_timezone_aware,
-    get_time,
-    get_time_of_day,
     update_average_soil_moisture,
 )
 from src.used_types import FlagList
+from src.utils import (
+    ensure_timezone_aware,
+    get_time,
+    get_time_of_day,
+)
 from src.utils.logging_config import get_component_logger
 
 

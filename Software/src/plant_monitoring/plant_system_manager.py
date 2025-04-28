@@ -5,8 +5,8 @@ import logging
 import threading
 import time
 
-from src.helpers import set_current_time
 from src.used_types import FlagInitialList, FlagList, PlantInfo
+from src.utils import set_current_time
 from src.utils.logging_config import get_component_logger
 
 from .plant_monitoring_system import PlantMonitoringSystem

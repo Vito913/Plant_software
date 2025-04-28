@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from .time_helpers import get_time
+from ..utils.time_utils import get_time
 
 type SensorData = dict[str, float | int]
 type SensorCache = dict[int, tuple[SensorData, datetime]]

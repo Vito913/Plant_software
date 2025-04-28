@@ -13,7 +13,7 @@ from langchain_openai import ChatOpenAI
 from src.used_types import EmotionalResponseProtocol, FlagList
 from src.utils.logging_config import get_component_logger
 
-from .time_helpers import get_formatted_time
+from ..utils.time_utils import get_formatted_time
 
 if TYPE_CHECKING:
     from src.plant_monitoring.plant_monitoring_system import PlantMonitoringSystem

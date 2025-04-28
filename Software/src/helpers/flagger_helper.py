@@ -7,10 +7,10 @@ import math
 from langchain.schema.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-from src.helpers.time_helpers import get_time
+from utils.time_utils import get_time
 from src.used_types import EmotionalResponseProtocol, FlagList
 
-from .time_helpers import get_time_of_day
+from ..utils.time_utils import get_time_of_day
 
 
 def check_temperature(temp: float, optimal_stats: dict[str, int], logger: logging.Logger) -> FlagList:

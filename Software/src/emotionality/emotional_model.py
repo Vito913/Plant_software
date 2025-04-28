@@ -11,13 +11,14 @@ from langchain_openai import ChatOpenAI
 from transformers.pipelines import Pipeline  # type: ignore
 
 from src.errors import AgentRuntimeError
-from src.helpers import ekman_to_pad, get_time, pad_to_text
+from src.helpers import ekman_to_pad, pad_to_text
 from src.used_types import (
     EmotionalEpisode,
     EmotionalEvent,
     EmotionalResponseProtocol,
     PadValues,
 )
+from src.utils import get_time
 from src.utils.logging_config import get_component_logger
 
 type FocusedState = dict[str, dict[str, str | dict[str, float] | float] | None]

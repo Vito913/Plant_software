@@ -22,10 +22,6 @@ from src.database import (
     get_formatted_sensor_data,
     get_light_color_data,
 )
-from src.helpers.time_helpers import (
-    get_formatted_time,
-    get_time,
-)
 from src.used_types import (
     EmotionalResponseProtocol,
     FlagBasedSensorData,
@@ -39,6 +35,10 @@ from src.used_types import (
     RememberInput,
 )
 from src.utils.logging_config import get_component_logger
+from utils.time_utils import (
+    get_formatted_time,
+    get_time,
+)
 
 logger = get_component_logger(component="agent", name="tool_helper", level=logging.INFO)
 
