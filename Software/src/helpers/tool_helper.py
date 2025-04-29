@@ -851,7 +851,7 @@ class FlagBasedSensorDataTool(BaseTool):
 class MemorizeTool(BaseTool):
     """Tool to memorize a specific interaction."""
 
-    name: str = "memorize something"
+    name: str = "memorize_something"
     description: str = "Memorize a specific interaction."
     args_schema: ArgsSchema | None = MemorizeSomethingInput
 
@@ -883,7 +883,7 @@ class MemorizeTool(BaseTool):
 class RememberSomethingSpecific(BaseTool):
     """Tool to remember something specific."""
 
-    name: str = "remember something specific"
+    name: str = "remember_something_specific"
     description: str = "Remember something specific."
     args_schema: ArgsSchema | None = RememberInput
 
