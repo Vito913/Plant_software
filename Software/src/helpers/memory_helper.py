@@ -20,31 +20,6 @@ type UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 
 logger = get_component_logger(component="agent", name="memory", level=logging.INFO)
 
-# Global override for output directory
-OUTPUT_DIR_OVERRIDE: str | None = None
-
-
-def determine_output_dir() -> Path:
-    """Determine the appropriate output directory based on environment or override."""
-    if OUTPUT_DIR_OVERRIDE:
-        output_dir = Path(OUTPUT_DIR_OVERRIDE)
-        output_dir.mkdir(parents=True, exist_ok=True)
-        logger.debug("Using override output dir: %s", output_dir)
-        return output_dir
-
-    # Check if we're running in a Docker environment
-    if os.environ.get("PYTHONPATH", "").startswith("/app"):
-        # Create output directory if it doesn't exist
-        output_dir = Path("/app/output")
-        output_dir.mkdir(parents=True, exist_ok=True)
-        logger.debug("Running in Docker environment, using %s for output", output_dir)
-        return output_dir
-
-    # Default path for non-Docker environments
-    output_dir = Path("./output")
-    output_dir.mkdir(parents=True, exist_ok=True)
-    return output_dir
-
 
 def summarize_chat_history(
     chat_history: list[BaseMessage],
@@ -210,9 +185,24 @@ def save_flags_to_file(
             logger.exception("Failed to save flags to backup file")
 
 
+# Global override for output directory
+OUTPUT_DIR_OVERRIDE: str | None = None
+
+
+def determine_output_dir() -> Path:
+    """Determine the output directory based on the OUTPUT_DIR environment variable.
+
+    Returns:
+        Path: The output directory to use for saving files.
+    """
+    env_dir = os.environ.get("OUTPUT_DIR")
+    if env_dir:
+        return Path(env_dir)
+    return Path("./output")
+
+
 def save_data_to_file(
     data: dict[str, Any],
-    filename: Path = Path("./output/data.json"),
     run_id: str | None = None,
 ) -> None:
     """Saves data from the run of Agent to a JSON file.
@@ -226,8 +216,7 @@ def save_data_to_file(
     output_dir = determine_output_dir()
 
     # Replace default path if it's the standard one
-    if str(filename) == "./output/data.json":
-        filename = output_dir / "data.json"
+    filename = output_dir / "data.json"
 
     if run_id:
         # Create a unique filename with the run_id
