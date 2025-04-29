@@ -1,6 +1,5 @@
 """Used to create a PlantMonitoringSystem class that monitors plant conditions."""
 
-from datetime import datetime
 import logging
 from queue import Empty, Queue
 import threading
@@ -18,6 +17,7 @@ from src.helpers import (
 )
 from src.used_types import FlagList, PadValues
 from src.utils.logging_config import get_component_logger
+from src.utils.time_utils import get_formatted_time
 
 from .flagger import Flagger
 
@@ -79,7 +79,8 @@ class PlantMonitoringSystem:
         self.running = False
         self.logger.info("Plant Monitoring System initialized")
 
-    def _format_trace(self, messages: list[BaseMessage]) -> list[dict]:
+    @staticmethod
+    def format_trace(messages: list[BaseMessage]) -> list[dict]:
         """Format the reasoning trace for inspection: order, sender, content."""
         formatted = []
         for idx, msg in enumerate(messages):
@@ -199,7 +200,6 @@ class PlantMonitoringSystem:
             summary=False,
         )
 
-        # Run agent
         agent_start_time = time.time()
         self.logger.info("Running agent with chat history")
         agent_output = self.agent.run(
@@ -208,37 +208,31 @@ class PlantMonitoringSystem:
             run_simulation=self.simulation_mode,
         )
         agent_elapsed = time.time() - agent_start_time
+
         self.logger.info("Agent run completed")
-
-        # Add reasoning trace to collection
-        if "all_messages" in agent_output:
-            collection["trace"] = self._format_trace(agent_output["all_messages"])
-
-        # Add timing information to collection
         collection["agent_run_time"] = round(agent_elapsed, 2)
-        collection["interaction_time"] = datetime.now().isoformat()
+        collection["interaction_time"] = get_formatted_time()
 
-        # Check if agent output is valid
         if not agent_output or "final_message" not in agent_output:
             self.logger.warning("Agent output is empty or invalid")
             return "No response from agent"
 
-        # Add tool usage
-        if "tools" in agent_output:
-            collection["tools"] = agent_output["tools"]
-
-        # Add agent response to chat history
         self.chat_history.append(agent_output["final_message"])
+        collection["agent_response"] = agent_output["final_message"].content
+        collection["call_count"] = agent_output.get("call_count")
+        collection["tools"] = agent_output.get("tools")
+
+        # Add reasoning trace to collection
+        if "all_messages" in agent_output:
+            collection["trace"] = self.format_trace(agent_output["all_messages"])
 
         # Update emotional model and get PAD values if applicable
         if self.agent.emotional_model:
             if self.agent.profile.emodel and "pad_after" in agent_output:
-                post_pad_values = agent_output.get("pad_after")
-                collection["pad_agent_response"] = post_pad_values
+                collection["pad_agent_response"] = agent_output.get("pad_after")
 
             if self.agent.profile.appraisal_type in {"pre", "both"} and "pad_before" in agent_output:
-                pre_pad_values = agent_output.get("pad_before")
-                collection["pad_before"] = pre_pad_values
+                collection["pad_before"] = agent_output.get("pad_before")
 
         # Save agent response to database
         add_message_to_db(
@@ -252,13 +246,11 @@ class PlantMonitoringSystem:
             summary=False,
         )
 
-        collection["agent_response"] = agent_output["final_message"].content
-
         if self.agent.profile.emodel and self.agent.emotional_model:
             highest_pad_event = self.agent.emotional_model.get_highest_severity_event_pad().copy()
             collection["highest_pad_event"] = highest_pad_event
 
-        self.logger.debug("Managing chat history")
+        self.logger.info("Managing chat history")
         new_history, new_summary = manage_chat_history(monitoring_system=self)
         self.logger.debug("Chat history management complete")
 
@@ -282,8 +274,6 @@ class PlantMonitoringSystem:
             collection["summary"] = summarized_content
 
         if save_to_file:
-            if "metadata" in agent_output:
-                collection["metadata"] = agent_output["metadata"]
             save_data_to_file(data=collection, run_id=run_id)
 
         self.logger.info("Agent processing complete")

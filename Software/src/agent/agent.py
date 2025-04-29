@@ -249,10 +249,7 @@ class PlantAgent:
         result = {
             "final_message": output["messages"][-1],
             "all_messages": output["messages"],
-            "metadata": {
-                "thread_id": thread_id,
-                "call_count": self.call_count,
-            },
+            "call_count": self.call_count,
         }
 
         # Add emotional data if available
@@ -261,7 +258,6 @@ class PlantAgent:
         if self.profile.appraisal_type in {"both", "post"}:
             result["pad_after"] = output.get("pad_after")
 
-        # Combine tool calls and responses into a single list for easier consumption
         tool_calls_combined = []
         tool_call_map = {}
         tool_responses = {}
