@@ -220,9 +220,10 @@ class PlantMonitoringSystem:
         self.chat_history.append(agent_output["final_message"])
         collection["agent_response"] = agent_output["final_message"].content
         collection["call_count"] = agent_output.get("call_count")
-        collection["tools"] = agent_output.get("tools")
 
-        # Add reasoning trace to collection
+        if "tools" in agent_output:
+            collection["tools"] = agent_output["tools"]
+
         if "all_messages" in agent_output:
             collection["trace"] = self.format_trace(agent_output["all_messages"])
 
