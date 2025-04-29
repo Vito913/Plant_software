@@ -27,7 +27,6 @@ def get_env_args() -> list[str]:
         "DURATION": "--duration",
         "VERBOSE": "--verbose",
         "RUN_SIMULATION": "--dry-run",
-        "OUTPUT_DIR": "--output-dir",
     }
 
     # Add arguments from environment variables if they're set

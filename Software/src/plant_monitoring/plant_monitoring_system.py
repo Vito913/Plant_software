@@ -34,7 +34,6 @@ class PlantMonitoringSystem:
         max_keep: int = 8,
         *,
         simulation_mode: bool = False,
-        output_dir: str | None = None,
     ) -> None:
         """Initialize the PlantMonitoringSystem.
 
@@ -46,7 +45,6 @@ class PlantMonitoringSystem:
             max_keep: Maximum number of messages to keep in memory.
             no_flagger: Whether to disable the Flagger component.
             simulation_mode: Whether the system is running in simulation mode with flag-based data.
-            output_dir: Directory to save output files.
         """
         # Setup logger
         self.logger = get_component_logger(
@@ -72,7 +70,6 @@ class PlantMonitoringSystem:
         self.chat_history: list[BaseMessage] = []
         self.summarized_history = SystemMessage(content="You just awoke from your slumber.")
         self.simulation_mode = simulation_mode
-        self.output_dir = output_dir
 
         if self.simulation_mode:
             self.logger.info("Flagger disabled")

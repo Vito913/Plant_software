@@ -54,7 +54,7 @@ services:
       - RUN_MODE=flags-concurrent
       - PYTHONPATH=/app
       - VERBOSE=false
-      - RUN_SIMULATION=true
+      - RUN_SIMULATION=false
       - HF_HUB_DOWNLOAD_TIMEOUT=500
       - HF_HUB_DOWNLOAD_RETRY_COUNT=5
     depends_on:
@@ -71,30 +71,6 @@ services:
       - "8000:8000"
     networks:
       - app-network
-  mqtt_agent:
-    build:
-      context: .
-      dockerfile: dockerfiles/Dockerfile.rerun
-    volumes:
-      - .:/app
-      - ~/.cache/huggingface:/root/.cache/huggingface
-      - ./output:/app/output/
-    environment:
-      - CONFIG_PATH=/app/configs/agent_config.json
-      - FLAGS_PATH=/app/configs/finalized_flags.json
-      - RUN_MODE=flags-concurrent
-      - PYTHONPATH=/app
-      - VERBOSE=false
-      - HF_HUB_DOWNLOAD_TIMEOUT=500
-      - OUTPUT_DIR=./output/bad_data
-      - HF_HUB_DOWNLOAD_RETRY_COUNT=5
-    depends_on:
-      - db
-      - mqtt
-    networks:
-      - app-network
-    profiles:
-      - rerun
   streamlit_app:
     build:
       context: .

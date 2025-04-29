@@ -3,15 +3,14 @@
 This chapter details the experimental procedures undertaken to evaluate the
 performance and behaviors of the \emph{PlantAgent} as well as processing the data outputted in section\ref{sec:data_collection}.
 The experiments assessed how variations in the agent's configuration, particularly its emotional
-appraisal mechanisms and reasoning capabilities, influence its interactions and
-output's emotionality.
-For the data collection aspect we focused on data that was generated during each iteration of the agent's reasoning process.
+appraisal mechanisms and reasoning capabilities, influence its interactions and output's emotionality.
+For the data collection aspect, we focused on data generated during each iteration of the agent's reasoning process.
 
 \section{Agent setup}\label{sec:experimental_setup}
 
 As defined in our codebase, the \texttt{PlantAgent} class encapsulates the
 agent's core functionalities, integrating reasoning and emotional capabilities.
-The agent is implemented in Python and utilizes the \texttt{ChatOpenAI}
+The agent is implemented in Python and utilises the \texttt{ChatOpenAI}
 language model for natural language processing and generation. Key components
 of the agent are:
 
@@ -19,7 +18,7 @@ of the agent are:
 \begin{itemize}
       \item \textbf{Reasoning Module}: The \texttt{reasoner} method is the core
             reasoning function, which processes input states and generates responses.
-            It utilizes run time updatable prompts made from templates to interact with the language model.
+            It utilises run-time updatable prompts made from templates to interact with the language model.
 
       \item \textbf{Emotional Model}: The \texttt{EmotionalResponse} class models
             the agent's emotional state using the PAD (Pleasure, Arousal, Dominance)
@@ -37,16 +36,15 @@ of the agent are:
 
 \section{Experimental Setup}
 
-The experiments involved running the \texttt{PlantAgent} under various
-configurations to analyze the effects of different capabilities on its
-behaviour and outputs. For our purposes here are all the relevant variables that we used to configure the agent:
+The experiments involved running the \texttt{PlantAgent} under various configurations to analyse the effects of different capabilities on its behaviour and outputs.
+For our purposes, here are all the relevant variables that we used to configure the agent:
 
 
 \begin{enumerate}
 
       \item \textbf{Emotionality representation}:
             \begin{itemize}
-                  \item \emph{Pad}: The agent will be given Pad in the format of
+                  \item \emph{Pad}: The agent will be given emotional values in the format of
                         `Pleasure': [-1,1], `Arousal': [-1,1], `Dominance':[-1,1]
                   \item \emph{Pad\_text}: Instead of numeric values, we will give a
                         current emotion as a text based on the Pad values
@@ -66,26 +64,14 @@ behaviour and outputs. For our purposes here are all the relevant variables that
 
       \item \textbf{Emotional Episodes}:
             \begin{itemize}
-                  \item \emph{Enabled}: The agent, alongside its current affect,
-                        gets an
-                        emotional episode corresponding to the current affective
-                        state
-                  \item \emph{Disabled}: The agent doesn't get the emotional
-                        episodes when
-                        running
+                  \item \emph{Enabled}: The agent, alongside its current affect, gets an emotional episode corresponding to the current affective state
+                  \item \emph{Disabled}: The agent doesn't get the emotional episodes when running
             \end{itemize}
 
       \item \textbf{Memory Manager}:
             \begin{itemize}
-                  \item \emph{Disabled}: If this gets set to False, we use a specified
-                        number of messages as context, and if we get more messages,
-                        we delete the last one
-                  \item \emph{Enabled}: Otherwise, we use a more sophisticated memory
-                        manager that summarizes the previous chat and returns the
-                        last couple of
-                        messages alongside the summarized message, which gets sent
-                        to the Chroma
-                        database for lookup using Tools
+                  \item \emph{Disabled}: If this gets set to False, we use a specified number of messages as context, and if we get more messages, we delete the last one
+                  \item \emph{Enabled}: Otherwise, we use a more sophisticated memory manager that summarises the previous chat and returns the last couple of messages alongside the summarised message, which gets sent to the Chroma database for lookup using Tools
             \end{itemize}
 
 \end{enumerate}
@@ -93,86 +79,70 @@ behaviour and outputs. For our purposes here are all the relevant variables that
 
 \section{Chosen Experiments}
 
-From the variables above there is stille many runs that we can do,
-but we have decide to narrow it down deciding to have one basic agent with no emotional
-features and gradually, level by level, add more features that could mimic how
-we process emotionality.
+From the variables above, there are still many runs that we can do, but we have decided to narrow it down. We decided to have one basic agent with no emotional features and gradually, level by level, add more features that could mimic how we process emotionality.
 
 \subsection{Level 1: Only input/output}
 
-For the base model, we have decided to use one that uses the flag system in our
-system to dictate what the stimulus is, process it, and give us an output. This
-agent will know the time and the last time the plant was watered and can check
-the sensors' current values. All the more advanced agents will also have these
-baseline tools. The input will directly go into the reasoner, which will then,
-based on the input, decide if it needs to use tools or return a response to the
-stimulus. If it chooses to use tools, it will only be able to use the ones we
-mentioned before, giving the agent more context of its current situation.
+For the base model, we have decided to use one that uses the flag system in our system to dictate the stimulus, process it, and give us an output.
+This agent will know the time and the last time the plant was watered and can check the sensors' current values.
+All the more advanced agents will also have these baseline tools.
+The input will directly go into the reasoner, which will then decide, based on the input, whether it needs to use tools or return a response to the stimulus.
+If it chooses to use tools, it can only use the ones we mentioned before, which gives the agent more context for its current situation.
 
 \subsection{Level 2: Basic emodel}
 
-For the slightly more complex agent, we will add an emotional mode that tracks
-the agent's feelings based on PAD values. The pad values are extracted from a
-model that gets the text and returns mappings based on Ekman's big 6, and then
-this is mapped to PAD based on this paper\cite{Landowska_2018}. This then
-updates the current emotionality based on hyperparameters that track how much
-the stimuli should affect our agent (Emotional stability) and how long until
-the emotions converge towards neutral (Decay).
-This allows the agent to progress through time with its internal state,
-remembering how it should feel based on the accumulation of changes to the
-current PAD state. Based on this we will have 3 agents that have appraisal at different steps.
-The chosen types are the pre-appraisal (after stimulus, before reasoner) and the post-appraisal (after
+For the slightly more complex agent, we will add an emotional mode that tracks the agent's feelings based on PAD values.
+The pad values are extracted from a model that gets the text and returns mappings based on Ekman's big 6, and then
+this is mapped to PAD~\cite{Landowska_2018}.
+This then updates the current emotionality based on hyperparameters that track how much the stimuli should affect our agent (Emotional stability) and how long it takes for the emotions to converge towards neutral (Decay).
+This allows the agent to progress through time with its internal state, remembering how it should feel based on the accumulation of changes to the current PAD state.
+Based on this, we will have three agents with `appraisal' at different steps.
+The chosen types are the pre-appraisal (after stimulus, before reasoner), the post-appraisal (after
 reasoner response) and one agent with both.
 
 \subsubsection{Level 2.1: Text or numbers}
 
-One of the disadvantages of large language models is that they aren't made to
-comprehend mathematics as we humans or calculators do. They are machines that
-predict the next word based on training and given sentences. If one of the
-inputs, specifically PAD values, gets sent to the LLM, it is unlikely to take
-them at heart or adequately understand them. On the one hand, this is how we
-also work when perceiving emotions. We don't usually fully comprehend them or
-know exactly how we feel at a given moment. But as we want the output to be as
-precise when outputting emotionality, a system is created that checks optimal
-pad values for a given emotional state and returns which one is the closest and
-by how much. So, slightly happy would be where we are closest to the happy
-values but not fully there. This can be given to the agent instead of the PAD
-values for a better response. We will run all the agents with both ways of
-representing emotionality to see if there is any difference between emotion comprehension.
+One disadvantage of large language models is that they aren't designed to comprehend mathematics like humans or calculators.
+They are algorithms that predict the next word based on training and given sentences.
+If one of the inputs, specifically PAD values, gets sent to the LLM, it is unlikely to take them to heart or adequately understand them.
+To counter this, the agent is given details about interpreting the PAD values within its prompt. However, to ensure that the agent can understand them, we will also give it the option to use text-based emotionality instead of numbers.
+On the one hand, this is how we also work when perceiving emotions.
+We don't usually fully comprehend them or know exactly how we feel at a given moment.
+But as we want the output to be as precise as possible when expressing emotionality, a system is created that checks optimal pad values for a given emotional state and returns which one is the closest and by how much.
+So, slightly happy would be where we are closest to the happy values, but not fully there.
+This can be given to the agent instead of the PAD values for a better response.
+We will run all the agents with both ways of representing emotionality to see if there is any difference in emotion comprehension.
 
 \subsection{Level 3: Emotional episodes}
 
-This more complex emotional agent utilizes both appraisal type alongside
-emotional episodes. These episodes further push the agent towards the current
-emotional state based on the most potent stimulus that the agent recently felt.
-We will still have two versions of this agent working, as we want to see if
-text inputs only make the agent more emotional.
-However, what it remembers is still limited, as it only works with the context
-window of 16 messages alongside the PAD memory.
+This more complex emotional agent utilises both appraisal types alongside emotional episodes.
+These episodes further push the agent towards the current emotional state based on the most potent stimulus that the agent recently felt.
+We will still have two versions of this agent working, as we want to see if text inputs only make the agent more emotional.
+However, what it remembers is still limited, as it only works with the context window of 16 messages alongside the PAD memory.
 
 \subsection{Level 4: Full emotionality + Memory}
 
-One of the things we are missing from all the previous agents is that they
-don't have a memory that's not within the context of the last 16 messages. This
-allows us only to remember the currently active conversation and doesn't allow
-us to learn from previous interactions and remember if something similar
-happened to us. The complete agent will have three more tools that other agents
-don't, which allow it to remember things. It can look up things related to how
-it currently feels, a specific stimulus in the form of text, or both combined,
-as the embeddings comprise the first 3 PAD values, and the rest contain the
-OpenAI embeddings.
+One thing we are missing from all the previous agents is that they don't have a memory that is outside the context of the last 16 messages.
+Because of this, all of them only have short-term memory.
+This allows us only to remember the currently active conversation. It doesn't allow us to learn from previous interactions or remember if something similar happened to us.
+The complete agent will have four more tools than other agents do, allowing it to remember or memorise specific things it chooses.
+It can look up things related to how it currently feels, a specific stimulus in the form of text, or both combined, as the embeddings comprise the first 3 PAD values, and the rest contain the Openai embeddings.
+This also allows its emotionality to drive the agent's memory, not just the reasoning process.
 
 \subsection{Run variety}
 
 To add variety, we conducted two experimental runs:
-1. A normal run where sensor data matched flag information.
-2. A mismatched run where sensor data conflicted with flag information, inducing confusion in the agent.
-All this to see how the agent reacts to different situations and if it can learn from them.
+
+\begin{itemize}
+      \item A normal run where sensor data matched flag information.
+      \item A mismatched run where sensor data conflicted with flag information, inducing confusion in the agent. All this to see how the agent reacts to different situations and if it can learn from them.
+\end{itemize}
 
 \subsection{Run hyperparameters}\label{sec:run_hyperparameters}
 
-Before we can start the agent run we needed to decide on initial values for hyperparameters.
+Before we can start the agent run, we need to decide on initial values for hyperparameters.
 They can be seen in the table below:
+
 \begin{table}[htbp]
       \centering
       \caption{Agent Hyperparameter Configuration}\label{tab:hyperparameters}
@@ -190,65 +160,75 @@ They can be seen in the table below:
       \end{tabular}
 \end{table}
 
-To understand why we would want to use these values, we can look at the
-emotional stability and decay rate. For the decay graphs were made calculating how quickly the agent's internal state returns to neutral based on the value of decay.
+We can examine the motional stability and decay rate to understand why we would want to use these values.
+For the decay graphs, based on the value of decay, graphs were made calculating how quickly the agent's internal state returns to neutral.
 
 \begin{figure}
       \centering
       \includegraphics[width=0.8\textwidth]{IMAGES/different_decays.png}
       \caption{Different decay rates}\label{fig:IMAGES/different_decays.png}
 \end{figure}
+
 figure~\ref{fig:IMAGES/different_decays.png} shows how quickly the agent's internal emotional state progresses if the value is set to .5, .02, and .01.
 This helped us deduce that if we don't want the agent to be overly emotional, we should set the decay rate to .02, as it is the most stable one.
+
 \begin{figure}
       \centering
       \includegraphics[width=0.8\textwidth]{IMAGES/decay.png}
       \caption{Decay rate and emotional magnitude}\label{fig:IMAGES/decay.png}
 \end{figure}
+
 This graph shows how quickly the agent's internal emotional state progresses if the value is set to .02
 
-Now focusing on stability we can see that the higher the value, the more stable the agent is. This is because it takes longer for the agent to change its emotional state based on the stimuli.
+Focusing on stability, we can see that the higher the value, the more stable the agent is. This is because it takes longer for the agent to change its emotional state based on the stimuli.
 
 \begin{figure}
       \centering
       \includegraphics[width=0.8\textwidth]{IMAGES/intensity_comparison.png}
       \caption{comparison of emotional stability values}\label{fig:IMAGES/stability.png}
 \end{figure}
+
 The lower the value, the more sensitive the agent is to stimuli, which can lead to overreactions and emotional instability. The effects of which can be seen in figure\ref{fig:IMAGES/stability.png}
 
-Other vales have been deduced based on iterating the design of the agent, for example the responses of the agent have been very unconvincing at first so the temperature was set to 1. We wanted more context so the memory context length was set to 16, and the emotional episode threshold was set to 0.65 as we wanted the agent to be able to react to stimuli but not overreact to them. The episode duration was set to 24h as we wanted the agent to be able to remember things for the duration of the experiment.
+Other values have been deduced based on iterating the agent's design. For example, the agent's responses were initially unconvincing, so the temperature was set to 1.
+We wanted more context, so the memory context length was set to 16, and the emotional episode threshold was set to 0.65.
+We wanted the agent to be able to react to stimuli but not overreact to them.
+The episode duration was set to 24h as we wanted the agent to be able to remember things for the duration of the experiment.
 
 \section{Data Collection}\label{sec:data_collection}
 
-To validate the emotional responses, from the agents, we needed to collect as much useful information as possible.
-To achieve this the run agent function was equipped with the ability to collect useful information such as the agent's response, or the time it took to respond. This information was then stored in a CSV file, which was later used for analysis. The CSV file contained the following columns:
+We needed to collect as much useful information as possible to validate the agents' emotional responses.
+To achieve this, the run agent function was equipped to collect valuable information such as the agent's response or the time it took.
+This information was then stored in a CSV file, which was later used for analysis. The CSV file contained the following columns:
 
 \begin{itemize}
-      \item \textbf{Initial Pad}: The agent's initial emotional state.
-      \item \textbf{Flags}: Stimuli used to initialize the agent's state.
-      \item \textbf{Initial Message}: The agent's response based on the initial flags.
-      \item \textbf{Agent Run Time}: Duration of the reasoning process.
-      \item \textbf{Interaction Time}: Timestamp of the interaction in ISO format.
-      \item \textbf{Used Tools, Tools Response}: Tools used and their responses.
+      \item \textbf{Run ID}: Sequential number of the interaction within the agent run.
+      \item \textbf{Flags}: Stimuli used to initialise the agent's state.
+      \item \textbf{Initial Pad}: The agent's initial emotional state (PAD values).
+      \item \textbf{Initial Message}: The agent's first message based on the initial flags.
+      \item \textbf{Agent Run Time}: Duration of the reasoning process (in seconds).
+      \item \textbf{Interaction Time}: Timestamp of the interaction (e.g., `07:00:30').
+      \item \textbf{Agent Response}: The agent's final response to the stimulus.
       \item \textbf{Pad Agent Response}: PAD values after the agent reacted to the stimulus.
       \item \textbf{Pad Before}: PAD values during the pre-appraisal phase.
-      \item \textbf{Summary}: Current summary generated by the agent for memory management.
-      \item \textbf{Agent Response}: The agent's final response to the stimulus.
       \item \textbf{Highest Pad Event}: The highest PAD value recorded during the interaction.
+      \item \textbf{Summary}: Current summary generated by the agent for memory management.
 \end{itemize}
 
-Different agent will however have different columns, all based on the type of the Agent. For example, the agent with only pre appraisal wont have highest pad event or pad agent response, while more complete agents such as the complex agent that encompasses every feature contains all of the columns.
+However, agents will have different columns, all based on the type of agent.
+For example, the agent with only pre-appraisal will not have the highest pad event or pad agent response, while more complete agents, such as the complex agent that encompasses every feature, contain all of the columns.
 
 \subsection{Data Pre Processing}\label{sec:data_pre_processing}
 
-Before analysis, the data was preprocessed as follows:
+Before analysis, the data were preprocessed as follows:
 - Combined all output files into a single Pandas DataFrame for easier manipulation.
 - Removed unnecessary blank spaces and Unicode characters, retaining emojis for analysis.
 - Standardized column names (e.g., \texttt{message} $\rightarrow$ \texttt{initial message}, \texttt{response} $\rightarrow$ \texttt{agent response}, \texttt{timestamp} $\rightarrow$ \texttt{interaction time}).
 - Added a new column, \texttt{agent\_type}, to identify the agent configuration based on the file name.
-- Corrected timestamps using finalized flags JSON files.
+- Corrected timestamps using finalised flags JSON files.
 
 
 \subsection{Data statistics}\label{sec:data_statistics}
 
-Our data consisted of 11 runs per folder, 2 folders consisting of successful run and a run where the sensor data is mismatched to flag information. We have 154 interactions per run, after combining each folder into one combined dataframe that holds all the data we have 3388 records in total.
+Our data consisted of 22 runs total, 11 per folder, with two folders consisting of successful runs and a run where the sensor data was mismatched to flag information.
+We have 154 interactions per run. After combining each folder into one combined data frame that holds all the data, we have 3388 records in total.

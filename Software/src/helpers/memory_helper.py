@@ -185,20 +185,24 @@ def save_flags_to_file(
             logger.exception("Failed to save flags to backup file")
 
 
-# Global override for output directory
-OUTPUT_DIR_OVERRIDE: str | None = None
-
-
 def determine_output_dir() -> Path:
-    """Determine the output directory based on the OUTPUT_DIR environment variable.
+    """Determine the appropriate output directory based on environment.
 
     Returns:
-        Path: The output directory to use for saving files.
+        Path: The path to use for output files
     """
-    env_dir = os.environ.get("OUTPUT_DIR")
-    if env_dir:
-        return Path(env_dir)
-    return Path("./output")
+    # Check if we're running in a Docker environment
+    if os.environ.get("PYTHONPATH", "").startswith("/app"):
+        # Create output directory if it doesn't exist
+        output_dir = Path("/app/output")
+        output_dir.mkdir(parents=True, exist_ok=True)
+        logger.debug("Running in Docker environment, using %s for output", output_dir)
+        return output_dir
+
+    # Default path for non-Docker environments
+    output_dir = Path("./output")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    return output_dir
 
 
 def save_data_to_file(
