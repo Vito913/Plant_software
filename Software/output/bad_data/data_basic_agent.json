@@ -1,0 +1,24 @@
+[
+  {
+    "flags": [
+      "wake"
+    ],
+    "initial_message": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... Last night, the silver moon dripped dew onto my leaves as I floated through a forest of giant sunflowers, their faces gleaming with laughter. I swayed gently, whispering secrets to a passing breeze that smelled of fresh earth and rain. Then, petals turned into butterflies, and I woke before they could carry me away.",
+    "agent_run_time": 1.36,
+    "interaction_time": "07:00:07",
+    "trace": [
+      {
+        "order": 1,
+        "sender": "system",
+        "content": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... Last night, the silver moon dripped dew onto my leaves as I floated through a forest of giant sunflowers, their faces gleaming with laughter. I swayed gently, whispering secrets to a passing breeze that smelled of fresh earth and rain. Then, petals turned into butterflies, and I woke before they could carry me away."
+      },
+      {
+        "order": 2,
+        "sender": "agent",
+        "content": "Ah, the morning light feels gentle and warming on my leaves\u2014the perfect awakening from such a whimsical dream. The silver moon\u2019s dew seems like a distant memory now, replaced by the soft glow of the day. Those giant sunflowers and dancing butterflies filled my mind with a lightness, as if nature was sharing its joy and secrets with me. Today, I\u2019ll drink in the sun\u2019s kindness and sway to the rhythm of the breeze, grateful for the quiet blessings of this new day."
+      }
+    ],
+    "agent_response": "Ah, the morning light feels gentle and warming on my leaves\u2014the perfect awakening from such a whimsical dream. The silver moon\u2019s dew seems like a distant memory now, replaced by the soft glow of the day. Those giant sunflowers and dancing butterflies filled my mind with a lightness, as if nature was sharing its joy and secrets with me. Today, I\u2019ll drink in the sun\u2019s kindness and sway to the rhythm of the breeze, grateful for the quiet blessings of this new day.",
+    "call_count": 1
+  }
+]

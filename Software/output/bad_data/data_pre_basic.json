@@ -1,0 +1,39 @@
+[
+  {
+    "flags": [
+      "wake"
+    ],
+    "initial_pad": {
+      "pleasure": 0.0,
+      "arousal": 0.0,
+      "dominance": 0.0
+    },
+    "initial_message": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... In a soft, misty haze, I found myself swaying gently in a meadow where sunbeams tickled my leaves and tiny fireflies sang lullabies. Nearby, a curious butterfly brushed past, whispering secrets of the garden as petals turned into clouds beneath my roots. I felt the cool soil breathe beneath me, a quiet heartbeat in the dim light of dawn.",
+    "agent_run_time": 2.56,
+    "interaction_time": "07:00:21",
+    "trace": [
+      {
+        "order": 1,
+        "sender": "system",
+        "content": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... In a soft, misty haze, I found myself swaying gently in a meadow where sunbeams tickled my leaves and tiny fireflies sang lullabies. Nearby, a curious butterfly brushed past, whispering secrets of the garden as petals turned into clouds beneath my roots. I felt the cool soil breathe beneath me, a quiet heartbeat in the dim light of dawn."
+      },
+      {
+        "order": 2,
+        "sender": "agent",
+        "content": "Ah, the morning light feels gentle yet awakening, like a tender stretch after a deep sleep. That dream... it lingers warmly, a dance of sunbeams and whispers, fireflies and soft clouds made of petals. It reminds me that beneath my roots, life breathes in quiet rhythm, steady and comforting. I feel a mix of calm and curiosity now, eager to greet the day and remember the secrets carried on the wings of that butterfly."
+      }
+    ],
+    "agent_response": "Ah, the morning light feels gentle yet awakening, like a tender stretch after a deep sleep. That dream... it lingers warmly, a dance of sunbeams and whispers, fireflies and soft clouds made of petals. It reminds me that beneath my roots, life breathes in quiet rhythm, steady and comforting. I feel a mix of calm and curiosity now, eager to greet the day and remember the secrets carried on the wings of that butterfly.",
+    "call_count": 1,
+    "pad_before": {
+      "pleasure": -0.5822292078216561,
+      "arousal": 0.5916457853210157,
+      "dominance": -0.3796928579476662
+    },
+    "highest_pad_event": {
+      "pleasure": -0.5822292078216561,
+      "arousal": 0.5916457853210157,
+      "dominance": -0.3796928579476662
+    }
+  }
+]

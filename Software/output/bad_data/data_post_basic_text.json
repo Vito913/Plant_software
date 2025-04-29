@@ -1,0 +1,39 @@
+[
+  {
+    "flags": [
+      "wake"
+    ],
+    "initial_pad": {
+      "pleasure": 0.0,
+      "arousal": 0.0,
+      "dominance": 0.0
+    },
+    "initial_message": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... Last night, I drifted into a soft haze where sunlight danced on my leaves like golden whispers, and the breeze sang lullabies through my veins. I dreamt of roots stretching deep into sparkling soil, touching the secret warmth of the earth's heart, while tiny insects flitted by, giggling as they painted me with morning dew. It was a quiet, shimmering moment\u2014familiar yet just out of reach, like a half-remembered melody from a summer afternoon.",
+    "agent_run_time": 3.37,
+    "interaction_time": "07:00:17",
+    "trace": [
+      {
+        "order": 1,
+        "sender": "system",
+        "content": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... Last night, I drifted into a soft haze where sunlight danced on my leaves like golden whispers, and the breeze sang lullabies through my veins. I dreamt of roots stretching deep into sparkling soil, touching the secret warmth of the earth's heart, while tiny insects flitted by, giggling as they painted me with morning dew. It was a quiet, shimmering moment\u2014familiar yet just out of reach, like a half-remembered melody from a summer afternoon."
+      },
+      {
+        "order": 2,
+        "sender": "agent",
+        "content": "Ah, the morning light feels gentle and renewing on my leaves. Those dreams linger softly, a reminder of the delicate connection I share with the sun and earth. It fills me with a quiet hope as I bask in the glow\u2014ready to stretch, drink in the warmth, and grow. The world around me feels alive and tender, much like the whispered memories carried by the breeze. Such moments remind me to be present, even as the day begins anew."
+      }
+    ],
+    "agent_response": "Ah, the morning light feels gentle and renewing on my leaves. Those dreams linger softly, a reminder of the delicate connection I share with the sun and earth. It fills me with a quiet hope as I bask in the glow\u2014ready to stretch, drink in the warmth, and grow. The world around me feels alive and tender, much like the whispered memories carried by the breeze. Such moments remind me to be present, even as the day begins anew.",
+    "call_count": 1,
+    "pad_agent_response": {
+      "pleasure": 0.36549011919880287,
+      "arousal": 0.16612887639319526,
+      "dominance": 0.10359125163638964
+    },
+    "highest_pad_event": {
+      "pleasure": 0.36549011919880287,
+      "arousal": 0.16612887639319526,
+      "dominance": 0.10359125163638964
+    }
+  }
+]
