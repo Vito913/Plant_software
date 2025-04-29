@@ -248,10 +248,8 @@ class PlantAgent:
         # Process results
         result = {
             "final_message": output["messages"][-1],
-            "metadata": {
-                "thread_id": thread_id,
-                "call_count": self.call_count,
-            },
+            "all_messages": output["messages"],
+            "call_count": self.call_count,
         }
 
         # Add emotional data if available
