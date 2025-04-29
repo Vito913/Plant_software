@@ -45,7 +45,9 @@ MAX_DB_RETRIES: Final[int] = 5
 CONFIG_DIR: Final[Path] = Path("./configs")
 
 
-# Configure module logger
+def get_collection_name() -> str:
+    """Get the collection name from environment variables or use a default value."""
+    return os.getenv("CHROMA_COLLECTION_NAME", "agent_interactions_")
 
 
 def initialize_main(logger: Logger, *, dry_run: bool = False) -> InitializedServices:
@@ -474,7 +476,7 @@ def initialize_agent_from_config(
     # Initialize memory if needed
     if capabilities["memory_enabled"]:
         agent_profile.chroma = ChromaManager(
-            collection_name=f"agent_interactions_{agent_id}",
+            collection_name=f"{get_collection_name()}{agent_id}",
             verbose=verbose,
         )
     # Initialize tools
