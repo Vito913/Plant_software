@@ -35,36 +35,39 @@
 \contentsline {subsection}{\numberline {3.5.1}Reasoning}{28}{subsection.3.5.1}%
 \contentsline {section}{\numberline {3.6}Layer 4: Emotions}{29}{section.3.6}%
 \contentsline {subsection}{\numberline {3.6.1}Emotional Model Architecture}{30}{subsection.3.6.1}%
-\contentsline {subsection}{\numberline {3.6.2}Emotion Processing Pipeline}{30}{subsection.3.6.2}%
-\contentsline {subsection}{\numberline {3.6.3}Emotional Text Generation}{31}{subsection.3.6.3}%
-\contentsline {subsection}{\numberline {3.6.4}Integration with Agent Reasoning}{32}{subsection.3.6.4}%
-\contentsline {chapter}{\numberline {4}Experimental setup and data collection}{33}{chapter.4}%
-\contentsline {section}{\numberline {4.1}Agent setup}{33}{section.4.1}%
-\contentsline {section}{\numberline {4.2}Experimental Setup}{34}{section.4.2}%
-\contentsline {section}{\numberline {4.3}Chosen Experiments}{35}{section.4.3}%
-\contentsline {subsection}{\numberline {4.3.1}Level 1: Only input/output}{35}{subsection.4.3.1}%
-\contentsline {subsection}{\numberline {4.3.2}Level 2: Basic emodel}{35}{subsection.4.3.2}%
-\contentsline {subsubsection}{\numberline {4.3.2.1}Level 2.1: Text or numbers}{36}{subsubsection.4.3.2.1}%
-\contentsline {subsection}{\numberline {4.3.3}Level 3: Emotional episodes}{36}{subsection.4.3.3}%
-\contentsline {subsection}{\numberline {4.3.4}Level 4: Full emotionality + Memory}{37}{subsection.4.3.4}%
-\contentsline {subsection}{\numberline {4.3.5}Run variety}{37}{subsection.4.3.5}%
-\contentsline {subsection}{\numberline {4.3.6}Run hyperparameters}{37}{subsection.4.3.6}%
-\contentsline {section}{\numberline {4.4}Data Collection}{39}{section.4.4}%
-\contentsline {subsection}{\numberline {4.4.1}Data Pre Processing}{40}{subsection.4.4.1}%
-\contentsline {subsection}{\numberline {4.4.2}Data statistics}{40}{subsection.4.4.2}%
-\contentsline {chapter}{\numberline {5}Results}{42}{chapter.5}%
-\contentsline {section}{\numberline {5.1}Results}{42}{section.5.1}%
-\contentsline {section}{\numberline {5.2}Agent Performance Metrics}{42}{section.5.2}%
-\contentsline {subsection}{\numberline {5.2.1}Run Time Distribution}{42}{subsection.5.2.1}%
-\contentsline {subsection}{\numberline {5.2.2}How to evaluate emotions}{43}{subsection.5.2.2}%
-\contentsline {subsection}{\numberline {5.2.3}Topic Modeling and Emotional Trends}{44}{subsection.5.2.3}%
-\contentsline {subsection}{\numberline {5.2.4}Sentiment Classification}{46}{subsection.5.2.4}%
-\contentsline {subsubsection}{\numberline {5.2.4.1}Lexicon-based Sentiment Analysis}{46}{subsubsection.5.2.4.1}%
-\contentsline {subsubsection}{\numberline {5.2.4.2}Supervised Machine Learning Classification}{46}{subsubsection.5.2.4.2}%
-\contentsline {subsubsection}{\numberline {5.2.4.3}Mapping PAD Dimensions to Sentiment Categories}{47}{subsubsection.5.2.4.3}%
-\contentsline {chapter}{\numberline {6}Conclusion}{49}{chapter.6}%
+\contentsline {subsection}{\numberline {3.6.2}Emotional Decay and Update Mechanisms}{30}{subsection.3.6.2}%
+\contentsline {paragraph}{\numberline {3.6.2.0.1}Emotional Stability}{31}{paragraph.3.6.2.0.1}%
+\contentsline {paragraph}{\numberline {3.6.2.0.2}Smoothing Emotional Transitions}{32}{paragraph.3.6.2.0.2}%
+\contentsline {subsection}{\numberline {3.6.3}Emotion Processing Pipeline}{32}{subsection.3.6.3}%
+\contentsline {subsection}{\numberline {3.6.4}Emotional Text Generation}{33}{subsection.3.6.4}%
+\contentsline {subsection}{\numberline {3.6.5}Integration with Agent Reasoning}{33}{subsection.3.6.5}%
+\contentsline {chapter}{\numberline {4}Experimental setup and data collection}{35}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Agent setup}{35}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Experimental Setup}{36}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Chosen Experiments}{37}{section.4.3}%
+\contentsline {subsection}{\numberline {4.3.1}Level 1: Only input/output}{37}{subsection.4.3.1}%
+\contentsline {subsection}{\numberline {4.3.2}Level 2: Basic emodel}{37}{subsection.4.3.2}%
+\contentsline {subsubsection}{\numberline {4.3.2.1}Level 2.1: Text or numbers}{38}{subsubsection.4.3.2.1}%
+\contentsline {subsection}{\numberline {4.3.3}Level 3: Emotional episodes}{38}{subsection.4.3.3}%
+\contentsline {subsection}{\numberline {4.3.4}Level 4: Full emotionality + Memory}{39}{subsection.4.3.4}%
+\contentsline {subsection}{\numberline {4.3.5}Run variety}{39}{subsection.4.3.5}%
+\contentsline {subsection}{\numberline {4.3.6}Run hyperparameters}{39}{subsection.4.3.6}%
+\contentsline {section}{\numberline {4.4}Data Collection}{41}{section.4.4}%
+\contentsline {subsection}{\numberline {4.4.1}Data Pre Processing}{42}{subsection.4.4.1}%
+\contentsline {subsection}{\numberline {4.4.2}Data statistics}{42}{subsection.4.4.2}%
+\contentsline {chapter}{\numberline {5}Results}{44}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Results}{44}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Agent Performance Metrics}{44}{section.5.2}%
+\contentsline {subsection}{\numberline {5.2.1}Run Time Distribution}{44}{subsection.5.2.1}%
+\contentsline {subsection}{\numberline {5.2.2}How to evaluate emotions}{45}{subsection.5.2.2}%
+\contentsline {subsection}{\numberline {5.2.3}Topic Modeling and Emotional Trends}{46}{subsection.5.2.3}%
+\contentsline {subsection}{\numberline {5.2.4}Sentiment Classification}{48}{subsection.5.2.4}%
+\contentsline {subsubsection}{\numberline {5.2.4.1}Lexicon-based Sentiment Analysis}{48}{subsubsection.5.2.4.1}%
+\contentsline {subsubsection}{\numberline {5.2.4.2}Supervised Machine Learning Classification}{48}{subsubsection.5.2.4.2}%
+\contentsline {subsubsection}{\numberline {5.2.4.3}Mapping PAD Dimensions to Sentiment Categories}{49}{subsubsection.5.2.4.3}%
+\contentsline {chapter}{\numberline {6}Conclusion}{51}{chapter.6}%
 \contentsline {chapter}{Appendix}{}{section*.14}
-\contentsline {chapter}{\numberline {A}Appendix title}{50}{appendix.A}%
-\contentsline {chapter}{\numberline {A}Appendix A}{51}{appendix.A}%
-\contentsline {section}{\numberline {A.1}First appendix section}{51}{section.A.1}%
-\contentsline {chapter}{Bibliography}{58}{appendix*.16}%
+\contentsline {chapter}{\numberline {A}Appendix title}{52}{appendix.A}%
+\contentsline {chapter}{\numberline {A}Appendix A}{53}{appendix.A}%
+\contentsline {section}{\numberline {A.1}First appendix section}{53}{section.A.1}%
+\contentsline {chapter}{Bibliography}{60}{appendix*.16}%

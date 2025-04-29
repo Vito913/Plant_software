@@ -2478,10 +2478,11 @@
     <bcf:citekey order="114" intorder="1">MQTT</bcf:citekey>
     <bcf:citekey order="115" intorder="1">IBM_MQTT</bcf:citekey>
     <bcf:citekey order="116" intorder="1">Mosquitto</bcf:citekey>
-    <bcf:citekey order="117" intorder="1">Landowska_2018</bcf:citekey>
-    <bcf:citekey order="118" intorder="1">Latent_Dirichlet_allocation</bcf:citekey>
+    <bcf:citekey order="117" intorder="1">pad_fusion</bcf:citekey>
+    <bcf:citekey order="118" intorder="1">Landowska_2018</bcf:citekey>
     <bcf:citekey order="119" intorder="1">Latent_Dirichlet_allocation</bcf:citekey>
-    <bcf:citekey order="120" intorder="1">VADER</bcf:citekey>
+    <bcf:citekey order="120" intorder="1">Latent_Dirichlet_allocation</bcf:citekey>
+    <bcf:citekey order="121" intorder="1">VADER</bcf:citekey>
   </bcf:section>
   <!-- SORTING TEMPLATES -->
   <bcf:sortingtemplate name="none">

@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (MiKTeX 24.1) (preloaded format=pdflatex 2025.4.13)  28 APR 2025 00:34
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (MiKTeX 24.1) (preloaded format=pdflatex 2025.4.13)  28 APR 2025 05:42
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -1296,22 +1296,48 @@ Underfull \vbox (badness 10000) has occurred while \output is active []
 LaTeX Warning: Reference `used_api' on page 26 undefined on input line 169.
 
 [26] [27] [28]
-Overfull \hbox (20.63655pt too wide) in paragraph at lines 233--235
-\T1/ppl/m/n/12 (Pleasure-Arousal-Dominance) val-ues that rep-re-sent the plant's af-fec-tive state---
+Overfull \hbox (11.63655pt too wide) in paragraph at lines 235--237
+\T1/ppl/m/n/12 (Pleasure-Arousal-Dominance) val-ues that rep-re-sent the plant's af-fec-tive state. 
  []
 
-[29] [30]
-Overfull \hbox (3.87262pt too wide) in paragraph at lines 270--271
-\T1/ppl/m/n/12 per-sist over time and grad-u-ally de-cay ac-cord-ing to psychologically-plausible
+
+Overfull \hbox (27.00769pt too wide) in paragraph at lines 242--244
+\T1/ppl/m/n/12 that aren't merely plau-si-ble text com-ple-tions but in-stead rep-re-sent a contextually-
  []
 
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [31]) (BODY/experiments_and_data.tex [32]
+ [29] [30]
+Overfull \hbox (20.25002pt too wide) in paragraph at lines 286--287
+[]\T1/ppl/m/n/12 To bet-ter re-flect real emo-tional pro-cesses, each di-men-sion (Plea-sure, Arousal,
+ []
+
+
+LaTeX Warning: Reference `sec:run_hyperparameters' on page 31 undefined on input line 291.
+
+
+Overfull \hbox (9.15318pt too wide) in paragraph at lines 289--293
+\T1/ppl/m/n/12 dom-i-nance, since feel-ings of plea-sure or dis-plea-sure tend to fade more quickly
+ []
+
+
+Overfull \hbox (12.21483pt too wide) detected at line 298
+\OML/zplm/m/it/12 PAD[] \OT1/zplm/m/n/12 = \OML/zplm/m/it/12 PAD[] \OT1/zplm/m/n/12 + (\OML/zplm/m/it/12 PAD[] \OMS/zplm/m/n/12 ^^@ \OML/zplm/m/it/12 PAD[]\OT1/zplm/m/n/12 ) \OMS/zplm/m/n/12 ^^A [] ^^A \OT1/zplm/m/n/12 (\OT1/ppl/m/n/12 1 \OMS/zplm/m/n/12 ^^@ []\OT1/zplm/m/n/12 )
+ []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [31]
+Overfull \hbox (1.01657pt too wide) in paragraph at lines 317--319
+\T1/ppl/m/n/12 importance events trig-ger emo-tional episodes---sustained af-fec-tive re-ac-tions
+ []
+
+[32]) [33] (BODY/experiments_and_data.tex [34]
 Chapter 4.
 
-LaTeX Warning: Reference `sec:data_collection' on page 33 undefined on input line 4.
+LaTeX Warning: Reference `sec:data_collection' on page 35 undefined on input line 4.
 
 LaTeX Font Info:    Trying to load font information for T1+cmtt on input line 12.
 (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/base\t1cmtt.fd
@@ -1324,9 +1350,9 @@ Overfull \hbox (1.71976pt too wide) in paragraph at lines 12--17
 
 Underfull \vbox (badness 1688) has occurred while \output is active []
 
- [33
+ [35
 
-] [34] [35]
+] [36] [37]
 Overfull \hbox (9.08072pt too wide) in paragraph at lines 155--164
 \T1/ppl/m/n/12 This al-lows us only to re-mem-ber the cur-rently ac-tive con-ver-sa-tion and doesn't
  []
@@ -1334,7 +1360,7 @@ Overfull \hbox (9.08072pt too wide) in paragraph at lines 155--164
 
 Underfull \vbox (badness 3343) has occurred while \output is active []
 
- [36]
+ [38]
 Overfull \hbox (3.84909pt too wide) in paragraph at lines 167--171
 \T1/ppl/m/n/12 sen-sor data con-flicted with flag in-for-ma-tion, in-duc-ing con-fu-sion in the agent.
  []
@@ -1344,109 +1370,106 @@ Overfull \hbox (28.69748pt too wide) in paragraph at lines 179--191
  [][] 
  []
 
-<IMAGES/different_decays.png, id=411, 1148.3703pt x 426.393pt>
+<IMAGES/different_decays.png, id=427, 1148.3703pt x 426.393pt>
 File: IMAGES/different_decays.png Graphic file (type png)
 <use IMAGES/different_decays.png>
 Package pdftex.def Info: IMAGES/different_decays.png  used on input line 198.
 (pdftex.def)             Requested size: 318.67209pt x 118.3222pt.
 
-LaTeX Warning: Reference `fig:IMAGES/different_decays.png' on page 37 undefined on input line 201.
+LaTeX Warning: Reference `fig:IMAGES/different_decays.png' on page 39 undefined on input line 201.
 
-<IMAGES/decay.png, id=412, 1148.3703pt x 426.393pt>
+<IMAGES/decay.png, id=428, 1148.3703pt x 426.393pt>
 File: IMAGES/decay.png Graphic file (type png)
 <use IMAGES/decay.png>
 Package pdftex.def Info: IMAGES/decay.png  used on input line 205.
 (pdftex.def)             Requested size: 318.67209pt x 118.3222pt.
-[37] [38 <./IMAGES/different_decays.png> <./IMAGES/decay.png>]
-<IMAGES/intensity_comparison.png, id=429, 1293.633pt x 427.8384pt>
+[39] [40 <./IMAGES/different_decays.png> <./IMAGES/decay.png>]
+<IMAGES/intensity_comparison.png, id=445, 1293.633pt x 427.8384pt>
 File: IMAGES/intensity_comparison.png Graphic file (type png)
 <use IMAGES/intensity_comparison.png>
 Package pdftex.def Info: IMAGES/intensity_comparison.png  used on input line 214.
 (pdftex.def)             Requested size: 318.67209pt x 105.39255pt.
 
 
-LaTeX Warning: Reference `fig:IMAGES/stability.png' on page 39 undefined on input line 217.
+LaTeX Warning: Reference `fig:IMAGES/stability.png' on page 41 undefined on input line 217.
 
 
 Underfull \vbox (badness 1077) has occurred while \output is active []
 
- [39 <./IMAGES/intensity_comparison.png>]
+ [41 <./IMAGES/intensity_comparison.png>]
 Overfull \hbox (1.47266pt too wide) in paragraph at lines 235--236
 []\T1/ppl/b/n/12 Summary\T1/ppl/m/n/12 : Cur-rent sum-mary gen-er-ated by the agent for mem-ory man-
  []
 
-) (BODY/4_results.tex [40] [41]
+) (BODY/4_results.tex [42] [43]
 Chapter 5.
 
-LaTeX Warning: Reference `how-to-evaluate-emotions' on page 42 undefined on input line 7.
+LaTeX Warning: Reference `how-to-evaluate-emotions' on page 44 undefined on input line 7.
 
 
-LaTeX Warning: Reference `data-processing' on page 42 undefined on input line 7.
+LaTeX Warning: Reference `topic-modeling' on page 44 undefined on input line 7.
 
 
-LaTeX Warning: Reference `topic-modeling' on page 42 undefined on input line 7.
+LaTeX Warning: Reference `sentiment-classification' on page 44 undefined on input line 7.
 
 
-LaTeX Warning: Reference `sentiment-classification' on page 42 undefined on input line 7.
+LaTeX Warning: Reference `fig:run_time' on page 44 undefined on input line 15.
 
-
-LaTeX Warning: Reference `fig:run_time' on page 42 undefined on input line 15.
-
-<IMAGES/run-time.png, id=449, 714.7503pt x 426.393pt>
+<IMAGES/run-time.png, id=464, 714.7503pt x 426.393pt>
 File: IMAGES/run-time.png Graphic file (type png)
 <use IMAGES/run-time.png>
 Package pdftex.def Info: IMAGES/run-time.png  used on input line 19.
 (pdftex.def)             Requested size: 358.50229pt x 213.87262pt.
 
-LaTeX Warning: Reference `fig:run_time' on page 42 undefined on input line 24.
+LaTeX Warning: Reference `fig:run_time' on page 44 undefined on input line 23.
 
-[42
+[44
 
 ]
 
-LaTeX Warning: Reference `emo_detector' on page 43 undefined on input line 32.
+LaTeX Warning: Reference `emo_detector' on page 45 undefined on input line 31.
 
-[43 <./IMAGES/run-time.png>]
+[45 <./IMAGES/run-time.png>]
 
-LaTeX Warning: Reference `tab:topic_words' on page 44 undefined on input line 43.
+LaTeX Warning: Reference `tab:topic_words' on page 46 undefined on input line 42.
 
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [44]
+ [46]
 
-LaTeX Warning: Reference `fig:topic_bar' on page 45 undefined on input line 75.
+LaTeX Warning: Reference `fig:topic_bar' on page 47 undefined on input line 74.
 
-<IMAGES/sentiment.png, id=474, 1076.1003pt x 714.7503pt>
+<IMAGES/sentiment.png, id=489, 1076.1003pt x 714.7503pt>
 File: IMAGES/sentiment.png Graphic file (type png)
 <use IMAGES/sentiment.png>
-Package pdftex.def Info: IMAGES/sentiment.png  used on input line 79.
+Package pdftex.def Info: IMAGES/sentiment.png  used on input line 78.
 (pdftex.def)             Requested size: 318.67209pt x 211.65657pt.
 
 Underfull \vbox (badness 2111) has occurred while \output is active []
 
- [45 <./IMAGES/sentiment.png>]
+ [47 <./IMAGES/sentiment.png>]
 Overfull \hbox (0.15044pt too wide) in paragraph at lines 100--101
 []\T1/ppl/m/n/12 The ma-chine learn-ing clas-si-fier was op-ti-mized through grid search cross-
  []
 
-[46]
+[48]
 Overfull \hbox (0.48557pt too wide) in paragraph at lines 121--122
 []\T1/ppl/m/n/12 This map-ping al-lowed us to eval-u-ate the con-sis-tency be-tween the agent's
  []
 
-[47]) (BODY/5_conclusions.tex [48]
+[49]) (BODY/5_conclusions.tex [50]
 Chapter 6.
 )
 Underfull \hbox (badness 10000) in paragraph at lines 63--68
 
  []
 
-[49
+[51
 
 ]
 Appendix A.
-(BODY/A_appendix-A.tex [50
+(BODY/A_appendix-A.tex [52
 
 ]
 pdfTeX warning (ext4): destination with the same identifier (name{appendix.A}) has been already used, duplicate ignored
@@ -1455,7 +1478,7 @@ pdfTeX warning (ext4): destination with the same identifier (name{appendix.A}) h
 l.5 \chapter{Appendix A}
                         
 Appendix A.
-[51
+[53
 
 ]
 Overfull \hbox (17.68181pt too wide) in alignment at lines 14--18
@@ -1477,9 +1500,9 @@ Overfull \hbox (17.68181pt too wide) in alignment at lines 18--90
  [] [] [] 
  []
 
-[52
+[54
 
-] [53]) [54]
+] [55]) [56]
 Overfull \hbox (5.57103pt too wide) in paragraph at lines 80--80
 []\T1/ppl/m/n/12 M. Schlosser, ^^P  Agency,^^Q in E. N. Zalta, Ed., Win-ter 2019. Meta-physics
  []
@@ -1489,9 +1512,9 @@ Overfull \hbox (8.47499pt too wide) in paragraph at lines 80--80
 \T1/ppl/m/n/12 prac-tice,^^Q en, \T1/ppl/m/it/12 The Knowl-edge En-gi-neer-ing Re-view\T1/ppl/m/n/12 , vol. 10, no. 2, pp. 115^^U
  []
 
-[55
+[57
 
-] [56]
+] [58]
 Overfull \hbox (6.65086pt too wide) in paragraph at lines 80--80
 \T1/ppl/m/n/12 writ-ers,^^Q en, \T1/ppl/m/it/12 An-nals of Biomed-i-cal En-gi-neer-ing\T1/ppl/m/n/12 , vol. 51, no. 12, pp. 2629^^U
  []
@@ -1501,7 +1524,7 @@ Overfull \hbox (11.49706pt too wide) in paragraph at lines 80--80
 []\T1/ppl/m/n/12 S. Mu-ruge-san, ^^P  Un-der-stand-ing web 2.0,^^Q \T1/ppl/m/it/12 IT Pro-fes-sional\T1/ppl/m/n/12 , vol. 9, pp. 34^^U
  []
 
-[57]
+[59]
 Overfull \hbox (9.49274pt too wide) in paragraph at lines 80--80
 []\T1/ppl/m/n/12 G. Miller, ^^P  How are mem-o-ries stored and re-trieved?^^Q \T1/ppl/m/it/12 Sci-ence\T1/ppl/m/n/12 , vol. 309,
  []
@@ -1511,7 +1534,7 @@ Overfull \hbox (2.99364pt too wide) in paragraph at lines 80--80
 []\T1/ppl/m/n/12 N. Cowan, ^^P  What are the dif-fer-ences be-tween long-term, short-term,
  []
 
-[58] (main.aux)
+[60] (main.aux)
  ***********
 LaTeX2e <2023-11-01> patch level 1
 L3 programming layer <2024-01-04>
@@ -1541,17 +1564,17 @@ Package logreq Info: Writing requests to 'main.run.xml'.
 
  ) 
 Here is how much of TeX's memory you used:
- 29533 strings out of 474486
- 580751 string characters out of 5743755
+ 29565 strings out of 474486
+ 581368 string characters out of 5743755
  1964542 words of memory out of 5000000
- 51179 multiletter control sequences out of 15000+600000
- 611128 words of font info for 146 fonts, out of 8000000 for 9000
+ 51191 multiletter control sequences out of 15000+600000
+ 617315 words of font info for 162 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  84i,12n,120p,1261b,2345s stack positions out of 10000i,1000n,20000p,200000b,200000s
- <C:\Users\vitov\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi600\ectt1200.pk> <C:\Users\vitov\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi600\ecrm1200.pk><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplb8a.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplr8a.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplri8a.pfb>
-Output written on main.pdf (60 pages, 872894 bytes).
+ <C:\Users\vitov\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi600\ectt1200.pk> <C:\Users\vitov\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi600\ecrm1200.pk><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr10.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/mathpazo/fplmr.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/mathpazo/fplmri.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplb8a.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplr8a.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplri8a.pfb>
+Output written on main.pdf (62 pages, 898294 bytes).
 PDF statistics:
- 777 PDF objects out of 1000 (max. 8388607)
- 206 named destinations out of 1000 (max. 500000)
+ 808 PDF objects out of 1000 (max. 8388607)
+ 211 named destinations out of 1000 (max. 500000)
  51 words of extra memory for PDF output out of 10000 (max. 10000000)
 

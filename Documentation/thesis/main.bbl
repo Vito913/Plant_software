@@ -2085,6 +2085,74 @@
       \verb https://mosquitto.org/
       \endverb
     \endentry
+    \entry{pad_fusion}{inproceedings}{}
+      \name{author}{9}{}{%
+        {{hash=9f755afd75033fee24f117a240d02b7c}{%
+           family={Gilroy},
+           familyi={G\bibinitperiod},
+           given={Stephen\bibnamedelima W.},
+           giveni={S\bibinitperiod\bibinitdelim W\bibinitperiod}}}%
+        {{hash=96695aa0054275aebd8e4b2d5300057b}{%
+           family={Cavazza},
+           familyi={C\bibinitperiod},
+           given={Marc},
+           giveni={M\bibinitperiod}}}%
+        {{hash=bb380b267337a4f1663364ca0d51f7a6}{%
+           family={Niiranen},
+           familyi={N\bibinitperiod},
+           given={Marcus},
+           giveni={M\bibinitperiod}}}%
+        {{hash=bf3d531a0e02060710083ecd5dd89b8d}{%
+           family={André},
+           familyi={A\bibinitperiod},
+           given={Elisabeth},
+           giveni={E\bibinitperiod}}}%
+        {{hash=dc15020e68589ed2f416597a4c17ecea}{%
+           family={Vogt},
+           familyi={V\bibinitperiod},
+           given={Thurid},
+           giveni={T\bibinitperiod}}}%
+        {{hash=e0ae9f009c5a83f8007a39b4448503de}{%
+           family={Urbain},
+           familyi={U\bibinitperiod},
+           given={Jérome},
+           giveni={J\bibinitperiod}}}%
+        {{hash=aa5818ac51ab9ae91c7a2386b53995c2}{%
+           family={Benayoun},
+           familyi={B\bibinitperiod},
+           given={Maurice},
+           giveni={M\bibinitperiod}}}%
+        {{hash=c77d5f00102ee5fbbfa52728e7798207}{%
+           family={Seichter},
+           familyi={S\bibinitperiod},
+           given={Hartmut},
+           giveni={H\bibinitperiod}}}%
+        {{hash=ebb11475827ce7b6b5609294d4e15d5b}{%
+           family={Billinghurst},
+           familyi={B\bibinitperiod},
+           given={Mark},
+           giveni={M\bibinitperiod}}}%
+      }
+      \strng{namehash}{0ea837569b7676d8324069be079f133d}
+      \strng{fullhash}{f7eeb0fd35ad166fd6614fe928a73e56}
+      \strng{bibnamehash}{0ea837569b7676d8324069be079f133d}
+      \strng{authorbibnamehash}{0ea837569b7676d8324069be079f133d}
+      \strng{authornamehash}{0ea837569b7676d8324069be079f133d}
+      \strng{authorfullhash}{f7eeb0fd35ad166fd6614fe928a73e56}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{2009 3rd International Conference on Affective Computing and Intelligent Interaction and Workshops}
+      \field{title}{PAD-based multimodal affective fusion}
+      \field{year}{2009}
+      \field{pages}{1\bibrangedash 8}
+      \range{pages}{8}
+      \verb{doi}
+      \verb 10.1109/ACII.2009.5349552
+      \endverb
+      \keyw{Robustness;Atherosclerosis;Humans;Emotion recognition;User interfaces;Digital art;Displays;Merging;Speech;Appraisal}
+    \endentry
     \entry{Landowska_2018}{article}{}
       \name{author}{1}{}{%
         {{hash=7bdefab817a0bf3fa07f2db80dad24bf}{%

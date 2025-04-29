@@ -4,7 +4,7 @@
 
 \section{Results}
 This chapter finalizes the evaluation of the plant agent system, focusing on the outputs of the agents and their emotional models.
-To evaluate the emotionality of the agents, we will compare the emotionality of the agent's messages with a model that classifies emotions from sentences. We will use a dataset of chat messages and metadata to evaluate the performance of our emotional models. We go over how to even evaluate emotionality in~\ref{how-to-evaluate-emotions}, how the data was preprocessed in~\ref{data-processing}, how the topic modeling was done in~\ref{topic-modeling}, and finally how the sentiment classification was done in~\ref{sentiment-classification}.
+To evaluate the emotionality of the agents, we will compare the emotionality of the agent's messages with a model that classifies emotions from sentences. We will use a dataset of chat messages and metadata to evaluate the performance of our emotional models. We go over how to even evaluate emotionality in~\ref{how-to-evaluate-emotions}, how the topic modeling was done in~\ref{topic-modeling}, and finally how the sentiment classification was done in~\ref{sentiment-classification}.
 
 \section{Agent Performance Metrics}
 
@@ -12,16 +12,15 @@ Before diving into the emotional evaluation, we first analyze the computational 
 
 \subsection{Run Time Distribution}
 
-The execution efficiency of agents is a critical aspect of the system's overall performance. Figure \ref{fig:run_time} presents the distribution of agent run times, capturing how quickly the agents process inputs and generate responses.
+The execution efficiency of agents is a critical aspect of the system's overall performance. Figure~\ref{fig:run_time} presents the distribution of agent run times, capturing how quickly the agents process inputs and generate responses.
 
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.9\textwidth]{IMAGES/run-time.png}
-    \caption{Distribution of agent execution times. The majority of runs complete in 4-5 seconds, with a mean of 4.73s and median of 4.48s. Four outlier runs exceeding 20 seconds (maximum 67.63s) were excluded from this visualization for clarity.}
-    \label{fig:run_time}
+    \caption{Distribution of agent execution times. The majority of runs complete in 4 --- 5 seconds, with a mean of 4.73s and median of 4.48s. Four outlier runs exceeding 20 seconds (maximum 67.63s) were excluded from this visualization for clarity.}\label{fig:run_time}
 \end{figure}
 
-As shown in Figure \ref{fig:run_time}, the agent execution times follow a right-skewed distribution with most runs completing between 4 and 5 seconds. The mean run time is 4.73 seconds, with a median of 4.48 seconds, indicating that the majority of agent interactions can be processed in under 5 seconds. The distribution has a tail extending to approximately 20 seconds, with a small number of outlier cases (4 instances) exceeding this threshold, reaching a maximum of 67.63 seconds.
+As shown in Figure~\ref{fig:run_time}, the agent execution times follow a right-skewed distribution with most runs completing between 4 --- 5 seconds. The mean run time is 4.73 seconds, with a median of 4.48 seconds, indicating that the majority of agent interactions can be processed in under 5 seconds. The distribution has a tail extending to approximately 20 seconds, with a small number of outlier cases (4 instances) exceeding this threshold, reaching a maximum of 67.63 seconds.
 
 This performance profile demonstrates that the plant agent system operates with reasonable efficiency for an interactive application, with consistent response times suitable for simulating plant behaviors and emotional responses. The limited number of outliers suggests the system is generally stable, though occasional longer processing times may occur under specific conditions.
 
@@ -87,6 +86,7 @@ To evaluate the emotional expressions in the agent's communications beyond topic
 Doing this allows us to compare the agent's internal emotional representations with sentiment as derived from its textual outputs.
 
 Our sentiment analysis methodology employed a dual approach to classify the emotional content of agent messages:
+
 \subsubsection{Lexicon-based Sentiment Analysis}
 
 For the lexical approach we implemented VADER (Valence Aware Dictionary and sEntiment Reasoner)\cite{VADER}, a lexicon and rule-based sentiment analysis tool specifically trained on sentiments expressed in social media contexts.

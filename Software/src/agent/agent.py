@@ -4,14 +4,12 @@ This combined module provides the core implementation of plant agents with diffe
 capabilities including emotional modeling, reasoning, and tool usage.
 """
 
-from collections.abc import Sequence
 import logging
 from typing import Any, TypeVar
 
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import BaseMessage
 from langchain_core.runnables.config import RunnableConfig
-from langchain_core.tools import BaseTool
 from langgraph.constants import END
 from langgraph.graph import StateGraph
 from langgraph.graph.graph import CompiledGraph
@@ -193,16 +191,6 @@ class PlantAgent:
             raise AgentConfigError(component="Workflow compilation", message=e) from e
         return graph
 
-    def update_tools(self, tools: Sequence[BaseTool]) -> None:
-        """Update the agent's tools from the tool_manager.
-
-        This is especially useful during simulation when flags change.
-        """
-        self.llm_with_tools = self.profile.llm.bind_tools(tools=tools)
-        # Rebuild the workflow graph with updated tools
-        self.app = self.create_workflow()
-        self.logger.debug("Tools and workflow updated successfully")
-
     def run(
         self,
         chat_history: list[BaseMessage],
@@ -260,6 +248,7 @@ class PlantAgent:
         # Process results
         result = {
             "final_message": output["messages"][-1],
+            "all_messages": output["messages"],
             "metadata": {
                 "thread_id": thread_id,
                 "call_count": self.call_count,
@@ -272,37 +261,39 @@ class PlantAgent:
         if self.profile.appraisal_type in {"both", "post"}:
             result["pad_after"] = output.get("pad_after")
 
-        # Add tool usage and tool call/response info
-        tool_calls_with_output = []
-        # Collect all tool calls and their outputs
-        for msg in output["messages"]:
-            tool_call_list = getattr(msg, "additional_kwargs", {}).get("tool_calls", [])
-            for call in tool_call_list:
-                call_id = call.get("id")
-                tool_output = None
-                # Find the response for this tool call id
-                for resp_msg in output["messages"]:
-                    if getattr(resp_msg, "tool_call_id", None) == call_id and hasattr(resp_msg, "content"):
-                        tool_output = resp_msg.content
-                        break
-                tool_calls_with_output.append({
-                    "name": call.get("function", {}).get("name"),
-                    "args": call.get("function", {}).get("arguments"),
-                    "output": tool_output,
-                    "type": call.get("type"),
-                })
-        if tool_calls_with_output:
-            result["tool_calls"] = tool_calls_with_output
+        # Combine tool calls and responses into a single list for easier consumption
+        tool_calls_combined = []
+        tool_call_map = {}
+        tool_responses = {}
 
-        # Add reasoning output if available
-        reasoning_blocks = []
-        final_msg = result["final_message"]
-        additional_kwargs = getattr(final_msg, "additional_kwargs", {})
-        reasoning = additional_kwargs.get("reasoning")
-        if reasoning and "summary" in reasoning:
-            reasoning_blocks = [block["text"] for block in reasoning["summary"] if "text" in block]
-        if reasoning_blocks:
-            result["reasoning"] = reasoning_blocks
+        # First, collect all tool calls and responses
+        for msg in output["messages"]:
+            # Tool calls (OpenAI tool calling format)
+            tool_call_list = getattr(msg, "additional_kwargs", {}).get("tool_calls", [])
+            if tool_call_list:
+                for call in tool_call_list:
+                    tool_info = {
+                        "name": call.get("function", {}).get("name"),
+                        "args": call.get("function", {}).get("arguments"),
+                        "id": call.get("id"),
+                        "type": call.get("type"),
+                        "response": None,
+                    }
+                    tool_call_map[tool_info["id"]] = tool_info
+
+            # Tool responses (ToolMessage)
+            tool_call_id = getattr(msg, "tool_call_id", None)
+            if tool_call_id and hasattr(msg, "content"):
+                tool_responses[tool_call_id] = msg.content
+
+            # Now, combine responses with tool calls
+            for call_id, call_info in tool_call_map.items():
+                if call_id in tool_responses:
+                    call_info["response"] = tool_responses[call_id]
+                    tool_calls_combined.append(call_info)
+
+        if tool_calls_combined:
+            result["tools"] = tool_calls_combined
 
         return result
 

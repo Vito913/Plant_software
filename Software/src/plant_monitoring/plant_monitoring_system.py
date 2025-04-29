@@ -79,6 +79,29 @@ class PlantMonitoringSystem:
         self.running = False
         self.logger.info("Plant Monitoring System initialized")
 
+    def _format_trace(self, messages: list[BaseMessage]) -> list[dict]:
+        """Format the reasoning trace for inspection: order, sender, content."""
+        formatted = []
+        for idx, msg in enumerate(messages):
+            # Determine sender type
+            msg_type = type(msg).__name__
+            if msg_type == "HumanMessage":
+                sender = "human"
+            elif msg_type == "AIMessage":
+                sender = "agent"
+            elif msg_type == "SystemMessage":
+                sender = "system"
+            elif msg_type == "ToolMessage":
+                sender = "tool"
+            else:
+                sender = msg_type.lower()
+            formatted.append({
+                "order": idx + 1,
+                "sender": sender,
+                "content": getattr(msg, "content", str(msg)),
+            })
+        return formatted
+
     def process_messages(self, return_message: bool, save_to_file: bool, run_id: str) -> str | None:
         """Processes messages from the shared queue based on agent capabilities.
 
@@ -187,6 +210,10 @@ class PlantMonitoringSystem:
         agent_elapsed = time.time() - agent_start_time
         self.logger.info("Agent run completed")
 
+        # Add reasoning trace to collection
+        if "all_messages" in agent_output:
+            collection["trace"] = self._format_trace(agent_output["all_messages"])
+
         # Add timing information to collection
         collection["agent_run_time"] = round(agent_elapsed, 2)
         collection["interaction_time"] = datetime.now().isoformat()
@@ -196,13 +223,9 @@ class PlantMonitoringSystem:
             self.logger.warning("Agent output is empty or invalid")
             return "No response from agent"
 
-        # Add tool usage and reasoning info if present
-        if "used_tools" in agent_output:
-            collection["used_tools"] = agent_output["used_tools"]
-        if "reasoning" in agent_output:
-            collection["reasoning"] = agent_output["reasoning"]
-        if "tool_calls" in agent_output:
-            collection["tool_calls"] = agent_output["tool_calls"]
+        # Add tool usage
+        if "tools" in agent_output:
+            collection["tools"] = agent_output["tools"]
 
         # Add agent response to chat history
         self.chat_history.append(agent_output["final_message"])

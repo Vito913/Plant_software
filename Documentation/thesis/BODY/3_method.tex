@@ -215,7 +215,9 @@ Combining all of these methods allows the agent to have a more complete picture 
 
 \section{Layer 3: Reasoning}\label{used_language}
 
-For our code to be an agent we need it to have a way of determining what actions it needs to choose next. In our case this is done with having a reasoner node that every agent utilizes to assess its situation and decide on the next steps based the input provided and context of the environment. For our agent that is a node within the agent workflow that is responsible for determining what the final response will be, by either generating a response or utilizing tools to get more context to help inform that response.
+For our code to be an agent we need it to have a way of determining what actions it needs to choose next.
+In our case this is done with having a reasoner node that every agent utilizes to assess its situation and decide on the next steps based the input provided and context of the environment.
+For our agent that is a node within the agent workflow that is responsible for determining what the final response will be, by either generating a response or utilizing tools to get more context to help inform that response.
 
 \subsection{Reasoning}
 The reasoning component forms the cognitive heart of our plant agent, serving as the primary mechanism for interpreting inputs, processing contextual information, and generating coherent responses. Unlike traditional chatbots that simply match patterns or templates, our system employs a sophisticated reasoning process embedded within the agent workflow architecture.
@@ -230,46 +232,92 @@ At its core, this reasoning system assembles a comprehensive context that incorp
     \item Episodic and semantic memory elements
 \end{itemize}
 
-The reasoning process follows a clear deliberative cycle. First, it constructs a contextualized prompt that encapsulates all relevant information streams. When emotional modeling is active,
-this includes the current PAD (Pleasure-Arousal-Dominance) values that represent the plant's affective state---a radical departure from traditional chatbots that lack emotional grounding.
+The reasoning process follows a clear deliberative cycle. First, it constructs a contextualized prompt that encapsulates all relevant information streams.
+When emotional modeling is active, this includes the current PAD (Pleasure-Arousal-Dominance) values that represent the plant's affective state.
 
-After context assembly, a critical decision point occurs: whether to generate an immediate response or to collect additional information through tools. This meta-cognitive capability represents a significant advancement beyond simple response generation systems. When tool usage is deemed necessary, the system can query environmental data, access memory systems, or perform other information-gathering actions before finalizing its response.
+After context assembly, a critical decision point occurs: whether to generate an immediate response or to collect additional information through tools.
+This `cognitive' capability represents a significant advancement beyond simple response generation systems.
+When tool usage is deemed necessary, the system can query environmental data, access memory systems, or perform other information-gathering actions before finalizing its response.
 
-The final response generation integrates all gathered context to produce coherent, contextually appropriate output that maintains consistency with the plant's established personality and current emotional state. This integration creates responses that aren't merely plausible text completions but instead represent a contextually-aware perspective that evolves over time.
-
-What distinguishes our reasoning system is its bidirectional relationship with other agent components---it doesn't merely consume context but actively influences how future context is interpreted through state updates and memory formation. This creates a feedback loop that enables more sophisticated and evolving interactions, with each response subtly shaping future reasoning cycles through its effects on memory and emotional state.
+The final response generation integrates all gathered context to produce appropriate output that maintains consistency with the plant's established personality and current emotional state.
+This integration creates responses that aren't merely plausible text completions but instead represent a contextually-aware perspective that evolves over time.
 
 \section{Layer 4: Emotions}\label{used_emotionality}
-The emotional layer of our plant agent represents a significant departure from standard conversational AI by implementing a dimensional model of emotion that evolves dynamically based on environmental conditions and interactions. Unlike simplistic sentiment analysis approaches, our system models emotions as complex, multi-dimensional states that emerge from ongoing appraisal processes.
+
+The emotional layer of our plant agent represents a significant departure from standard conversational AI by implementing a dimensional model of emotion that evolves dynamically based on environmental conditions and interactions.
+Unlike simplistic sentiment analysis approaches, our system models emotions as complex, multi-dimensional states that emerge from ongoing appraisal processes.
+The underlying architecture of our approach is inspired by PAD-based multimodal affective fusion\cite{pad_fusion} where they combine multiple modalities to create a more comprehensive emotional representation.
+For our case we only have one modality, but the same principles apply.
 
 \subsection{Emotional Model Architecture}
-Our implementation adopts the well-established PAD (Pleasure-Arousal-Dominance) model, representing emotional states in a three-dimensional space that captures nuanced affective conditions beyond basic sentiment polarity:
-
+Our implementation uses the PAD (Pleasure-Arousal-Dominance) model to represent the plant agent’s emotions. In this model, each emotional state is described by three numbers:
 \begin{itemize}
-    \item \textbf{Pleasure} (valence): Ranges from deeply negative (-1.0) to intensely positive (1.0)
-    \item \textbf{Arousal} (activation): Spans from completely calm (-1.0) to highly excited (1.0)
-    \item \textbf{Dominance} (control): Extends from utterly submissive (-1.0) to fully in control (1.0)
+    \item \textbf{Pleasure (P):} How pleasant or unpleasant the state is, from $-1.0$ (very unpleasant) to $1.0$ (very pleasant).
+    \item \textbf{Arousal (A):} How activated or calm the state is, from $-1.0$ (very calm) to $1.0$ (very excited).
+    \item \textbf{Dominance (D):} How much control or influence is felt, from $-1.0$ (no control) to $1.0$ (full control).
 \end{itemize}
 
-This dimensional approach allows for representing complex emotional blends that simple categorical models cannot capture. The current emotional state exists as a point in this three-dimensional space, constantly shifting in response to stimuli and natural temporal dynamics.
+At any time $t$, the emotional state is a vector:
+\[
+    \mathbf{PAD}(t) = [P(t), A(t), D(t)]
+\]
+where $P$, $A$, and $D$ are each normalized to the range $[-1.0, 1.0]$. This allows the agent to express a wide range of nuanced emotions, not just simple positive or negative moods.
 
-The architecture distinguishes between several levels of emotional phenomena:
-
+The model distinguishes between different types of emotional phenomena:
 \begin{enumerate}
-    \item \textbf{Momentary emotional events}: Immediate reactions to specific stimuli
-    \item \textbf{Emotional episodes}: Sustained emotional reactions with distinctive intensity and duration patterns
-    \item \textbf{Mood}: Longer-term affective states that bias emotional reactions
-    \item \textbf{Emotional memory}: Affectively-tagged episodic traces that influence future responses
+    \item \textbf{Momentary emotional events:} Immediate reactions to specific stimuli.
+    \item \textbf{Emotional episodes:} Longer-lasting emotional responses with their own intensity and duration.
+    \item \textbf{Emotional memory:} Memories of past events, tagged with their emotional content, which can influence future responses.
 \end{enumerate}
 
+\subsection{Emotional Decay and Update Mechanisms}
+
+\begin{flushright}
+    \textit{`In the morning I'll be fine`}\\
+    --- Brave Little Abacus (Just got back from the Discomfort, We're Alright)\\
+\end{flushright}
+
+The agent's emotional state changes over time in response to events, but also naturally fades if nothing new happens. This is modeled mathematically using an additive, decaying sum:
+\[
+    PAD(t) = \sum_{i=0}^n PAD_i \cdot e^{-\lambda (t-t_i)}
+\]
+where $PAD_i$ is the PAD vector for event $i$, $t_i$ is the time of that event, and $\lambda$ is the decay rate. This means that each event's emotional impact fades exponentially over time, and the current state is the sum of all these fading effects.
+
+To better reflect real emotional processes, each dimension (Pleasure, Arousal, Dominance) can have its own decay rate:
+\[
+    P_{new} = P_{old} \cdot e^{-\lambda_P \Delta t}
+\]
+and similarly for $A$ and $D$. In practice, pleasure is set to decay faster than dominance, since feelings of pleasure or displeasure tend to fade more quickly than feelings of control or submission.{find citation}
+The chosen decay rates and other hyperparameters are discussed in Section~\ref{sec:run_hyperparameters}.
+The decay is set to roughly cut the intensity of each dimension by half when the agent is in sleep mode.
+
+\paragraph{Emotional Stability}
+A key parameter in the model is \textit{emotional stability}, which determines how much the agent's emotions change in response to new events. When a new event occurs, the PAD state is updated as:
+\[
+    PAD_{new} = PAD_{old} + (PAD_{event} - PAD_{old}) \cdot \text{intensity} \cdot (1 - \text{emotional\_stability})
+\]
+Here, \textit{intensity} is a value between 0 and 1 that reflects how strong the event is, and \textit{emotional\_stability} is also between 0 and 1. A high stability means the agent is less reactive, while a low stability means it is more sensitive to new events. This allows us to tune the agent's personality, making it more stoic or more emotionally expressive.
+
+\paragraph{Smoothing Emotional Transitions}
+To avoid sudden jumps in emotion, the model uses a sigmoid function to smooth transitions between states:
+\[
+    PAD_{smoothed}(t) = PAD_{before} + (PAD_{target} - PAD_{before}) \cdot s(t)
+\]
+where $PAD_{before}$ is the PAD state before the event, $PAD_{target}$ is the new target state, and $s(t)$ is a sigmoid function:
+\[
+    s(t) = \frac{1}{1 + e^{-k(t - 0.5)}}
+\]
+with $t$ normalized between 0 and 1 over the smoothing period, and $k$ controlling how sharp the transition is. This ensures that emotional changes feel gradual and natural.
+
 \subsection{Emotion Processing Pipeline}
-The emotional processing unfolds through several interconnected stages that transform raw input into affective responses:
+The emotional processing unfolds through several interconnected stages that transform text input into affective responses:
 
-The appraisal stage evaluates incoming text and environmental changes against criteria including goal relevance, unexpectedness, and control potential. Rather than using simplistic keyword matching, our system employs a sophisticated analysis that considers context, memories, and current state to determine emotional significance.
+The appraisal stage evaluates incoming text and environmental changes against criteria including goal relevance, unexpectedness, and control potential. Rather than using simplistic keyword matching, our system employs a LLM approach that considers context, memories, and current state to determine emotional significance.
 
-After appraisal, the system creates emotional events with specific PAD coordinates, along with intensity and importance metrics that determine how strongly they influence the overall emotional state. High-importance events can trigger emotional episodes---sustained affective reactions that persist over time and gradually decay according to psychologically-plausible dynamics.
+After appraisal, the emotional model creates emotional events with specific PAD coordinates, along with intensity and importance metrics that determine how strongly they influence the overall emotional state.
+High-importance events trigger emotional episodes---sustained affective reactions that persist over time and gradually decay according to plausible dynamics.
 
-A key innovation in our approach is the implementation of emotional dynamics that include habituation, saturation, and decay processes. Unlike static models that respond identically to repeated stimuli, our system exhibits adaptation effects where emotional responses diminish with repeated exposure to similar events---just as biological systems adapt to persistent stimuli.
+Unlike static models that respond identically to repeated stimuli, our system exhibits adaptation effects where emotional responses diminish with repeated exposure to similar events.
 
 \subsection{Emotional Text Generation}
 Translating numerical PAD values into natural language requires mapping points in the three-dimensional space to recognizable emotion labels and intensities. Our system accomplishes this through an emotion-space mapping algorithm that identifies the closest labeled emotions to the current PAD coordinates and applies appropriate intensity qualifiers.
@@ -277,7 +325,8 @@ Translating numerical PAD values into natural language requires mapping points i
 This mapping isn't a simple lookup table but incorporates both proximity calculations in PAD space and intensity thresholds to generate descriptions like `slightly content', `very excited', or `moderately anxious'. This natural language representation enhances the agent's expressivity and creates more engaging interactions.
 
 \subsection{Integration with Agent Reasoning}
-The emotional system doesn't exist as an isolated module but is deeply integrated with the agent's reasoning processes. The current emotional state forms part of the reasoning context, coloring interpretations and influencing response characteristics in subtle ways. For example, the same query might receive a notably different response depending on whether the agent's emotional state is predominantly positive or negative.
+The emotional system doesn't exist as an isolated module but is deeply integrated with the agent's reasoning processes. The current emotional state forms part of the reasoning context, coloring interpretations and influencing response characteristics.
+For example, the same query receives a notably different response depending on whether the agent's emotional state is predominantly positive or negative.
 
 Additionally, emotional similarity serves as a retrieval cue for memory access, allowing the agent to recall past experiences based on their emotional signature rather than just semantic content. This creates powerful associative capabilities that mimic human emotional memory.
 

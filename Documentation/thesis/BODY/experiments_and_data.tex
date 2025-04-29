@@ -169,7 +169,7 @@ To add variety, we conducted two experimental runs:
 2. A mismatched run where sensor data conflicted with flag information, inducing confusion in the agent.
 All this to see how the agent reacts to different situations and if it can learn from them.
 
-\subsection{Run hyperparameters}
+\subsection{Run hyperparameters}\label{sec:run_hyperparameters}
 
 Before we can start the agent run we needed to decide on initial values for hyperparameters.
 They can be seen in the table below:
@@ -181,7 +181,7 @@ They can be seen in the table below:
             \textbf{Variable Name} & \textbf{Initial Value} & \textbf{Used By}   & \textbf{Used For}                                    \\
             \midrule
             Emotional Stability    & 0.5                    & Emotional Model    & Controls how much new stimuli affect emotional state \\
-            Emotional Decay rate   & 0.02                   & Emotional Model    & Rate at which emotions return to neutral             \\
+            Emotional Decay rate   & 0.05                   & Emotional Model    & Rate at which emotions return to neutral             \\
             Episode Threshold      & 0.65                   & Emotional Episodes & Minimum intensity to trigger an emotional episode    \\
             Episode Duration       & 24h                    & Emotional Episodes & Number of interactions an episode persists           \\
             Memory Context Length  & 16                     & Memory Manager     & Maximum number of messages in context window         \\
@@ -198,7 +198,7 @@ emotional stability and decay rate. For the decay graphs were made calculating h
       \includegraphics[width=0.8\textwidth]{IMAGES/different_decays.png}
       \caption{Different decay rates}\label{fig:IMAGES/different_decays.png}
 \end{figure}
-figure\ref{fig:IMAGES/different_decays.png} shows how quickly the agent's internal emotional state progresses if the value is set to .5, .02, and .01.
+figure~\ref{fig:IMAGES/different_decays.png} shows how quickly the agent's internal emotional state progresses if the value is set to .5, .02, and .01.
 This helped us deduce that if we don't want the agent to be overly emotional, we should set the decay rate to .02, as it is the most stable one.
 \begin{figure}
       \centering
