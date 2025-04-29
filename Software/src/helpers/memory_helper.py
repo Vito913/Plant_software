@@ -20,13 +20,18 @@ type UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 
 logger = get_component_logger(component="agent", name="memory", level=logging.INFO)
 
+# Global override for output directory
+OUTPUT_DIR_OVERRIDE: str | None = None
+
 
 def determine_output_dir() -> Path:
-    """Determine the appropriate output directory based on environment.
+    """Determine the appropriate output directory based on environment or override."""
+    if OUTPUT_DIR_OVERRIDE:
+        output_dir = Path(OUTPUT_DIR_OVERRIDE)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        logger.debug("Using override output dir: %s", output_dir)
+        return output_dir
 
-    Returns:
-        Path: The path to use for output files
-    """
     # Check if we're running in a Docker environment
     if os.environ.get("PYTHONPATH", "").startswith("/app"):
         # Create output directory if it doesn't exist

@@ -23,33 +23,35 @@ from src.utils.logging_config import get_component_logger
 from .plant_runner import PlantRunner
 
 
-def run_recorder(logger: logging.Logger, duration: int, verbose: bool) -> None:
+def run_recorder(logger: logging.Logger, duration: int, verbose: bool, output_dir: str | None = None) -> None:
     """Run the recorder for the specified duration.
 
     Args:
         logger: Logger instance for this function
         duration: Recording duration in hours
         verbose: Whether to enable verbose logging
+        output_dir: Directory to save output data
     """
     try:
         logger.info("Starting recording session for %s hours", duration)
-        runner = PlantRunner(run_mode="record", verbose=verbose)
+        runner = PlantRunner(run_mode="record", verbose=verbose, output_dir=output_dir)
         runner.run_recorder(duration=duration)
     except Exception:
         logger.exception("Error running recorder")
         sys.exit(1)
 
 
-def run_live_system(logger: logging.Logger, verbose: bool) -> None:
+def run_live_system(logger: logging.Logger, verbose: bool, output_dir: str | None = None) -> None:
     """Run the live plant monitoring system.
 
     Args:
         logger: Logger instance for this function
         verbose: Whether to enable verbose logging
+        output_dir: Directory to save output data
     """
     try:
         logger.info("Starting live system")
-        runner = PlantRunner(run_mode="live", verbose=verbose)
+        runner = PlantRunner(run_mode="live", verbose=verbose, output_dir=output_dir)
         runner.run_live_system()
     except Exception:
         logger.exception("Error running live system")
@@ -66,6 +68,7 @@ def run_simulation(
     duration: int = 60,
     *,
     dry_run: bool = False,
+    output_dir: str | None = None,
 ) -> None:
     """Run the simulation with the specified parameters.
 
@@ -81,6 +84,7 @@ def run_simulation(
         mode: Execution mode - "sequential", "concurrent", or "flags-concurrent" (default: "sequential")
         duration: Duration in seconds for concurrent execution modes (default: 60)
         dry_run: Whether to spoof the sensors by not sending MQTT messages (default: False)
+        output_dir: Directory to save output data
     """
     try:
         # Define default paths
@@ -97,7 +101,7 @@ def run_simulation(
         logger.info("Running in %s mode with duration %d seconds", mode, duration)
 
         # Initialize a unified PlantRunner with simulation mode
-        runner = PlantRunner(run_mode="simulate", verbose=verbose, simulation_mode=dry_run)
+        runner = PlantRunner(run_mode="simulate", verbose=verbose, simulation_mode=dry_run, output_dir=output_dir)
 
         # Run the simulation with the provided parameters
         runner.run_simulation(
@@ -210,6 +214,15 @@ def main() -> NoReturn:
         help="Enable verbose logging",
     )
 
+    # Add output directory argument to all commands
+    for subparser in (live_parser, record_parser, simulate_parser):
+        subparser.add_argument(
+            "--output-dir",
+            type=str,
+            default=None,
+            help="Directory to save output data (overrides default/output). Can also be set with OUTPUT_DIR env var.",
+        )
+
     # Parse arguments
     args = parser.parse_args()
 
@@ -222,9 +235,9 @@ def main() -> NoReturn:
 
     # Command routing
     if args.command == "record":
-        run_recorder(logger=logger, duration=args.duration, verbose=args.verbose)
+        run_recorder(logger=logger, duration=args.duration, verbose=args.verbose, output_dir=args.output_dir)
     elif args.command == "live":
-        run_live_system(logger=logger, verbose=args.verbose)
+        run_live_system(logger=logger, verbose=args.verbose, output_dir=args.output_dir)
     elif args.command == "simulate":
         run_simulation(
             logger=logger,
@@ -235,6 +248,7 @@ def main() -> NoReturn:
             mode=args.mode,
             duration=args.duration,
             dry_run=args.dry_run,
+            output_dir=args.output_dir,
         )
     else:
         parser.print_help()

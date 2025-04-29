@@ -37,6 +37,7 @@ class PlantRunner:
         verbose: Whether to enable verbose logging
         run_mode: The operation mode ("live", "record", or "simulate")
         simulation_mode: Whether to run in simulation mode (dry run)
+        output_dir: Directory for output files
         logger: Component logger for this runner
         plant_manager: Manager for plant monitoring systems
     """
@@ -47,6 +48,7 @@ class PlantRunner:
         verbose: bool = False,
         run_mode: Literal["live", "record", "simulate"] = "live",
         simulation_mode: bool = False,
+        output_dir: str | None = None,
     ) -> None:
         """Initialize the PlantRunner.
 
@@ -54,10 +56,12 @@ class PlantRunner:
             verbose: Whether to enable verbose logging
             run_mode: The operation mode ("live", "record", or "simulate")
             simulation_mode: Whether to run in simulation mode (dry run)
+            output_dir: Directory for output files
         """
         self.verbose = verbose
         self.run_mode = run_mode
         self.simulation_mode = simulation_mode
+        self.output_dir = output_dir
         self.plant_manager = PlantSystemManager(verbose=verbose)
 
         # Initialize logger with appropriate component name based on run mode
@@ -99,6 +103,7 @@ class PlantRunner:
                     db=db,
                     agent=agent,
                     verbose=self.verbose,
+                    output_dir=self.output_dir,
                 )
 
                 # Add to plant manager
@@ -168,6 +173,7 @@ class PlantRunner:
                 db=db,
                 agent=agent,
                 verbose=self.verbose,
+                output_dir=self.output_dir,
             )
             # Setup monitoring system
             self.plant_manager.add_plant_system(plant_system=plant_system)
@@ -346,6 +352,7 @@ class PlantRunner:
             max_keep=6,
             verbose=self.verbose,
             simulation_mode=self.simulation_mode,
+            output_dir=self.output_dir,
         )
 
         self.plant_manager.add_plant_system(plant_system)
@@ -502,6 +509,7 @@ class PlantRunner:
                     max_keep=5,
                     verbose=self.verbose,
                     simulation_mode=self.simulation_mode,
+                    output_dir=self.output_dir,
                 )
 
                 # Add the plant system to the manager
