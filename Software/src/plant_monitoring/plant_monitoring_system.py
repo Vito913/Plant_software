@@ -213,6 +213,17 @@ class PlantMonitoringSystem:
         collection["agent_run_time"] = round(agent_elapsed, 2)
         collection["interaction_time"] = get_formatted_time()
 
+        # Add robust tool output fields if present
+        if "tool_calls" in agent_output:
+            collection["tool_calls"] = agent_output["tool_calls"]
+
+        if "tool_responses" in agent_output:
+            collection["tool_responses"] = agent_output["tool_responses"]
+
+        # Add reasoning trace to collection (if you want to keep the trace for debugging)
+        if "all_messages" in agent_output:
+            collection["trace"] = self.format_trace(agent_output["all_messages"])
+
         if not agent_output or "final_message" not in agent_output:
             self.logger.warning("Agent output is empty or invalid")
             return "No response from agent"
@@ -220,12 +231,6 @@ class PlantMonitoringSystem:
         self.chat_history.append(agent_output["final_message"])
         collection["agent_response"] = agent_output["final_message"].content
         collection["call_count"] = agent_output.get("call_count")
-
-        if "tools" in agent_output:
-            collection["tools"] = agent_output["tools"]
-
-        if "all_messages" in agent_output:
-            collection["trace"] = self.format_trace(agent_output["all_messages"])
 
         # Update emotional model and get PAD values if applicable
         if self.agent.emotional_model:

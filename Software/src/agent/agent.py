@@ -248,8 +248,10 @@ class PlantAgent:
         # Process results
         result = {
             "final_message": output["messages"][-1],
-            "all_messages": output["messages"],
-            "call_count": self.call_count,
+            "metadata": {
+                "thread_id": thread_id,
+                "call_count": self.call_count,
+            },
         }
 
         # Add emotional data if available
@@ -258,11 +260,9 @@ class PlantAgent:
         if self.profile.appraisal_type in {"both", "post"}:
             result["pad_after"] = output.get("pad_after")
 
-        tool_calls_combined = []
-        tool_call_map = {}
+        # Add tool usage and tool call/response info (old robust logic)
+        tool_calls = []
         tool_responses = {}
-
-        # First, collect all tool calls and responses
         for msg in output["messages"]:
             # Tool calls (OpenAI tool calling format)
             tool_call_list = getattr(msg, "additional_kwargs", {}).get("tool_calls", [])
@@ -273,23 +273,29 @@ class PlantAgent:
                         "args": call.get("function", {}).get("arguments"),
                         "id": call.get("id"),
                         "type": call.get("type"),
-                        "response": None,
                     }
-                    tool_call_map[tool_info["id"]] = tool_info
+                    tool_calls.append(tool_info)
 
             # Tool responses (ToolMessage)
             tool_call_id = getattr(msg, "tool_call_id", None)
             if tool_call_id and hasattr(msg, "content"):
                 tool_responses[tool_call_id] = msg.content
 
-            # Now, combine responses with tool calls
-            for call_id, call_info in tool_call_map.items():
-                if call_id in tool_responses:
-                    call_info["response"] = tool_responses[call_id]
-                    tool_calls_combined.append(call_info)
+        if tool_calls:
+            result["tool_calls"] = tool_calls
 
-        if tool_calls_combined:
-            result["tools"] = tool_calls_combined
+        if tool_responses:
+            result["tool_responses"] = tool_responses
+
+        # Add reasoning output if available
+        reasoning_blocks = []
+        final_msg = result["final_message"]
+        additional_kwargs = getattr(final_msg, "additional_kwargs", {})
+        reasoning = additional_kwargs.get("reasoning")
+        if reasoning and "summary" in reasoning:
+            reasoning_blocks = [block["text"] for block in reasoning["summary"] if "text" in block]
+        if reasoning_blocks:
+            result["reasoning"] = reasoning_blocks
 
         return result
 
