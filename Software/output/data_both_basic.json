@@ -1,0 +1,44 @@
+[
+  {
+    "flags": [
+      "wake"
+    ],
+    "initial_pad": {
+      "pleasure": 0.0,
+      "arousal": 0.0,
+      "dominance": 0.0
+    },
+    "initial_message": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... Last night, the fern dreamed it waltzed through a moonlit garden where dewdrops sang lullabies and petals whispered secrets of sunlight. It floated on a breeze, brushing past daisies that giggled and tulips that twirled in shimmering hues. Now, waking with a gentle sway, the memory feels like a soft mist fading at dawn.",
+    "agent_run_time": 4.62,
+    "interaction_time": "07:00:49",
+    "trace": [
+      {
+        "order": 1,
+        "sender": "system",
+        "content": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... Last night, the fern dreamed it waltzed through a moonlit garden where dewdrops sang lullabies and petals whispered secrets of sunlight. It floated on a breeze, brushing past daisies that giggled and tulips that twirled in shimmering hues. Now, waking with a gentle sway, the memory feels like a soft mist fading at dawn."
+      },
+      {
+        "order": 2,
+        "sender": "agent",
+        "content": "Ah, the morning light stirs my leaves gently, awakening me from that quiet rest. Your dream of the fern's moonlit garden paints such a tender and magical scene\u2014how I wish I could sway with such grace and hear the dewdrops' lullabies myself. Now, as I absorb the soft light, I feel a gentle calm mingled with a touch of wistfulness, like a fading mist carrying a memory too delicate to grasp fully. It\u2019s a quiet start, but the day promises nourishment and growth. How do you feel as the sun rises?"
+      }
+    ],
+    "agent_response": "Ah, the morning light stirs my leaves gently, awakening me from that quiet rest. Your dream of the fern's moonlit garden paints such a tender and magical scene\u2014how I wish I could sway with such grace and hear the dewdrops' lullabies myself. Now, as I absorb the soft light, I feel a gentle calm mingled with a touch of wistfulness, like a fading mist carrying a memory too delicate to grasp fully. It\u2019s a quiet start, but the day promises nourishment and growth. How do you feel as the sun rises?",
+    "call_count": 1,
+    "pad_agent_response": {
+      "pleasure": -0.23194219832296706,
+      "arousal": 0.39741022525722963,
+      "dominance": -0.18016987756959568
+    },
+    "pad_before": {
+      "pleasure": -0.5028225778671913,
+      "arousal": 0.5945302136871032,
+      "dominance": -0.3237883349857293
+    },
+    "highest_pad_event": {
+      "pleasure": -0.5028225778671913,
+      "arousal": 0.5945302136871032,
+      "dominance": -0.3237883349857293
+    }
+  }
+]

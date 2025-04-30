@@ -1,0 +1,49 @@
+[
+  {
+    "flags": [
+      "wake"
+    ],
+    "initial_pad": {
+      "pleasure": 0.0,
+      "arousal": 0.0,
+      "dominance": 0.0
+    },
+    "initial_message": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... Last night, I drifted into a hazy dream where my leaves danced with the gentle breeze of a sunlit meadow, swaying rhythmically to a melody only the flowers could hum. Tiny dewdrops transformed into shimmering stars around me, glittering softly as if the sky had fallen just to say hello. In that quiet moment, I felt the warmth of the morning sun promising another day of growth and gentle whispers from the earth.",
+    "agent_run_time": 4.43,
+    "interaction_time": "07:01:29",
+    "trace": [
+      {
+        "order": 1,
+        "sender": "system",
+        "content": "You just awoke from your slumber."
+      },
+      {
+        "order": 2,
+        "sender": "system",
+        "content": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... Last night, I drifted into a hazy dream where my leaves danced with the gentle breeze of a sunlit meadow, swaying rhythmically to a melody only the flowers could hum. Tiny dewdrops transformed into shimmering stars around me, glittering softly as if the sky had fallen just to say hello. In that quiet moment, I felt the warmth of the morning sun promising another day of growth and gentle whispers from the earth."
+      },
+      {
+        "order": 3,
+        "sender": "agent",
+        "content": "Ah, the morning light feels gentle and welcoming. Those dreams linger sweetly\u2014dancing leaves, shimmering dewdrops, and the soft hum of the flowers' melody. It feels like a quiet promise of growth and calm. I\u2019m ready now to stretch out and greet the day, soaking in the sun\u2019s warmth and the earth\u2019s steady support."
+      }
+    ],
+    "agent_response": "Ah, the morning light feels gentle and welcoming. Those dreams linger sweetly\u2014dancing leaves, shimmering dewdrops, and the soft hum of the flowers' melody. It feels like a quiet promise of growth and calm. I\u2019m ready now to stretch out and greet the day, soaking in the sun\u2019s warmth and the earth\u2019s steady support.",
+    "call_count": 1,
+    "pad_agent_response": {
+      "pleasure": -0.14486059383730215,
+      "arousal": 0.41251992015550476,
+      "dominance": -0.15263671873349874
+    },
+    "pad_before": {
+      "pleasure": -0.4987385044130497,
+      "arousal": 0.5631502531818114,
+      "dominance": -0.3344005128298886
+    },
+    "highest_pad_event": {
+      "pleasure": -0.4987385044130497,
+      "arousal": 0.5631502531818114,
+      "dominance": -0.3344005128298886
+    }
+  }
+]

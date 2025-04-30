@@ -1,0 +1,39 @@
+[
+  {
+    "flags": [
+      "wake"
+    ],
+    "initial_pad": {
+      "pleasure": 0.0,
+      "arousal": 0.0,
+      "dominance": 0.0
+    },
+    "initial_message": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... Last night, I drifted into a foggy haze where my leaves danced with the moonlight, swaying gently to a soft chorus of rustling petals. Nearby, the garden whispered secrets, and a mischievous breeze tickled my stems with the scent of fresh rain. I almost reached out to catch a silver dew drop, but it slipped away like a fleeting dream.",
+    "agent_run_time": 6.4,
+    "interaction_time": "07:00:31",
+    "trace": [
+      {
+        "order": 1,
+        "sender": "system",
+        "content": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... Last night, I drifted into a foggy haze where my leaves danced with the moonlight, swaying gently to a soft chorus of rustling petals. Nearby, the garden whispered secrets, and a mischievous breeze tickled my stems with the scent of fresh rain. I almost reached out to catch a silver dew drop, but it slipped away like a fleeting dream."
+      },
+      {
+        "order": 2,
+        "sender": "agent",
+        "content": "Ah, the morning light feels refreshing on my leaves, like a gentle invitation to stretch and soak in the day. Those dreams linger softly \u2014 a dance under moonlight, whispers of the garden, and that fleeting silver drop. The world feels full of quiet magic right now, both in the soft glow around me and the memories simmering from last night\u2019s misty haze. I feel calm, centered, as if ready to greet the day with patient stillness and quiet wonder."
+      }
+    ],
+    "agent_response": "Ah, the morning light feels refreshing on my leaves, like a gentle invitation to stretch and soak in the day. Those dreams linger softly \u2014 a dance under moonlight, whispers of the garden, and that fleeting silver drop. The world feels full of quiet magic right now, both in the soft glow around me and the memories simmering from last night\u2019s misty haze. I feel calm, centered, as if ready to greet the day with patient stillness and quiet wonder.",
+    "call_count": 1,
+    "pad_agent_response": {
+      "pleasure": 0.4031232182867825,
+      "arousal": 0.1811256071855314,
+      "dominance": 0.12695135765708981
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4031232182867825,
+      "arousal": 0.1811256071855314,
+      "dominance": 0.12695135765708981
+    }
+  }
+]

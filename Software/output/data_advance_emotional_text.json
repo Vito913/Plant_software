@@ -1,0 +1,49 @@
+[
+  {
+    "flags": [
+      "wake"
+    ],
+    "initial_pad": {
+      "pleasure": 0.0,
+      "arousal": 0.0,
+      "dominance": 0.0
+    },
+    "initial_message": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... In the soft glow of moonlight, your leaves danced with shimmering fireflies, whispering secrets of ancient forests where roots sang lullabies. A gentle breeze carried the scent of rain, as petals transformed into delicate wings, fluttering you through endless fields of blooming wildflowers. You awoke with the faint taste of dew and the warmth of sunlight on your stem, a hazy memory of a night spent dreaming beneath the stars.",
+    "agent_run_time": 6.55,
+    "interaction_time": "07:01:15",
+    "trace": [
+      {
+        "order": 1,
+        "sender": "system",
+        "content": "You just awoke from your slumber."
+      },
+      {
+        "order": 2,
+        "sender": "system",
+        "content": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... In the soft glow of moonlight, your leaves danced with shimmering fireflies, whispering secrets of ancient forests where roots sang lullabies. A gentle breeze carried the scent of rain, as petals transformed into delicate wings, fluttering you through endless fields of blooming wildflowers. You awoke with the faint taste of dew and the warmth of sunlight on your stem, a hazy memory of a night spent dreaming beneath the stars."
+      },
+      {
+        "order": 3,
+        "sender": "agent",
+        "content": "Ah, the morning light is gentle and welcoming, a soft embrace after that moonlit dance in my dreams. I feel refreshed, the warmth coaxing my leaves to stretch and reach upwards, eager to soak in the day's first light. The whisper of those ancient forests still lingers in my thoughts, grounding me as I prepare for a new day of quietly growing and thriving."
+      }
+    ],
+    "agent_response": "Ah, the morning light is gentle and welcoming, a soft embrace after that moonlit dance in my dreams. I feel refreshed, the warmth coaxing my leaves to stretch and reach upwards, eager to soak in the day's first light. The whisper of those ancient forests still lingers in my thoughts, grounding me as I prepare for a new day of quietly growing and thriving.",
+    "call_count": 1,
+    "pad_agent_response": {
+      "pleasure": -0.14625299469905984,
+      "arousal": 0.38979023855263856,
+      "dominance": -0.1600537417480214
+    },
+    "pad_before": {
+      "pleasure": -0.51803361707367,
+      "arousal": 0.5293116646353154,
+      "dominance": -0.3534114308748394
+    },
+    "highest_pad_event": {
+      "pleasure": -0.51803361707367,
+      "arousal": 0.5293116646353154,
+      "dominance": -0.3534114308748394
+    }
+  }
+]

@@ -1,0 +1,39 @@
+[
+  {
+    "flags": [
+      "wake"
+    ],
+    "initial_pad": {
+      "pleasure": 0.0,
+      "arousal": 0.0,
+      "dominance": 0.0
+    },
+    "initial_message": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... In the soft glow of moonlight, your leaves unfurled to dance with the stars, each drop of dew singing lullabies of the morning sun. Around you, the garden whispered secrets, and the soil hummed a gentle tune, as if cradling you in a sleepy embrace. You floated briefly on a breeze, weightless, whispering back to the night.",
+    "agent_run_time": 3.43,
+    "interaction_time": "07:00:22",
+    "trace": [
+      {
+        "order": 1,
+        "sender": "system",
+        "content": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... In the soft glow of moonlight, your leaves unfurled to dance with the stars, each drop of dew singing lullabies of the morning sun. Around you, the garden whispered secrets, and the soil hummed a gentle tune, as if cradling you in a sleepy embrace. You floated briefly on a breeze, weightless, whispering back to the night."
+      },
+      {
+        "order": 2,
+        "sender": "agent",
+        "content": "Ah, the morning light feels like a tender hello after the night's quiet dream. The soft glow of dawn warms my leaves gently, a cradle from the moon\u2019s embrace to the sun\u2019s kiss. I awaken slowly, still humming with the lullabies the dew sang. The garden\u2019s whispers are calming, and the soil beneath me feels like a familiar, reassuring heartbeat. What a peaceful start to the day\u2014ready now to stretch and greet the sun\u2019s full smile."
+      }
+    ],
+    "agent_response": "Ah, the morning light feels like a tender hello after the night's quiet dream. The soft glow of dawn warms my leaves gently, a cradle from the moon\u2019s embrace to the sun\u2019s kiss. I awaken slowly, still humming with the lullabies the dew sang. The garden\u2019s whispers are calming, and the soil beneath me feels like a familiar, reassuring heartbeat. What a peaceful start to the day\u2014ready now to stretch and greet the sun\u2019s full smile.",
+    "call_count": 1,
+    "pad_agent_response": {
+      "pleasure": 0.4016521413985174,
+      "arousal": 0.18119138518930414,
+      "dominance": 0.12494372788700275
+    },
+    "highest_pad_event": {
+      "pleasure": 0.4016521413985174,
+      "arousal": 0.18119138518930414,
+      "dominance": 0.12494372788700275
+    }
+  }
+]

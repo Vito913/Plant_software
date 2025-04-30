@@ -69,7 +69,7 @@ class PlantMonitoringSystem:
         self.shared_queue: Queue[FlagList] = Queue()
         self.chat_history: list[BaseMessage] = []
         self.summarized_history = SystemMessage(content="You just awoke from your slumber.")
-        self.simulation_mode = simulation_mode
+        self.simulation_mode = True 
 
         if self.simulation_mode:
             self.logger.info("Flagger disabled")
