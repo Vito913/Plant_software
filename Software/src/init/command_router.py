@@ -34,7 +34,6 @@ def run_recorder(logger: logging.Logger, duration: int, verbose: bool) -> None:
     try:
         logger.info("Starting recording session for %s hours", duration)
         runner = PlantRunner(
-            run_mode="record",
             verbose=verbose,
         )
         runner.run_recorder(duration=duration)
@@ -53,7 +52,6 @@ def run_live_system(logger: logging.Logger, verbose: bool) -> None:
     try:
         logger.info("Starting live system")
         runner = PlantRunner(
-            run_mode="live",
             verbose=verbose,
         )
         runner.run_live_system()
@@ -68,8 +66,8 @@ def run_simulation(
     config_path: str | Path | None = None,
     flags_path: str | Path | None = None,
     agent_id: int | None = None,
-    mode: Literal["sequential", "concurrent", "flags-concurrent"] = "sequential",
     duration: int = 60,
+    mode: Literal["sequential", "concurrent", "flags-concurrent"] = "flags-concurrent",
     *,
     dry_run: bool = False,
 ) -> None:
@@ -100,18 +98,17 @@ def run_simulation(
         # Log the paths and mode being used
         logger.info("Using config path: %s", config_path_arg.absolute())
         logger.info("Using flags path: %s", flags_path_arg.absolute())
-        logger.info("Running in %s mode with duration %d seconds", mode, duration)
 
         # Initialize a unified PlantRunner with simulation mode
-        runner = PlantRunner(run_mode="simulate", verbose=verbose, simulation_mode=dry_run)
+        runner = PlantRunner(verbose=verbose, dry_run=dry_run)
 
         # Run the simulation with the provided parameters
         runner.run_simulation(
             config_path=config_path_arg,
             flags_path=flags_path_arg,
             agent_id=agent_id,
-            mode=mode,
             duration=duration,
+            mode=mode,
         )
 
     except FileNotFoundError:
@@ -238,9 +235,9 @@ def main() -> NoReturn:
             config_path=args.config,
             flags_path=args.flags,
             agent_id=args.agent_id,
-            mode=args.mode,
             duration=args.duration,
             dry_run=args.dry_run,
+            mode=args.mode,
         )
     else:
         parser.print_help()

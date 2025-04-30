@@ -66,7 +66,6 @@ class ToolManager:
         self.chroma_manager: ChromaManager | None = profile.chroma
         self.emotional_model: EmotionalResponseProtocol | None = profile.emotional_model
         self.simulation_mode: bool = simulation_mode
-        self.simulation_mode = False  # remove later but now we ball
         self._tools: list[BaseTool] = []
         self.logger.info("Initializing tool manager")
         self._initialize_api_keys()

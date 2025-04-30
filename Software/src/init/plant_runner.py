@@ -45,31 +45,27 @@ class PlantRunner:
         self,
         *,
         verbose: bool = False,
-        run_mode: Literal["live", "record", "simulate"] = "live",
-        simulation_mode: bool = False,
+        dry_run: bool = False,
     ) -> None:
         """Initialize the PlantRunner.
 
         Args:
             verbose: Whether to enable verbose logging
-            run_mode: The operation mode ("live", "record", or "simulate")
-            simulation_mode: Whether to run in simulation mode (dry run)
+            dry_run: Whether to run in simulation mode (dry run)
         """
         self.verbose = verbose
-        self.run_mode = run_mode
-        self.simulation_mode = simulation_mode
+        self.dry_run = dry_run
         self.plant_manager = PlantSystemManager(verbose=verbose)
 
         # Initialize logger with appropriate component name based on run mode
-        component = "system" if run_mode == "live" else "monitoring" if run_mode == "record" else "simulation"
         self.logger = get_component_logger(
-            component=component,
-            name=f"plant_runner_{run_mode}",
+            component="plant_runner",
+            name="runner",
             level=logging.DEBUG if verbose else logging.INFO,
         )
 
         if verbose:
-            self.logger.debug("Verbose logging enabled for %s mode", run_mode)
+            self.logger.debug("Verbose logging enabled for plant runner")
 
     def run_live_system(self) -> None:
         """Run the live plant monitoring system.
@@ -99,6 +95,7 @@ class PlantRunner:
                     db=db,
                     agent=agent,
                     verbose=self.verbose,
+                    simulation_mode=self.dry_run,
                 )
 
                 # Add to plant manager
@@ -323,7 +320,7 @@ class PlantRunner:
         # Initialize common components - skip MQTT for simulation
         db, emotion_pipeline, _, _, plant_id = initialize_main(
             logger=self.logger,
-            dry_run=self.simulation_mode,
+            dry_run=self.dry_run,
         )
 
         if self.verbose:
@@ -336,16 +333,16 @@ class PlantRunner:
             emotion_pipeline=emotion_pipeline,
             plant_id=plant_id,
             logger=self.logger,
-            simulation_mode=self.simulation_mode,
+            simulation_mode=self.dry_run,
         )
 
         plant_system = PlantMonitoringSystem(
             db=db,
             agent=agent,
+            verbose=self.verbose,
+            simulation_mode=self.dry_run,
             max_history=16,
             max_keep=6,
-            verbose=self.verbose,
-            simulation_mode=self.simulation_mode,
         )
 
         self.plant_manager.add_plant_system(plant_system)
@@ -436,9 +433,9 @@ class PlantRunner:
                 self.setup_all_agents_for_concurrent_run(configs)
                 self.plant_manager.process_flags_concurrently(
                     flags_data=self.flags_data,
-                    run_simulation=self.simulation_mode,
+                    run_simulation=self.dry_run,
                 )
-            else:
+            elif mode == "sequential":
                 self.logger.info("Running all agents sequentially")
                 for config in configs:
                     self.logger.info("Processing agent %s", config["agent_id"])
@@ -453,9 +450,6 @@ class PlantRunner:
         except Exception:
             self.logger.exception("Error running simulation")
             sys.exit(1)
-        finally:
-            # Ensure we reset any time overrides
-            reset_time_override()
 
     def setup_all_agents_for_concurrent_run(self, configs: list[dict[str, Any]]) -> None:
         """Initialize all agents from configuration and prepare them for concurrent execution.
@@ -466,7 +460,7 @@ class PlantRunner:
         self.logger.info("Setting up %d agents for concurrent execution", len(configs))
 
         # Shared components can be initialized once
-        db, emotion_pipeline, mqtt_service, _, plant_id = initialize_main(logger=self.logger, dry_run=self.simulation_mode)
+        db, emotion_pipeline, mqtt_service, _, plant_id = initialize_main(logger=self.logger, dry_run=self.dry_run)
 
         # Start the MQTT service in a separate thread
         if mqtt_service:
@@ -474,7 +468,7 @@ class PlantRunner:
             mqtt_thread.start()
             self.logger.info("MQTT service thread started")
 
-        elif not mqtt_service and not self.simulation_mode:
+        elif not mqtt_service and not self.dry_run:
             msg = "MQTT service is not available for normal run"
             raise MQTTError(msg, "happened during initialization of the MQTT service")
 
@@ -491,17 +485,16 @@ class PlantRunner:
                     emotion_pipeline=emotion_pipeline,
                     plant_id=plant_id,
                     logger=self.logger,
-                    simulation_mode=self.simulation_mode,
+                    simulation_mode=self.dry_run,
                 )
 
-                # Create plant monitoring system for the agent
                 plant_system = PlantMonitoringSystem(
                     db=db,
                     agent=agent,
+                    verbose=self.verbose,
+                    simulation_mode=self.dry_run,
                     max_history=15,
                     max_keep=5,
-                    verbose=self.verbose,
-                    simulation_mode=self.simulation_mode,
                 )
 
                 # Add the plant system to the manager

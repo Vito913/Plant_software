@@ -250,7 +250,6 @@ class PlantSystemManager:
                 # Parse string timestamp to datetime object
                 current_time_str = flag_entry["flag_time"]
                 try:
-                    # Parse ISO format timestamp string to datetime
                     current_time = dt.datetime.fromisoformat(str(current_time_str))
                     self.logger.debug("Parsed time from %s to %s", current_time_str, current_time)
                     set_current_time(current_time)
@@ -288,6 +287,8 @@ class PlantSystemManager:
 
         except KeyboardInterrupt:
             self.logger.warning("Keyboard interrupt received. Stopping all agents.")
+        except Exception:
+            self.logger.exception("Error processing flags")
         finally:
             self.logger.info("Stopping all agents after flag processing.")
             self.stop_all_systems()
