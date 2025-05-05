@@ -1,19 +1,19 @@
 # Fdb version 4
-["biber main"] 1745945235.93013 "main.bcf" "main.bbl" "main" 1745954163.39734 0
+["biber main"] 1745945235.93013 "main.bcf" "main.bbl" "main" 1746023997.95928 0
   "bibliography.bib" 1745940690 23494 ecf135edcb6b019c556c3a6f80aea193 ""
-  "main.bcf" 1745954163 116606 8835d6967aac93d2db1cf2c57f769e62 "pdflatex"
+  "main.bcf" 1746023997 116606 8835d6967aac93d2db1cf2c57f769e62 "pdflatex"
   (generated)
   "main.bbl"
   "main.blg"
   (rewritten before read)
-["pdflatex"] 1745954157.06408 "c:/Users/vitov/Documents/github/Plant_software/Documentation/thesis/main.tex" "main.pdf" "main" 1745954163.3983 0
+["pdflatex"] 1746023992.21704 "c:/Users/vitov/Documents/github/Plant_software/Documentation/thesis/main.tex" "main.pdf" "main" 1746023997.96007 0
   "BODY/1_introduction.tex" 1743877327 1806 958350c0fe368350a18ab9a899a022f8 ""
   "BODY/3_method.tex" 1745954158 25546 aab4e003c5c90773eb31eb7148a0d014 ""
   "BODY/4_results.tex" 1745811633 10869 e1dc5de008c7f3240a7e95b78d1a3619 ""
   "BODY/5_conclusions.tex" 1743877327 201 6314f1d56c7e783f89c4f02751066b30 ""
   "BODY/A_appendix-A.tex" 1743877327 6797 b8b00d983721cbaf55d8bf8ed33c3ec1 ""
   "BODY/LiteratureReview.tex" 1744594992 34020 4ed433324765958906e9434fd84f6296 ""
-  "BODY/experiments_and_data.tex" 1745953965 15879 64f719334e3bf66928de2dd883921768 ""
+  "BODY/experiments_and_data.tex" 1746023988 15956 7093908b4b3667531217da37113c4aad ""
   "C:/Users/vitov/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map" 1745937466 82507 a9eef8696c92627b87e9975edea03b2a ""
   "C:/Users/vitov/AppData/Local/MiKTeX/fonts/pk/ljfour/jknappen/ec/dpi600/ectt1200.pk" 1744509266 24152 916fef7e1bf7324b545f97322182faec ""
   "C:/Users/vitov/AppData/Local/MiKTeX/miktex/data/le/pdftex/pdflatex.fmt" 1745937460 13148213 4b133d06270f5b4dfbc3918caab2fca5 ""
@@ -212,12 +212,12 @@
   "bookabstract.sty" 1743877327 717 ef2e176f0e56af83b5f1a9563efa09be ""
   "c:/Users/vitov/Documents/github/Plant_software/Documentation/thesis/main.tex" 1745938093 1834 c4c2528d85fdcb33bd469d14910fde23 ""
   "frontpage.tex" 1743877327 1679 d06147eb2370009cbb8d703d85f4213b ""
-  "main.aux" 1745954162 30447 a35496d7c05204f2ac36103894e1f3a3 "pdflatex"
+  "main.aux" 1746023997 30447 a35496d7c05204f2ac36103894e1f3a3 "pdflatex"
   "main.bbl" 1745945238 98465 9e11077ece8879e190fa67134e724dba "biber main"
-  "main.out" 1745954162 3989 a7013e180e25c915aa76c418bef18c36 "pdflatex"
-  "main.run.xml" 1745954163 2404 2344ec77b75ab374a6154d00ef7797ad "pdflatex"
+  "main.out" 1746023997 3989 a7013e180e25c915aa76c418bef18c36 "pdflatex"
+  "main.run.xml" 1746023997 2404 2344ec77b75ab374a6154d00ef7797ad "pdflatex"
   "main.tex" 1745938093 1834 c4c2528d85fdcb33bd469d14910fde23 ""
-  "main.toc" 1745954163 6212 d87f2fe710dcd09bc4fd3c118ce2169f "pdflatex"
+  "main.toc" 1746023997 6212 d87f2fe710dcd09bc4fd3c118ce2169f "pdflatex"
   "packages.tex" 1743877327 5292 c540565a0d5093307dd47f412932bcd4 ""
   (generated)
   "main.aux"
