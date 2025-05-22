@@ -1,6 +1,6 @@
 [project]
 name = "plant_runner"
-version = "0.1.3"
+version = "0.1.4"
 description = "A runner tool for emotional plant automation."
 readme = "README.md"
 keywords = ["plant", "automation", "runner"]
