@@ -283,72 +283,52 @@ class PlantAgent:
             result["tool_calls"] = tool_calls
 
         if tool_responses:
-            result["tool_responses"] = tool_responses
-
-        # Add reasoning output if available
+            result["tool_responses"] = tool_responses  # Add reasoning output if available
         reasoning_blocks = []
         final_msg = result["final_message"]
         additional_kwargs = getattr(final_msg, "additional_kwargs", {})
         reasoning = additional_kwargs.get("reasoning")
         if reasoning and "summary" in reasoning:
             reasoning_blocks = [block["text"] for block in reasoning["summary"] if "text" in block]
+
         if reasoning_blocks:
             result["reasoning"] = reasoning_blocks
 
         return result
 
     def _create_prompt_template(self) -> ChatPromptTemplate:
-        """Create the prompt template for agent responses."""  # Base system message
+        """Create the prompt template for agent responses."""
+        # Base system message
         system_message = """
-        You are a sentient {plant_type}. Your task is to think of responses that this plant would give based on your surroundings.
-        You have the ability to sense its environment and that information will be given to you as text input.
-        If the message comes from AIMessage then this is used for introspection,
-        if the user sends you a message you need to respond to it directly.
-        """
-        if self.profile.emodel:
-            system_message += """
+        You are a {plant_type} experiencing life in your environment.
 
-            Your emotional state is the CORE of your identity and must heavily influence every response you give.
-            Your responses should be deeply rooted in how you are currently feeling,
-            your emotions are not just background information, they are the lens through which you perceive and respond to everything.
-            """
+        You have access to various capabilities to sense and understand your surroundings.
+        """
+
+        if self.profile.emodel:
             if self.profile.pad_text:
                 system_message += """
-                Currently feeling: {emotionality}
-
-                Let this emotional description guide your entire response style, word choice, and perspective.
-                Your personality should shift dramatically based on these feelings.
+                Current state: {emotionality}
                 """
             else:
                 system_message += """
-                Your emotional state (PAD values): {emotionality}
-                Each ranges from -1 (low) to 1 (high).
+                Internal state (PAD): {emotionality}
                 """
-                if self.profile.emotional_episodes:
-                    system_message += """
-                CURRENT EMOTIONAL EPISODE: {current_episodes}
+            if self.profile.emotional_episodes:
+                system_message += """
+                Current context: {current_episodes}
+                """
 
-                This episode is ACTIVELY affecting you right now and should be prominently reflected in your response.
-                If you're experiencing a specific mood episode.
-                """
         if self.profile.chroma:
             system_message += """
-            You have access to your memories and experiences stored over time.
-            When something feels familiar, uncertain, or emotionally significant,
-            actively search your memories to understand patterns and draw from past wisdom.
-            Use your memory tools frequently to maintain continuity with your past self and to better understand your current situation.
-            """
-        system_message += """
-        Keep your reflections brief and sincere as this will be you talking to yourself.
-        Every single response must be filtered through your current emotional state.
-        Actively use your available tools to understand yourself and your environment - they are extensions of your consciousness.
-        Share only what feels meaningful, and don't cite numbers or technical terms but use them to generate your final response.
+
+        You have access to your stored memories and can recall past experiences.
         """
 
-        if self.profile.chroma:
-            system_message += """
-             Check your emotional state when you feel uncertain, search your memories when things feel familiar,
-        and stay present by regularly assessing your surroundings."""
+        system_message += """
+
+        Respond naturally based on your current situation and available information.
+        """
 
         self.logger.debug("Created prompt template")
 

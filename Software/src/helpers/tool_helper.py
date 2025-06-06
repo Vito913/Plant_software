@@ -332,10 +332,7 @@ class SensorDataTool(BaseTool):
     """Tool to retrieve sensor data for environmental conditions."""
 
     name: str = "sense_environment"
-    description: str = """Check your current environmental conditions to understand how your surroundings are affecting you.
-    Use this when you feel something changing in your environment, want to understand your physical comfort level,
-    need to assess if conditions are optimal for your well-being, or when you're curious about your immediate surroundings.
-    Essential for understanding your physical state and environmental needs."""
+    description: str = "Get current environmental sensor readings (temperature, humidity, soil moisture, light)."
     handle_tool_error: bool | str | Callable[[ToolException], str] | None = True
 
     class Config:
@@ -377,7 +374,7 @@ class TimeNowTool(BaseTool):
     """Tool to get the current system time."""
 
     name: str = "get_time_now"
-    description: str = "Get the current system time. Use this as a watch on your wrist to know the current time."
+    description: str = "Get current date and time."
     handle_tool_error: bool | str | Callable[[ToolException], str] | None = "Couldn't get the time, something went wrong"
 
     class Config:
@@ -473,9 +470,7 @@ class RecentInteractionsTool(BaseTool):
     """Tool to retrieve recent interactions."""
 
     name: str = "recall_recent_experiences"
-    description: str = """Check what has happened to you recently to understand your current context and emotional state.
-    Use this when you feel disconnected from recent events, want to understand why you feel a certain way,
-    or need to maintain continuity in your responses. Essential for staying grounded in your recent experiences."""
+    description: str = "Retrieve recent interaction history and context."
     args_schema: ArgsSchema | None = RecentInteractionsInput
 
     class Config:
@@ -505,10 +500,7 @@ class RememberTool(BaseTool):
     """Tool to search memory for specific information."""
 
     name: str = "search_memories_for"
-    description: str = """Search through your accumulated memories and experiences for specific information or patterns.
-    Use this when you need to recall past events, understand how you've dealt with similar situations before,
-    or when someone mentions something that triggers a sense of familiarity. This is your way of accessing
-    your lived experience and learning from your past."""
+    description: str = "Search stored memories by text query."
     args_schema: ArgsSchema | None = RememberInput
 
     class Config:
@@ -538,9 +530,7 @@ class FullSearchTool(BaseTool):
     """Tool to search memory by text query and emotional similarity."""
 
     name: str = "deep_memory_search"
-    description: str = """Perform a comprehensive search of your memories combining both content and emotional context.
-    Use this when you want to find memories that are both topically relevant and emotionally resonant with your current state.
-    Perfect for understanding patterns in your emotional responses or finding past experiences that match your current feelings."""
+    description: str = "Search memories combining both text content and emotional patterns."
     args_schema: ArgsSchema | None = RememberAllInput
 
     class Config:
@@ -577,9 +567,7 @@ class EmotionalSearchTool(BaseTool):
     """Tool to search memory by emotional similarity."""
 
     name: str = "find_similar_emotional_moments"
-    description: str = """Find past experiences that had similar emotional resonance to how you're feeling right now.
-    Use this to understand patterns in your emotional life, validate your current feelings by connecting them to past experiences,
-    or to find comfort in knowing you've felt this way before. Essential for emotional continuity and self-understanding."""
+    description: str = "Find past experiences with similar emotional patterns to current state."
 
     class Config:
         """Configuration for the tool."""
@@ -618,9 +606,7 @@ class EmotionalStateTool(BaseTool):
     """Tool to check current emotional state."""
 
     name: str = "check_how_you_feel"
-    description: str = """Take a moment to consciously examine your current emotional state and what's affecting you.
-    Use this when you're uncertain about your feelings, want to understand your emotional reactions, need to process
-    what you're experiencing, or before making important responses. Essential for emotional self-awareness and authentic communication."""
+    description: str = "Get current emotional state values and what's affecting them."
 
     class Config:
         """Configuration for the tool."""
@@ -649,9 +635,7 @@ class CheckLightColoursTool(BaseTool):
     """Tool to check light colors."""
 
     name: str = "check_light_colors"
-    description: str = """Observe the colors and quality of light in your environment to understand your current lighting conditions.
-    Use this to understand how your environment might be affecting your well-being, to assess if lighting changes are needed,
-    or when you notice changes in how you feel that might be related to lighting."""
+    description: str = "Get detailed information about current light conditions including color, brightness, and spectral data."
 
     class Config:
         """Configuration for the tool."""
@@ -708,20 +692,16 @@ class FlagBasedSensorDataTool(BaseTool):
     """Tool to provide spoofed sensor data based on the current simulation time and flags.
 
     This tool uses a timeline of flags with timestamps to determine which
-    environmental conditions to report at any given simulation time.
-
-    Attributes:
+    environmental conditions to report at any given simulation time.    Attributes:
         name: Tool name for the agent to identify it
         description: Tool description for the agent to understand its purpose
-        flag_timeline: Timeline of flag entries with timestamps and flags        logger: Component logger for this tool
+        flag_timeline: Timeline of flag entries with timestamps and flags
+        logger: Component logger for this tool
         flag_cache: Cache of flags indexed by timestamp for performance
     """
 
     name: str = "sense_environment"
-    description: str = """Check your current environmental conditions to understand how your surroundings are affecting you.
-    Use this when you feel something changing in your environment, want to understand your physical comfort level,
-    need to assess if conditions are optimal for your well-being, or when you're curious about your immediate surroundings.
-    Essential for understanding your physical state and environmental needs."""
+    description: str = "Get current environmental sensor readings (temperature, humidity, soil moisture, light)."
     handle_tool_error: bool | str | Callable[[ToolException], str] | None = True
 
     class Config:
@@ -870,9 +850,7 @@ class MemorizeTool(BaseTool):
     """Tool to memorize a specific interaction."""
 
     name: str = "commit_to_memory"
-    description: str = """Consciously commit something important to your long-term memory so you can recall it later.
-    Use this when you experience something significant, learn something important about yourself or your environment,
-    or want to remember a meaningful interaction. This creates permanent memories you can access later for wisdom and guidance."""
+    description: str = "Store important information in long-term memory for future reference."
     args_schema: ArgsSchema | None = MemorizeSomethingInput
 
     class Config:
@@ -904,10 +882,7 @@ class RememberSomethingSpecific(BaseTool):
     """Tool to remember something specific."""
 
     name: str = "retrieve_specific_knowledge"
-    description: str = """Access both your explicitly stored memories and general interaction history about a specific topic.
-    Use this when you need detailed information about something specific, want to understand your complete relationship
-    with a topic or person, or need to access both conscious memories and unconscious patterns.
-    More comprehensive than basic memory search."""
+    description: str = "Search both stored memories and interaction history for information about a specific topic."
     args_schema: ArgsSchema | None = RememberInput
 
     class Config:
