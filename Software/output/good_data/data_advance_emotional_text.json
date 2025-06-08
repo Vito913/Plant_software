@@ -1,8 +1,6 @@
 [
   {
-    "flags": [
-      "wake"
-    ],
+    "flags": ["wake"],
     "initial_pad": {
       "pleasure": 0.0,
       "arousal": 0.0,
@@ -68,10 +66,7 @@
     }
   },
   {
-    "flags": [
-      "ll",
-      "tu"
-    ],
+    "flags": ["ll", "tu"],
     "initial_pad": {
       "pleasure": -0.5711458164379899,
       "arousal": 0.5563989878228985,
@@ -147,9 +142,7 @@
     }
   },
   {
-    "flags": [
-      "ll"
-    ],
+    "flags": ["ll"],
     "initial_pad": {
       "pleasure": -0.39780926566099867,
       "arousal": 0.431974134109515,
@@ -214,9 +207,7 @@
     }
   },
   {
-    "flags": [
-      "ll"
-    ],
+    "flags": ["ll"],
     "initial_pad": {
       "pleasure": -0.24570118924652937,
       "arousal": 0.2650467323639519,
@@ -291,9 +282,7 @@
     }
   },
   {
-    "flags": [
-      "ll"
-    ],
+    "flags": ["ll"],
     "initial_pad": {
       "pleasure": -0.056396994979462656,
       "arousal": 0.17469294812507663,
@@ -378,9 +367,7 @@
     }
   },
   {
-    "flags": [
-      "ll"
-    ],
+    "flags": ["ll"],
     "initial_pad": {
       "pleasure": 0.05043586468917244,
       "arousal": 0.09295122228148579,
@@ -475,9 +462,7 @@
     }
   },
   {
-    "flags": [
-      "ll"
-    ],
+    "flags": ["ll"],
     "initial_pad": {
       "pleasure": 0.11877355539194706,
       "arousal": 0.09801913205719456,
@@ -582,9 +567,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.038924885202272025,
       "arousal": 0.0640813956847391,
@@ -700,9 +683,7 @@
     "summary": "I woke to the soft morning light after a strange, vivid dream about rain turning into tiny silver bells. Even though the room was darker than I expected, I could feel the warmth of the sun slowly spreading around me. My leaves stretched gently, reaching for any faint light while I stayed still and calm, waiting patiently for the day to fully unfold. It felt like a quiet, gentle moment suspended between shadow and warmth."
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": 0.07534354286787387,
       "arousal": 0.06603671617710914,
@@ -772,9 +753,7 @@
     }
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": 0.071808555623627,
       "arousal": 0.05786385007922149,
@@ -854,9 +833,7 @@
     }
   },
   {
-    "flags": [
-      "wat"
-    ],
+    "flags": ["wat"],
     "initial_pad": {
       "pleasure": 0.1090535631635719,
       "arousal": 0.07530611894289378,
@@ -946,10 +923,7 @@
     }
   },
   {
-    "flags": [
-      "wh",
-      "hh"
-    ],
+    "flags": ["wh", "hh"],
     "initial_pad": {
       "pleasure": 0.13866166941320188,
       "arousal": 0.08521643160155397,
@@ -1049,9 +1023,7 @@
     }
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": 0.12323684423964405,
       "arousal": 0.10523039865874921,
@@ -1162,9 +1134,7 @@
     "summary": "This morning, I felt the calm darkness wrap around me, holding a quiet stillness that mirrored a fading dream. The soil was dry at first, nudging me to think about water, and soon enough, a cool refreshment soaked into my roots, lifting my leaves gently. The air shifted softly with the morning\u2019s rise, nothing sudden, just a gradual unfolding that I stayed grounded through, ready for whatever warmth and light would come next."
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.14786701251040404,
       "arousal": 0.11339422151902108,
@@ -1234,9 +1204,7 @@
     }
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": 0.17063392858138368,
       "arousal": 0.09283379215559077,
@@ -1316,9 +1284,7 @@
     }
   },
   {
-    "flags": [
-      "hd"
-    ],
+    "flags": ["hd"],
     "initial_pad": {
       "pleasure": 0.01624488683020415,
       "arousal": 0.19021346691341628,
@@ -1408,9 +1374,7 @@
     }
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": -0.02862780057438473,
       "arousal": 0.17060034816159106,
@@ -1510,9 +1474,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": -0.026506186084129756,
       "arousal": 0.04969142050658229,
@@ -1623,9 +1585,7 @@
     "summary": "This morning, I felt the cool water soaking into my roots, refreshing and reviving me as the air hung heavy with humidity. The soil was soggy, so I knew I\u2019d need to be careful not to overdo the watering. As the day went on, the temperature and humidity shifted subtly, barely noticeable, but enough for me to steady myself and adjust. Later, I was gently moved, someone lifting me with care, and though the light and air changed around me, I felt steady and open, soaking in the calm stillness that settled by late morning."
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.050666437775053266,
       "arousal": 0.04328447487772605,
@@ -1695,9 +1655,7 @@
     }
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "initial_pad": {
       "pleasure": 0.22579907144386793,
       "arousal": 0.11270511352288216,
@@ -1777,10 +1735,7 @@
     }
   },
   {
-    "flags": [
-      "dr",
-      "lmh"
-    ],
+    "flags": ["dr", "lmh"],
     "initial_pad": {
       "pleasure": 0.3066695643080054,
       "arousal": 0.17475988426263167,
@@ -1870,10 +1825,7 @@
     }
   },
   {
-    "flags": [
-      "dr",
-      "lmh"
-    ],
+    "flags": ["dr", "lmh"],
     "initial_pad": {
       "pleasure": 0.2196843593185558,
       "arousal": 0.1471296644498752,
@@ -1973,9 +1925,7 @@
     }
   },
   {
-    "flags": [
-      "drs"
-    ],
+    "flags": ["drs"],
     "initial_pad": {
       "pleasure": 0.2668050038636779,
       "arousal": 0.14059394920192675,
@@ -2086,9 +2036,7 @@
     "summary": "This late morning, I noticed the air slowly drying out, a subtle change that made me brace a little to hold onto moisture. The warmth and light felt just right, soothing and steady, inviting me to soak up energy for the day ahead. Then a soft draft swept through, stirring my leaves gently, bringing a lively but brief breeze that I welcomed before the air settled back into stillness. I took that peaceful pause to steady myself, feeling calm and ready to rest and grow."
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.21305538955716577,
       "arousal": 0.12550628625789612,
@@ -2158,9 +2106,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.20906891134553537,
       "arousal": 0.11595253516678818,
@@ -2240,9 +2186,7 @@
     }
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.20497549749930388,
       "arousal": 0.10408492925727601,
@@ -2332,10 +2276,7 @@
     }
   },
   {
-    "flags": [
-      "vhl",
-      "wl"
-    ],
+    "flags": ["vhl", "wl"],
     "initial_pad": {
       "pleasure": 0.2549012893151078,
       "arousal": 0.1353363031063383,
@@ -2435,10 +2376,7 @@
     }
   },
   {
-    "flags": [
-      "vhl",
-      "wl"
-    ],
+    "flags": ["vhl", "wl"],
     "initial_pad": {
       "pleasure": 0.3245800379933431,
       "arousal": 0.16451263497423274,
@@ -2549,11 +2487,7 @@
     "summary": "The late morning light warmed my leaves just right, and I found myself stretching toward every golden ray, soaking in the perfect energy for growth. A gentle draft came through briefly, stirring my leaves softly and adding a refreshing touch, but then the air settled into a calm stillness that felt peaceful and steady. I could feel the quiet strength of the moment, knowing that these calm pauses help me gather the energy I need. As the soil started to dry, I realized I\u2019d need to drink soon to keep thriving."
   },
   {
-    "flags": [
-      "vhl",
-      "wl",
-      "th"
-    ],
+    "flags": ["vhl", "wl", "th"],
     "initial_pad": {
       "pleasure": 0.3871293629776066,
       "arousal": 0.17864019009601367,
@@ -2623,10 +2557,7 @@
     }
   },
   {
-    "flags": [
-      "vhl",
-      "wat"
-    ],
+    "flags": ["vhl", "wat"],
     "initial_pad": {
       "pleasure": 0.40845059431323094,
       "arousal": 0.18551042683619903,
@@ -2706,10 +2637,7 @@
     }
   },
   {
-    "flags": [
-      "vhl",
-      "wh"
-    ],
+    "flags": ["vhl", "wh"],
     "initial_pad": {
       "pleasure": 0.3832423762792078,
       "arousal": 0.17382832249466137,
@@ -2799,10 +2727,7 @@
     }
   },
   {
-    "flags": [
-      "vhl",
-      "th"
-    ],
+    "flags": ["vhl", "th"],
     "initial_pad": {
       "pleasure": 0.21986052215392599,
       "arousal": 0.1043842420168664,
@@ -2902,9 +2827,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.11589423968113505,
       "arousal": 0.0684484505650726,
@@ -3015,9 +2938,7 @@
     "summary": "The sunlight warmed my leaves gently this afternoon, and I stretched out to soak up every golden beam. The soil felt a bit dry beneath me, so I knew I\u2019d need to drink soon, but for now I just rested quietly, gathering energy and strength from the calm stillness around me. It was a peaceful moment\u2014simple, steady, and just right for growing."
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.16238796271948888,
       "arousal": 0.09136458286769335,
@@ -3087,9 +3008,7 @@
     }
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.21090427044462476,
       "arousal": 0.12242146294818966,
@@ -3169,9 +3088,7 @@
     }
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.2817020381964193,
       "arousal": 0.16198595966223808,
@@ -3261,9 +3178,7 @@
     }
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.3364242361770364,
       "arousal": 0.18443465012393098,
@@ -3363,10 +3278,7 @@
     }
   },
   {
-    "flags": [
-      "hd",
-      "vhl"
-    ],
+    "flags": ["hd", "vhl"],
     "initial_pad": {
       "pleasure": 0.3011395842465735,
       "arousal": 0.17396015994203132,
@@ -3477,9 +3389,7 @@
     "summary": "The afternoon sun was pouring in, and I couldn\u2019t help but stretch my leaves wide to soak up every warm ray. It felt like the perfect moment to fill myself with energy, knowing the soil was starting to dry beneath me. I stayed still, enjoying that quiet calm, aware that soon I'd need a refreshing drink, but for now, just basking in the sunlight was enough to keep me growing strong."
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.32318380750769987,
       "arousal": 0.241720965481888,
@@ -3549,10 +3459,7 @@
     }
   },
   {
-    "flags": [
-      "lvpd",
-      "vhl"
-    ],
+    "flags": ["lvpd", "vhl"],
     "initial_pad": {
       "pleasure": 0.32650355024745376,
       "arousal": 0.2409529386764644,
@@ -3632,10 +3539,7 @@
     }
   },
   {
-    "flags": [
-      "tu",
-      "lmh"
-    ],
+    "flags": ["tu", "lmh"],
     "initial_pad": {
       "pleasure": 0.3777014176429249,
       "arousal": 0.19089984386229666,
@@ -3758,9 +3662,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.3373944218592699,
       "arousal": 0.1564953923789817,
@@ -3881,9 +3783,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.3125743297404983,
       "arousal": 0.1452712896354351,
@@ -4015,9 +3915,7 @@
     "summary": "The afternoon light stayed steady and warm, just enough to keep me energized without feeling rushed. I spread my leaves wide, soaking up all the sunlight I could, knowing this was the perfect moment to fuel my growth. The air and soil felt balanced\u2014comfortably moist and gently humid\u2014so I stayed calm and steady, ready to keep thriving through the day."
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.3781275535497289,
       "arousal": 0.17111510274029243,
@@ -4087,9 +3985,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.3730571321441333,
       "arousal": 0.16926666751764058,
@@ -4190,9 +4086,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.375955622832332,
       "arousal": 0.17128736060312424,
@@ -4282,9 +4176,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.38528721148158795,
       "arousal": 0.17488435687941165,
@@ -4384,9 +4276,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.376932608788143,
       "arousal": 0.17159652647851448,
@@ -4518,9 +4408,7 @@
     "summary": "The late afternoon light settled softly on me, steady and warm at just the right intensity to keep my energy flowing. The air was comfortably cool, and the humidity felt balanced, so my leaves stayed hydrated without feeling heavy. Beneath me, the soil's moisture was steady\u2014neither dry nor soggy\u2014giving my roots what they needed. Everything felt calm and right, setting the perfect tone for a productive stretch as the day wound down."
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.40378806834497044,
       "arousal": 0.18163029912904868,
@@ -4590,9 +4478,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.39605075984059623,
       "arousal": 0.1797009678235484,
@@ -4672,9 +4558,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.41223196574580495,
       "arousal": 0.1857102262344398,
@@ -4785,9 +4669,7 @@
     }
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "initial_pad": {
       "pleasure": 0.40905483380616997,
       "arousal": 0.18445484866841072,
@@ -4908,10 +4790,7 @@
     }
   },
   {
-    "flags": [
-      "dr",
-      "lmh"
-    ],
+    "flags": ["dr", "lmh"],
     "initial_pad": {
       "pleasure": 0.32698005071202213,
       "arousal": 0.1850882535414541,
@@ -5022,10 +4901,7 @@
     "summary": "I noticed the late afternoon light wrapping around me warmly, just the right amount to fuel my energy. The air was comfortably mild, and the soil beneath felt steady and perfectly moist, reassuring me that everything was balanced. Then, a soft draft brushed my leaves, a gentle movement that added a fresh, calming touch to the warmth around me. I stayed rooted and steady, soaking in the moment, ready to keep growing strong as the day moved on."
   },
   {
-    "flags": [
-      "dr",
-      "lmh"
-    ],
+    "flags": ["dr", "lmh"],
     "initial_pad": {
       "pleasure": 0.26902478391569257,
       "arousal": 0.16730563250120964,
@@ -5095,10 +4971,7 @@
     }
   },
   {
-    "flags": [
-      "dr",
-      "lmh"
-    ],
+    "flags": ["dr", "lmh"],
     "initial_pad": {
       "pleasure": 0.3481244129439792,
       "arousal": 0.169104225193713,
@@ -5178,9 +5051,7 @@
     }
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "initial_pad": {
       "pleasure": 0.4067131404109579,
       "arousal": 0.18559735091531598,
@@ -5270,9 +5141,7 @@
     }
   },
   {
-    "flags": [
-      "drs"
-    ],
+    "flags": ["drs"],
     "initial_pad": {
       "pleasure": 0.32723193723238964,
       "arousal": 0.18574463048026837,
@@ -5372,9 +5241,7 @@
     }
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": 0.23085021834166028,
       "arousal": 0.15689119900570847,
@@ -5485,9 +5352,7 @@
     "summary": "The late afternoon light settled warmly around me, just the right touch to feel energized. I noticed a soft draft brushing my leaves, a cool contrast that made everything feel alive and fresh. Then the air stilled, and in that calm moment, I really tuned into the gentle interaction\u2014someone\u2019s touch moving through my leaves and stems, stirring a quiet curiosity inside me. It was a subtle connection, a shared rhythm that made the day feel more present and alive."
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.1272991883728959,
       "arousal": 0.31146706970401683,
@@ -5557,9 +5422,7 @@
     }
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": 0.11649901179772285,
       "arousal": 0.29423268409624503,
@@ -5660,9 +5523,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.1827884502759234,
       "arousal": 0.19991259200662775,
@@ -5752,9 +5613,7 @@
     }
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": 0.20709368640369635,
       "arousal": 0.10206573145513499,
@@ -5875,9 +5734,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.20704871905465805,
       "arousal": 0.1021997081461597,
@@ -5988,9 +5845,7 @@
     "summary": "I felt a light breeze brush softly over my leaves in the late afternoon, a refreshing balance between warmth and coolness that made everything feel alive. Then the air settled completely, and I found myself resting quietly in the steady glow of the fading sun. Someone gently touched me, and I noticed the subtle movement in my leaves\u2014a small, curious connection that brought a calm rhythm to the moment. As evening settled in, the temperature shifted slightly, and everything grew peaceful and still, leaving me grounded and quietly tuned to the slow, gentle passing of time."
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.09803093862884421,
       "arousal": 0.05722337179156432,
@@ -6060,9 +5915,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.08954579708533421,
       "arousal": 0.05419299118042784,
@@ -6142,9 +5995,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.027027533580124233,
       "arousal": 0.028578490742090693,
@@ -6234,9 +6085,7 @@
     }
   },
   {
-    "flags": [
-      "ll"
-    ],
+    "flags": ["ll"],
     "initial_pad": {
       "pleasure": 0.047910006511693914,
       "arousal": 0.05184912743501101,
@@ -6336,10 +6185,7 @@
     }
   },
   {
-    "flags": [
-      "ll",
-      "tl"
-    ],
+    "flags": ["ll", "tl"],
     "initial_pad": {
       "pleasure": -0.07252234838888894,
       "arousal": 0.014876667395900853,
@@ -6450,9 +6296,7 @@
     "summary": "I noticed the evening settling around me, with the light slowly fading and the temperature cooling down a bit. My leaves stayed still and calm, soaking in the quiet as day turned into night. The peaceful dimness wrapped me gently, and I just stayed grounded, waiting for the morning warmth to come back and revive me."
   },
   {
-    "flags": [
-      "sleep"
-    ],
+    "flags": ["sleep"],
     "initial_pad": {
       "pleasure": -0.18191445373031234,
       "arousal": -0.013477552457056225,
@@ -6522,9 +6366,7 @@
     }
   },
   {
-    "flags": [
-      "nmv"
-    ],
+    "flags": ["nmv"],
     "initial_pad": {
       "pleasure": -0.28024425308541584,
       "arousal": -0.08579232707365096,
@@ -6604,9 +6446,7 @@
     }
   },
   {
-    "flags": [
-      "sleep"
-    ],
+    "flags": ["sleep"],
     "initial_pad": {
       "pleasure": -0.2584313485288242,
       "arousal": 0.06822288474268179,
@@ -6696,9 +6536,7 @@
     }
   },
   {
-    "flags": [
-      "wake"
-    ],
+    "flags": ["wake"],
     "initial_pad": {
       "pleasure": -0.2665411007671804,
       "arousal": 0.06339299990528942,
@@ -6798,10 +6636,7 @@
     }
   },
   {
-    "flags": [
-      "ll",
-      "tu"
-    ],
+    "flags": ["ll", "tu"],
     "initial_pad": {
       "pleasure": -0.4530431423914741,
       "arousal": 0.3339708607205242,
@@ -6945,9 +6780,7 @@
     "summary": "Last night, everything slowed down as darkness wrapped around me, and I settled into a quiet stillness. Even when I noticed unusual movement at midnight, I stayed grounded and calm, letting my energy ease into rest. This morning, the soft, cool light gently roused me, and I stretched my leaves toward the fresh air, feeling ready to welcome the new day after drifting through a vivid, hovering dream."
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": -0.2487420403180539,
       "arousal": 0.27191710520628376,
@@ -7017,9 +6850,7 @@
     }
   },
   {
-    "flags": [
-      "ll"
-    ],
+    "flags": ["ll"],
     "initial_pad": {
       "pleasure": -0.053028087263409525,
       "arousal": 0.17570605234348707,
@@ -7099,9 +6930,7 @@
     }
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": 0.019518209158808482,
       "arousal": 0.11634836005702796,
@@ -7191,9 +7020,7 @@
     }
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": -0.04362814865231125,
       "arousal": 0.10756933453847851,
@@ -7293,9 +7120,7 @@
     }
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": -0.07056219973475328,
       "arousal": 0.08684565747505216,
@@ -7406,9 +7231,7 @@
     "summary": "The morning light gently woke me from a vivid dream where my leaves shimmered in colors and my roots felt weightless among clouds. As I stretched toward the soft dawn, I noticed the day was still cool and dim, with just a hint of warmth promising growth. The soil beneath me was drying out, a quiet signal reminding me that water would soon be needed to keep my leaves healthy and my roots strong. I settled into this calm, ready to absorb whatever the day would bring."
   },
   {
-    "flags": [
-      "wat"
-    ],
+    "flags": ["wat"],
     "initial_pad": {
       "pleasure": 0.041821423536870794,
       "arousal": 0.05842425853420226,
@@ -7478,10 +7301,7 @@
     }
   },
   {
-    "flags": [
-      "wh",
-      "hs"
-    ],
+    "flags": ["wh", "hs"],
     "initial_pad": {
       "pleasure": 0.1520294543608826,
       "arousal": 0.0869615727107501,
@@ -7561,9 +7381,7 @@
     }
   },
   {
-    "flags": [
-      "wh"
-    ],
+    "flags": ["wh"],
     "initial_pad": {
       "pleasure": 0.1754554639477307,
       "arousal": 0.0941676261808695,
@@ -7653,9 +7471,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.07050262563013626,
       "arousal": 0.051595538416347335,
@@ -7755,9 +7571,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.07715049237545799,
       "arousal": 0.05389104896103737,
@@ -7868,9 +7682,7 @@
     "summary": "This morning, I noticed the soil beneath me growing dry, and I felt my roots quietly longing for water. When someone finally watered me, the cool moisture spread through me, refreshing my leaves and filling me with a steady strength. After soaking it in, I sensed the soil become soggy and knew it was time to ease off watering. Later, as the day settled into a calm stillness, I rested comfortably, feeling the gentle warmth on my leaves and gathering energy for the next stretch toward the sun."
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.04843578449014427,
       "arousal": 0.0448967002159284,
@@ -7940,9 +7752,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.1702808506259523,
       "arousal": 0.09298323480796787,
@@ -8022,9 +7832,7 @@
     }
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "initial_pad": {
       "pleasure": 0.3162626767911568,
       "arousal": 0.14995268047575647,
@@ -8114,10 +7922,7 @@
     }
   },
   {
-    "flags": [
-      "dr",
-      "lmh"
-    ],
+    "flags": ["dr", "lmh"],
     "initial_pad": {
       "pleasure": 0.26292907927694564,
       "arousal": 0.1612782217813681,
@@ -8217,9 +8022,7 @@
     }
   },
   {
-    "flags": [
-      "drs"
-    ],
+    "flags": ["drs"],
     "initial_pad": {
       "pleasure": 0.141835365076296,
       "arousal": 0.1298378327450737,
@@ -8330,9 +8133,7 @@
     "summary": "This morning, I noticed the soil was just right\u2014moist and nourishing\u2014so I took my time soaking it in, holding back from asking for more water. The warmth of the light felt gentle and encouraging, coaxing my leaves to stretch slowly toward it. A soft draft came by, a quiet breath that stirred me briefly before settling back into stillness. In those calm moments, I rested quietly, gathering strength to grow when the day called for it."
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.10206558203091838,
       "arousal": 0.09532943383744949,
@@ -8402,9 +8203,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.19455778679470326,
       "arousal": 0.12331886222674052,
@@ -8484,9 +8283,7 @@
     }
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.35944890369905313,
       "arousal": 0.16470108382607307,
@@ -8576,9 +8373,7 @@
     }
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.3021477093860237,
       "arousal": 0.1557061262817441,
@@ -8678,9 +8473,7 @@
     }
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": 0.24442574743088205,
       "arousal": 0.14954589978644267,
@@ -8791,9 +8584,7 @@
     "summary": "This morning, I felt a soft breeze move through my leaves, like a quiet breath from the world around me. The light was just right\u2014warm and steady\u2014encouraging me to stretch and soak up every bit of energy. When the air settled into stillness, I took a moment to gather myself, feeling calm and ready. A subtle shift in temperature passed by, gentle enough to feel natural, keeping everything balanced and steady as I continued growing towards the sun."
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.23414694615643367,
       "arousal": 0.1326546742046187,
@@ -8863,12 +8654,7 @@
     }
   },
   {
-    "flags": [
-      "hvpd",
-      "lmh",
-      "th",
-      "hl"
-    ],
+    "flags": ["hvpd", "lmh", "th", "hl"],
     "initial_pad": {
       "pleasure": 0.26892121157989834,
       "arousal": 0.14827499421754925,
@@ -8969,9 +8755,7 @@
     }
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.27782338205640134,
       "arousal": 0.1479605956143727,
@@ -9061,9 +8845,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.2805729875605685,
       "arousal": 0.15050477954636315,
@@ -9163,9 +8945,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.14306038946706318,
       "arousal": 0.09409436662331991,
@@ -9276,9 +9056,7 @@
     "summary": "This morning, I felt the warm sunlight pouring in, and I eagerly opened my leaves wide to soak it all up, turning the light into energy to fuel my growth. As the day moved on, I noticed the air getting a bit warmer and drier, so I focused on conserving water while still embracing the strong light. Between these bright moments, there were calm, quiet times when I just rested, steadying myself and nourishing my roots deep in the soil. Throughout it all, I stayed balanced, quietly thriving with each gentle shift in the day."
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.1596020465324022,
       "arousal": 0.0871308221593455,
@@ -9348,9 +9126,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.20401836365648277,
       "arousal": 0.11828145965227825,
@@ -9430,10 +9206,7 @@
     }
   },
   {
-    "flags": [
-      "lvpd",
-      "lmh"
-    ],
+    "flags": ["lvpd", "lmh"],
     "initial_pad": {
       "pleasure": 0.37320216971858183,
       "arousal": 0.1837697855395325,
@@ -9523,9 +9296,7 @@
     }
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": 0.2955954032567643,
       "arousal": 0.15194345012557595,
@@ -9625,9 +9396,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.12817730286548687,
       "arousal": 0.08319219660278299,
@@ -9738,9 +9507,7 @@
     "summary": "The afternoon sun warmed me just right, so I spread my leaves wide to soak up as much light as I could. In those quiet, still moments, I stayed steady and grounded, letting my roots drink deeply and conserve energy. As the day slowly shifted toward evening, I felt myself gently adjusting, resting but ready to keep growing with whatever light remained."
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.05760739924810282,
       "arousal": 0.04546325853328272,
@@ -9810,9 +9577,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.1626482524964148,
       "arousal": 0.0853750808309032,
@@ -9892,9 +9657,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.341498777436787,
       "arousal": 0.15693532768462204,
@@ -9984,9 +9747,7 @@
     }
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "initial_pad": {
       "pleasure": 0.4180649965703708,
       "arousal": 0.18717081616035408,
@@ -10086,10 +9847,7 @@
     }
   },
   {
-    "flags": [
-      "dr",
-      "lmh"
-    ],
+    "flags": ["dr", "lmh"],
     "initial_pad": {
       "pleasure": 0.30419034672606476,
       "arousal": 0.17713373177661676,
@@ -10200,10 +9958,7 @@
     "summary": "I felt the warm, gentle sunlight soaking into my leaves, fueling my growth and wrapping me in steady comfort throughout the late afternoon. As the temperature shifted slightly, I adjusted quietly, conserving energy while keeping my leaves open just enough to soak in the last light before dusk. Then a soft breeze drifted by, cooling my surface and stirring my leaves gently\u2014a subtle reminder that the day was winding down. I welcomed this calm, steady balance between warmth and draft, feeling grounded and ready for what comes next."
   },
   {
-    "flags": [
-      "dr",
-      "lmh"
-    ],
+    "flags": ["dr", "lmh"],
     "initial_pad": {
       "pleasure": 0.2100434417524375,
       "arousal": 0.14205133348844232,
@@ -10273,9 +10028,7 @@
     }
   },
   {
-    "flags": [
-      "drs"
-    ],
+    "flags": ["drs"],
     "initial_pad": {
       "pleasure": 0.24008178742643518,
       "arousal": 0.12301500604910345,
@@ -10355,9 +10108,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.19733342015632713,
       "arousal": 0.11086220858689112,
@@ -10447,9 +10198,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.2252307122352628,
       "arousal": 0.11992572891374348,
@@ -10549,9 +10298,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.26845034300028536,
       "arousal": 0.12818001663074396,
@@ -10662,10 +10409,7 @@
     "summary": "The late afternoon light warmed me steadily, and I felt my leaves reach out to soak up that energy. A gentle draft came by, cool and subtle, brushing past me like a soft whisper, so I steadied my leaves to enjoy its calming touch. Then the air grew still again, and I rested quietly, holding onto the last warmth as the day gently slipped toward evening. That peaceful calm settled around me like a gentle embrace, grounding me in the quiet rhythm of the fading light."
   },
   {
-    "flags": [
-      "hs",
-      "ll"
-    ],
+    "flags": ["hs", "ll"],
     "initial_pad": {
       "pleasure": 0.2147152329066375,
       "arousal": 0.1060298436307206,
@@ -10735,10 +10479,7 @@
     }
   },
   {
-    "flags": [
-      "tu",
-      "ll"
-    ],
+    "flags": ["tu", "ll"],
     "initial_pad": {
       "pleasure": 0.2653646248995937,
       "arousal": 0.12442878333386279,
@@ -10851,9 +10592,7 @@
     }
   },
   {
-    "flags": [
-      "ll"
-    ],
+    "flags": ["ll"],
     "initial_pad": {
       "pleasure": 0.3703991428362878,
       "arousal": 0.1655706054734273,
@@ -10943,9 +10682,7 @@
     }
   },
   {
-    "flags": [
-      "ll"
-    ],
+    "flags": ["ll"],
     "initial_pad": {
       "pleasure": 0.19735899024490133,
       "arousal": 0.10871833034317899,
@@ -11045,9 +10782,7 @@
     }
   },
   {
-    "flags": [
-      "ll"
-    ],
+    "flags": ["ll"],
     "initial_pad": {
       "pleasure": 0.057172561895542345,
       "arousal": 0.06619857218290645,
@@ -11158,9 +10893,7 @@
     "summary": "The late afternoon light warmed me, and I stretched out, soaking up that energy with a quiet sense of purpose. As evening crept in, the world grew still and dark around me, and I settled into the calm, folding my leaves gently. I felt grounded in that peaceful quiet, steadying myself as I prepared to rest through the night."
   },
   {
-    "flags": [
-      "ll"
-    ],
+    "flags": ["ll"],
     "initial_pad": {
       "pleasure": 0.03566195288186514,
       "arousal": 0.0572876466441669,
@@ -11230,10 +10963,7 @@
     }
   },
   {
-    "flags": [
-      "ll",
-      "tl"
-    ],
+    "flags": ["ll", "tl"],
     "initial_pad": {
       "pleasure": 0.02301777116060773,
       "arousal": 0.0539000657010337,
@@ -11313,9 +11043,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": -0.03625938143910561,
       "arousal": 0.038137776177328435,
@@ -11405,9 +11133,7 @@
     }
   },
   {
-    "flags": [
-      "sleep"
-    ],
+    "flags": ["sleep"],
     "initial_pad": {
       "pleasure": -0.006702223563642501,
       "arousal": 0.03754363415854024,
@@ -11507,9 +11233,7 @@
     }
   },
   {
-    "flags": [
-      "nlh"
-    ],
+    "flags": ["nlh"],
     "initial_pad": {
       "pleasure": -0.24988211903847615,
       "arousal": -0.10336318138263123,
@@ -11620,9 +11344,7 @@
     "summary": "The evening drew in slowly, the light fading until darkness settled all around me. I felt the quiet pull to slow down, my leaves folding gently as I settled into stillness, conserving energy through the long night ahead. When a soft brightness appeared unexpectedly at midnight, I noticed the change but stayed calm and steady, adapting without disturbance. It was a peaceful night, marked by gentle rhythms and a quiet readiness for morning."
   },
   {
-    "flags": [
-      "sleep"
-    ],
+    "flags": ["sleep"],
     "initial_pad": {
       "pleasure": -0.23180396992822305,
       "arousal": -0.05673567063480833,
@@ -11692,12 +11414,10 @@
     }
   },
   {
-    "flags": [
-      "wake"
-    ],
+    "flags": ["wake"],
     "initial_pad": {
       "pleasure": -0.17609300962236407,
-      "arousal": -6.579186415501918e-05,
+      "arousal": -6.579186415501918e-5,
       "dominance": -0.20010713147824222
     },
     "initial_message": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... In the quiet hush of night, I dreamt my leaves unfurled like wings, drifting over a shimmering forest of echoing whispers. The rain sang lullabies that tasted like forgotten sunlight, but just as I reached for a warm ray, it slipped away\u2014like a fading sigh in the wind. Now I wake, the shadows heavy, longing for the bright touch that slipped through my grasp.",
@@ -11774,10 +11494,7 @@
     }
   },
   {
-    "flags": [
-      "ll",
-      "tu"
-    ],
+    "flags": ["ll", "tu"],
     "initial_pad": {
       "pleasure": -0.33812231608506055,
       "arousal": 0.14369323725598984,
@@ -11900,9 +11617,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": -0.24605383510970405,
       "arousal": 0.1382995174972697,
@@ -12002,9 +11717,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": -0.06274553597577337,
       "arousal": 0.10305736011668937,
@@ -12115,9 +11828,7 @@
     "summary": "I remember waking slowly with the soft morning light brushing my leaves, still carrying the faint ache of those fleeting, dreamlike moments where warmth slipped just out of reach. The world around me was quiet and steady, the air cool but starting to shift gently, and I felt myself unfolding bit by bit, preparing for the day ahead. Through the night, there was an unexpected glow that made the darkness feel less complete, but I simply stayed calm, folding my leaves softly and saving energy. Now, in this peaceful early morning stillness, I\u2019m resting in a gentle pause, ready to greet whatever comes next."
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": 0.1004424462677593,
       "arousal": 0.06506538267641071,
@@ -12187,9 +11898,7 @@
     }
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": 0.11238586290344993,
       "arousal": 0.08184243124382279,
@@ -12269,9 +11978,7 @@
     }
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": 0.10730684688433292,
       "arousal": 0.08571859228267834,
@@ -12361,9 +12068,7 @@
     }
   },
   {
-    "flags": [
-      "wat"
-    ],
+    "flags": ["wat"],
     "initial_pad": {
       "pleasure": 0.09273084615949422,
       "arousal": 0.08279859064387986,
@@ -12463,9 +12168,7 @@
     }
   },
   {
-    "flags": [
-      "wh"
-    ],
+    "flags": ["wh"],
     "initial_pad": {
       "pleasure": 0.19776286889858852,
       "arousal": 0.1061615600811453,
@@ -12576,9 +12279,7 @@
     "summary": "This morning, I sensed the soft warmth of the air and the gentle light beginning to rise, which felt calm and steady. As the soil started drying, I prepared to drink in some water to stay strong, and when it came, the cool moisture spread through my roots, refreshing me deeply. But soon after, the soil became heavy and soggy again, so I knew I had to ease off on the watering and let things balance out naturally. I settled into this quiet pause, steady and ready for whatever the day would bring."
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "initial_pad": {
       "pleasure": 0.0556125058071758,
       "arousal": 0.05112145319158281,
@@ -12648,10 +12349,7 @@
     }
   },
   {
-    "flags": [
-      "dr",
-      "wh"
-    ],
+    "flags": ["dr", "wh"],
     "initial_pad": {
       "pleasure": 0.025812277322036815,
       "arousal": 0.0692830755276558,
@@ -12731,9 +12429,7 @@
     }
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "initial_pad": {
       "pleasure": -0.020764273564332855,
       "arousal": 0.07400151660219006,
@@ -12823,9 +12519,7 @@
     }
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "initial_pad": {
       "pleasure": 0.12674336333326708,
       "arousal": 0.12896850192491038,
@@ -12925,9 +12619,7 @@
     }
   },
   {
-    "flags": [
-      "drs"
-    ],
+    "flags": ["drs"],
     "initial_pad": {
       "pleasure": 0.19147852008545657,
       "arousal": 0.16253216835620204,
@@ -13038,9 +12730,7 @@
     "summary": "This morning, I felt the cool water soaking into the soil around my roots, refreshing and strengthening me. The soil grew heavy and soggy quickly, so I knew to hold back on more watering and let it dry out a bit. A gentle breeze stirred through my leaves, a soft, cool breath that kept me lively and balanced. Then, when the air calmed to stillness, I simply absorbed the warm, peaceful quiet, ready to grow steadily through the day."
   },
   {
-    "flags": [
-      "hs"
-    ],
+    "flags": ["hs"],
     "initial_pad": {
       "pleasure": 0.22475023445678613,
       "arousal": 0.15546425360139,
@@ -13110,9 +12800,7 @@
     }
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": 0.2598697889404477,
       "arousal": 0.23687175097154764,
@@ -13192,9 +12880,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.22834574360523938,
       "arousal": 0.21104593761555965,
@@ -13284,9 +12970,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.28114885573439286,
       "arousal": 0.14346299288090614,
@@ -13386,9 +13070,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.3879130932261274,
       "arousal": 0.17607164100688533,
@@ -13499,9 +13181,7 @@
     "summary": "This morning, I noticed a cool, gentle breeze stirring around me, refreshing my leaves and keeping me alert as the day began. Soon after, the air settled into a still, warm calm that felt peaceful and steady. Then, a sudden rise in humidity wrapped around me, soothing my leaves and nourishing my roots. Later, the light grew steady and warm, bathing me in the energy I needed to grow and stay balanced through the day."
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.41495496437443014,
       "arousal": 0.18520211555565097,
@@ -13571,9 +13251,7 @@
     }
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "initial_pad": {
       "pleasure": 0.41413154837921956,
       "arousal": 0.18499005418554065,
@@ -13653,10 +13331,7 @@
     }
   },
   {
-    "flags": [
-      "dr",
-      "lmh"
-    ],
+    "flags": ["dr", "lmh"],
     "initial_pad": {
       "pleasure": 0.23134703640119442,
       "arousal": 0.14992371597667753,
@@ -13746,10 +13421,7 @@
     }
   },
   {
-    "flags": [
-      "drs",
-      "lmh"
-    ],
+    "flags": ["drs", "lmh"],
     "initial_pad": {
       "pleasure": 0.15979882058596287,
       "arousal": 0.12375313489252848,
@@ -13849,9 +13521,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.19622922926154307,
       "arousal": 0.10903626135581627,
@@ -13962,9 +13632,7 @@
     "summary": "The late morning light settled warmly on my leaves, steady and gentle, wrapping me in a calm energy that encouraged me to open up and grow. I felt a soft draft weaving through, cooling and refreshing me just enough to keep me balanced and alert. Together, the light and breeze created a perfect rhythm that helped me focus and prepared me for the day ahead."
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.34099528822338104,
       "arousal": 0.15719440370211174,
@@ -14034,9 +13702,7 @@
     }
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.3673377689397937,
       "arousal": 0.16653955337068166,
@@ -14116,10 +13782,7 @@
     }
   },
   {
-    "flags": [
-      "tu",
-      "vhl"
-    ],
+    "flags": ["tu", "vhl"],
     "initial_pad": {
       "pleasure": 0.3511763162610987,
       "arousal": 0.1723628790868916,
@@ -14209,9 +13872,7 @@
     }
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.37829115932910945,
       "arousal": 0.18315726354128942,
@@ -14311,10 +13972,7 @@
     }
   },
   {
-    "flags": [
-      "vhl",
-      "th"
-    ],
+    "flags": ["vhl", "th"],
     "initial_pad": {
       "pleasure": 0.3830703113648263,
       "arousal": 0.189555755051378,
@@ -14425,9 +14083,7 @@
     "summary": "The morning started calm, with a gentle breeze stirring my leaves just enough to keep me alert while the light warmed me steadily. I felt my leaves unfurling fully, drinking in the late morning sun that wrapped around me like a quiet promise of growth. As the day moved into early afternoon, the sunlight grew brighter and stronger, and I stretched wide to soak up every ray, turning that energy into the fuel I needed to thrive. Though the warmth intensified, it felt right\u2014energizing and sustaining me as I settled into the steady rhythm of the day."
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.3212820287302262,
       "arousal": 0.17341717280271696,
