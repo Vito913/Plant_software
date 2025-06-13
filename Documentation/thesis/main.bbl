@@ -2320,6 +2320,49 @@
       \verb 10.3390/app8020274
       \endverb
     \endentry
+    \entry{VADER}{article}{}{}
+      \name{author}{2}{}{%
+        {{hash=5bf6b6e3f53d2124738783b92af219fc}{%
+           family={Hutto},
+           familyi={H\bibinitperiod},
+           given={C.},
+           giveni={C\bibinitperiod}}}%
+        {{hash=c3163690c9103d2541d6910886053ba6}{%
+           family={Gilbert},
+           familyi={G\bibinitperiod},
+           given={Eric},
+           giveni={E\bibinitperiod}}}%
+      }
+      \strng{namehash}{e0df4c9c8117419ba12b228270ae6dbf}
+      \strng{fullhash}{e0df4c9c8117419ba12b228270ae6dbf}
+      \strng{fullhashraw}{e0df4c9c8117419ba12b228270ae6dbf}
+      \strng{bibnamehash}{e0df4c9c8117419ba12b228270ae6dbf}
+      \strng{authorbibnamehash}{e0df4c9c8117419ba12b228270ae6dbf}
+      \strng{authornamehash}{e0df4c9c8117419ba12b228270ae6dbf}
+      \strng{authorfullhash}{e0df4c9c8117419ba12b228270ae6dbf}
+      \strng{authorfullhashraw}{e0df4c9c8117419ba12b228270ae6dbf}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{Proceedings of the International AAAI Conference on Web and Social Media}
+      \field{month}{5}
+      \field{number}{1}
+      \field{title}{VADER: A Parsimonious Rule-Based Model for Sentiment Analysis of Social Media Text}
+      \field{volume}{8}
+      \field{year}{2014}
+      \field{pages}{216\bibrangedash 225}
+      \range{pages}{10}
+      \verb{doi}
+      \verb 10.1609/icwsm.v8i1.14550
+      \endverb
+      \verb{urlraw}
+      \verb https://ojs.aaai.org/index.php/ICWSM/article/view/14550
+      \endverb
+      \verb{url}
+      \verb https://ojs.aaai.org/index.php/ICWSM/article/view/14550
+      \endverb
+    \endentry
     \entry{Latent_Dirichlet_allocation}{article}{}{}
       \name{author}{3}{}{%
         {{hash=108998f0d44d4dce8ccb93e4d78cd5c6}{%
@@ -2363,49 +2406,6 @@
       \field{year}{2003}
       \field{pages}{993\bibrangedash 1022}
       \range{pages}{30}
-    \endentry
-    \entry{VADER}{article}{}{}
-      \name{author}{2}{}{%
-        {{hash=5bf6b6e3f53d2124738783b92af219fc}{%
-           family={Hutto},
-           familyi={H\bibinitperiod},
-           given={C.},
-           giveni={C\bibinitperiod}}}%
-        {{hash=c3163690c9103d2541d6910886053ba6}{%
-           family={Gilbert},
-           familyi={G\bibinitperiod},
-           given={Eric},
-           giveni={E\bibinitperiod}}}%
-      }
-      \strng{namehash}{e0df4c9c8117419ba12b228270ae6dbf}
-      \strng{fullhash}{e0df4c9c8117419ba12b228270ae6dbf}
-      \strng{fullhashraw}{e0df4c9c8117419ba12b228270ae6dbf}
-      \strng{bibnamehash}{e0df4c9c8117419ba12b228270ae6dbf}
-      \strng{authorbibnamehash}{e0df4c9c8117419ba12b228270ae6dbf}
-      \strng{authornamehash}{e0df4c9c8117419ba12b228270ae6dbf}
-      \strng{authorfullhash}{e0df4c9c8117419ba12b228270ae6dbf}
-      \strng{authorfullhashraw}{e0df4c9c8117419ba12b228270ae6dbf}
-      \field{sortinit}{1}
-      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
-      \field{labelnamesource}{author}
-      \field{labeltitlesource}{title}
-      \field{journaltitle}{Proceedings of the International AAAI Conference on Web and Social Media}
-      \field{month}{5}
-      \field{number}{1}
-      \field{title}{VADER: A Parsimonious Rule-Based Model for Sentiment Analysis of Social Media Text}
-      \field{volume}{8}
-      \field{year}{2014}
-      \field{pages}{216\bibrangedash 225}
-      \range{pages}{10}
-      \verb{doi}
-      \verb 10.1609/icwsm.v8i1.14550
-      \endverb
-      \verb{urlraw}
-      \verb https://ojs.aaai.org/index.php/ICWSM/article/view/14550
-      \endverb
-      \verb{url}
-      \verb https://ojs.aaai.org/index.php/ICWSM/article/view/14550
-      \endverb
     \endentry
   \enddatalist
 \endrefsection

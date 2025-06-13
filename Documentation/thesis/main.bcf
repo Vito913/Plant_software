@@ -2494,9 +2494,9 @@
     <bcf:citekey order="119" intorder="1">pad_fusion</bcf:citekey>
     <bcf:citekey order="120" intorder="1">Landowska_2018</bcf:citekey>
     <bcf:citekey order="121" intorder="1">Landowska_2018</bcf:citekey>
-    <bcf:citekey order="122" intorder="1">Latent_Dirichlet_allocation</bcf:citekey>
+    <bcf:citekey order="122" intorder="1">VADER</bcf:citekey>
     <bcf:citekey order="123" intorder="1">Latent_Dirichlet_allocation</bcf:citekey>
-    <bcf:citekey order="124" intorder="1">VADER</bcf:citekey>
+    <bcf:citekey order="124" intorder="1">Latent_Dirichlet_allocation</bcf:citekey>
   </bcf:section>
   <!-- SORTING TEMPLATES -->
   <bcf:sortingtemplate name="none">

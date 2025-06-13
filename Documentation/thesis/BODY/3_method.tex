@@ -129,6 +129,37 @@ The tools that were created for the agent consist of tools that handle memory, w
 Ways of checking what the current time is and what the sensor information is currently.
 All of these features are critical to have the output be varied and changing with time, where the agent will learn based on experiences and be able to remember how it dealt with a specific situation previously.
 
+
+\subsection{Tool descriptions}
+
+The tools available to the agents serve different purposes based on their capabilities:
+
+\subsubsection{Basic Tools (Available to All Agents)}
+\begin{itemize}
+    \item \textbf{Time} (\texttt{get\_time\_now}): Provides current system time information to the agent
+    \item \textbf{Sensors} (\texttt{sense\_environment}): Allows the agent to check current environmental sensor values (temperature, humidity, soil moisture, light levels)
+    \item \textbf{Plant Info} (\texttt{get\_plant\_information}): Retrieves detailed care information and optimal statistics about plant species from external plant databases
+\end{itemize}
+
+\subsubsection{Emotional Tools (Available to Emotional Agents)}
+\begin{itemize}
+    \item \textbf{Emotional State} (\texttt{check\_how\_you\_feel}): Enables the agent to introspect on its current emotional state, including PAD values and active emotional episodes
+\end{itemize}
+
+\subsubsection{Memory Tools (Available Only to Ian)}
+\begin{itemize}
+    \item \textbf{Recent Memory} (\texttt{recall\_recent\_experiences}): Retrieves recent interaction history and context from the conversation
+    \item \textbf{Search Memory} (\texttt{search\_memories\_for}): Searches stored memories using text-based queries to find relevant past interactions
+    \item \textbf{Emotional Search} (\texttt{find\_similar\_emotional\_moments}): Finds past experiences with similar emotional patterns to the current emotional state
+    \item \textbf{Full Search} (\texttt{deep\_memory\_search}): Combines both text content and emotional patterns for comprehensive memory retrieval
+    \item \textbf{Store Memory} (\texttt{commit\_to\_memory}): Stores important information in long-term memory for future reference, tagged with current emotional state
+\end{itemize}
+
+\subsubsection{Additional Memory Tools}
+\begin{itemize}
+    \item \textbf{Specific Retrieval} (\texttt{retrieve\_specific\_knowledge}): Searches both stored memories and interaction history for information about specific topics
+\end{itemize}
+
 \subsection{Information Storage}\label{used_servers}
 To retrieve the memories created, we need to store them locally when the agent reaches a saturation point of the context.
 This was done by counting the messages and then summarising what happened to the agent if a threshold was reached.
@@ -292,3 +323,5 @@ For example, the same query receives a notably different response depending on w
 Additionally, emotional similarity is a retrieval cue for memory access, allowing the agent to recall past experiences based on their emotional signature rather than just semantic content. This creates powerful associative capabilities that mimic human emotional memory.
 
 Ultimately, this emotional layer transforms our agent from an information processor into an entity with apparent psychological depth. Integrating cognitive and affective processes creates more natural and engaging interactions- an essential quality for social agents meant to sustain long-term interactions with humans.
+
+\subsection{Tools}

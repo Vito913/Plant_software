@@ -24,12 +24,24 @@ As shown in Figure~\ref{fig:run_time}, the agent execution times follow a right-
 
 This performance profile demonstrates that the plant agent system operates with reasonable efficiency for an interactive application, with consistent response times suitable for simulating plant behaviors and emotional responses. The limited number of outliers suggests the system is generally stable, though occasional longer processing times may occur under specific conditions.
 
-\subsection{How to evaluate emotions}\label{how-to-evaluate-emotions}
+\section{How to evaluate emotions}\label{how-to-evaluate-emotions}
 
 Now that we have reviewed how each part works, why it works, and why the project should work, we need a way to compare the emotionality of each model to some ground truth.
 To have some unbiased results, we would need to compare the affect of the occurrence to a model that classifies emotions from sentences.
 The evaluation of computational emotions presents significant challenges due to their subjective nature. This was further discussed in~\ref{emo_detector}.
-We will be focusing on the results of the most advanced agent, and afterwards we will compare the results of the other less complex agents to this one.
+To begin the evaluations of emotional models, we first need to look at the initial three models that were used as a baseline for the more advanced agents. Here we will be focusing on comparing the emotionality of Kevin (no emotionality), Katya (post-appraisal), Trixy (pre-appraisal) and Alex (pre and post appraisal). This is to check the appraisal impact of the emotionality of the responses.
+
+\subsection{Lexical Approaches to Sentiment Analysis}
+
+For the lexical approach we implemented VADER (Valence Aware Dictionary and sEntiment Reasoner)\cite{VADER} and NRC-VAD, lexicons and rule-based sentiment analysis tools.
+VADER is particularly good for our analysis because it is sensitive to both polarity (positive/negative) and intensity of emotions, which aligns with our dimensional approach to emotionality.
+The VADER analyzer provided four primary metrics for each message: negative, neutral, positive, and compound scores with values ranging from [-1 to 1].
+For classification purposes, we applied thresholds to the compound score to categorize messages as either positive, negative, or neutral.
+Additionally, NRC-VAD lexicon which contains words annotated with valence, arousal, and dominance scores, allowed us to map the emotional content of messages similarly to the PAD model. Combining both methods provides a comprehensive view of the emotionality expressed in the agent's communications utilizing while lexical approaches.
+
+\subsection{Machine Learning Approaches to Sentiment Analysis}
+To add substance to our analysis, we also implemented a machine learning-based sentiment classification system.
+This system was trained on a labeled dataset of chat messages, where each message was annotated with its corresponding emotional state. This allows for more advanced sentiment analysis not limited by the amount of words in the lexical approaches that were tagged and applied over our dataset.
 
 \subsection{Topic Modeling and Emotional Trends}\label{topic-modeling}
 
@@ -87,45 +99,3 @@ Doing this allows us to compare the agent's internal emotional representations w
 
 Our sentiment analysis methodology employed a dual approach to classify the emotional content of agent messages:
 
-\subsubsection{Lexicon-based Sentiment Analysis}
-
-For the lexical approach we implemented VADER (Valence Aware Dictionary and sEntiment Reasoner)\cite{VADER}, a lexicon and rule-based sentiment analysis tool specifically trained on sentiments expressed in social media contexts.
-VADER is particularly good for our analysis because it is sensitive to both polarity (positive/negative) and intensity of emotions, which aligns with our dimensional approach to emotionality.
-The VADER analyzer provided four primary metrics for each message: negative, neutral, positive, and compound scores with values ranging from [-1 to 1].
-For classification purposes, we applied thresholds to the compound score to categorize messages as either positive, negative, or neutral.
-
-\subsubsection{Supervised Machine Learning Classification}
-To further validate our results, a custom sentiment classifier was developed using logistic regression with TF-IDF vectorization, trained on VADER's output as ground truth to create a more robust classification system specifically tuned to our domain context.
-
-The machine learning classifier was optimized through grid search cross-validation, exploring parameters including:
-
-\begin{itemize}
-    \item Maximum document frequency (max\_df): [0.75, 0.85, 0.95]
-    \item N-gram range: [(1,1), (1,2)]
-    \item TF-IDF parameters: [with and without IDF weighting]
-    \item Regularization strength (C): [0.1, 1, 10]
-\end{itemize}
-
-A key analytical step was comparing the sentiment derived from textual content with the emotional states as represented in the PAD dimensional space.
-
-\subsubsection{Mapping PAD Dimensions to Sentiment Categories}
-To facilitate this comparison, we developed a mapping between the PAD dimensions and sentiment categories:
-
-\begin{itemize}
-    \item We calculated a composite PAD score for each message by summing its pleasure, arousal, and dominance values
-    \item Messages with composite scores below a negative threshold were classified as `negative sentiment'
-    \item Messages with composite scores above a positive threshold were classified as `positive sentiment'
-    \item Messages with composite scores between the thresholds were classified as `neutral sentiment'
-\end{itemize}
-
-This mapping allowed us to evaluate the consistency between the agent's internal emotional states and the emotionality of messages as perceived through sentiment analysis.
-
-\begin{itemize}
-    \item The majority of agent messages (76.3\%) expressed negative sentiment, consistent with the agent's exposure to predominantly low-light conditions.
-
-    \item The mean compound sentiment score across all agent messages was -0.41, indicating a moderately negative emotional tone throughout internal dialogue.
-
-    \item We observed a strong correlation (r = 0.73, p < 0.001) between the pleasure dimension of the PAD model and VADER's compound sentiment score, suggesting that the pleasure dimension was effectively manifesting in the agent's language.
-
-    \item The agreement between our PAD-derived sentiment classification and VADER sentiment classification was 81.2\%, indicating strong consistency between the agent's internal emotional model and its expressed linguistic sentiment.
-\end{itemize}

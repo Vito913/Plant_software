@@ -81,7 +81,7 @@ For our purposes, here are all the relevant variables that we used to configure 
 
 From the variables above, there are still many runs that we can do, but we have decided to narrow it down. We decided to have one basic agent with no emotional features and gradually, level by level, add more features that could mimic how we process emotionality.
 
-\subsection{Level 1: Only input/output}
+\subsection{Level 1: Only input/output}\label{basic}
 
 For the base model, we have decided to use one that uses the flag system in our system to dictate the stimulus, process it, and give us an output.
 This agent will know the time and the last time the plant was watered and can check the sensors' current values.
@@ -89,7 +89,7 @@ All the more advanced agents will also have these baseline tools.
 The input will directly go into the reasoner, which will then decide, based on the input, whether it needs to use tools or return a response to the stimulus.
 If it chooses to use tools, it can only use the ones we mentioned before, which gives the agent more context for its current situation.
 
-\subsection{Level 2: Basic emodel}
+\subsection{Level 2: Basic emodel}\label{pre/post}
 
 For the slightly more complex agent, we will add an emotional mode that tracks the agent's feelings based on PAD values.
 The pad values are extracted from a model that gets the text and returns mappings based on Ekman's big 6, and then
@@ -113,14 +113,14 @@ So, slightly happy would be where we are closest to the happy values, but not fu
 This can be given to the agent instead of the PAD values for a better response.
 We will run all the agents with both ways of representing emotionality to see if there is any difference in emotion comprehension.
 
-\subsection{Level 3: Emotional episodes}
+\subsection{Level 3: Emotional episodes}\label{mood_agent}
 
 This more complex emotional agent utilises both appraisal types alongside emotional episodes.
 These episodes further push the agent towards the current emotional state based on the most potent stimulus that the agent recently felt.
 We will still have two versions of this agent working, as we want to see if text inputs only make the agent more emotional.
 However, what it remembers is still limited, as it only works with the context window of 16 messages alongside the PAD memory.
 
-\subsection{Level 4: Full emotionality + Memory}
+\subsection{Level 4: Full emotionality + Memory}\label{memory_agent}
 
 One thing we are missing from all the previous agents is that they don't have a memory that is outside the context of the last 16 messages.
 Because of this, all of them only have short-term memory.
@@ -134,8 +134,8 @@ This also allows its emotionality to drive the agent's memory, not just the reas
 To add variety, we conducted two experimental runs:
 
 \begin{itemize}
-      \item A normal run where sensor data matched flag information.
-      \item A mismatched run where sensor data conflicted with flag information, inducing confusion in the agent. All this to see how the agent reacts to different situations and if it can learn from them.
+      \item A run where the agent/plant had a normal day
+      \item A stressful day to test the negative responses of the agent
 \end{itemize}
 
 \subsection{Run hyperparameters}\label{sec:run_hyperparameters}
@@ -203,7 +203,7 @@ This information was then stored in a CSV file, which was later used for analysi
 
 \begin{itemize}
       \item \textbf{Run ID}: Sequential number of the interaction within the agent run.
-      \item \textbf{Flags}: Stimuli used to initialise the agent's state.
+      \item \textbf{Flags}: Stimuli used to initialize the agent's state.
       \item \textbf{Initial Pad}: The agent's initial emotional state (PAD values).
       \item \textbf{Initial Message}: The agent's first message based on the initial flags.
       \item \textbf{Agent Run Time}: Duration of the reasoning process (in seconds).
@@ -226,10 +226,57 @@ Before analysis, the data were preprocessed as follows:
 - Removed unnecessary blank spaces and Unicode characters, retaining emojis for analysis.
 - Standardized column names (e.g., \texttt{message} $\rightarrow$ \texttt{initial message}, \texttt{response} $\rightarrow$ \texttt{agent response}, \texttt{timestamp} $\rightarrow$ \texttt{interaction time}).
 - Added a new column, \texttt{agent\_type}, to identify the agent configuration based on the file name.
-- Corrected timestamps using finalised flags JSON files.
+- Corrected timestamps using finalized flags JSON files.
 
 
-\subsection{Data statistics}\label{sec:data_statistics}
+\subsection{Naming and features}
 
-Our data consisted of 22 runs total, 11 per folder, with two folders consisting of successful runs and a run where the sensor data was mismatched to flag information.
-We have 154 interactions per run. After combining each folder into one combined data frame that holds all the data, we have 3388 records in total.
+To better differentiate between the models we have decided to name them
+
+\begin{itemize}
+      \item \textbf{Kevin} --- Basic agent with no emotionality, explained in~\ref{basic}
+      \item \textbf{Trixy} --- Agent with pre appraisal
+      \item \textbf{Kayta} --- Agent with post appraisal
+      \item \textbf{Alex} --- Both appraisal methods
+      \item \textbf{Luka} --- Mood based responses explained in~\ref{mood_agent}
+      \item \textbf{Ian} --- Memory enhanced responses explained in~\ref{memory_agent}
+\end{itemize}
+
+Features of each agent can be found in the table below
+\begin{table}[htbp]
+      \centering
+      \caption{Agent features}\label{tab:agent_features}
+      \begin{tabular}{l p{2.5cm} c c c c}
+            \toprule
+            \textbf{Agent name} & \textbf{Original agent name} & \textbf{Pre appraisal} & \textbf{Post appraisal} & \textbf{Mood} & \textbf{Memory} \\
+            \midrule
+            Kevin               & basic-agent                  & \texttimes             & \texttimes              & \texttimes    & \texttimes      \\
+            Trixy               & pre-appraisal-agent          & \checkmark             & \texttimes              & \texttimes    & \texttimes      \\
+            Kayta               & post-appraisal-agent         & \texttimes             & \checkmark              & \texttimes    & \texttimes      \\
+            Alex                & both-appraisal-agent         & \checkmark             & \checkmark              & \texttimes    & \texttimes      \\
+            Luka                & mood-agent                   & \checkmark             & \checkmark              & \checkmark    & \texttimes      \\
+            Ian                 & memory-agent                 & \checkmark             & \checkmark              & \checkmark    & \checkmark      \\
+            \bottomrule
+      \end{tabular}
+\end{table}
+
+Tools available to each agent can be found in the table below
+\begin{table}[htbp]
+      \centering
+      \caption{Agent tool configuration}\label{tab:agent_tools}
+      \resizebox{\textwidth}{!}{%
+            \begin{tabular}{l c c c c c c c c c}
+                  \toprule
+                  \textbf{Agent} & \textbf{Time} & \textbf{Sensors} & \textbf{Plant Info} & \textbf{Emotional State} & \textbf{Recent Memory} & \textbf{Search Memory} & \textbf{Emotional Search} & \textbf{Full Search} & \textbf{Store Memory} \\
+                  \midrule
+                  Kevin          & \checkmark    & \checkmark       & \checkmark          & \texttimes               & \texttimes             & \texttimes             & \texttimes                & \texttimes           & \texttimes            \\
+                  Trixy          & \checkmark    & \checkmark       & \checkmark          & \checkmark               & \texttimes             & \texttimes             & \texttimes                & \texttimes           & \texttimes            \\
+                  Kayta          & \checkmark    & \checkmark       & \checkmark          & \checkmark               & \texttimes             & \texttimes             & \texttimes                & \texttimes           & \texttimes            \\
+                  Alex           & \checkmark    & \checkmark       & \checkmark          & \checkmark               & \texttimes             & \texttimes             & \texttimes                & \texttimes           & \texttimes            \\            Luka           & \checkmark    & \checkmark       & \checkmark          & \checkmark               & \texttimes             & \texttimes             & \texttimes                & \texttimes           & \texttimes            \\
+                  Ian            & \checkmark    & \checkmark       & \checkmark          & \checkmark               & \checkmark             & \checkmark             & \checkmark                & \checkmark           & \checkmark            \\
+                  \bottomrule
+            \end{tabular}%
+      }
+\end{table}
+
+As shown in Table~\ref{tab:agent_tools}, there is a clear progression in tool availability that aligns with the experimental design. Basic agents (Kevin) have access only to environmental and informational tools, emotional agents (Trixy, Kayta, Alex, Luka) additionally gain introspective emotional capabilities, while the most advanced agent (Ian) has access to the complete memory management suite.

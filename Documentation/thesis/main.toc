@@ -27,46 +27,54 @@
 \contentsline {subsection}{\numberline {3.4.4}LangChain and LangGraph}{26}{subsection.3.4.4}%
 \contentsline {subsection}{\numberline {3.4.5}Agent}{27}{subsection.3.4.5}%
 \contentsline {subsection}{\numberline {3.4.6}Tools}{28}{subsection.3.4.6}%
-\contentsline {subsection}{\numberline {3.4.7}Information Storage}{28}{subsection.3.4.7}%
-\contentsline {section}{\numberline {3.5}Layer 3: Reasoning}{29}{section.3.5}%
-\contentsline {subsection}{\numberline {3.5.1}Reasoning}{29}{subsection.3.5.1}%
-\contentsline {section}{\numberline {3.6}Layer 4: Emotions}{30}{section.3.6}%
-\contentsline {subsection}{\numberline {3.6.1}Emotional Model Architecture}{30}{subsection.3.6.1}%
-\contentsline {subsection}{\numberline {3.6.2}Emotional Decay and Update Mechanisms}{31}{subsection.3.6.2}%
-\contentsline {subsubsection}{\numberline {3.6.2.1}Emotional Stability}{32}{subsubsection.3.6.2.1}%
-\contentsline {subsubsection}{\numberline {3.6.2.2}Smoothing Emotional Transitions}{33}{subsubsection.3.6.2.2}%
-\contentsline {subsection}{\numberline {3.6.3}Mathematical Mapping Between Discrete Emotions and PAD}{33}{subsection.3.6.3}%
-\contentsline {subsubsection}{\numberline {3.6.3.1}Mapping Discrete Emotions to PAD}{33}{subsubsection.3.6.3.1}%
-\contentsline {subsubsection}{\numberline {3.6.3.2}Mapping PAD to Emotion Text}{34}{subsubsection.3.6.3.2}%
-\contentsline {subsection}{\numberline {3.6.4}Emotion Processing Pipeline}{35}{subsection.3.6.4}%
-\contentsline {subsection}{\numberline {3.6.5}Integration with Agent Reasoning}{35}{subsection.3.6.5}%
-\contentsline {chapter}{\numberline {4}Experimental setup and data collection}{37}{chapter.4}%
-\contentsline {section}{\numberline {4.1}Agent setup}{37}{section.4.1}%
-\contentsline {section}{\numberline {4.2}Experimental Setup}{38}{section.4.2}%
-\contentsline {section}{\numberline {4.3}Chosen Experiments}{39}{section.4.3}%
-\contentsline {subsection}{\numberline {4.3.1}Level 1: Only input/output}{39}{subsection.4.3.1}%
-\contentsline {subsection}{\numberline {4.3.2}Level 2: Basic emodel}{39}{subsection.4.3.2}%
-\contentsline {subsubsection}{\numberline {4.3.2.1}Level 2.1: Text or numbers}{40}{subsubsection.4.3.2.1}%
-\contentsline {subsection}{\numberline {4.3.3}Level 3: Emotional episodes}{40}{subsection.4.3.3}%
-\contentsline {subsection}{\numberline {4.3.4}Level 4: Full emotionality + Memory}{41}{subsection.4.3.4}%
-\contentsline {subsection}{\numberline {4.3.5}Run variety}{41}{subsection.4.3.5}%
-\contentsline {subsection}{\numberline {4.3.6}Run hyperparameters}{41}{subsection.4.3.6}%
+\contentsline {subsection}{\numberline {3.4.7}Tool descriptions}{28}{subsection.3.4.7}%
+\contentsline {subsubsection}{\numberline {3.4.7.1}Basic Tools (Available to All Agents)}{28}{subsubsection.3.4.7.1}%
+\contentsline {subsubsection}{\numberline {3.4.7.2}Emotional Tools (Available to Emotional Agents)}{29}{subsubsection.3.4.7.2}%
+\contentsline {subsubsection}{\numberline {3.4.7.3}Memory Tools (Available Only to Ian)}{29}{subsubsection.3.4.7.3}%
+\contentsline {subsubsection}{\numberline {3.4.7.4}Additional Memory Tools}{29}{subsubsection.3.4.7.4}%
+\contentsline {subsection}{\numberline {3.4.8}Information Storage}{29}{subsection.3.4.8}%
+\contentsline {section}{\numberline {3.5}Layer 3: Reasoning}{30}{section.3.5}%
+\contentsline {subsection}{\numberline {3.5.1}Reasoning}{30}{subsection.3.5.1}%
+\contentsline {section}{\numberline {3.6}Layer 4: Emotions}{31}{section.3.6}%
+\contentsline {subsection}{\numberline {3.6.1}Emotional Model Architecture}{32}{subsection.3.6.1}%
+\contentsline {subsection}{\numberline {3.6.2}Emotional Decay and Update Mechanisms}{32}{subsection.3.6.2}%
+\contentsline {subsubsection}{\numberline {3.6.2.1}Emotional Stability}{33}{subsubsection.3.6.2.1}%
+\contentsline {subsubsection}{\numberline {3.6.2.2}Smoothing Emotional Transitions}{34}{subsubsection.3.6.2.2}%
+\contentsline {subsection}{\numberline {3.6.3}Mathematical Mapping Between Discrete Emotions and PAD}{34}{subsection.3.6.3}%
+\contentsline {subsubsection}{\numberline {3.6.3.1}Mapping Discrete Emotions to PAD}{34}{subsubsection.3.6.3.1}%
+\contentsline {subsubsection}{\numberline {3.6.3.2}Mapping PAD to Emotion Text}{35}{subsubsection.3.6.3.2}%
+\contentsline {subsection}{\numberline {3.6.4}Emotion Processing Pipeline}{36}{subsection.3.6.4}%
+\contentsline {subsection}{\numberline {3.6.5}Integration with Agent Reasoning}{36}{subsection.3.6.5}%
+\contentsline {subsection}{\numberline {3.6.6}Tools}{37}{subsection.3.6.6}%
+\contentsline {chapter}{\numberline {4}Experimental setup and data collection}{38}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Agent setup}{38}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Experimental Setup}{39}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Chosen Experiments}{40}{section.4.3}%
+\contentsline {subsection}{\numberline {4.3.1}Level 1: Only input/output}{40}{subsection.4.3.1}%
+\contentsline {subsection}{\numberline {4.3.2}Level 2: Basic emodel}{40}{subsection.4.3.2}%
+\contentsline {subsubsection}{\numberline {4.3.2.1}Level 2.1: Text or numbers}{41}{subsubsection.4.3.2.1}%
+\contentsline {subsection}{\numberline {4.3.3}Level 3: Emotional episodes}{41}{subsection.4.3.3}%
+\contentsline {subsection}{\numberline {4.3.4}Level 4: Full emotionality + Memory}{42}{subsection.4.3.4}%
+\contentsline {subsection}{\numberline {4.3.5}Run variety}{42}{subsection.4.3.5}%
+\contentsline {subsection}{\numberline {4.3.6}Run hyperparameters}{42}{subsection.4.3.6}%
 \contentsline {section}{\numberline {4.4}Data Collection}{44}{section.4.4}%
 \contentsline {subsection}{\numberline {4.4.1}Data Pre Processing}{45}{subsection.4.4.1}%
-\contentsline {subsection}{\numberline {4.4.2}Data statistics}{45}{subsection.4.4.2}%
-\contentsline {chapter}{\numberline {5}Results}{46}{chapter.5}%
-\contentsline {section}{\numberline {5.1}Results}{46}{section.5.1}%
-\contentsline {section}{\numberline {5.2}Agent Performance Metrics}{46}{section.5.2}%
-\contentsline {subsection}{\numberline {5.2.1}Run Time Distribution}{46}{subsection.5.2.1}%
-\contentsline {subsection}{\numberline {5.2.2}How to evaluate emotions}{47}{subsection.5.2.2}%
-\contentsline {subsection}{\numberline {5.2.3}Topic Modeling and Emotional Trends}{48}{subsection.5.2.3}%
-\contentsline {subsection}{\numberline {5.2.4}Sentiment Classification}{50}{subsection.5.2.4}%
-\contentsline {subsubsection}{\numberline {5.2.4.1}Lexicon-based Sentiment Analysis}{50}{subsubsection.5.2.4.1}%
-\contentsline {subsubsection}{\numberline {5.2.4.2}Supervised Machine Learning Classification}{50}{subsubsection.5.2.4.2}%
-\contentsline {subsubsection}{\numberline {5.2.4.3}Mapping PAD Dimensions to Sentiment Categories}{51}{subsubsection.5.2.4.3}%
-\contentsline {chapter}{\numberline {6}Conclusion}{53}{chapter.6}%
-\contentsline {chapter}{Appendix}{}{section*.14}
-\contentsline {chapter}{\numberline {A}Appendix title}{54}{appendix.A}%
-\contentsline {chapter}{\numberline {A}Appendix A}{55}{appendix.A}%
-\contentsline {section}{\numberline {A.1}First appendix section}{55}{section.A.1}%
-\contentsline {chapter}{Bibliography}{63}{appendix*.16}%
+\contentsline {subsection}{\numberline {4.4.2}Naming and features}{46}{subsection.4.4.2}%
+\contentsline {chapter}{\numberline {5}Results}{48}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Results}{48}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Agent Performance Metrics}{48}{section.5.2}%
+\contentsline {subsection}{\numberline {5.2.1}Run Time Distribution}{48}{subsection.5.2.1}%
+\contentsline {section}{\numberline {5.3}How to evaluate emotions}{49}{section.5.3}%
+\contentsline {subsection}{\numberline {5.3.1}lexical approaches to sentiment analysis}{50}{subsection.5.3.1}%
+\contentsline {subsection}{\numberline {5.3.2}}{50}{subsection.5.3.2}%
+\contentsline {subsection}{\numberline {5.3.3}Topic Modeling and Emotional Trends}{50}{subsection.5.3.3}%
+\contentsline {subsection}{\numberline {5.3.4}Sentiment Classification}{52}{subsection.5.3.4}%
+\contentsline {subsubsection}{\numberline {5.3.4.1}Lexicon-based Sentiment Analysis}{53}{subsubsection.5.3.4.1}%
+\contentsline {subsubsection}{\numberline {5.3.4.2}Supervised Machine Learning Classification}{53}{subsubsection.5.3.4.2}%
+\contentsline {subsubsection}{\numberline {5.3.4.3}Mapping PAD Dimensions to Sentiment Categories}{53}{subsubsection.5.3.4.3}%
+\contentsline {chapter}{\numberline {6}Conclusion}{55}{chapter.6}%
+\contentsline {chapter}{Appendix}{}{section*.16}
+\contentsline {chapter}{\numberline {A}Appendix title}{56}{appendix.A}%
+\contentsline {chapter}{\numberline {A}Appendix A}{57}{appendix.A}%
+\contentsline {section}{\numberline {A.1}First appendix section}{57}{section.A.1}%
+\contentsline {chapter}{Bibliography}{65}{appendix*.18}%
