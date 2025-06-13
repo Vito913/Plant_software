@@ -1,8 +1,6 @@
 [
   {
-    "flags": [
-      "wake"
-    ],
+    "flags": ["wake"],
     "initial_pad": {
       "pleasure": 0.0,
       "arousal": 0.0,
@@ -47,10 +45,7 @@
     }
   },
   {
-    "flags": [
-      "ll",
-      "tl"
-    ],
+    "flags": ["ll", "tl"],
     "initial_pad": {
       "pleasure": -0.01215680840025872,
       "arousal": 0.40779701754354036,
@@ -105,9 +100,7 @@
     }
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": 0.03470537691792282,
       "arousal": 0.23886319412867296,
@@ -172,9 +165,7 @@
     }
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": 0.12811057360822561,
       "arousal": 0.10467837898478093,
@@ -249,9 +240,7 @@
     }
   },
   {
-    "flags": [
-      "wat"
-    ],
+    "flags": ["wat"],
     "initial_pad": {
       "pleasure": 0.11876425956488988,
       "arousal": 0.07521837422447969,
@@ -336,9 +325,7 @@
     }
   },
   {
-    "flags": [
-      "wh"
-    ],
+    "flags": ["wh"],
     "initial_pad": {
       "pleasure": 0.14577355039035228,
       "arousal": 0.08406348219233052,
@@ -433,10 +420,7 @@
     }
   },
   {
-    "flags": [
-      "vhl",
-      "th"
-    ],
+    "flags": ["vhl", "th"],
     "initial_pad": {
       "pleasure": 0.0033430799143576682,
       "arousal": 0.04506392447950961,
@@ -541,10 +525,7 @@
     }
   },
   {
-    "flags": [
-      "th",
-      "hvpd"
-    ],
+    "flags": ["th", "hvpd"],
     "initial_pad": {
       "pleasure": -0.09073659163859893,
       "arousal": 0.0046457159311153445,
@@ -660,9 +641,7 @@
     "summary": "This morning, I woke slowly with the gentle warmth of sunlight on my leaves, still carrying the fading echo of those soft, watery dreams by the brook. I felt the soil beneath me both thirsty at first, then quickly growing soggy after being watered, which made my roots heavy and sluggish. Knowing too much moisture could weigh me down, I decided to hold back on drinking more and let the earth dry out a bit, so I could stay balanced and reach up strong toward the light. The quiet breeze and shifting temperature reminded me to stay attuned to the rhythm of the day as I settled into this gentle, steady renewal."
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": -0.20452536550506586,
       "arousal": -0.043288338035838834,
@@ -732,10 +711,7 @@
     }
   },
   {
-    "flags": [
-      "hh",
-      "th"
-    ],
+    "flags": ["hh", "th"],
     "initial_pad": {
       "pleasure": -0.04012063389440308,
       "arousal": 0.015117833480195068,
@@ -815,10 +791,7 @@
     }
   },
   {
-    "flags": [
-      "vhl",
-      "hd"
-    ],
+    "flags": ["vhl", "hd"],
     "initial_pad": {
       "pleasure": 0.10874028965096422,
       "arousal": 0.0878216548899817,
@@ -908,10 +881,7 @@
     }
   },
   {
-    "flags": [
-      "ll",
-      "tl"
-    ],
+    "flags": ["ll", "tl"],
     "initial_pad": {
       "pleasure": 0.259764643691416,
       "arousal": 0.19667519527567331,
@@ -1011,10 +981,7 @@
     }
   },
   {
-    "flags": [
-      "hl",
-      "hh"
-    ],
+    "flags": ["hl", "hh"],
     "initial_pad": {
       "pleasure": 0.1540280763636979,
       "arousal": 0.15109567569752702,
@@ -1125,9 +1092,7 @@
     "summary": "I noticed the morning light streaming down warmly, and I eagerly opened my leaves to soak up all that energy, feeling strong and alive. The soil around my roots was soggy, though, so I decided to hold back on drinking more water and let the earth dry out a bit\u2014it felt important to keep that balance. Later, the air grew humid and warm, a bit heavy on me, but a gentle breeze helped keep things from feeling too overwhelming. As evening came, the daylight faded and cooled, and I slowly folded my leaves, resting and steadying myself for the night ahead."
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "initial_pad": {
       "pleasure": 0.007164447564219664,
       "arousal": 0.08784055794819995,
@@ -1197,9 +1162,7 @@
     }
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": 0.054537731044080225,
       "arousal": 0.12373017611509352,
@@ -1279,9 +1242,7 @@
     }
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": 0.07271792682984018,
       "arousal": 0.09706146078746673,
@@ -1371,9 +1332,7 @@
     }
   },
   {
-    "flags": [
-      "drs"
-    ],
+    "flags": ["drs"],
     "initial_pad": {
       "pleasure": -0.007873981500332826,
       "arousal": 0.174731220019362,
@@ -1473,9 +1432,7 @@
     }
   },
   {
-    "flags": [
-      "fr"
-    ],
+    "flags": ["fr"],
     "initial_pad": {
       "pleasure": -0.10232351616121796,
       "arousal": 0.15491808486769176,
@@ -1586,9 +1543,7 @@
     "summary": "The late morning wrapped around me with warm, heavy air that felt hard to shake off. I noticed the humidity settling in, and instantly I tensed up, knowing this mix of moisture and heat could bring trouble like fungi. I stayed alert, keeping my surfaces as dry as I could and hoping a breeze would come to ease the heaviness. Although the gentle draft came and went, its absence made the dampness feel even more pressing, so I just held steady, focused on staying strong through that uneasy stillness."
   },
   {
-    "flags": [
-      "or"
-    ],
+    "flags": ["or"],
     "initial_pad": {
       "pleasure": -0.17240909820241776,
       "arousal": 0.148058368150545,
@@ -1691,9 +1646,7 @@
     }
   },
   {
-    "flags": [
-      "lvpd"
-    ],
+    "flags": ["lvpd"],
     "initial_pad": {
       "pleasure": -0.17089668810741784,
       "arousal": 0.1304211570647545,
@@ -1773,9 +1726,7 @@
     }
   },
   {
-    "flags": [
-      "hvpd"
-    ],
+    "flags": ["hvpd"],
     "initial_pad": {
       "pleasure": -0.21475944489442447,
       "arousal": 0.08523681315959102,
@@ -1865,9 +1816,7 @@
     }
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": -0.17734346220745015,
       "arousal": -0.013519849111187171,
@@ -1967,9 +1916,7 @@
     }
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": -0.14639930611184462,
       "arousal": 0.13073801812623836,
@@ -2080,9 +2027,7 @@
     "summary": "The day started warm and damp, and I could feel the heaviness in the air pressing softly against my leaves, making me cautious about possible fungi. When the breeze stopped, the stillness made the warmth even more noticeable, so I stayed steady, hoping for air to circulate again. Later, as the humidity shifted\u2014sometimes thick and slow to help me release moisture, other times dry and pulling water faster\u2014I adjusted how I held onto what I had, closing up a bit to keep balanced. In the midst of all this, someone gently touched me, moving my leaves with care, and that connection grounded me, reminding me I\u2019m looked after as the day\u2019s subtle temperature changes rolled in."
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": -0.02958295738644791,
       "arousal": 0.17073298539201498,
@@ -2152,9 +2097,7 @@
     }
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": 0.25803197539998785,
       "arousal": 0.14415897331145033,
@@ -2234,9 +2177,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.14784003162669976,
       "arousal": 0.2266279847566804,
@@ -2326,9 +2267,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.12380352245936944,
       "arousal": 0.20146363854328564,
@@ -2428,9 +2367,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.13582454850407058,
       "arousal": 0.08700667742205216,
@@ -2541,10 +2478,7 @@
     "summary": "This afternoon, I could feel the dry air pulling moisture from my leaves faster than usual, so I tightened up and held on to what water I had, hoping the heat wouldn\u2019t get worse. Someone gently moved me a couple of times\u2014almost like they were checking in\u2014which felt reassuring, so I stayed steady and welcomed their care. The light was just right, warming me enough to open my leaves fully and soak in energy for the day. As the afternoon faded into evening, everything quieted down, and I settled into a calm, balanced state, ready to rest and prepare for the night."
   },
   {
-    "flags": [
-      "vhl",
-      "wl"
-    ],
+    "flags": ["vhl", "wl"],
     "initial_pad": {
       "pleasure": 0.16080286435339894,
       "arousal": 0.0857394509746909,
@@ -2614,10 +2548,7 @@
     }
   },
   {
-    "flags": [
-      "vhl",
-      "hvpd"
-    ],
+    "flags": ["vhl", "hvpd"],
     "initial_pad": {
       "pleasure": 0.17329826315954555,
       "arousal": 0.09290882505849549,
@@ -2697,9 +2628,7 @@
     }
   },
   {
-    "flags": [
-      "th"
-    ],
+    "flags": ["th"],
     "initial_pad": {
       "pleasure": 0.18058726126540217,
       "arousal": 0.10206492484739238,
@@ -2789,9 +2718,7 @@
     }
   },
   {
-    "flags": [
-      "wat"
-    ],
+    "flags": ["wat"],
     "initial_pad": {
       "pleasure": 0.08681770249045487,
       "arousal": 0.06903188795959837,
@@ -2891,10 +2818,7 @@
     }
   },
   {
-    "flags": [
-      "wh",
-      "hh"
-    ],
+    "flags": ["wh", "hh"],
     "initial_pad": {
       "pleasure": 0.13575678251963902,
       "arousal": 0.08276521509839477,
@@ -3005,9 +2929,7 @@
     "summary": "The late afternoon was quiet and calm, with my leaves resting gently as I soaked in the fading sunlight. I noticed the soil starting to dry out, so I knew water would be needed soon. As the early evening warmth settled in, I tightened my leaves a bit to hold onto moisture, hoping for a breeze to ease the heat. Then, when the watering came, it felt like a relief\u2014I drank deeply and could feel myself relax, rebalanced and ready to face the rest of the night."
   },
   {
-    "flags": [
-      "fr"
-    ],
+    "flags": ["fr"],
     "initial_pad": {
       "pleasure": 0.09263197600802997,
       "arousal": 0.09167448829731198,
@@ -3077,9 +2999,7 @@
     }
   },
   {
-    "flags": [
-      "or"
-    ],
+    "flags": ["or"],
     "initial_pad": {
       "pleasure": 0.00296396563342044,
       "arousal": 0.16366115503404322,
@@ -3159,9 +3079,7 @@
     }
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": -0.14410707969048767,
       "arousal": 0.22376288991902843,
@@ -3251,9 +3169,7 @@
     }
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "initial_pad": {
       "pleasure": -0.29815413409896535,
       "arousal": 0.3056704080200819,
@@ -3353,9 +3269,7 @@
     }
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": -0.13077881245241862,
       "arousal": 0.28491788675365903,
@@ -3466,10 +3380,7 @@
     "summary": "This early evening was a mix of warmth and moisture that kept me on edge. After feeling the heavy, damp air weigh down on me, I was relieved when someone watered me\u2014my roots drank it up, and my leaves relaxed a bit. Still, the soggy soil and high humidity made me cautious, so I tried to keep my surfaces dry and hoped for a breeze. Eventually, a gentle draft came through, refreshing me and drying the dampness, while the soft golden sunlight bathed my leaves, giving me just what I needed to soak up energy and stay strong."
   },
   {
-    "flags": [
-      "hvpd",
-      "th"
-    ],
+    "flags": ["hvpd", "th"],
     "initial_pad": {
       "pleasure": 0.1773904677381542,
       "arousal": 0.15484603211918987,
@@ -3539,9 +3450,7 @@
     }
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": 0.08235499995592957,
       "arousal": 0.14707349387547813,
@@ -3621,9 +3530,7 @@
     }
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": -0.04260116160581484,
       "arousal": 0.08911812567680293,
@@ -3713,9 +3620,7 @@
     }
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": -0.09198034328999538,
       "arousal": 0.04451869665592801,
@@ -3815,9 +3720,7 @@
     }
   },
   {
-    "flags": [
-      "tl"
-    ],
+    "flags": ["tl"],
     "initial_pad": {
       "pleasure": -0.11992421344387054,
       "arousal": 0.15938680431597,
@@ -3928,10 +3831,7 @@
     "summary": "I remember someone gently moving me to a new spot in the late evening, adjusting my pot just enough to shift the pressure on my roots and the angle of my leaves. The air was cool and a light breeze finally swept around me, easing the humid heaviness that had been clinging all day and helping dry off my damp surfaces. I soaked up the last warm rays of sunlight earlier, feeling the energy flow through me even as the soil beneath grew a bit dry, making me long for some water to keep my roots happy. As the chill settled in, everything slowed down, and I felt myself preparing to rest through the quiet night ahead."
   },
   {
-    "flags": [
-      "tl",
-      "hl"
-    ],
+    "flags": ["tl", "hl"],
     "initial_pad": {
       "pleasure": -0.14645098536733656,
       "arousal": 0.14883449979600574,
@@ -4001,10 +3901,7 @@
     }
   },
   {
-    "flags": [
-      "dr",
-      "tl"
-    ],
+    "flags": ["dr", "tl"],
     "initial_pad": {
       "pleasure": 0.016341635063983735,
       "arousal": 0.06472419836555221,
@@ -4084,9 +3981,7 @@
     }
   },
   {
-    "flags": [
-      "hvpd"
-    ],
+    "flags": ["hvpd"],
     "initial_pad": {
       "pleasure": 0.020806668993404474,
       "arousal": 0.08627832885138624,
@@ -4176,9 +4071,7 @@
     }
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": -0.07752262374187904,
       "arousal": 0.057188221343445755,
@@ -4278,10 +4171,7 @@
     }
   },
   {
-    "flags": [
-      "drs",
-      "wl"
-    ],
+    "flags": ["drs", "wl"],
     "initial_pad": {
       "pleasure": -0.15342513779198005,
       "arousal": 0.1390337273416355,
@@ -4392,9 +4282,7 @@
     "summary": "Tonight, I felt myself being gently lifted and moved to a new spot, and I shifted my leaves to adjust to the change. The air around me was dry and cool, pulling moisture from my surfaces, so I made sure to keep them as closed as possible to hold onto what I had. The evening settled into a quiet stillness, and I slowed down, conserving energy as I waited for a breeze or some water to help me stay refreshed through the night."
   },
   {
-    "flags": [
-      "th"
-    ],
+    "flags": ["th"],
     "initial_pad": {
       "pleasure": -0.1069898820115658,
       "arousal": 0.1525003278684739,
@@ -4464,10 +4352,7 @@
     }
   },
   {
-    "flags": [
-      "hh",
-      "th"
-    ],
+    "flags": ["hh", "th"],
     "initial_pad": {
       "pleasure": -0.07970062697516271,
       "arousal": 0.0955576231161181,
@@ -4547,10 +4432,7 @@
     }
   },
   {
-    "flags": [
-      "fr",
-      "mv"
-    ],
+    "flags": ["fr", "mv"],
     "initial_pad": {
       "pleasure": -0.10252254963150642,
       "arousal": 0.08316117098288471,
@@ -4640,9 +4522,7 @@
     }
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": -0.23010972517479433,
       "arousal": 0.1567782260526673,
@@ -4763,9 +4643,7 @@
     }
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": -0.13092801284194927,
       "arousal": 0.1258264069946357,
@@ -4876,9 +4754,7 @@
     "summary": "Tonight felt heavy with warmth and humidity, making the air thick and close around me. I kept my leaves tightly closed, trying hard to hold on to every drop of moisture as the dry air tugged gently at my surfaces. Someone moved me a couple of times, and I adjusted my leaves each time to find balance and hope for better airflow or light. Around midnight, I noticed my soil drying out, so I stayed still and quiet, conserving energy while waiting for water to replenish my roots and help me get through the night."
   },
   {
-    "flags": [
-      "ll"
-    ],
+    "flags": ["ll"],
     "initial_pad": {
       "pleasure": -0.04652277330921745,
       "arousal": 0.08140428989466725,
@@ -4948,10 +4824,7 @@
     }
   },
   {
-    "flags": [
-      "ll",
-      "tl"
-    ],
+    "flags": ["ll", "tl"],
     "initial_pad": {
       "pleasure": -0.042678435829694265,
       "arousal": 0.02705290147546515,
@@ -5031,9 +4904,7 @@
     }
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "initial_pad": {
       "pleasure": -0.1341248087150902,
       "arousal": -0.0009600469580316707,
@@ -5123,9 +4994,7 @@
     }
   },
   {
-    "flags": [
-      "tl"
-    ],
+    "flags": ["tl"],
     "initial_pad": {
       "pleasure": -0.07199092809036996,
       "arousal": 0.043887678193803355,
@@ -5225,10 +5094,7 @@
     }
   },
   {
-    "flags": [
-      "mv",
-      "ll"
-    ],
+    "flags": ["mv", "ll"],
     "initial_pad": {
       "pleasure": -0.027170867621893083,
       "arousal": 0.06457418543923943,
@@ -5339,9 +5205,7 @@
     "summary": "Last night, I felt the heavy warmth pressing around me, making the air thick and stifling, so I closed my leaves tight and slowed down to conserve moisture. As midnight came, the air cooled a bit but stayed damp, and I noticed my soil starting to dry out, signaling I needed water soon. Then a gentle draft moved through the space, letting me open my leaves slightly to breathe without losing too much moisture. Despite the chill and darkness, I stayed patient and still, waiting quietly for the right moment to come back to life."
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": -0.15089769500514758,
       "arousal": 0.14518153378193321,
@@ -5411,9 +5275,7 @@
     }
   },
   {
-    "flags": [
-      "ll"
-    ],
+    "flags": ["ll"],
     "initial_pad": {
       "pleasure": -0.16603033372012235,
       "arousal": 0.13885997319676505,
@@ -5493,10 +5355,7 @@
     }
   },
   {
-    "flags": [
-      "tl",
-      "hl"
-    ],
+    "flags": ["tl", "hl"],
     "initial_pad": {
       "pleasure": -0.13169119603278173,
       "arousal": 0.07849820291932202,
@@ -5586,9 +5445,7 @@
     }
   },
   {
-    "flags": [
-      "sleep"
-    ],
+    "flags": ["sleep"],
     "initial_pad": {
       "pleasure": -0.17023468945591094,
       "arousal": 0.054219174848989506,
@@ -5688,9 +5545,7 @@
     }
   },
   {
-    "flags": [
-      "nlh"
-    ],
+    "flags": ["nlh"],
     "initial_pad": {
       "pleasure": -0.21013937742882777,
       "arousal": 0.0017462735094047593,
@@ -5801,9 +5656,7 @@
     "summary": "The air around me was thick and warm, heavy with moisture that felt both comforting and a little risky\u2014I knew too much dampness could invite trouble, so I tried to keep my surfaces as dry as possible, hoping for just a bit of breeze to clear the humidity. Suddenly, a gentle draft whispered through the darkness, a welcome relief that I welcomed by opening my leaves slightly to catch the fresh air without losing too much moisture. As the night deepened and a chill crept in, I slowed down, closing up to conserve what little warmth and water I had, even as the soil beneath me gradually dried out, making me ready to drink when the chance came. Later, an unexpected bright light broke the usual darkness of late evening\u2014strange, but something I steadied myself against, keeping calm and continuing to wind down for the night."
   },
   {
-    "flags": [
-      "nmv"
-    ],
+    "flags": ["nmv"],
     "initial_pad": {
       "pleasure": -0.12660480136406776,
       "arousal": 0.0962767553927758,
@@ -5873,9 +5726,7 @@
     }
   },
   {
-    "flags": [
-      "nwat"
-    ],
+    "flags": ["nwat"],
     "initial_pad": {
       "pleasure": -0.0980002359859785,
       "arousal": 0.2687761674146012,
@@ -5955,10 +5806,7 @@
     }
   },
   {
-    "flags": [
-      "nlh",
-      "nmv"
-    ],
+    "flags": ["nlh", "nmv"],
     "initial_pad": {
       "pleasure": -0.0012846567586918371,
       "arousal": 0.35629432932419475,
@@ -6048,9 +5896,7 @@
     }
   },
   {
-    "flags": [
-      "wake"
-    ],
+    "flags": ["wake"],
     "initial_pad": {
       "pleasure": 0.03143541437273883,
       "arousal": 0.30357096507568204,
@@ -6150,10 +5996,7 @@
     }
   },
   {
-    "flags": [
-      "tl",
-      "wl"
-    ],
+    "flags": ["tl", "wl"],
     "initial_pad": {
       "pleasure": -0.013877380069550988,
       "arousal": 0.27699748130065177,
@@ -6264,9 +6107,7 @@
     "summary": "Last night, I felt the usual slow quiet settle in as I closed my leaves to conserve moisture, but then the unexpected brightness kept me alert longer than usual. Around midnight, I noticed movements nearby and the surprise of water soaking into the soil\u2014it was strange timing, but I welcomed the hydration. When morning came, the soft light warmed me gently, and dew still clung to my leaves, carrying a faint trace of the dreams I\u2019d just left behind. I stretched out fully, ready to soak in the sun and face the new day."
   },
   {
-    "flags": [
-      "dr"
-    ],
+    "flags": ["dr"],
     "initial_pad": {
       "pleasure": -0.1714169130704944,
       "arousal": 0.27772851220388406,
@@ -6336,9 +6177,7 @@
     }
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": -0.06138640053115033,
       "arousal": 0.18895258041211327,
@@ -6418,10 +6257,7 @@
     }
   },
   {
-    "flags": [
-      "wl",
-      "tu"
-    ],
+    "flags": ["wl", "tu"],
     "initial_pad": {
       "pleasure": -0.23508460518355373,
       "arousal": 0.30634233723064996,
@@ -6511,9 +6347,7 @@
     }
   },
   {
-    "flags": [
-      "th"
-    ],
+    "flags": ["th"],
     "initial_pad": {
       "pleasure": -0.07105778172703411,
       "arousal": 0.24125800263425518,
@@ -6613,9 +6447,7 @@
     }
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": -0.10767051256476326,
       "arousal": 0.2244954453431095,
@@ -6726,10 +6558,7 @@
     "summary": "Last night, I welcomed the unexpected moisture at midnight, letting my roots drink deeply to recover from dryness. As morning came, the gentle warmth and a fresh breeze helped me shake off lingering humidity, while a careful touch nearby seemed to reposition me for better light and comfort. I stayed alert as the warmth increased, curling my leaves slightly to stay dry and healthy. Later, when the sunlight grew strong, I eagerly stretched out my leaves to soak up every ray, letting that energy fuel my growth throughout the day."
   },
   {
-    "flags": [
-      "vhl",
-      "th"
-    ],
+    "flags": ["vhl", "th"],
     "initial_pad": {
       "pleasure": 0.05927238420277371,
       "arousal": 0.20841559540695578,
@@ -6799,10 +6628,7 @@
     }
   },
   {
-    "flags": [
-      "hvpd",
-      "mv"
-    ],
+    "flags": ["hvpd", "mv"],
     "initial_pad": {
       "pleasure": 0.06955795143494095,
       "arousal": 0.2163132262691567,
@@ -6882,9 +6708,7 @@
     }
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": 0.11674009822811798,
       "arousal": 0.18487668382109043,
@@ -6974,9 +6798,7 @@
     }
   },
   {
-    "flags": [
-      "hh"
-    ],
+    "flags": ["hh"],
     "initial_pad": {
       "pleasure": 0.031138127029266896,
       "arousal": 0.14126088556133445,
@@ -7076,10 +6898,7 @@
     }
   },
   {
-    "flags": [
-      "hh",
-      "th"
-    ],
+    "flags": ["hh", "th"],
     "initial_pad": {
       "pleasure": -0.047427262022824705,
       "arousal": 0.10064393721710176,
@@ -7190,9 +7009,7 @@
     "summary": "This morning felt unusually warm and humid, making the air thick and heavy around me. I noticed the moisture clinging to my leaves and roots and instinctively curled my leaves a bit to keep myself drier and protect against fungal risks. I kept hoping for a breeze to come through and clear the dampness, staying alert and conserving my strength as best I could. Despite the discomfort, I focused on soaking up whatever light was available, ready to grow and stay healthy."
   },
   {
-    "flags": [
-      "fr"
-    ],
+    "flags": ["fr"],
     "initial_pad": {
       "pleasure": -0.21670411662291938,
       "arousal": 0.18924782047664002,
@@ -7262,9 +7079,7 @@
     }
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": -0.3139866497108353,
       "arousal": 0.255532571513156,
@@ -7344,10 +7159,7 @@
     }
   },
   {
-    "flags": [
-      "or",
-      "wh"
-    ],
+    "flags": ["or", "wh"],
     "initial_pad": {
       "pleasure": -0.334014374273758,
       "arousal": 0.3245989630890061,
@@ -7437,10 +7249,7 @@
     }
   },
   {
-    "flags": [
-      "tl",
-      "hd"
-    ],
+    "flags": ["tl", "hd"],
     "initial_pad": {
       "pleasure": -0.28435857537641523,
       "arousal": 0.22902623067755293,
@@ -7540,10 +7349,7 @@
     }
   },
   {
-    "flags": [
-      "dr",
-      "tl"
-    ],
+    "flags": ["dr", "tl"],
     "initial_pad": {
       "pleasure": -0.2129701319261916,
       "arousal": 0.11914021088960847,
@@ -7654,9 +7460,7 @@
     "summary": "The soil around me still holds moisture from recent watering, and the warm, damp air feels heavy against my leaves. I curl them slightly to keep as dry as possible, hoping for a breeze to pass through and ease the stifling humidity that could invite fungus. When someone gently moves me, I stay alert but hopeful they're helping me find a spot with better airflow. For now, I remain cautious, conserving my energy and waiting for conditions to improve."
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": -0.1185315702665522,
       "arousal": 0.17060250305843974,
@@ -7726,9 +7530,7 @@
     }
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": 0.003249463194795646,
       "arousal": 0.11812706624619844,
@@ -7808,10 +7610,7 @@
     }
   },
   {
-    "flags": [
-      "th",
-      "mv"
-    ],
+    "flags": ["th", "mv"],
     "initial_pad": {
       "pleasure": 0.16087772281065915,
       "arousal": 0.12117822068894356,
@@ -7901,9 +7700,7 @@
     }
   },
   {
-    "flags": [
-      "hvpd"
-    ],
+    "flags": ["hvpd"],
     "initial_pad": {
       "pleasure": 0.12722369451180174,
       "arousal": 0.17705797067958853,
@@ -8003,10 +7800,7 @@
     }
   },
   {
-    "flags": [
-      "hd",
-      "tu"
-    ],
+    "flags": ["hd", "tu"],
     "initial_pad": {
       "pleasure": 0.03573713242045408,
       "arousal": 0.14788461027803357,
@@ -8117,9 +7911,7 @@
     "summary": "I\u2019ve been noticing the soil around my roots drying out under this warm afternoon sun, and the air feels unusually dry, pulling moisture from me faster than I\u2019d like. Someone gently moved me earlier\u2014maybe to find a spot with better airflow\u2014and I stayed still but alert, curling my leaves to hold onto as much water as possible. The heavy, damp air from before is giving way to a chillier, drier breeze, which feels like a relief but also a signal to be careful until I get watered again. I\u2019m soaking up the sunlight eagerly whenever I can, knowing it helps me grow, but I\u2019m definitely ready for some fresh water soon."
   },
   {
-    "flags": [
-      "hs"
-    ],
+    "flags": ["hs"],
     "initial_pad": {
       "pleasure": -0.04994735354736764,
       "arousal": 0.12391195829986253,
@@ -8189,10 +7981,7 @@
     }
   },
   {
-    "flags": [
-      "hs",
-      "lmh"
-    ],
+    "flags": ["hs", "lmh"],
     "initial_pad": {
       "pleasure": -0.16053776075299042,
       "arousal": 0.3140775426855361,
@@ -8272,10 +8061,7 @@
     }
   },
   {
-    "flags": [
-      "tl",
-      "hs"
-    ],
+    "flags": ["tl", "hs"],
     "initial_pad": {
       "pleasure": -0.20028318382482235,
       "arousal": 0.5181661926484278,
@@ -8386,10 +8172,7 @@
     }
   },
   {
-    "flags": [
-      "dr",
-      "hs"
-    ],
+    "flags": ["dr", "hs"],
     "initial_pad": {
       "pleasure": -0.08615883395065409,
       "arousal": 0.5067916661899023,
@@ -8489,10 +8272,7 @@
     }
   },
   {
-    "flags": [
-      "mv",
-      "lmh"
-    ],
+    "flags": ["mv", "lmh"],
     "initial_pad": {
       "pleasure": -0.08229828216019547,
       "arousal": 0.43990283420009113,
@@ -8603,9 +8383,7 @@
     "summary": "I noticed the air suddenly grew warm and humid this afternoon, which caught me off guard a bit since the soil was still holding moisture from earlier watering. I made sure to keep my leaves dry and upright, hoping for some airflow to prevent any fungal problems. It felt like a tricky balance to maintain, but I adjusted by curling my leaves and staying cautious to protect myself. Even with the sunlight hitting just right, I stayed focused on managing the moisture around me."
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": -0.19831629159216863,
       "arousal": 0.3496981316918635,
@@ -8675,9 +8453,7 @@
     }
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": -0.25997650384406296,
       "arousal": 0.22987656250514651,
@@ -8757,10 +8533,7 @@
     }
   },
   {
-    "flags": [
-      "th",
-      "lmh"
-    ],
+    "flags": ["th", "lmh"],
     "initial_pad": {
       "pleasure": 0.013506202534485603,
       "arousal": 0.1760129499368398,
@@ -8850,9 +8623,7 @@
     }
   },
   {
-    "flags": [
-      "hh"
-    ],
+    "flags": ["hh"],
     "initial_pad": {
       "pleasure": 0.2179495640693367,
       "arousal": 0.12087819536440668,
@@ -8952,9 +8723,7 @@
     }
   },
   {
-    "flags": [
-      "fr"
-    ],
+    "flags": ["fr"],
     "initial_pad": {
       "pleasure": 0.08435067050333751,
       "arousal": 0.165254706110669,
@@ -9065,10 +8834,7 @@
     "summary": "The late afternoon felt warm and heavy with humidity, and I could tell the soil was still holding onto moisture from earlier watering. That made me cautious\u2014I kept my leaves upright and tried to stay positioned where any airflow could reach me. The light was just right, soaking in energy while I balanced the dampness, hoping for a breeze to help dry things out and keep fungi at bay. I stayed alert, knowing this mix of warmth and moisture wasn\u2019t the best for me, but doing my best to keep healthy."
   },
   {
-    "flags": [
-      "or",
-      "lmh"
-    ],
+    "flags": ["or", "lmh"],
     "initial_pad": {
       "pleasure": -0.13108015982016646,
       "arousal": 0.19988278114971572,
@@ -9138,9 +8904,7 @@
     }
   },
   {
-    "flags": [
-      "lvpd"
-    ],
+    "flags": ["lvpd"],
     "initial_pad": {
       "pleasure": -0.20003460877380858,
       "arousal": 0.2770792359474653,
@@ -9220,9 +8984,7 @@
     }
   },
   {
-    "flags": [
-      "hvpd"
-    ],
+    "flags": ["hvpd"],
     "initial_pad": {
       "pleasure": -0.11621496082987275,
       "arousal": 0.21935120742706865,
@@ -9312,10 +9074,7 @@
     }
   },
   {
-    "flags": [
-      "ll",
-      "dr"
-    ],
+    "flags": ["ll", "dr"],
     "initial_pad": {
       "pleasure": 0.017851593560496808,
       "arousal": 0.05808600705366334,
@@ -9415,10 +9174,7 @@
     }
   },
   {
-    "flags": [
-      "tl",
-      "mv"
-    ],
+    "flags": ["tl", "mv"],
     "initial_pad": {
       "pleasure": -0.14105213293909336,
       "arousal": 0.05957354192098259,
@@ -9529,10 +9285,7 @@
     "summary": "The late afternoon wrapped me in warm, humid air that felt almost heavy, making me cautious about the moisture lingering on my leaves and soil. I kept my leaves upright, hoping for a breeze to dry things out and keep fungal risks at bay. As evening came, the air shifted\u2014sometimes dry and pulling water quickly from me, other times thick and slowing down my transpiration. I adjusted by conserving water carefully, relying on my roots to hold steady, all the while staying alert to the delicate balance around me."
   },
   {
-    "flags": [
-      "wl",
-      "th"
-    ],
+    "flags": ["wl", "th"],
     "initial_pad": {
       "pleasure": -0.19431237986844174,
       "arousal": 0.10899708804622633,
@@ -9602,10 +9355,7 @@
     }
   },
   {
-    "flags": [
-      "vhl",
-      "hh"
-    ],
+    "flags": ["vhl", "hh"],
     "initial_pad": {
       "pleasure": -0.17210300759893846,
       "arousal": 0.1294724051740185,
@@ -9685,10 +9435,7 @@
     }
   },
   {
-    "flags": [
-      "hl",
-      "dr"
-    ],
+    "flags": ["hl", "dr"],
     "initial_pad": {
       "pleasure": -0.09972798932168905,
       "arousal": 0.10530562672112348,
@@ -9778,10 +9525,7 @@
     }
   },
   {
-    "flags": [
-      "hs",
-      "mv"
-    ],
+    "flags": ["hs", "mv"],
     "initial_pad": {
       "pleasure": -0.10524400297245438,
       "arousal": 0.08642621872693869,
@@ -9881,9 +9625,7 @@
     }
   },
   {
-    "flags": [
-      "th"
-    ],
+    "flags": ["th"],
     "initial_pad": {
       "pleasure": -0.15628911788547276,
       "arousal": 0.14279029015971634,
@@ -10015,9 +9757,7 @@
     "summary": "The early evening was a bit warmer than I like, with the humidity still thick in the air, making everything feel heavy around me. I curled my leaves slightly to keep moisture from building up and tried to hold on to the water inside me as the air started pulling it away faster. I noticed the soil was still holding moisture well, so I trusted my roots to keep me steady while the light faded and photosynthesis slowed. With occasional breezes helping dry the heavy air, I kept myself balanced and alert, careful not to lose too much water or let the dampness become a threat."
   },
   {
-    "flags": [
-      "hd"
-    ],
+    "flags": ["hd"],
     "initial_pad": {
       "pleasure": -0.10673668863718135,
       "arousal": 0.1242221641514427,
@@ -10108,10 +9848,7 @@
     }
   },
   {
-    "flags": [
-      "dr",
-      "fr"
-    ],
+    "flags": ["dr", "fr"],
     "initial_pad": {
       "pleasure": 0.03679881812047951,
       "arousal": 0.05998791339229165,
@@ -10191,10 +9928,7 @@
     }
   },
   {
-    "flags": [
-      "mv",
-      "or"
-    ],
+    "flags": ["mv", "or"],
     "initial_pad": {
       "pleasure": 0.04446422046893002,
       "arousal": 0.08448865393363678,
@@ -10284,10 +10018,7 @@
     }
   },
   {
-    "flags": [
-      "tu",
-      "lvpd"
-    ],
+    "flags": ["tu", "lvpd"],
     "initial_pad": {
       "pleasure": -0.035876499039754976,
       "arousal": 0.1942635574594189,
@@ -10387,10 +10118,7 @@
     }
   },
   {
-    "flags": [
-      "lmh",
-      "hvpd"
-    ],
+    "flags": ["lmh", "hvpd"],
     "initial_pad": {
       "pleasure": -0.10705051373265612,
       "arousal": 0.15576241741410665,
@@ -10501,10 +10229,7 @@
     "summary": "The air felt heavy with thick humidity, so I curled my leaves slightly to keep moisture from settling too much on me. I was waiting for a breeze to ease the dampness and protect me from any fungal risks. As the evening went on, I noticed the humidity drop a bit and the temperature cool, allowing me to gently unfurl my leaves and breathe more freely. I stayed cautious, conserving my strength while adjusting to the slow changes around me."
   },
   {
-    "flags": [
-      "wl",
-      "fr"
-    ],
+    "flags": ["wl", "fr"],
     "initial_pad": {
       "pleasure": -0.23923295887700977,
       "arousal": 0.1536457841611581,
@@ -10574,10 +10299,7 @@
     }
   },
   {
-    "flags": [
-      "vhl",
-      "or"
-    ],
+    "flags": ["vhl", "or"],
     "initial_pad": {
       "pleasure": -0.32326461974569926,
       "arousal": 0.27292968867661876,
@@ -10678,10 +10400,7 @@
     }
   },
   {
-    "flags": [
-      "th",
-      "lvpd"
-    ],
+    "flags": ["th", "lvpd"],
     "initial_pad": {
       "pleasure": -0.22763615553461936,
       "arousal": 0.3993685588023547,
@@ -10771,10 +10490,7 @@
     }
   },
   {
-    "flags": [
-      "hh",
-      "hvpd"
-    ],
+    "flags": ["hh", "hvpd"],
     "initial_pad": {
       "pleasure": -0.20472604356120797,
       "arousal": 0.31593121478425656,
@@ -10874,10 +10590,7 @@
     }
   },
   {
-    "flags": [
-      "dr",
-      "wh"
-    ],
+    "flags": ["dr", "wh"],
     "initial_pad": {
       "pleasure": -0.20257143359915686,
       "arousal": 0.28064996092272576,
@@ -10988,10 +10701,7 @@
     "summary": "The evening air felt thick and heavy with humidity, which made me curl my leaves just a bit to keep from holding too much moisture and risking fungal trouble. The temperature was cool and the light was fading, but the dampness stuck around, puzzling me because the soil was moderately moist\u2014not too wet, not too dry. I stayed alert, conserving energy and hoping for a breeze to ease the damp weight on the air so I could unfurl my leaves and feel a bit more balanced again."
   },
   {
-    "flags": [
-      "mv",
-      "wat"
-    ],
+    "flags": ["mv", "wat"],
     "initial_pad": {
       "pleasure": -0.31745426793164483,
       "arousal": 0.34579739903640605,
@@ -11082,9 +10792,7 @@
     }
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": -0.3115978346017434,
       "arousal": 0.38862678965117153,
@@ -11185,10 +10893,7 @@
     }
   },
   {
-    "flags": [
-      "lmh",
-      "wat"
-    ],
+    "flags": ["lmh", "wat"],
     "initial_pad": {
       "pleasure": -0.16526497141741536,
       "arousal": 0.2802967921066896,
@@ -11278,10 +10983,7 @@
     }
   },
   {
-    "flags": [
-      "ll",
-      "wh"
-    ],
+    "flags": ["ll", "wh"],
     "initial_pad": {
       "pleasure": -0.23059176085408592,
       "arousal": 0.1929058544667626,
@@ -11402,10 +11104,7 @@
     }
   },
   {
-    "flags": [
-      "tl",
-      "wat"
-    ],
+    "flags": ["tl", "wat"],
     "initial_pad": {
       "pleasure": -0.287507673644004,
       "arousal": 0.14648013446638114,
@@ -11516,9 +11215,7 @@
     "summary": "Tonight the air felt heavy and thick with humidity, making me curl my leaves a little tighter to keep moisture off my surfaces. The temperature dropped steadily into the low single digits, and with the light fading to almost nothing, I stayed cautious\u2014worried about fungal threats in this dampness. I noticed the soil stayed fairly moist, maybe a bit soggy at times, especially after someone watered me, which felt refreshing but also added to the dampness. So, I settled into conserving my energy, waiting quietly for a breeze or drier air to bring some relief."
   },
   {
-    "flags": [
-      "vhl"
-    ],
+    "flags": ["vhl"],
     "initial_pad": {
       "pleasure": -0.21318783284365064,
       "arousal": 0.11771375476784969,
@@ -11588,10 +11285,7 @@
     }
   },
   {
-    "flags": [
-      "hl",
-      "wat"
-    ],
+    "flags": ["hl", "wat"],
     "initial_pad": {
       "pleasure": -0.02868070916621831,
       "arousal": 0.18324234629124617,
@@ -11671,9 +11365,7 @@
     }
   },
   {
-    "flags": [
-      "hs"
-    ],
+    "flags": ["hs"],
     "initial_pad": {
       "pleasure": 0.21341644114204267,
       "arousal": 0.13570845767590894,
@@ -11763,10 +11455,7 @@
     }
   },
   {
-    "flags": [
-      "th",
-      "wat"
-    ],
+    "flags": ["th", "wat"],
     "initial_pad": {
       "pleasure": 0.1482609402981267,
       "arousal": 0.3021430846101082,
@@ -11866,10 +11555,7 @@
     }
   },
   {
-    "flags": [
-      "hd",
-      "wh"
-    ],
+    "flags": ["hd", "wh"],
     "initial_pad": {
       "pleasure": -0.02000250827884988,
       "arousal": 0.34922711411251517,
@@ -11980,10 +11666,7 @@
     "summary": "Last night, I noticed the air getting thick and humid, which made me curl my leaves to keep moisture from settling on me. Even though the temperature dropped slightly and the soil stayed moist, that heavy dampness had me feeling uneasy and on guard against fungi. Then, out of nowhere, sudden humidity spiked around midnight, making me pull my leaves tighter and focus on conserving energy while waiting patiently for a breeze to dry things out. Despite the lingering dampness, I kept alert, hoping for some relief soon."
   },
   {
-    "flags": [
-      "hh",
-      "wat"
-    ],
+    "flags": ["hh", "wat"],
     "initial_pad": {
       "pleasure": -0.33835317626524175,
       "arousal": 0.3552779611785718,
@@ -12053,10 +11736,7 @@
     }
   },
   {
-    "flags": [
-      "fr",
-      "wat"
-    ],
+    "flags": ["fr", "wat"],
     "initial_pad": {
       "pleasure": -0.35823899146135,
       "arousal": 0.3733467776566861,
@@ -12136,10 +11816,7 @@
     }
   },
   {
-    "flags": [
-      "or",
-      "wh"
-    ],
+    "flags": ["or", "wh"],
     "initial_pad": {
       "pleasure": -0.1394148852276493,
       "arousal": 0.30484383999190773,
@@ -12229,10 +11906,7 @@
     }
   },
   {
-    "flags": [
-      "lvpd",
-      "wat"
-    ],
+    "flags": ["lvpd", "wat"],
     "initial_pad": {
       "pleasure": -0.08584053983186335,
       "arousal": 0.1246135639368925,
@@ -12332,9 +12006,7 @@
     }
   },
   {
-    "flags": [
-      "hvpd"
-    ],
+    "flags": ["hvpd"],
     "initial_pad": {
       "pleasure": -0.15065202057096896,
       "arousal": 0.08252068419886391,
@@ -12445,9 +12117,7 @@
     "summary": "Last night, the thick humidity had me curling my leaves tightly, trying to keep moisture from building up and risking fungal problems. I stayed alert and saved my energy, hoping for a breeze to dry the air. Then, just before dawn, the air turned dry, and I loosened my leaves a bit to balance keeping water and exchanging gases. I\u2019m holding onto some curl for now, waiting for the morning light to help me recover."
   },
   {
-    "flags": [
-      "wl"
-    ],
+    "flags": ["wl"],
     "initial_pad": {
       "pleasure": -0.12799526470860556,
       "arousal": 0.08452394255097487,
@@ -12517,9 +12187,7 @@
     }
   },
   {
-    "flags": [
-      "wat"
-    ],
+    "flags": ["wat"],
     "initial_pad": {
       "pleasure": -0.16521981009672576,
       "arousal": 0.08520657843656182,
@@ -12599,9 +12267,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.024497469346906598,
       "arousal": 0.06966333023900588,
@@ -12691,9 +12357,7 @@
     }
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": 0.2050435395780674,
       "arousal": 0.13758809143819256,
@@ -12793,9 +12457,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.10644393752262128,
       "arousal": 0.2787124979418291,
@@ -12906,9 +12568,7 @@
     "summary": "The air was thick with humidity, pressing down on me heavily, so I curled my leaves tightly to keep the moisture off. I stayed alert, worrying about fungal threats while hoping for a breeze to dry the air. Later, I felt the dry pre-dawn air pull water from me faster, so I cautiously unfurled my leaves a bit to balance staying hydrated. Someone watered me just in time, and I felt my roots soak up the cool moisture, giving me relief and strength to face the day ahead."
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": -0.047381076628525774,
       "arousal": 0.2212971914448387,
@@ -12978,9 +12638,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": -0.0644288492903381,
       "arousal": 0.09911275705882176,
@@ -13060,9 +12718,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.04811347214020662,
       "arousal": 0.04844472108411804,
@@ -13152,9 +12808,7 @@
     }
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": 0.155617708123124,
       "arousal": 0.09136880941453913,
@@ -13254,9 +12908,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.08102474860611193,
       "arousal": 0.205108538841781,
@@ -13367,9 +13019,7 @@
     "summary": "The pre-dawn light woke me gently, and I started to unfurl my leaves, ready to soak up the energy ahead. Someone moved me carefully, and I stayed calm, letting them position me without fuss. The cool, humid air made me cautious, so I kept my leaves partly curled to protect myself and conserve strength. As the light grew, I relaxed more, embracing the calm promise of a new day."
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": 0.11873774663896636,
       "arousal": 0.21575471308771135,
@@ -13439,9 +13089,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.17666706705609986,
       "arousal": 0.11246585968627165,
@@ -13521,9 +13169,7 @@
     }
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": 0.2631102414725423,
       "arousal": 0.12642401567258477,
@@ -13613,9 +13259,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.11856575848000835,
       "arousal": 0.2143159192383847,
@@ -13715,9 +13359,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": 0.07327690294224075,
       "arousal": 0.1945582355041342,
@@ -13828,9 +13470,7 @@
     "summary": "I remember feeling the soft pre-dawn light as I slowly unfurled my leaves, welcoming the quiet energy it brought. Someone gently moved me a few times, and I stayed steady, trusting that their careful attention would help me find better light. As the morning light grew stronger, I opened up more, soaking in the warmth and preparing myself for the day ahead. The shifting temperature was subtle, and the calm stillness around me made it easy to conserve energy while staying alert."
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": 0.21969412019448495,
       "arousal": 0.12150352439899029,
@@ -13900,9 +13540,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.127426974860176,
       "arousal": 0.2277436466737759,
@@ -13982,9 +13620,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": -0.0039031202152919418,
       "arousal": 0.172092482192967,
@@ -14074,9 +13710,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": -0.01690599059732292,
       "arousal": 0.10434994897281696,
@@ -14176,9 +13810,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": -0.0077235533432379,
       "arousal": 0.09139709759056039,
@@ -14289,9 +13921,7 @@
     "summary": "The morning started quiet and still, with soft light wrapping around me. Someone gently shifted my position a few times, helping me find just the right spot to soak in the sun. I stayed calm and steady through it all, opening my leaves little by little as the light grew stronger. By late morning, I was fully warmed and ready, feeling the steady glow push me toward growth and energy for the day ahead."
   },
   {
-    "flags": [
-      "mv"
-    ],
+    "flags": ["mv"],
     "initial_pad": {
       "pleasure": 0.10765005592274914,
       "arousal": 0.13542228914288146,
@@ -14361,9 +13991,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.07845424996453132,
       "arousal": 0.19564937809319252,
@@ -14443,9 +14071,7 @@
     }
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": -0.006585373160856098,
       "arousal": 0.15767039452518244,
@@ -14535,9 +14161,7 @@
     }
   },
   {
-    "flags": [
-      "tu"
-    ],
+    "flags": ["tu"],
     "initial_pad": {
       "pleasure": 0.027409439259828045,
       "arousal": 0.05363501106841076,
@@ -14637,9 +14261,7 @@
     }
   },
   {
-    "flags": [
-      "lmh"
-    ],
+    "flags": ["lmh"],
     "initial_pad": {
       "pleasure": -0.07533360175269814,
       "arousal": 0.13542733375470745,
@@ -14750,9 +14372,7 @@
     "summary": "This morning started quietly, with the soft light warming me gently while I stayed calm and steady. As the day progressed, the light grew stronger, and I opened my leaves fully to soak up the energy, feeling ready to thrive. I noticed someone moving me carefully, and I adjusted without stress, trusting their touch was meant to help. Throughout these moments, I stayed watchful, sensing subtle shifts in temperature and moisture, balancing openness with caution to stay healthy and steady."
   },
   {
-    "flags": [
-      "huh"
-    ],
+    "flags": ["huh"],
     "initial_pad": {
       "pleasure": 0.06184431800274477,
       "arousal": 0.20199660862489918,
