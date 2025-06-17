@@ -34,23 +34,57 @@ It offers excellent versatility, featuring a dual-core processor, power-saving o
 We need the appropriate sensors to get meaningful data from the plant. When dealing with plants, we want to sense things about their environment.
 In the paper `Soil Sensors and Plant Wearables for Smart and Precision Agriculture'~\cite{sensors}, they have laid out what sensors are used to measure the environment of plants, describing in depth how and what information they collect.
 The paper will be our baseline for what we need for sufficient information collection.
-Other studies have highlighted the potential of nanobiotechnology-based sensors, which can detect critical indicators of plant health, such as oxygen and calcium levels.
+Other studies have highlighted the potential of nanobiotechnology-based sensors, which can detect critical indicators of plant health, such as oxygen and calcium levels~\cite{Nanobiotechnology}.
 These sensors offer a more nuanced understanding of the environmental stresses that affect plants~\cite{Nanobiotechnology}.
-We have decided not to use them because plant wearables cannot be sourced, and soil nutrient and pH level sensors are not reasonably priced.
-We will focus on the primary sensors: the DHT11 temperature and humidity sensor, the CAP-SW-12 capacitive soil moisture sensor, the BH1745 luminance and colour sensor, and a shock sensor.
+We have decided not to use plant wearables as at time of writing they couldn't be sourced, and soil nutrient and pH level sensors are not reasonably priced.
+\begin{figure}
+      \centering
+      \includegraphics[scale=0.15]{IMAGES/sensors_used.jpg}
+      \caption{Sensors used in the project, left to right: DHT11, shock sensor, BH1745, and the capacitive soil moisture sensor.}\label{fig:Sensors_2}
+\end{figure}
+We will focus on the primary sensors: the DHT11 temperature and humidity sensor, the CAP-SW-12 capacitive soil moisture sensor, the BH1745 luminance and colour sensor, and a shock sensor. The sensors used can be seen in Figure~\ref{fig:Sensors_2}.
 The specified selection should be sufficient, even though the paper~\cite{sensors} discusses additional sensors, such as plant wearables that monitor growth, soil pH sensors, and soil nutrient sensors.
 
-\begin{figure}\label{fig:Sensors}
-    \centering
-    \includegraphics[scale=0.505]{IMAGES/sensors.png}
-    \caption{Depiction of plant sensors and the Sensing/actuation
-        pipeline~\cite{Nanobiotechnology}}
+\begin{figure}
+      \centering
+      \includegraphics[scale=0.505]{IMAGES/sensors.png}
+      \caption{Depiction of plant sensors and the Sensing/Actuation
+            pipeline~\cite{Nanobiotechnology}}\label{fig:Sensors}
+\end{figure}
+
+\subsubsection{Setting the moisture sensor up}
+Before we can use the moisture sensor, we first need to make it waterproof. This needs to be done as these cheep sensors don't come with protection against corrosion. To them a layer of nail polish pcb coating was applied. This can be seen in Figure~\ref{fig:moisture_sensor}.
+
+The sensor works perfectly after this treatment because of how a capacitor works. It is comprised of two electrodes, one that is positively charged and one that is negatively charged. When such a device is placed into the soil, the soil acts as a dielectric\footnote{A dielectric is a material that does not conduct electricity but can support an electric field.} medium creating a capacitor. The sensor contains a chip that creates a signal wave. The signal is sent to the electrodes and with the chip on board we measure how long does the capacitor take to charge~\cite{cap_sensor}.
+\begin{figure}
+      \centering
+      \includegraphics[scale=0.14]{IMAGES/cappacitive sensor.jpg}
+      \caption{Finalized moisture sensor}\label{fig:moisture_sensor}
+\end{figure}
+When the soil is relatively dry, the capacitance is lower, which causes the capacitor to charge and discharge more rapidly. Conversely, when the soil contains more moisture, the capacitance increases, resulting in a slower charging and discharging cycle~\cite{cap_sensor}.
+By calibrating the sensor with known dry and wet soil conditions, it is possible to map the measurements to a percentage value representing soil moisture. This calibration process involved taking multiple readings in both dry and wet conditions to create a reference for the sensor's output.
+Here we ran into a problem as after we were done with the calibration, during runs the sensor would not give us any readings. This was because the sensors that were purchased were lacking a resistor, a fix is visible in Figure~\ref{fig:moisture_sensor} and consisted of placing a 100k ohm resistor between the ground and the measure lines.
+With this we can create a final circuit as the breadboard version works.
+
+\subsection{Finalized circuit}\label{used_circuit}
+We are basing our circuit on the design seen in Figure~\ref{fig:final_circuit}. On the diagram we tried tried to show how to connect everything together, but the program we used for the design had some limitations. So we had to use some older versions of the sensors with different pinouts. The circuit still works as intended with the pinout of the microcontroller and the sensors used in the project.
+\begin{figure}
+      \centering
+      \includegraphics[scale=0.5]{IMAGES/circuit_image.png}
+      \caption{Finalized circuit with all the sensors and the microcontroller}\label{fig:final_circuit}
+\end{figure}
+As addition to the sensors, we also added led diodes so we can see in what part of the process the microcontroller is. In figure~\ref{fig:circuit_diagram} we can see the final circuit with everything connected and soldered.
+
+\begin{figure}
+      \centering
+      \includegraphics[scale=0.1]{IMAGES/working iot.jpg}
+      \caption{Working circuit after soldering}\label{fig:circuit_diagram}
 \end{figure}
 
 \subsection{Server}\label{used_server}
 All of the information needs to be processed somewhere. The system needs to run continuously to get sufficient sensor information, and we also need the agent to run continuously to get information about the change in emotionality over time.
 Because of this, I decided to acquire a Raspberry Pi 5 to process all of this information.
-It has eight gigs of RAM and a powerful ARM CPU, which is very efficient and can process all the information we get from the microcontroller.
+It has eight gigs of RAM and a powerful ARM CPU, which is very efficient and can process all the information we get from the microcontroller. On top of the Raspberry we had raspbian installed, which is a Debian-based operating system optimized for the Raspberry Pi. As well as containers that run the agent, database and other services.
 
 \section{Layer 2: Software}\label{used_software}
 Here, we list all the tools and libraries used to make the code work.
@@ -67,33 +101,20 @@ The only necessary components were a server running an MQTT broker and a databas
 A good way of explaining how it works would be as a postman who delivers messages (data) from one point (device) to another (server).
 The mail carrier is efficient and can simultaneously handle multiple deliveries (data from various devices).
 
-We selected Mosquitto~\cite{Mosquitto} as our message broker for this project.
+We selected Eclipse Mosquitto~\cite{Mosquitto} as our message broker.
 Mosquitto is an open-source broker developed by Eclipse, which supports MQTT protocol versions 5.0, 3.1.1, and 3.1. It is lightweight and suitable for various devices, ranging from low-power single-board computers to full-fledged servers.
 We chose this framework because of its robust support, comprehensive documentation, and all the features that fulfil our project requirements.
 This choice simplifies the processes of understanding, implementation, and troubleshooting, ultimately saving us valuable time and effort.
 All information the broker receives will be forwarded to a database for storage, and we plan to test the intervals for sending this information to ensure we do not store too little or too much data.
 
-\subsection{Processing Sensor Data}\label{processing_data}
-When Mosquitto receives the data from the microcontroller, it needs to be saved somewhere.
-To do this, we used Python to process the sensor information and save it to a database.
-Here, we receive this from the mikrocontroller $s$.
-The values represented for each sensor are listed here.
-Some sensors required conversion or calculations to obtain these values.
-As we observed, the soil moisture sensor provides readings in both values and percentages.
-This sensor needed to be calibrated by measuring the driest and wettest environments, setting these points as 0\% % and 100\% %, respectively.
+\subsection{Processing and Extracting Information from Sensor Data}\label{processing_data}
+Once Mosquitto receives the data from the microcontroller, it must be processed and stored for further analysis. We use Python to handle this sensor information and save it to a database. The types of data collected correspond to the sensors described in Section~\ref{used_sensors}, including temperature, humidity, soil moisture (in both raw values and percentages), and light levels.
 
-The component's datasheet was consulted to determine the 0% and 100% values and other light measurements to gather information about light.
-All the values used are derived from the sensors.
-This sensor data is utilised for the raw agent, and we aim to test and evaluate its emotional response based solely on changes in the sensor information.
-However, this approach alone is insufficient; we must extract more meaningful insights from this data.
+While the raw sensor data is valuable, extracting meaningful insights is essential for the agent's operation. For example, by monitoring the soil moisture sensor readings, we can determine when the plant has been watered by checking if the readings exceed a specific percentage threshold. This allows us to detect basic environmental changes over time.
 
-\subsection{Extracting useful information from data}
-The first step involves implementing a check to determine whether the soil moisture sensor readings exceed a specific percentage threshold.
-This indicates that the plant has been watered.
-We can identify this most basic environmental change by collecting sensor data over time.
-A more complex check would be to monitor for drafts.
-This is accomplished by analysing changes in temperature and humidity.
-The process involves retrieving current temperature and humidity readings, comparing them to 5-minute averages, and flagging a draft if the temperature changes by more than 2°C and the humidity changes by more than 5\%.
+Additionally, more complex environmental events can be inferred by analysing trends in the sensor data. For instance, to detect drafts, we compare current temperature and humidity readings to their 5-minute averages. If the temperature changes by more than 2°C and the humidity by more than 5\%, we flag a draft event.
+
+This layered approach to data processing ensures that the agent receives both raw sensor values and higher-level environmental insights, enabling more nuanced responses and emotional modelling.
 
 \subsection{LangChain and LangGraph}\label{langchain}
 LangChain is a popular open-source framework for developing applications powered by large language models (LLMs), providing modular building blocks for prompt chaining, tool integration, and memory management~\cite{LangChain}.
@@ -107,9 +128,9 @@ LangGraph defines workflow as a directed graph in our plant agent, while LangCha
 
 LangChain remains essential for its standardised interfaces:
 \begin{itemize}
-    \item \textbf{Prompt templating and messaging:} Used to dynamically construct the agent's conversational context, incorporating plant identity, personality, emotional state, and history.
-    \item \textbf{Tool integration:} Provides mechanisms for the agent to access sensor data, time, and memory, enabling context-aware and adaptive responses (see Section~\ref{used_api}).
-    \item \textbf{Memory management:} Supports both short-term and long-term memory, allowing the agent to recall past experiences and emotional states.
+      \item \textbf{Prompt templating and messaging:} Used to dynamically construct the agent's conversational context, incorporating plant identity, personality, emotional state, and history.
+      \item \textbf{Tool integration:} Provides mechanisms for the agent to access sensor data, time, and memory, enabling context-aware and adaptive responses (see Section~\ref{used_api}).
+      \item \textbf{Memory management:} Supports both short-term and long-term memory, allowing the agent to recall past experiences and emotional states.
 \end{itemize}
 
 \subsection{Agent}\label{used_agent}
@@ -136,28 +157,28 @@ The tools available to the agents serve different purposes based on their capabi
 
 \subsubsection{Basic Tools (Available to All Agents)}
 \begin{itemize}
-    \item \textbf{Time} (\texttt{get\_time\_now}): Provides current system time information to the agent
-    \item \textbf{Sensors} (\texttt{sense\_environment}): Allows the agent to check current environmental sensor values (temperature, humidity, soil moisture, light levels)
-    \item \textbf{Plant Info} (\texttt{get\_plant\_information}): Retrieves detailed care information and optimal statistics about plant species from external plant databases
+      \item \textbf{Time} (\texttt{get\_time\_now}): Provides current system time information to the agent
+      \item \textbf{Sensors} (\texttt{sense\_environment}): Allows the agent to check current environmental sensor values (temperature, humidity, soil moisture, light levels)
+      \item \textbf{Plant Info} (\texttt{get\_plant\_information}): Retrieves detailed care information and optimal statistics about plant species from external plant databases
 \end{itemize}
 
 \subsubsection{Emotional Tools (Available to Emotional Agents)}
 \begin{itemize}
-    \item \textbf{Emotional State} (\texttt{check\_how\_you\_feel}): Enables the agent to introspect on its current emotional state, including PAD values and active emotional episodes
+      \item \textbf{Emotional State} (\texttt{check\_how\_you\_feel}): Enables the agent to introspect on its current emotional state, including PAD values and active emotional episodes
 \end{itemize}
 
 \subsubsection{Memory Tools (Available Only to Ian)}
 \begin{itemize}
-    \item \textbf{Recent Memory} (\texttt{recall\_recent\_experiences}): Retrieves recent interaction history and context from the conversation
-    \item \textbf{Search Memory} (\texttt{search\_memories\_for}): Searches stored memories using text-based queries to find relevant past interactions
-    \item \textbf{Emotional Search} (\texttt{find\_similar\_emotional\_moments}): Finds past experiences with similar emotional patterns to the current emotional state
-    \item \textbf{Full Search} (\texttt{deep\_memory\_search}): Combines both text content and emotional patterns for comprehensive memory retrieval
-    \item \textbf{Store Memory} (\texttt{commit\_to\_memory}): Stores important information in long-term memory for future reference, tagged with current emotional state
+      \item \textbf{Recent Memory} (\texttt{recall\_recent\_experiences}): Retrieves recent interaction history and context from the conversation
+      \item \textbf{Search Memory} (\texttt{search\_memories\_for}): Searches stored memories using text-based queries to find relevant past interactions
+      \item \textbf{Emotional Search} (\texttt{find\_similar\_emotional\_moments}): Finds past experiences with similar emotional patterns to the current emotional state
+      \item \textbf{Full Search} (\texttt{deep\_memory\_search}): Combines both text content and emotional patterns for comprehensive memory retrieval
+      \item \textbf{Store Memory} (\texttt{commit\_to\_memory}): Stores important information in long-term memory for future reference, tagged with current emotional state
 \end{itemize}
 
 \subsubsection{Additional Memory Tools}
 \begin{itemize}
-    \item \textbf{Specific Retrieval} (\texttt{retrieve\_specific\_knowledge}): Searches both stored memories and interaction history for information about specific topics
+      \item \textbf{Specific Retrieval} (\texttt{retrieve\_specific\_knowledge}): Searches both stored memories and interaction history for information about specific topics
 \end{itemize}
 
 \subsection{Information Storage}\label{used_servers}
@@ -167,10 +188,10 @@ We add the highest pad values for an occurrence to correlate the highest emotion
 The agent then can `remember' what happened in the past and how it felt at that moment.
 The information in the summaries is stored in the vector storage. Additionally, the agent has four ways of remembering:
 \begin{itemize}
-    \item Method 1: Short-term memory --- This is correlated to the chat history and all the current events that the agent is responding to.
-    \item Method 2: Long-term memory --- This correlates to the memories the agent has created and stored in the vector storage.
-    \item Method 3: Long-term memory with emotionality --- This is the same as before, with the addition of the emotionality of the event.
-    \item Method 4: Emotional memory --- This involves recalling the events based on values associated with past experiences.
+      \item Method 1: Short-term memory --- This is correlated to the chat history and all the current events that the agent is responding to.
+      \item Method 2: Long-term memory --- This correlates to the memories the agent has created and stored in the vector storage.
+      \item Method 3: Long-term memory with emotionality --- This is the same as before, with the addition of the emotionality of the event.
+      \item Method 4: Emotional memory --- This involves recalling the events based on values associated with past experiences.
 \end{itemize}
 Combining these methods gives the agent a complete picture of what was happening, how it got resolved and how the agent felt about it.
 
@@ -187,11 +208,11 @@ Unlike traditional chatbots that match patterns or templates, our system employs
 At its core, this reasoning system assembles a comprehensive context that incorporates multiple information streams:
 
 \begin{itemize}
-    \item Plant identity information (species, personality traits)
-    \item Conversation history and recent interactions
-    \item Environmental context (sensor data, time of day)
-    \item Emotional state representation (when enabled)
-    \item Episodic and semantic memory elements
+      \item Plant identity information (species, personality traits)
+      \item Conversation history and recent interactions
+      \item Environmental context (sensor data, time of day)
+      \item Emotional state representation (when enabled)
+      \item Episodic and semantic memory elements
 \end{itemize}
 
 The reasoning process follows a clear deliberative cycle. First, it constructs a contextualised prompt that encapsulates all relevant information streams.
@@ -214,40 +235,40 @@ We only have one modality for our case, but the same principles apply.
 \subsection{Emotional Model Architecture}
 Our implementation uses the PAD (Pleasure-Arousal-Dominance) model to represent the plant agent's emotions. In this model, each emotional state is described by a vector of three numbers:
 \begin{itemize}
-    \item \textbf{Pleasure (P):} How pleasant or unpleasant the state is, from $-1.0$ (very unpleasant) to $1.0$ (very pleasant).
-    \item \textbf{Arousal (A):} How activated or calm the state is, from $-1.0$ (very calm) to $1.0$ (very excited).
-    \item \textbf{Dominance (D):} How much control or influence is felt, from $-1.0$ (less influence) to $1.0$ (full control over individual).
+      \item \textbf{Pleasure (P):} How pleasant or unpleasant the state is, from $-1.0$ (very unpleasant) to $1.0$ (very pleasant).
+      \item \textbf{Arousal (A):} How activated or calm the state is, from $-1.0$ (very calm) to $1.0$ (very excited).
+      \item \textbf{Dominance (D):} How much control or influence is felt, from $-1.0$ (less influence) to $1.0$ (full control over individual).
 \end{itemize}
 
 At any time $t$, the emotional state is a vector:
 \[
-    \mathbf{PAD}(t) = [P(t), A(t), D(t)]
+      \mathbf{PAD}(t) = [P(t), A(t), D(t)]
 \]
 where $P$, $A$, and $D$ are each normalized to the range $[-1.0, 1.0]$. This allows the agent to express many nuanced emotions, not just simple positive or negative moods.
 
 The model distinguishes between different types of emotional phenomena:
 \begin{enumerate}
-    \item \textbf{Momentary emotional events:} Immediate reactions to specific stimuli.
-    \item \textbf{Emotional episodes:} Longer-lasting emotional responses with their intensity and duration.
-    \item \textbf{Emotional memory:} Memories of past events, tagged with their emotional content, which can influence future responses.
+      \item \textbf{Momentary emotional events:} Immediate reactions to specific stimuli.
+      \item \textbf{Emotional episodes:} Longer-lasting emotional responses with their intensity and duration.
+      \item \textbf{Emotional memory:} Memories of past events, tagged with their emotional content, which can influence future responses.
 \end{enumerate}
 
 \subsection{Emotional Decay and Update Mechanisms}
 
 \begin{flushright}
-    \textit{`In the morning I'll be fine`}\\
-    --- Brave Little Abacus --- Aubade (Morning Love Song)
+      \textit{`In the morning I'll be fine`}\\
+      --- Brave Little Abacus --- Aubade (Morning Love Song)
 \end{flushright}
 
 The agent's emotional state changes over time in response to events, but also naturally fades if nothing new happens. This is modelled mathematically using an additive, decaying sum:
 \[
-    PAD(t) = \sum_{i=0}^n PAD_i \cdot e^{-\lambda (t-t_i)}
+      PAD(t) = \sum_{i=0}^n PAD_i \cdot e^{-\lambda (t-t_i)}
 \]
 where $PAD_i$ is the PAD vector for event $i$, $t_i$ is the time of that event, and $\lambda$ is the decay rate. Each event's emotional impact fades exponentially over time, and the current state is the sum of all these fading effects.
 
 To better reflect real emotional processes, each dimension (Pleasure, Arousal, Dominance) can have its decay rate:
 \[
-    P_{new} = P_{old} \cdot e^{-\lambda_P \Delta t}
+      P_{new} = P_{old} \cdot e^{-\lambda_P \Delta t}
 \]
 and similarly for $A$ and $D$. In practice, pleasure is set to decay faster than dominance, since feelings of pleasure or displeasure tend to fade more quickly than feelings of control or submission.{find citation}
 The chosen decay rates and other hyperparameters are discussed in Section~\ref{sec:run_hyperparameters}.
@@ -256,7 +277,7 @@ The decay is set to roughly cut the intensity of each dimension by half when the
 \subsubsection{Emotional Stability}
 A key parameter in the model is \textit{emotional stability}, which determines how much the agent's emotions change in response to new events. When a new event occurs, the PAD state is updated as:
 \[
-    PAD_{new} = PAD_{old} + (PAD_{event} - PAD_{old}) \cdot \text{intensity} \cdot (1 - \text{emotional\_stability})
+      PAD_{new} = PAD_{old} + (PAD_{event} - PAD_{old}) \cdot \text{intensity} \cdot (1 - \text{emotional\_stability})
 \]
 
 Here, \textit{intensity} is a value between 0 and 1 that reflects how strong the event is, and \textit{emotional\_stability} is between 0 and 1. A high stability means the agent is less reactive, while a low stability means it is more sensitive to new events. This allows us to tune the agent's personality, making it more stoic or emotionally expressive.
@@ -264,45 +285,45 @@ Here, \textit{intensity} is a value between 0 and 1 that reflects how strong the
 \subsubsection{Smoothing Emotional Transitions}
 To avoid sudden jumps in emotion, the model uses a sigmoid function to smooth transitions between states:
 \[
-    PAD_{smoothed}(t) = PAD_{before} + (PAD_{target} - PAD_{before}) \cdot s(t)
+      PAD_{smoothed}(t) = PAD_{before} + (PAD_{target} - PAD_{before}) \cdot s(t)
 \]
 where $PAD_{before}$ is the PAD state before the event, $PAD_{target}$ is the new target state, and $s(t)$ is a sigmoid function:
 \[
-    s(t) = \frac{1}{1 + e^{-k(t - 0.5)}}
+      s(t) = \frac{1}{1 + e^{-k(t - 0.5)}}
 \]
 With $t$ normalised between 0 and 1 over the smoothing period, and $k$ controlling how sharp the transition is. This ensures that emotional changes feel gradual and natural.
 
 
-\subsection{Mathematical Mapping Between Discrete Emotions and PAD}\label{sec:pad_mapping}
+\subsection{Mathematical Mapping of Discrete Emotions and PAD}\label{sec:pad_mapping}
 
 To enable the agent to reason about emotions both numerically and linguistically, we implement bidirectional mappings between discrete emotion categories (such as Ekman's basic emotions) and the continuous PAD (Pleasure-Arousal-Dominance) space.
 
-\subsubsection{Mapping Discrete Emotions to PAD}
+\subsubsection{Mapping Emotions to PAD Vectors}
 Each basic emotion $e$ is associated with a fixed PAD vector, based on psychological research~\cite{Landowska_2018}. Based on the paper, the mapping for Ekman's emotions is defined as:
 \[
-    \mathrm{PAD}[Anger,Disgust,Fear, Happiness, Sadness] =
-    \begin{bmatrix}
-        -0.51 & 0.59  & 0.25  \\
-        -0.40 & 0.20  & 0.10  \\
-        -0.64 & 0.60  & -0.42 \\
-        0.46  & 0.20  & 0.15  \\
-        -0.40 & -0.20 & -0.50 \\
-    \end{bmatrix}
+      \mathrm{PAD}[Anger,Disgust,Fear, Happiness, Sadness] =
+      \begin{bmatrix}
+            -0.51 & 0.59  & 0.25  \\
+            -0.40 & 0.20  & 0.10  \\
+            -0.64 & 0.60  & -0.42 \\
+            0.46  & 0.20  & 0.15  \\
+            -0.40 & -0.20 & -0.50 \\
+      \end{bmatrix}
 \]
 And for our purposes, they will serve as the base mappings for our emotional model.
 Given a set of detected emotions $(e_i, s_i)$, where $e_i$ is the emotion label and $s_i$ is its score or intensity, the overall PAD state is computed as a weighted sum:
 \[
-    \mathbf{PAD} = \sum_{i} s_i \cdot \mathbf{PAD}_{e_i}
+      \mathbf{PAD} = \sum_{i} s_i \cdot \mathbf{PAD}_{e_i}
 \]
 This allows the agent to aggregate multiple emotion detections into a single PAD vector, reflecting the overall affective state.
 
 \subsubsection{Mapping PAD to Emotion Text}
-Translating numerical PAD values into natural language requires mapping points in the three-dimensional space to recognisable emotion labels and intensities.
+Translating numerical PAD values into natural language requires mapping points in the three-dimensional space to recognizable emotion labels and intensities.
 Our system accomplishes this through an emotion-space mapping algorithm that identifies the closest labelled emotions to the current PAD coordinates and applies appropriate intensity qualifiers.
 
-We use a nearest-neighbour approach in PAD space to translate a PAD vector into a human-readable emotion label. Let $\mathbf{PAD}_{\text{current}}$ be the current state and $\mathbf{PAD}_j$ the set of reference PAD vectors for labelled emotions. The closest emotion $e^*$ is found by minimising the Euclidean distance:
+We use a nearest-neighbor approach in PAD space to translate a PAD vector into a human-readable emotion label. Let $\mathbf{PAD}_{\text{current}}$ be the current state and $\mathbf{PAD}_j$ the set of reference PAD vectors for labelled emotions. The closest emotion $e^*$ is found by minimising the Euclidean distance:
 \[
-    e^* = \arg\min_j \left\| \mathbf{PAD}_{\text{current}} - \mathbf{PAD}_j \right\|
+      e^* = \arg\min_j \left\| \mathbf{PAD}_{\text{current}} - \mathbf{PAD}_j \right\|
 \]
 To express intensity, we compute the distance $d$ to the nearest emotion and apply a non-linear scaling (e.g., $I = \exp(-\alpha d)$) to select qualifiers such as ``very'', ``moderately'', or ``slightly''. For example, if the PAD state is close to ``happy'' but not exactly matching, the agent might describe itself as ``slightly happy''.
 
@@ -310,18 +331,16 @@ To express intensity, we compute the distance $d$ to the nearest emotion and app
 \subsection{Emotion Processing Pipeline}
 The emotional processing unfolds through several interconnected stages that transform text input into affective responses:
 
-The appraisal stage evaluates incoming text and environmental changes against goal relevance, unexpectedness, and control potential criteria. Rather than simplistic keyword matching, our system employs an LLM approach that considers context, memories, and current state to determine emotional significance.
-
+The appraisal stage evaluates incoming text and environmental changes against goal relevance, unexpectedness, and control potential criteria.
+Rather than simplistic keyword matching, our system employs an LLM approach that considers context, memories, and current state to determine emotional significance.
 After appraisal, the emotional model creates emotional events with specific PAD coordinates, intensity, and importance metrics that determine how strongly they influence the overall emotional state.
 High-importance events trigger emotional episodes, which are sustained affective reactions that persist over time and gradually decay according to plausible dynamics.
 Unlike static models that respond identically to repeated stimuli, our system exhibits adaptation effects where emotional responses diminish with repeated exposure to similar events.
 
 \subsection{Integration with Agent Reasoning}
-The emotional system is not an isolated module but is deeply integrated with the agent's reasoning processes. The current emotional state forms part of the reasoning context, colouring interpretations and influencing response characteristics.
+The emotional system is not an isolated module but is deeply integrated with the agent's reasoning processes. The current emotional state forms part of the reasoning context, coloring interpretations and influencing response characteristics.
 For example, the same query receives a notably different response depending on whether the agent's emotional state is predominantly positive or negative.
 
 Additionally, emotional similarity is a retrieval cue for memory access, allowing the agent to recall past experiences based on their emotional signature rather than just semantic content. This creates powerful associative capabilities that mimic human emotional memory.
 
 Ultimately, this emotional layer transforms our agent from an information processor into an entity with apparent psychological depth. Integrating cognitive and affective processes creates more natural and engaging interactions- an essential quality for social agents meant to sustain long-term interactions with humans.
-
-\subsection{Tools}

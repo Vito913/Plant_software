@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.27 (MiKTeX 25.4) (preloaded format=pdflatex 2025.4.29)  10 JUN 2025 16:51
+This is pdfTeX, Version 3.141592653-2.6-1.40.27 (MiKTeX 25.4) (preloaded format=pdflatex 2025.4.29)  17 JUN 2025 01:47
 entering extended mode
  \write18 enabled.
  file:line:error style messages enabled.
@@ -1222,103 +1222,127 @@ Underfull \vbox (badness 10000) has occurred while \output is active []
 [22
 
 ]
+<IMAGES/sensors_used.jpg, id=460, 2557.555pt x 1930.21124pt>
+File: IMAGES/sensors_used.jpg Graphic file (type jpg)
+<use IMAGES/sensors_used.jpg>
+Package pdftex.def Info: IMAGES/sensors_used.jpg  used on input line 42.
+(pdftex.def)             Requested size: 383.6167pt x 289.5192pt.
+
 
 [23]
-<IMAGES/sensors.png, id=465, 788.19469pt x 443.40656pt>
+<IMAGES/sensors.png, id=468, 788.19469pt x 443.40656pt>
 File: IMAGES/sensors.png Graphic file (type png)
 <use IMAGES/sensors.png>
-Package pdftex.def Info: IMAGES/sensors.png  used on input line 45.
+Package pdftex.def Info: IMAGES/sensors.png  used on input line 50.
 (pdftex.def)             Requested size: 398.04118pt x 223.92192pt.
 
-Underfull \vbox (badness 1509) has occurred while \output is active []
+
+[24 <./IMAGES/sensors_used.jpg>]
+<IMAGES/cappacitive sensor.jpg, id=481, 2675.9975pt x 1506.62875pt>
+File: IMAGES/cappacitive sensor.jpg Graphic file (type jpg)
+<use IMAGES/cappacitive sensor.jpg>
+Package pdftex.def Info: IMAGES/cappacitive sensor.jpg  used on input line 61.
+(pdftex.def)             Requested size: 374.6371pt x 210.92659pt.
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
-[24 <./IMAGES/sensors.png>]
-Overfull \hbox (17.50223pt too wide) in paragraph at lines 70--75
-[]\T1/ppl/m/n/12 We se-lected Mosquitto [[][]49[][]] as our mes-sage bro-ker for this project. Mosquitto
- []
+[25 <./IMAGES/sensors.png>]
+<IMAGES/circuit_image.png, id=494, 588.7596pt x 688.4922pt>
+File: IMAGES/circuit_image.png Graphic file (type png)
+<use IMAGES/circuit_image.png>
+Package pdftex.def Info: IMAGES/circuit_image.png  used on input line 73.
+(pdftex.def)             Requested size: 294.37907pt x 344.24525pt.
+<IMAGES/working iot.jpg, id=496, 1969.3575pt x 2437.105pt>
+File: IMAGES/working iot.jpg Graphic file (type jpg)
+<use IMAGES/working iot.jpg>
+Package pdftex.def Info: IMAGES/working iot.jpg  used on input line 80.
+(pdftex.def)             Requested size: 196.94728pt x 243.72478pt.
 
 
+[26 <./IMAGES/cappacitive sensor.jpg>]
 
-[25]
-
-[26]
-Overfull \hbox (4.95313pt too wide) in paragraph at lines 102--105
-\T1/ppl/m/n/12 multi-actor work-flows. Lang-Graph en-ables de-vel-op-ers to model agent work-
- []
-
-
-Overfull \hbox (0.96861pt too wide) in paragraph at lines 112--113
-[]\T1/ppl/b/n/12 Memory man-age-ment: \T1/ppl/m/n/12 Sup-ports both short-term and long-term mem-
- []
-
-
-
-[27]
+[27 <./IMAGES/circuit_image.png> <./IMAGES/working iot.jpg>]
 
 [28]
-Overfull \hbox (0.7514pt too wide) in paragraph at lines 153--154
-[]\T1/ppl/b/n/12 Emotional Search \T1/ppl/m/n/12 (\T1/cmtt/m/n/12 find_-similar_-emotional_-moments\T1/ppl/m/n/12 ): Finds past ex-
- []
-
-
-Overfull \hbox (16.79076pt too wide) in paragraph at lines 160--161
-[]\T1/ppl/b/n/12 Specific Re-trieval \T1/ppl/m/n/12 (\T1/cmtt/m/n/12 retrieve_-specific_-knowledge\T1/ppl/m/n/12 ): Searches both stored
+Overfull \hbox (10.84848pt too wide) in paragraph at lines 110--110
+|[]\T1/ppl/b/n/14.4 Processing and Ex-tract-ing In-for-ma-tion from Sen-sor Data| 
  []
 
 
 
 [29]
+Overfull \hbox (4.95313pt too wide) in paragraph at lines 123--126
+\T1/ppl/m/n/12 multi-actor work-flows. Lang-Graph en-ables de-vel-op-ers to model agent work-
+ []
+
+
+Overfull \hbox (0.96861pt too wide) in paragraph at lines 133--134
+[]\T1/ppl/b/n/12 Memory man-age-ment: \T1/ppl/m/n/12 Sup-ports both short-term and long-term mem-
+ []
+
+
 
 [30]
-Overfull \hbox (0.71661pt too wide) in paragraph at lines 204--206
+
+[31]
+Overfull \hbox (0.7514pt too wide) in paragraph at lines 174--175
+[]\T1/ppl/b/n/12 Emotional Search \T1/ppl/m/n/12 (\T1/cmtt/m/n/12 find_-similar_-emotional_-moments\T1/ppl/m/n/12 ): Finds past ex-
+ []
+
+
+Overfull \hbox (16.79076pt too wide) in paragraph at lines 181--182
+[]\T1/ppl/b/n/12 Specific Re-trieval \T1/ppl/m/n/12 (\T1/cmtt/m/n/12 retrieve_-specific_-knowledge\T1/ppl/m/n/12 ): Searches both stored
+ []
+
+
+
+[32]
+
+[33]
+Overfull \hbox (0.71661pt too wide) in paragraph at lines 225--227
 \T1/ppl/m/n/12 cur-rent emo-tional state. This in-te-gra-tion cre-ates re-sponses that aren't merely
  []
 
 
 
-[31]
+[34]
 
-[32]
-Overfull \hbox (20.25002pt too wide) in paragraph at lines 248--249
+[35]
+Overfull \hbox (20.25002pt too wide) in paragraph at lines 269--270
 []\T1/ppl/m/n/12 To bet-ter re-flect real emo-tional pro-cesses, each di-men-sion (Plea-sure, Arousal,
  []
 
 
-Overfull \hbox (9.15318pt too wide) in paragraph at lines 251--255
+Overfull \hbox (9.15318pt too wide) in paragraph at lines 272--276
 \T1/ppl/m/n/12 dom-i-nance, since feel-ings of plea-sure or dis-plea-sure tend to fade more quickly
  []
 
 
-Overfull \hbox (12.21483pt too wide) detected at line 260
+Overfull \hbox (12.21483pt too wide) detected at line 281
 \OML/zplm/m/it/12 PAD[] \OT1/zplm/m/n/12 = \OML/zplm/m/it/12 PAD[] \OT1/zplm/m/n/12 + (\OML/zplm/m/it/12 PAD[] \OMS/zplm/m/n/12 ^^@ \OML/zplm/m/it/12 PAD[]\OT1/zplm/m/n/12 ) \OMS/zplm/m/n/12 ^^A [] ^^A \OT1/zplm/m/n/12 (\OT1/ppl/m/n/12 1 \OMS/zplm/m/n/12 ^^@ []\OT1/zplm/m/n/12 )
  []
 
 
 
-[33]
-Overfull \hbox (8.07037pt too wide) in paragraph at lines 276--276
-|[]\T1/ppl/b/n/14.4 Mathematical Map-ping Be-tween Dis-crete Emo-tions and
- []
+[36]
 
-
-
-[34]
+[37]
 Underfull \vbox (badness 4084) has occurred while \output is active []
 
 
 
-[35]
-Overfull \hbox (3.76456pt too wide) in paragraph at lines 313--314
+[38]
+Overfull \hbox (3.76456pt too wide) in paragraph at lines 334--339
 \T1/ppl/m/n/12 against goal rel-e-vance, un-ex-pect-ed-ness, and con-trol po-ten-tial cri-te-ria. Rather
  []
 
 
 
-[36]) (BODY/experiments_and_data.tex
+[39]) (BODY/experiments_and_data.tex
 
-[37]
+[40]
 Chapter 4.
 
 Overfull \hbox (0.80774pt too wide) in paragraph at lines 11--16
@@ -1330,106 +1354,91 @@ Underfull \vbox (badness 1688) has occurred while \output is active []
 
 
 
-[38
+[41
 
 ]
 
-[39]
+[42]
 
-[40]
+[43]
 
-[41]
-Overfull \hbox (28.69748pt too wide) in paragraph at lines 149--161
+[44]
+Overfull \hbox (28.69748pt too wide) in paragraph at lines 155--167
  [][] 
  []
 
-<IMAGES/different_decays.png, id=603, 1148.3703pt x 426.393pt>
+
+
+[45]
+
+[46]
+<IMAGES/different_decays.png, id=648, 1148.3703pt x 426.393pt>
 File: IMAGES/different_decays.png Graphic file (type png)
 <use IMAGES/different_decays.png>
-Package pdftex.def Info: IMAGES/different_decays.png  used on input line 168.
+Package pdftex.def Info: IMAGES/different_decays.png  used on input line 174.
 (pdftex.def)             Requested size: 318.67209pt x 118.3222pt.
-<IMAGES/decay.png, id=605, 1148.3703pt x 426.393pt>
+<IMAGES/decay.png, id=650, 1148.3703pt x 426.393pt>
 File: IMAGES/decay.png Graphic file (type png)
 <use IMAGES/decay.png>
-Package pdftex.def Info: IMAGES/decay.png  used on input line 177.
+Package pdftex.def Info: IMAGES/decay.png  used on input line 183.
 (pdftex.def)             Requested size: 318.67209pt x 118.3222pt.
-
-
-[42]
-
-[43 <./IMAGES/different_decays.png> <./IMAGES/decay.png>]
-<IMAGES/intensity_comparison.png, id=622, 1293.633pt x 427.8384pt>
+<IMAGES/intensity_comparison.png, id=651, 1293.633pt x 427.8384pt>
 File: IMAGES/intensity_comparison.png Graphic file (type png)
 <use IMAGES/intensity_comparison.png>
-Package pdftex.def Info: IMAGES/intensity_comparison.png  used on input line 187.
+Package pdftex.def Info: IMAGES/intensity_comparison.png  used on input line 193.
 (pdftex.def)             Requested size: 318.67209pt x 105.39255pt.
-
-Underfull \vbox (badness 2443) has occurred while \output is active []
-
-
-
-[44 <./IMAGES/intensity_comparison.png>]
-Overfull \hbox (1.47266pt too wide) in paragraph at lines 216--217
-[]\T1/ppl/b/n/12 Summary\T1/ppl/m/n/12 : Cur-rent sum-mary gen-er-ated by the agent for mem-ory man-
- []
-
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
-[45]
-Overfull \hbox (39.11542pt too wide) in paragraph at lines 249--261
+[47 <./IMAGES/different_decays.png> <./IMAGES/decay.png>]
+Underfull \vbox (badness 1762) has occurred while \output is active []
+
+
+
+[48 <./IMAGES/intensity_comparison.png>]
+Overfull \hbox (1.47266pt too wide) in paragraph at lines 222--223
+[]\T1/ppl/b/n/12 Summary\T1/ppl/m/n/12 : Cur-rent sum-mary gen-er-ated by the agent for mem-ory man-
+ []
+
+
+Overfull \hbox (39.11542pt too wide) in paragraph at lines 255--267
  [][] 
  []
 
-)
 
-[46] (BODY/4_results.tex
 
-[47]
+[49]) (BODY/4_results.tex
+
+[50]
 Chapter 5.
-<IMAGES/run-time.png, id=655, 714.7503pt x 426.393pt>
+<IMAGES/run-time.png, id=689, 714.7503pt x 426.393pt>
 File: IMAGES/run-time.png Graphic file (type png)
 <use IMAGES/run-time.png>
 Package pdftex.def Info: IMAGES/run-time.png  used on input line 19.
 (pdftex.def)             Requested size: 358.50229pt x 213.87262pt.
 
 
-[48
+[51
 
 ]
 
-[49 <./IMAGES/run-time.png>]
+[52 <./IMAGES/run-time.png>]
 
-[50]
-
-[51]
-<IMAGES/sentiment.png, id=690, 1076.1003pt x 714.7503pt>
-File: IMAGES/sentiment.png Graphic file (type png)
-<use IMAGES/sentiment.png>
-Package pdftex.def Info: IMAGES/sentiment.png  used on input line 89.
-(pdftex.def)             Requested size: 318.67209pt x 211.65657pt.
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-
-
-[52 <./IMAGES/sentiment.png>]
-Overfull \hbox (0.15044pt too wide) in paragraph at lines 107--108
-[]\T1/ppl/m/n/12 The ma-chine learn-ing clas-si-fier was op-ti-mized through grid search cross-
- []
-
-
-Overfull \hbox (0.48557pt too wide) in paragraph at lines 128--129
-[]\T1/ppl/m/n/12 This map-ping al-lowed us to eval-u-ate the con-sis-tency be-tween the agent's
- []
-
-
-
-[53]) (BODY/5_conclusions.tex
+[53]
 
 [54]
+<IMAGES/sentiment.png, id=724, 1076.1003pt x 714.7503pt>
+File: IMAGES/sentiment.png Graphic file (type png)
+<use IMAGES/sentiment.png>
+Package pdftex.def Info: IMAGES/sentiment.png  used on input line 90.
+(pdftex.def)             Requested size: 318.67209pt x 211.65657pt.
+
+
+[55 <./IMAGES/sentiment.png>]) (BODY/5_conclusions.tex
+
+[56]
 Chapter 6.
 )
 Underfull \hbox (badness 10000) in paragraph at lines 63--68
@@ -1438,13 +1447,13 @@ Underfull \hbox (badness 10000) in paragraph at lines 63--68
 
 
 
-[55
+[57
 
 ]
 Appendix A.
 (BODY/A_appendix-A.tex
 
-[56
+[58
 
 ]
 pdfTeX warning (ext4): destination with the same identifier (name{appendix.A}) has been already used, duplicate ignored
@@ -1455,7 +1464,7 @@ l.5 \chapter{Appendix A}
 Appendix A.
 
 
-[57
+[59
 
 ]
 Overfull \hbox (17.68181pt too wide) in alignment at lines 14--18
@@ -1477,11 +1486,11 @@ Overfull \hbox (17.68181pt too wide) in alignment at lines 18--90
  [] [] [] 
  []
 
-[58
+[60
 
-] [59])
+] [61])
 
-[60]
+[62]
 Overfull \hbox (5.57103pt too wide) in paragraph at lines 80--80
 []\T1/ppl/m/n/12 M. Schlosser, ^^P  Agency,^^Q in E. N. Zalta, Ed., Win-ter 2019. Meta-physics
  []
@@ -1493,11 +1502,11 @@ Overfull \hbox (8.47499pt too wide) in paragraph at lines 80--80
 
 
 
-[61
+[63
 
 ]
 
-[62]
+[64]
 Overfull \hbox (6.65086pt too wide) in paragraph at lines 80--80
 \T1/ppl/m/n/12 writ-ers,^^Q en, \T1/ppl/m/it/12 An-nals of Biomed-i-cal En-gi-neer-ing\T1/ppl/m/n/12 , vol. 51, no. 12, pp. 2629^^U
  []
@@ -1509,7 +1518,7 @@ Overfull \hbox (11.49706pt too wide) in paragraph at lines 80--80
 
 
 
-[63]
+[65]
 Overfull \hbox (9.49274pt too wide) in paragraph at lines 80--80
 []\T1/ppl/m/n/12 G. Miller, ^^P  How are mem-o-ries stored and re-trieved?^^Q \T1/ppl/m/it/12 Sci-ence\T1/ppl/m/n/12 , vol. 309,
  []
@@ -1521,31 +1530,31 @@ Overfull \hbox (2.99364pt too wide) in paragraph at lines 80--80
 
 
 
-[64]
+[66]
 
-[65] (main.aux)
+[67] (main.aux)
  ***********
 LaTeX2e <2024-11-01> patch level 2
 L3 programming layer <2025-03-26>
  ***********
 Package rerunfilecheck Info: File `main.out' has not changed.
-(rerunfilecheck)             Checksum: A7A6F23FC637309373E52EC53DC7C2F1;4173.
+(rerunfilecheck)             Checksum: AA6AC717E604D844EE2F8EE5C85662F9;4173.
 Package logreq Info: Writing requests to 'main.run.xml'.
 \openout1 = `main.run.xml'.
 
  ) 
 Here is how much of TeX's memory you used:
- 29850 strings out of 469959
- 586246 string characters out of 5469834
- 1486098 words of memory out of 5000000
- 55965 multiletter control sequences out of 15000+600000
+ 29891 strings out of 469959
+ 587401 string characters out of 5469834
+ 1486654 words of memory out of 5000000
+ 56001 multiletter control sequences out of 15000+600000
  687748 words of font info for 168 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  78i,12n,120p,1261b,2974s stack positions out of 10000i,1000n,20000p,200000b,200000s
  <C:\Users\vitov\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi600\ectt1200.pk><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmex10.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr10.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/mathpazo/fplmr.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/mathpazo/fplmri.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/symbols/msam10.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplb8a.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplr8a.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplr8a.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplri8a.pfb>
-Output written on main.pdf (66 pages, 953942 bytes).
+Output written on main.pdf (68 pages, 8033517 bytes).
 PDF statistics:
- 1011 PDF objects out of 1200 (max. 8388607)
- 226 named destinations out of 1000 (max. 500000)
- 291 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 1041 PDF objects out of 1200 (max. 8388607)
+ 231 named destinations out of 1000 (max. 500000)
+ 311 words of extra memory for PDF output out of 10000 (max. 10000000)
 

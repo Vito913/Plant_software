@@ -87,9 +87,10 @@ For the base model, we have decided to use one that uses the flag system in our 
 This agent will know the time and the last time the plant was watered and can check the sensors' current values.
 All the more advanced agents will also have these baseline tools.
 The input will directly go into the reasoner, which will then decide, based on the input, whether it needs to use tools or return a response to the stimulus.
-If it chooses to use tools, it can only use the ones we mentioned before, which gives the agent more context for its current situation.
+If it chooses to use tools, it can only use the ones we mentioned before, which gives the agent more context for its current situation. Based on this agents capabilities we have decided to name it \textbf{Kevin}.
+This agent will not have any emotionality modules and thus we expect it to behave in a purely rational and neutral manner.
 
-\subsection{Level 2: Basic emodel}\label{pre/post}
+\subsection{Level 2: Basic Emotional Model}\label{pre/post}
 
 For the slightly more complex agent, we will add an emotional mode that tracks the agent's feelings based on PAD values.
 The pad values are extracted from a model that gets the text and returns mappings based on Ekman's big 6, and then
@@ -98,7 +99,12 @@ This then updates the current emotionality based on hyperparameters that track h
 This allows the agent to progress through time with its internal state, remembering how it should feel based on the accumulation of changes to the current PAD state.
 Based on this, we will have three agents with `appraisal' at different steps.
 The chosen types are the pre-appraisal (after stimulus, before reasoner), the post-appraisal (after
-reasoner response) and one agent with both.
+reasoner response) and one agent with both. Because of the different appraisal types we have decided to name the agents as follows:
+\begin{itemize}
+      \item \textbf{Trixy} --- Pre-appraisal agent
+      \item \textbf{Kayta} --- Post-appraisal agent
+      \item \textbf{Alex} --- Both appraisal types
+\end{itemize}
 
 \subsubsection{Level 2.1: Text or numbers}
 
@@ -118,7 +124,7 @@ We will run all the agents with both ways of representing emotionality to see if
 This more complex emotional agent utilises both appraisal types alongside emotional episodes.
 These episodes further push the agent towards the current emotional state based on the most potent stimulus that the agent recently felt.
 We will still have two versions of this agent working, as we want to see if text inputs only make the agent more emotional.
-However, what it remembers is still limited, as it only works with the context window of 16 messages alongside the PAD memory.
+However, what it remembers is still limited, as it only works with the context window of 16 messages alongside the PAD memory. This agent was named \textbf{Luka} and is designed to handle emotional episodes.
 
 \subsection{Level 4: Full emotionality + Memory}\label{memory_agent}
 
