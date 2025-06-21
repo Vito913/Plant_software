@@ -2,100 +2,324 @@
 
 \pagestyle{fancy}
 
-\section{Results}
-This chapter finalizes the evaluation of the plant agent system, focusing on the outputs of the agents and their emotional models.
-To evaluate the emotionality of the agents, we will compare the emotionality of the agent's messages with a model that classifies emotions from sentences. We will use a dataset of chat messages and metadata to evaluate the performance of our emotional models. We go over how to even evaluate emotionality in~\ref{how-to-evaluate-emotions}, how the topic modeling was done in~\ref{topic-modeling}, and finally how the sentiment classification was done in~\ref{sentiment-classification}.
+\section{Overview}
+This chapter presents a detailed evaluation of the plant agent system, examining both internal emotional processing and external emotional expression. The analyses cover several key areas. First, agent run statistics are discussed in Section~\ref{sec:performance-analysis}, including response times and text length distributions for different agent types. Next, internal emotionality analysis is presented in Section~\ref{sec:internal-emotionality}, where the agents' internal PAD values are investigated, text-based and non-text-based agents are compared, and different emotional processing architectures are evaluated.
 
-\section{Agent Performance Metrics}
+External emotionality analysis is covered in Section~\ref{sec:external-emotionality}, where the emotional content in agent-generated texts is evaluated using multiple sentiment analysis methods and compared with internal states. Section~\ref{sec:flag-analysis} analyses how agents respond emotionally to environmental stimuli based on system-generated flag messages. Advanced model differences are explored in Section~\ref{sec:advanced-models}, focusing on agents with advanced emotional processing features such as memory and tool usage. Finally, topic modelling analysis is presented in Section~\ref{sec:topic-modelling}, where topic modelling is applied to agent communications to uncover thematic patterns and their relationship to emotional processing.
 
-Before diving into the emotional evaluation, we first analyze the computational performance of the plant agent system. Understanding the efficiency of agent execution is crucial for assessing the system's practical viability.
+Each section provides insights into how the agents process, experience, and express emotions, and how these processes influence their behaviour and communication. The results are based on the final system iteration, building on the experimental setup described in Chapter~\ref{sec:experimental_setup_and_data_collection}.
 
-\subsection{Run Time Distribution}
 
-The execution efficiency of agents is a critical aspect of the system's overall performance. Figure~\ref{fig:run_time} presents the distribution of agent run times, capturing how quickly the agents process inputs and generate responses.
+\section{Agent run stats}\label{sec:performance-analysis}
+
+This section examines two key metrics: response generation time per agent type and text length distribution, which together provide insight into the computational demands and output characteristics of different agent configurations.
+
+\subsection{Response Time and Text Length Characteristics}
+
+The system's responsiveness is evaluated through both temporal efficiency and output verbosity. Figure~\ref{fig:run_time} presents the distribution of agent execution times, while Figure~\ref{fig:text_length} shows the corresponding text length distribution of agent responses.
 
 \begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.9\textwidth]{IMAGES/run-time.png}
-    \caption{Distribution of agent execution times. The majority of runs complete in 4 --- 5 seconds, with a mean of 4.73s and median of 4.48s. Four outlier runs exceeding 20 seconds (maximum 67.63s) were excluded from this visualization for clarity.}\label{fig:run_time}
+      \centering
+      \includegraphics[width=0.9\textwidth]{IMAGES/run-time.png}
+      \caption{Agent run time distribution using violin plots}\label{fig:run_time}
 \end{figure}
 
-As shown in Figure~\ref{fig:run_time}, the agent execution times follow a right-skewed distribution with most runs completing between 4 --- 5 seconds. The mean run time is 4.73 seconds, with a median of 4.48 seconds, indicating that the majority of agent interactions can be processed in under 5 seconds. The distribution has a tail extending to approximately 20 seconds, with a small number of outlier cases (4 instances) exceeding this threshold, reaching a maximum of 67.63 seconds.
+\begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.9\textwidth]{IMAGES/text lenght.png}
+      \caption{Distribution of agent response text lengths}\label{fig:text_length}
+\end{figure}
 
-This performance profile demonstrates that the plant agent system operates with reasonable efficiency for an interactive application, with consistent response times suitable for simulating plant behaviors and emotional responses. The limited number of outliers suggests the system is generally stable, though occasional longer processing times may occur under specific conditions.
+\textbf{Temporal Performance:} The agent run time analysis employs violin plots with outlier removal to focus on the core performance characteristics of each agent type.
+This visualisation technique reveals distinct performance tiers among the agents, with clear statistical separation between different agent architectures.
+The fastest agent, Kevin (baseline), demonstrates exceptional efficiency with a mean runtime of 1.53 ± 0.57 seconds. This is to be expected as it lacks two emotional processing steps. Now if we look at Trixie (2.89±0.68s), and Katya (3.07±0.81s), we can see that they belong into the same category based on the mean run time.
+Another step up from there are the other agents, whose run times cluster around 4 seconds, with Alex (4.29±0.96 s), Ian (4.09±0.69 s), and Luka (4.07±0.68 s) showing similar performance characteristics.
 
-\section{How to evaluate emotions}\label{how-to-evaluate-emotions}
+\textbf{Response Length Distribution:} The text length analysis reveals an approximately normal distribution centred around 263 characters (mean), as shown in Figure~\ref{fig:text_length}. This distribution suggests that agents maintain consistent verbosity across different emotional states and interaction contexts.
 
-Now that we have reviewed how each part works, why it works, and why the project should work, we need a way to compare the emotionality of each model to some ground truth.
-To have some unbiased results, we would need to compare the affect of the occurrence to a model that classifies emotions from sentences.
-The evaluation of computational emotions presents significant challenges due to their subjective nature. This was further discussed in~\ref{emo_detector}.
-To begin the evaluations of emotional models, we first need to look at the initial three models that were used as a baseline for the more advanced agents. Here we will be focusing on comparing the emotionality of Kevin (no emotionality), Katya (post-appraisal), Trixy (pre-appraisal) and Alex (pre and post appraisal). This is to check the appraisal impact of the emotionality of the responses.
+The range spans from approximately 100 to 500 characters, with the majority of responses falling within 200--350 characters, representing concise yet substantive communications.
+The figure mentioned above does not take into consideration times when the users prompt the agent to respond, as those times are not part of the interactions that the agent had.
+All of the text generated by the agents is in response to external environmental stimuli, which prompts the agent to create responses that are more verbose and detailed than when responding to user prompts.
 
-\subsection{Lexical Approaches to Sentiment Analysis}
+\section{Internal Emotionality Analysis}\label{sec:internal-emotionality}
+This section focuses on the internal emotions the agent experienced during interactions with the environment. We will analyse each agent's emotional processing characteristics and their overall emotional states, comparing different methods of emotional processing, and evaluate the impact of text generation capabilities on emotional expression.
+All of the analysis is based on the internal PAD values of the system, which is also why all of the analysis in this part will ignore Kevin, as he wasn't feeling much during the interactions.
 
-For the lexical approach we implemented VADER (Valence Aware Dictionary and sEntiment Reasoner)\cite{VADER} and NRC-VAD, lexicons and rule-based sentiment analysis tools.
-VADER is particularly good for our analysis because it is sensitive to both polarity (positive/negative) and intensity of emotions, which aligns with our dimensional approach to emotionality.
-The VADER analyzer provided four primary metrics for each message: negative, neutral, positive, and compound scores with values ranging from [-1 to 1].
-For classification purposes, we applied thresholds to the compound score to categorize messages as either positive, negative, or neutral.
-Additionally, NRC-VAD lexicon which contains words annotated with valence, arousal, and dominance scores, allowed us to map the emotional content of messages similarly to the PAD model. Combining both methods provides a comprehensive view of the emotionality expressed in the agent's communications utilizing while lexical approaches.
+\subsection{Overall Affect}\label{subsec:overall-mood}
+The easiest way to see how the agents performed during all their interactions is to examine the average PAD values for each agent. To do this, we used a simple formula to calculate the sentiment based on the PAD values:
 
-\subsection{Machine Learning Approaches to Sentiment Analysis}
-To add substance to our analysis, we also implemented a machine learning-based sentiment classification system.
-This system was trained on a labeled dataset of chat messages, where each message was annotated with its corresponding emotional state. This allows for more advanced sentiment analysis not limited by the amount of words in the lexical approaches that were tagged and applied over our dataset.
+\begin{equation}
+      S = P + A + D
+\end{equation}
 
-\subsection{Topic Modeling and Emotional Trends}\label{topic-modeling}
+Where $P$, $A$, and $D$ are the average Pleasure, Arousal, and Dominance values, respectively, and $S$ is the overall sentiment score.
 
-To better understand the relationship between the agents linguistic patterns and emotional expressions over time, we applied topic modeling techniques to the processed data.
+The sentiment is then classified as:
+\begin{align*}
+      \text{Sentiment} =
+      \begin{cases}
+            \text{Neutral}  & \text{if } |S| < 0.1   \\
+            \text{Positive} & \text{if } S \geq 0.1  \\
+            \text{Negative} & \text{if } S \leq -0.1 \\
+      \end{cases}
+\end{align*}
 
-For our analysis, we selected Latent Dirichlet Allocation (LDA)~\cite{Latent_Dirichlet_allocation} as our primary topic modeling technique. LDA is a generative probabilistic model that views documents as random mixtures over latent topics, where each topic is characterized by a distribution over words~\cite{Latent_Dirichlet_allocation}.
+The overall sentiment scores for each agent are presented in Figure~\ref{fig:overall_mood}. The figure shows the average PAD values for each agent, with the sentiment classification based on the calculated overall sentiment score.
+\begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.9\textwidth]{IMAGES/sentimen distribution name.png}
+      \caption{Overall sentiment scores for each agent based on average PAD values.}\label{fig:overall_mood}
+\end{figure}
+Here we can see that Trixie and Katya have the most varied emotional states, with Trixie being the most negative agent, while Katya is the most positive agent.
+The rest of the agents have more neutral emotional states, with Alex and Luka being slightly more positive than Ian. This relates to the types of agents and the impact of each appraisal step on the overall emotional state of the agent.
 
-We implemented Latent Dirichlet Allocation using scikit-learn with hyperparameters tuned through cross-validation.
-After experimenting with different configurations, it was determined that a model with 5 topics provided the optimal balance between specificity and generalizability for our dataset.
-The LDA model revealed five distinct topics in the agent's communications, each characterized by a unique set of frequently occurring terms. Table~\ref{tab:topic_words} presents the top 10 words for each identified topic along with our interpretative labels.
+\subsection{Text vs Non-Text Agent Comparison}\label{subsec:text-vs-nontext}
+
+A critical aspect of our evaluation involves comparing agents with text-generation capabilities against their base counterparts. One of the key aspects of our agents is having different ways to present emotionality to the large language model and see if providing them with text emotionality will enhance their performance. More about how this was done was gone over in Section~\ref{text_or_pad}.
+
+To observe the differences, we first examine how the sentiment distribution changes when we separate the agents into two groups: those with text generation capabilities and those without. The results of this separation are presented in Figure~\ref{fig:text_vs_pad_sentiment}.
+
+\begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.9\textwidth]{IMAGES/sentiment distribution type.png}
+      \caption{Comparison of overall sentiment scores between text and PAD agents.}\label{fig:text_vs_pad_sentiment}
+\end{figure}
+
+This figure illustrates that the text agents behave slightly differently from the PAD agents. To understand the extent of these differences, we focus on the three core agents (Alex, Katya, and Trixie) and their direct comparisons. Figure~\ref{fig:text_vs_base} illustrates the mean PAD values for these core agents in both their base and text-enhanced versions.
+
+\begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.8\textwidth]{IMAGES/text_vs_base_comparison.png}
+      \caption{Comparison of mean PAD values between base agents and their text-enhanced counterparts for Alex, Katya, and Trixie.}\label{fig:text_vs_base}
+\end{figure}
+
+The comparison reveals significant differences between base and text variants:
+
+\textbf{Alex:} The text version shows slightly reduced Pleasure (0.068 vs 0.088) but increased arousal (0.153 vs 0.146) and near-neutral dominance compared to the base version's negative dominance (-0.002 vs 0.001).
+
+\textbf{Katya:} Text enhancement dramatically increases pleasure levels (0.216 vs 0.158) while maintaining similar arousal (0.180 vs 0.174) and doubling the dominance values (0.044 vs 0.021).
+
+\textbf{Trixie:} Shows minimal differences between base and text versions across all dimensions, with both maintaining negative pleasure values and similar arousal patterns.
+
+To further visualise these relationships, we can examine the heatmap of similarities between agents in Figure~\ref{fig:heatmap_text_vs_pad}.
+
+\begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.9\textwidth]{IMAGES/text_vs_base_heatmap.png}
+      \caption{Heatmap of similarities between text and PAD agents based on Pleasure values.}\label{fig:heatmap_text_vs_pad}
+\end{figure}
+
+The heatmap shows that most agents are pretty similar to each other, except for Trixie and Katya, with Trixie being the most different agent from the rest. In contrast, with Katya, the difference between the text and PAD agents is barely noticeable. The data show that the emotional text provided to the agent follows the same patterns as the pad values. Still, the agents follow different paths based on their emotional processing mechanisms, with post-appraisal agents (such as Katya) exhibiting the most significant emotional amplification when text features are enabled.
+\begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.9\textwidth]{IMAGES/trixie vs katya.png}
+      \caption{Comparison of Pleasure value trajectories for Katya and Trixie agents.}\label{fig:katya_vs_trixie}
+\end{figure}
+
+This suggests that the text emotionality doesn't have a uniform impact on the overall emotionality of the agents, and its effect depends heavily on the underlying emotional processing mechanisms.
+This suggests that the emotional processing mechanisms have the most significant influence on the emotionality of the agents. The next area of our analysis will focus on looking at the differences between agent architectures.
+
+\subsection{Agent architecture Comparison}\label{subsec:agent-architecture-comparison}
+
+To understand the emotional processing characteristics of each agent, we analysed the PAD value trajectories across different processing stages. Figure~\ref{fig:pad_trajectories_change} presents the change from one processing stage to another for each one of the agents: Trixie (pre-appraisal), Katya (post-appraisal), Alex (both-appraisals), Luka (both with mood), and Ian (both with mood and memory). The first two mentioned agents are missing a processing step, which is why they have a different number of processes in the figure.
+Here we can notice that the initial step for the three most similar agents (Alex, Luka, and Ian) is very similar, with slight differences between them. Still, one pattern that emerges is that the Pre-Appraisal step tends to make the agents' emotions more negative. At the same time, Post-Appraisal reassures the agents with their response and thus stabilises their emotional states.
+
+
+\begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.9\textwidth]{IMAGES/pad_trajectories.png}
+      \caption{Change from baseline during processing steps}\label{fig:pad_trajectories_change}
+\end{figure}
+
+
+\begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.9\textwidth]{IMAGES/pad_trough_processing_steps.png}
+      \caption{PAD value trajectories across processing steps for different agents. The graph shows how Pleasure, Arousal, and Dominance values change from the initial state through before processing, after processing, to the next initial state for each agent type.}\label{fig:pad_trajectories}
+\end{figure}
+If we look at the changes from a different angle, we can see in figure~\ref{fig:pad_trajectories} how the PAD values change from the initial state through the processing steps to the next initial state for each agent type. Similar to the previous figure, we can still observe the dip in all pad values during the Pre-Appraisal step and the subsequent increase to a baseline after the Post-Appraisal step.
+This also explains how, in Figure~\ref{fig:pad_trajectories}, Trixie is at the bottom of the graph, as she does not have a Post-Appraisal step to stabilise her emotional state. Thus, her PAD values are mostly negative, while Katya, who only has the post-appraisal step, has mostly positive PAD values.
+
+
+\section{External Emotionality Analysis}\label{sec:external-emotionality}
+
+While internal emotionality focuses on the agents' internal emotional processing, external emotionality examines how these internal states manifest in the agents' textual outputs. This analysis employs multiple sentiment analysis approaches to evaluate the emotional content of agent-generated responses and internal monologues.
+
+\subsection{Methodology for External Emotion Evaluation}
+
+The evaluation of computational emotions presents significant challenges due to their subjective nature. To establish objective measures, we employed a multifaceted approach that combined lexical and machine learning-based sentiment analysis tools.
+
+\subsubsection{Lexical Approaches to Sentiment Analysis}
+
+For the lexical approach, we implemented VADER (Valence Aware Dictionary and sEntiment Reasoner)~\cite{VADER} and NRC-VAD lexicon~\cite{mohammad2025nrcvadlexiconv2}. VADER is particularly suitable for our analysis because it is sensitive to both polarity (positive/negative) and intensity of emotions, aligning with our dimensional approach to emotionality. The VADER analyser provided four primary metrics: negative, neutral, positive, and compound scores with values ranging from -1 to 1.
+
+Additionally, the NRC-VAD lexicon~\cite{mohammad2025nrcvadlexiconv2}, containing words annotated with valence, arousal, and dominance scores, allowed us to map emotional content similarly to our PAD model.
+This is because, in most cases, where there is any talk about dimensional emotionality, the Pleasure and Valence dimensions are used interchangeably. This is not to say that the two are the same, with Pleasure referring to a positive emotional experience or sensation. At the same time, valence is a broader concept that categorises emotions as positive, negative, or neutral based on their intrinsic appeal or repulsion~\cite{pad_fusion}\cite{mohammad2025nrcvadlexiconv2}.
+The combination of both methods provides comprehensive coverage of emotional expression in agent communications.
+
+\subsection{Lexical Sentiment Classification Validation}
+
+To validate our sentiment analysis approach, we first compared VADER and NRC sentiment classifications across the dataset. Figure~\ref{fig:sentiment_agreement} shows the agreement between these two methods.
+
+\begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.7\textwidth]{IMAGES/linguistic vs linguistic.png}
+      \caption{VADER vs NRC sentiment agreement showing 95.5\% overall agreement between the two lexical sentiment analysis approaches.}\label{fig:sentiment_agreement}
+\end{figure}
+
+The analysis demonstrates high agreement (95.5\%) between VADER and NRC sentiment classifications, with 3,267 responses classified as positive, 1,476 as negative, and 1,052 as neutral. This strong concordance indicates that both methods yield similar results.
+\subsubsection{Machine Learning Approaches to Sentiment Analysis}
+
+To complement lexical approaches, we implemented a machine learning-based sentiment classification system using a transformer-based architecture. Specifically, we employed the Twitter-RoBERTa-base sentiment model~\cite{camacho-collados-etal-2022-tweetnlp}, particularly well-suited for social media and conversational text.
+
+The Twitter-RoBERTa model differs from our internal DistilRoBERTa emotion classifier in both training objectives and output granularity. While our internal model classifies seven discrete emotions for PAD mapping, external sentiment analysis requires a broader assessment of polarity to validate the overall emotional tone.
+Using the same emotion classification model for both internal processing and external validation would create circular validation, where we would essentially be validating our emotional processing against itself rather than providing an independent sentiment assessment.
+The Twitter-RoBERTa model provides three-class sentiment classification: negative, neutral, and positive. The model outputs probability distributions across these three classes, enabling both categorical classification and continuous sentiment scoring.
+
+\subsection{Sentiment Analysis Results}
+To assess the overall sentiment of our agents' responses, we first checked how the sentiment of the machine learning approach compares to the lexical approaches. Figure~\ref{fig:sentiment_comparison} shows the agreement between the machine learning model and the two lexical approaches.
+\begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.7\textwidth]{IMAGES/linguistic vs ml agreement.png}
+      \caption{Sentiment agreement between machine learning and lexical approaches, showing 75.5\% (CardiffNLP vs VADER) and 74.7\% (CardiffNLP vs NRC-VAD) overall agreement.}\label{fig:sentiment_comparison}
+\end{figure}
+
+The analysis reveals moderate concordance between machine learning and lexical sentiment classification methods, with 75.5\% agreement between CardiffNLP and VADER, and 74.7\% agreement between CardiffNLP and NRC-VAD across all agent responses. This agreement rate validates the reliability of both approaches and demonstrates that despite different underlying methodologies, the sentiment classification results are broadly consistent.
+From here, we would like to see how this sentiment classification compares to our agent's internal emotionality. Another approach used to validate the sentiment classification is to utilise the overall sentiment from all our PAD columns in the dataset. As all the PAD values were necessary during the agent's emotional processing, we can leverage them to validate the sentiment classification.
+The overall sentiment is calculated using the same formula as in Section~\ref{subsec:overall-mood} but with the addition of an average PAD value that we got from each relevant column containing PAD values. This can be referenced in Section~\ref{sec:data_collection}.
+
+\begin{figure}
+      \centering
+      \includegraphics[width=0.7\textwidth]{IMAGES/our vs theirs.png}
+      \caption{Confusion matrices showing agreement between external sentiment analysis methods (VADER, NRC-VAD, CardiffNLP) and internal PAD-based sentiment classification. The top row shows agreement with primary PAD values, and the bottom row shows average PAD values.}\label{fig:sentiment_comparison_by_agent}
+\end{figure}
+
+Figure~\ref{fig:sentiment_comparison_by_agent} presents confusion matrices examining the agreement between external sentiment analysis methods and the agents' internal PAD-based emotionality. The visualisation compares three external methods (VADER, NRC-VAD, and CardiffNLP) against both primary and average PAD values.
+
+The results show moderate agreement rates between external sentiment analysis and internal PAD values (55--60\%), with CardiffNLP achieving the highest agreement (59.2--60.2\%). This moderate correlation indicates that while there is meaningful alignment between internal emotional processing and external expression, the relationship is not perfectly linear. We can examine agent-specific sentiment more closely to see how this agreement varies across different agent architectures and processing mechanisms.
+
+\begin{figure}
+      \centering
+      \includegraphics[width=0.7\textwidth]{IMAGES/Ours vs theirs agent name.png}
+      \caption{Heatmaps showing agreement rates between external sentiment analysis methods and internal PAD values for individual agents. The left panel shows primary PAD agreement, and the right panel shows average PAD agreement. }\label{fig:sentiment_comparison_by_agent_name}
+\end{figure}
+
+Figure~\ref{fig:sentiment_comparison_by_agent_name} provides individual agent analysis of sentiment agreement patterns, revealing distinct characteristics across different agent architectures:
+
+\textbf{Katya (Post-appraisal):} Shows the highest agreement rates (0.73--0.79), reflecting how post-appraisal processing stabilises emotional states, making them more interpretable by external sentiment analysis.
+
+\textbf{Luka and Alex (Combined processing):} Display moderate-to-high agreement rates (0.65--0.71), with their balanced pre- and post-appraisal mechanisms translating reasonably well to external sentiment detection.
+
+\textbf{Ian (Combined with mood/memory):} Shows consistent moderate agreement (0.61--0.62), suggesting that additional complexity creates more nuanced emotional states that are harder for traditional sentiment analysis to capture.
+
+\textbf{Trixie (Pre-appraisal):} Exhibits the lowest agreement rates (0.39--0.49), reflecting her volatile emotional processing without stabilisation mechanisms.
+
+These patterns validate that agents with stabilising mechanisms achieve better external-internal emotional alignment. In contrast, those with only destabilising mechanisms show poorer agreement, confirming the architectural influence on emotional expression analysed throughout this chapter.
+
+It is important to note that the sentiment analysis models exhibit a positive sentiment bias, with the majority of agent responses classified as positive across all sentiment analysis methods. This positive skew in the data likely contributes to the higher agreement rates observed for Katya, the most positive agent, as external sentiment classifiers are better at identifying positive sentiment when it represents the dominant class in the dataset.
+Conversely, agents like Trixie, who generate more negative emotional content, face classification challenges as their emotional expressions fall into the minority class, resulting in lower agreement rates with external sentiment analysis methods.
+
+\section{Environmental Flags and Agent Reactions}\label{sec:flag-analysis}
+
+The system converts sensor data into simple messages that trigger emotional responses in the agents. We tested which messages elicit the strongest emotional reactions from different agents.
+
+\subsection{Flag Messages}
+
+The system monitors environmental conditions and generates alerts when changes occur. The most essential flags that cause strong reactions are:
+
+\textbf{Wake-up:} \texttt{wake} (``I feel the morning light. Time to wake up from those strange plant dreams'') creates the strongest reactions (0.264), apparently waking up is important for plants.
+
+\textbf{Water events:} \texttt{wat} (``someone just watered me. Nice and refreshing'') has high impact (0.234), and \texttt{wl} (``soil's getting a bit dry. Should probably get some water'') also causes strong reactions (0.209) because water is critical for plants.
+
+\textbf{Human contact:} \texttt{mv} (``i am being moved or at least i sense someone directly interacting with me'') triggers good responses (0.187) since human interaction is meaningful.
+
+All flag messages are listed in Appendix~\ref{appendix:flags}. The system can handle multiple flags, as we would feed the entire sentences to an LLM that the agent also uses to combine them based on the context of the situation. This enables more complex and dynamic interactions between the agents and their environment, as they can respond to multiple stimuli simultaneously.
+
+\subsection{Agent Reactions}
+
+Figure~\ref{fig:flag_analysis} shows how different agents react to environmental changes. Each agent type responds differently based on how they process emotions.
+
+\begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.9\textwidth]{IMAGES/flags_vs_responses.png}
+      \caption{How different agents react to environmental changes. Each agent type shows different reaction patterns.}\label{fig:flag_analysis}
+\end{figure}
+
+The figure reveals clear patterns in how different agents respond to environmental stimuli. The bar chart shows both individual agent reactivity (left side) and stimulus impact rankings (right side), providing insights into both agent behaviour and environmental priorities.
+
+\textbf{Agent Reactivity Patterns:}
+
+\textbf{Trixie (0.457):} Shows the highest reactivity because she only has pre-appraisal processing. This means she feels the full emotional impact of environmental changes without any calming mechanisms. Her strong reactions provide insight into raw emotional responses before regulation takes hold.
+
+\textbf{Katya (0.321):} Displays moderate reactivity due to her post-appraisal architecture. She experiences environmental stimuli and then processes them through an emotional regulation step, which reduces her reaction intensity while maintaining appropriate sensitivity to essential changes.
+
+\textbf{Alex, Ian, and Luka (0.145--0.198):} Show the most controlled responses because they use both pre- and post-appraisal processing. Alex (0.198) reacts slightly more than Ian (0.162) and Luka (0.145), but all three demonstrate that having multiple processing steps creates more measured emotional responses to environmental changes.
+
+These patterns show that our agent design works as intended: agents with more emotional processing steps react more thoughtfully, while simpler agents provide stronger immediate responses. The environmental stimuli rankings also confirm that our flag system captures ecologically important events that real plants would care about.
+
+\section{Differences in advanced models}\label{sec:advanced-models}
+In this section, we discuss the differences between the emotional models that utilise pre- and post-appraisal processing, which are distinct from the baseline models used to evaluate the performance of appraisals at each step. One thing to note is that there is no difference between Luka and Ian; Ian, who could remember and memorise, never utilised that ability, even after explicit prompting about his ability to do so. This means that those two agents are essentially the same, unfortunately.
+We can see that in figure~\ref{fig:tool_usage}, which shows the tool usage for each agent that Ian never bothered with the memory tool, perhaps because he knew that he was a plant and that he didn't have any memory. More likely, it is because the memory tools were overwhelming for the agent, and the prompting was insufficient to encourage him to use them. This is something we will investigate in the future, as it is an essential aspect of the agent's emotional processing.
+
+\begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.9\textwidth]{IMAGES/tool usage distribution.png}
+      \caption{Tool usage by different agents, showing how often each agent uses the tools available to them.}\label{fig:tool_usage}
+\end{figure}
+
+
+\section{Topic Modeling Analysis}\label{sec:topic-modelling}
+
+To understand the relationship between agent linguistic patterns and emotional expressions, we applied topic modelling techniques to analyse the thematic content of our agent's interactions.
+We employed BERTopic, a modern transformer-based topic modelling approach that leverages BERT embeddings for semantic understanding of text~\cite{grootendorst2022bertopic}. BERTopic was chosen over traditional methods like Latent Dirichlet Allocation (LDA) due to its superior performance on short texts and the ability to capture semantic relationships through pre-trained transformer models.
+The methodology for topic modelling was kept practical and straightforward to fit best our agent conversations, which are short and plant-focused.
+For this analysis, we used the ``all-MiniLM-L6-v2'' sentence transformer model to generate contextual embeddings of the agent texts. Dimensionality reduction was performed using UMAP, configured with 15 neighbours and five components to prepare the data for clustering. Clustering was then performed using HDBSCAN, with the minimum cluster size adjusted to match the dataset size. After embedding generation, CountVectorizer was applied with stopword removal to extract keywords for each topic.
+
+\subsection{Discovered Topics}\label{subsec:discovered-topics}
+
+The BERTopic analysis of agent communications revealed nine distinct topics, each representing different aspects of plant-agent environmental interaction patterns. Table~\ref{tab:topic-mapping} presents the complete topic mapping with associated keywords and document distributions.
 
 \begin{table}[htbp]
-    \centering
-    \caption{Top Words and Interpretative Labels for Identified Topics}\label{tab:topic_words}
-    \begin{tabular}{@{}p{0.1\textwidth}@{}p{0.5\textwidth}@{}p{0.3\textwidth}@{}}
-        \toprule
-        \textbf{Topic} & \textbf{Top Words}                                                                                    & \textbf{Interpretative Label} \\
-        \midrule
-        1              & light, darkness, shadow, gloom, sense, frustration, feeling, life, energy, weighs                     & Environmental Perception      \\
-        \midrule
-        2              & moment, passing, eternity, feel, spirit, vitality, stifling, suffocating, weight, oppressive          & Emotional Suffering           \\
-        \midrule
-        3              & warmth, sun, hope, change, ray, break, horizon, believe, brightness, renewal                          & Hope and Longing              \\
-        \midrule
-        4              & persistent, relentless, unbearable, deepens, creeping, yearning, trapped, isolation, cycle, perpetual & Intensifying Distress         \\
-        \midrule
-        5              & existence, growth, connection, world, vibrant, essence, leaves, wilting, void, distant                & Existential Reflection        \\
-        \bottomrule
-    \end{tabular}
+      \centering
+      \caption{Topic Classification with Keywords and Document Distribution}\label{tab:topic-mapping}
+      \begin{tabular}{|c|p{4.5cm}|p{6cm}|c|}
+            \hline
+            \textbf{Topic ID} & \textbf{Manual Label}             & \textbf{Representative Keywords}                                                                        & \textbf{Count} \\
+            \hline
+            1                 & Light Reception \& Energy         & sunlight feels, abundant sunlight, afternoon sunlight, light nourishment, leaves energy, photosynthesis & 730 (21.2\%)   \\
+            \hline
+            2                 & Stillness and Peaceful Conditions & calm stillness, gentle stillness, peaceful stillness, stillness feels, peaceful pause                   & 727 (21.1\%)   \\
+            \hline
+            3                 & Moisture and Humidity             & heavy humidity, conserve moisture, high humidity, humid air, humidity feels, moisture air               & 365 (10.6\%)   \\
+            \hline
+            4                 & Moderate Environmental Conditions & evening temperature, moderate humidity, humidity moderate, moisture moderate, 24c humidity              & 360 (10.5\%)   \\
+            \hline
+            5                 & Watering and Hydration            & gentle watering, watering help, watering, need water, stay hydrated, water help                         & 328 (9.5\%)    \\
+            \hline
+            6                 & Air Movement \& Circulation       & feel air, sense air, gentle breeze, air circulation, movement air, air movement                         & 230 (6.7\%)    \\
+            \hline
+            7                 & Gentle Changes and Movement       & gentle movement, gentle touch, feel gentle, sense gentle, gentle shift, touching                        & 201 (5.8\%)    \\
+            \hline
+            8                 & Temperature Fluctuations          & temperature feels, temperature shifting, shift temperature, gentle shift, gentle change                 & 169 (4.9\%)    \\
+            \hline
+            9                 & Retaining Resources               & conserving moisture, conserve moisture, moisture air, hold moisture, stomata, dry air                   & 62 (1.8\%)     \\
+            \hline
+      \end{tabular}
 \end{table}
-From the topics we can see that the agents responses are not only focused on the immediate environmental conditions but also reflect a deeper emotional and existential contemplation.
-The topics identified in the agent's messages can be interpreted as follows:
 
-\begin{itemize}
-    \item \textbf{Topic 1: Environmental Perception} focuses on the agent's direct sensory experience of light conditions.
-    \item \textbf{Topic 2: Emotional Suffering} captures the immediate emotional response to environmental conditions.
-    \item \textbf{Topic 3: Hope and Longing} represents future-oriented thinking and desire for improved conditions.
-    \item \textbf{Topic 4: Intensifying Distress} reflects escalating negative emotional states.
-    \item \textbf{Topic 5: Existential Reflection} encompasses broader contemplation about existence and purpose.
-\end{itemize}
-
-To examine the relationship between identified topics and emotional dimensions, we calculated the mean arousal, pleasure, and dominance scores for messages predominantly associated with each topic. Figure~\ref{fig:topic_bar} shows these mean emotionality scores across the five topics.
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.8\textwidth]{IMAGES/sentiment.png}
-    \caption{Mean Emotionality Scores for Each Topic\label{fig:topic_bar}}
+\subsection{Agent-Specific Topic Preferences}
+\begin{figure}
+      \centering
+      \includegraphics[width=0.9\textwidth]{IMAGES/topic distribution.png}
+      \caption{Topic distribution across different agents, showing how each agent interacts with environmental stimuli.}\label{fig:topic_distribution}
 \end{figure}
 
+Figure~\ref{fig:topic_distribution} presents the relative distribution of topics across different agent architectures, revealing how emotional processing mechanisms influence environmental focus patterns. We would like to see how this matches with the distribution of environmental flags that we have seen in Section~\ref{sec:flag-analysis}.
+To do this, we can cluster the flags into topics that we have identified in the previous section and examine the distribution of those topics across the agents. The results of this clustering are presented in Figure~\ref{fig:flag_distribution}.
 
-\subsection{Sentiment Classification}\label{sentiment-classification}
-
-To evaluate the emotional expressions in the agent's communications beyond topic modeling, we implemented a sentiment classification approach that could validate our emotional model used.
-Doing this allows us to compare the agent's internal emotional representations with sentiment as derived from its textual outputs.
-
-Our sentiment analysis methodology employed a dual approach to classify the emotional content of agent messages:
-
+\begin{figure}
+      \centering
+      \includegraphics[width=0.9\textwidth]{IMAGES/flag topic distribution.png}
+      \caption{Comparison of topic distribution across agents and environmental flags, showing how agent emotional processing aligns with environmental stimuli.}\label{fig:flag_distribution}
+\end{figure}
+Here we can see that despite having different emotional processing mechanisms, the agents still focus on the same environmental stimuli, so their responses match that topic distribution. The flags were clustered based on the table found in Section~\ref{subsec:discovered-topics}, and the results show that despite the differences in emotional processing, the agents still focus on the same environmental stimuli, so their responses match that topic distribution.

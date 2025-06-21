@@ -2495,11 +2495,16 @@
     <bcf:citekey order="120" intorder="1">LangChain</bcf:citekey>
     <bcf:citekey order="121" intorder="1">langgraph_docs</bcf:citekey>
     <bcf:citekey order="122" intorder="1">pad_fusion</bcf:citekey>
-    <bcf:citekey order="123" intorder="1">Landowska_2018</bcf:citekey>
+    <bcf:citekey order="123" intorder="1">hartmann2022emotionenglish</bcf:citekey>
     <bcf:citekey order="124" intorder="1">Landowska_2018</bcf:citekey>
-    <bcf:citekey order="125" intorder="1">VADER</bcf:citekey>
-    <bcf:citekey order="126" intorder="1">Latent_Dirichlet_allocation</bcf:citekey>
-    <bcf:citekey order="127" intorder="1">Latent_Dirichlet_allocation</bcf:citekey>
+    <bcf:citekey order="125" intorder="1">Landowska_2018</bcf:citekey>
+    <bcf:citekey order="126" intorder="1">VADER</bcf:citekey>
+    <bcf:citekey order="127" intorder="1">mohammad2025nrcvadlexiconv2</bcf:citekey>
+    <bcf:citekey order="128" intorder="1">mohammad2025nrcvadlexiconv2</bcf:citekey>
+    <bcf:citekey order="129" intorder="1">pad_fusion</bcf:citekey>
+    <bcf:citekey order="130" intorder="1">mohammad2025nrcvadlexiconv2</bcf:citekey>
+    <bcf:citekey order="131" intorder="1">camacho-collados-etal-2022-tweetnlp</bcf:citekey>
+    <bcf:citekey order="132" intorder="1">grootendorst2022bertopic</bcf:citekey>
   </bcf:section>
   <!-- SORTING TEMPLATES -->
   <bcf:sortingtemplate name="none">

@@ -535,15 +535,14 @@ INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\fpl
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\cm\cmmi10.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplri8r.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\jknappen\ec\ectt1200.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplri8t.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\public\mathpazo\zplmr7y.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\cm\cmsy10.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplr7t.vf
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplri8t.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplb7t.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\public\mathpazo\zplmr7t.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\cm\cmr10.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplri8t.vf
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8t.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\public\mathpazo\zplmr7m.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\fplmri.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\cm\cmmi10.tfm
@@ -564,6 +563,7 @@ INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\fpl
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\cm\cmmi10.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8r.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplri8r.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8t.tfm
 INPUT .\BODY\experiments_and_data.tex
 INPUT .\BODY\experiments_and_data.tex
 INPUT .\BODY\experiments_and_data.tex
@@ -602,13 +602,118 @@ INPUT .\IMAGES\run-time.png
 INPUT .\IMAGES\run-time.png
 INPUT .\IMAGES\run-time.png
 INPUT .\IMAGES\run-time.png
-INPUT .\IMAGES\sentiment.png
-INPUT .\IMAGES\sentiment.png
-INPUT .\IMAGES\sentiment.png
-INPUT .\IMAGES\sentiment.png
-INPUT .\IMAGES\sentiment.png
-INPUT .\IMAGES\sentiment.png
-INPUT .\IMAGES\sentiment.png
+INPUT .\IMAGES\text lenght.png
+INPUT .\IMAGES\text lenght.png
+INPUT .\IMAGES\text lenght.png
+INPUT .\IMAGES\text lenght.png
+INPUT .\IMAGES\text lenght.png
+INPUT .\IMAGES\text lenght.png
+INPUT .\IMAGES\text lenght.png
+INPUT .\IMAGES\sentimen distribution name.png
+INPUT .\IMAGES\sentimen distribution name.png
+INPUT .\IMAGES\sentimen distribution name.png
+INPUT .\IMAGES\sentimen distribution name.png
+INPUT .\IMAGES\sentimen distribution name.png
+INPUT .\IMAGES\sentimen distribution name.png
+INPUT .\IMAGES\sentimen distribution name.png
+INPUT .\IMAGES\sentiment distribution type.png
+INPUT .\IMAGES\sentiment distribution type.png
+INPUT .\IMAGES\sentiment distribution type.png
+INPUT .\IMAGES\sentiment distribution type.png
+INPUT .\IMAGES\sentiment distribution type.png
+INPUT .\IMAGES\sentiment distribution type.png
+INPUT .\IMAGES\sentiment distribution type.png
+INPUT .\IMAGES\text_vs_base_comparison.png
+INPUT .\IMAGES\text_vs_base_comparison.png
+INPUT .\IMAGES\text_vs_base_comparison.png
+INPUT .\IMAGES\text_vs_base_comparison.png
+INPUT .\IMAGES\text_vs_base_comparison.png
+INPUT .\IMAGES\text_vs_base_comparison.png
+INPUT .\IMAGES\text_vs_base_comparison.png
+INPUT .\IMAGES\text_vs_base_heatmap.png
+INPUT .\IMAGES\text_vs_base_heatmap.png
+INPUT .\IMAGES\text_vs_base_heatmap.png
+INPUT .\IMAGES\text_vs_base_heatmap.png
+INPUT .\IMAGES\text_vs_base_heatmap.png
+INPUT .\IMAGES\text_vs_base_heatmap.png
+INPUT .\IMAGES\text_vs_base_heatmap.png
+INPUT .\IMAGES\trixie vs katya.png
+INPUT .\IMAGES\trixie vs katya.png
+INPUT .\IMAGES\trixie vs katya.png
+INPUT .\IMAGES\trixie vs katya.png
+INPUT .\IMAGES\trixie vs katya.png
+INPUT .\IMAGES\trixie vs katya.png
+INPUT .\IMAGES\trixie vs katya.png
+INPUT .\IMAGES\pad_trajectories.png
+INPUT .\IMAGES\pad_trajectories.png
+INPUT .\IMAGES\pad_trajectories.png
+INPUT .\IMAGES\pad_trajectories.png
+INPUT .\IMAGES\pad_trajectories.png
+INPUT .\IMAGES\pad_trajectories.png
+INPUT .\IMAGES\pad_trajectories.png
+INPUT .\IMAGES\pad_trough_processing_steps.png
+INPUT .\IMAGES\pad_trough_processing_steps.png
+INPUT .\IMAGES\pad_trough_processing_steps.png
+INPUT .\IMAGES\pad_trough_processing_steps.png
+INPUT .\IMAGES\pad_trough_processing_steps.png
+INPUT .\IMAGES\pad_trough_processing_steps.png
+INPUT .\IMAGES\pad_trough_processing_steps.png
+INPUT .\IMAGES\linguistic vs linguistic.png
+INPUT .\IMAGES\linguistic vs linguistic.png
+INPUT .\IMAGES\linguistic vs linguistic.png
+INPUT .\IMAGES\linguistic vs linguistic.png
+INPUT .\IMAGES\linguistic vs linguistic.png
+INPUT .\IMAGES\linguistic vs linguistic.png
+INPUT .\IMAGES\linguistic vs linguistic.png
+INPUT .\IMAGES\linguistic vs ml agreement.png
+INPUT .\IMAGES\linguistic vs ml agreement.png
+INPUT .\IMAGES\linguistic vs ml agreement.png
+INPUT .\IMAGES\linguistic vs ml agreement.png
+INPUT .\IMAGES\linguistic vs ml agreement.png
+INPUT .\IMAGES\linguistic vs ml agreement.png
+INPUT .\IMAGES\linguistic vs ml agreement.png
+INPUT .\IMAGES\our vs theirs.png
+INPUT .\IMAGES\our vs theirs.png
+INPUT .\IMAGES\our vs theirs.png
+INPUT .\IMAGES\our vs theirs.png
+INPUT .\IMAGES\our vs theirs.png
+INPUT .\IMAGES\our vs theirs.png
+INPUT .\IMAGES\our vs theirs.png
+INPUT .\IMAGES\Ours vs theirs agent name.png
+INPUT .\IMAGES\Ours vs theirs agent name.png
+INPUT .\IMAGES\Ours vs theirs agent name.png
+INPUT .\IMAGES\Ours vs theirs agent name.png
+INPUT .\IMAGES\Ours vs theirs agent name.png
+INPUT .\IMAGES\Ours vs theirs agent name.png
+INPUT .\IMAGES\Ours vs theirs agent name.png
+INPUT .\IMAGES\flags_vs_responses.png
+INPUT .\IMAGES\flags_vs_responses.png
+INPUT .\IMAGES\flags_vs_responses.png
+INPUT .\IMAGES\flags_vs_responses.png
+INPUT .\IMAGES\flags_vs_responses.png
+INPUT .\IMAGES\flags_vs_responses.png
+INPUT .\IMAGES\flags_vs_responses.png
+INPUT .\IMAGES\tool usage distribution.png
+INPUT .\IMAGES\tool usage distribution.png
+INPUT .\IMAGES\tool usage distribution.png
+INPUT .\IMAGES\tool usage distribution.png
+INPUT .\IMAGES\tool usage distribution.png
+INPUT .\IMAGES\tool usage distribution.png
+INPUT .\IMAGES\tool usage distribution.png
+INPUT .\IMAGES\topic distribution.png
+INPUT .\IMAGES\topic distribution.png
+INPUT .\IMAGES\topic distribution.png
+INPUT .\IMAGES\topic distribution.png
+INPUT .\IMAGES\topic distribution.png
+INPUT .\IMAGES\topic distribution.png
+INPUT .\IMAGES\topic distribution.png
+INPUT .\IMAGES\flag topic distribution.png
+INPUT .\IMAGES\flag topic distribution.png
+INPUT .\IMAGES\flag topic distribution.png
+INPUT .\IMAGES\flag topic distribution.png
+INPUT .\IMAGES\flag topic distribution.png
+INPUT .\IMAGES\flag topic distribution.png
+INPUT .\IMAGES\flag topic distribution.png
 INPUT .\BODY\5_conclusions.tex
 INPUT .\BODY\5_conclusions.tex
 INPUT .\BODY\5_conclusions.tex
@@ -630,6 +735,8 @@ INPUT C:\Users\vitov\AppData\Local\MiKTeX\fonts\pk\ljfour\jknappen\ec\dpi600\ect
 INPUT C:\Users\vitov\AppData\Local\MiKTeX\fonts\pk\ljfour\jknappen\ec\dpi600\ectt1200.pk
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\type1\public\amsfonts\cm\cmex10.pfb
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\type1\public\amsfonts\cm\cmex10.pfb
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\type1\public\amsfonts\cm\cmmi10.pfb
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\type1\public\amsfonts\cm\cmmi10.pfb
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\type1\public\amsfonts\cm\cmr10.pfb
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\type1\public\amsfonts\cm\cmr10.pfb
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\type1\public\amsfonts\cm\cmsy10.pfb

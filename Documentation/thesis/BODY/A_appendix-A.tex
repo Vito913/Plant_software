@@ -5,86 +5,109 @@
 \chapter{Appendix A}
 
 % START APPENDIX
-\section{First appendix section}
+\section{Plant Monitoring System Flag Mappings}\label{appendix:flags}
 
+This appendix provides a comprehensive reference of all environmental flags used in the plant monitoring system and their corresponding natural language messages. These mappings are defined in the \texttt{flagger\_helper.py} module and determine how environmental conditions are translated into textual stimuli for the agents.
 
-\chapter*{Appendix: Plant Monitoring System Flag Mappings}
-\label{appendix:flags}
-
-\begin{longtable}{|p{0.1\textwidth}|p{0.7\textwidth}|p{0.15\textwidth}|}
+\begin{longtable}{|p{2cm}|p{8cm}|p{4cm}|}
     \hline
-    \textbf{Flag}       & \textbf{Message}                                                                                                   & \textbf{Priority} \\
+    \textbf{Flag Code} & \textbf{Natural Language Message}                                                                                     & \textbf{Category}   \\
+    \hline
+    \endfirsthead
+
+    \multicolumn{3}{|c|}%
+    {{\bfseries \tablename\ \thetable{} -- continued from previous page}}                                                                                            \\
+    \hline
+    \textbf{Flag Code} & \textbf{Natural Language Message}                                                                                     & \textbf{Category}   \\
     \hline
     \endhead
 
-    wl                  & I'm feeling thirsty; getting some water in my soil would be a good idea.                                           & normal            \\
+    \hline \multicolumn{3}{|r|}{{Continued on next page}}                                                                                                            \\ \hline
+    \endfoot
+
     \hline
-    wh                  & I feel like I'm drowning; I don't need more water.                                                                 & normal            \\
+    \endlastfoot
+
+    % Soil Moisture Flags
+    \texttt{wl}        & soil's getting a bit dry. Should probably get some water.                                                             & Soil Moisture       \\
     \hline
-    nlh                 & It's currently night outside, yet a strong light is shining on me—interesting.                                     & normal            \\
+    \texttt{wh}        & soil's pretty soggy. Might need to ease up on watering.                                                               & Soil Moisture       \\
     \hline
-    ll                  & I'm in the dark; I might want to find some light.                                                                  & normal            \\
+    \texttt{wat}       & someone just watered me. Nice and refreshing.                                                                         & Soil Moisture       \\
     \hline
-    lh                  & The light is too bright; I might want to find some shade.                                                          & normal            \\
+
+    % Light Level Flags
+    \texttt{ll}        & it's pretty dark in here.                                                                                             & Light Conditions    \\
     \hline
-    th                  & I'm too hot; I should cool down a little bit.                                                                      & normal            \\
+    \texttt{lmh}       & i can feel the light. Just what I need for a productive day.                                                          & Light Conditions    \\
     \hline
-    tl                  & I'm too cold; I might want to find some warmth.                                                                    & normal            \\
+    \texttt{vhl}       & ah, all this sunlight! Excellent for photosynthesis. Soaking it all up!                                               & Light Conditions    \\
     \hline
-    hl                  & The weather is not humid enough; I might want to find some humidity.                                               & normal            \\
+    \texttt{nlh}       & why is it so bright? It should be dark now.                                                                           & Light Conditions    \\
     \hline
-    hh                  & The weather is too humid; I need to find some dryness.                                                             & normal            \\
+
+    % Temperature Flags
+    \texttt{th}        & getting a bit too warm for comfort here.                                                                              & Temperature         \\
     \hline
-    hs                  & There was a spike in humidity; either someone watered me, or I was next to an open window, and it started raining. & normal            \\
+    \texttt{tl}        & it's chilly. Everything's slowing down.                                                                               & Temperature         \\
     \hline
-    hd                  & There was a drop in humidity; how could that have happened?                                                        & normal            \\
+    \texttt{tu}        & temperature's shifting a bit. Nothing major though.                                                                   & Temperature         \\
     \hline
-    mv                  & Someone is moving me around.                                                                                       & immediate         \\
+
+    % Humidity Flags
+    \texttt{hl}        & air's feeling pretty dry.                                                                                             & Humidity            \\
     \hline
-    dr                  & I feel a draft.                                                                                                    & normal            \\
+    \texttt{hh}        & it feels so humid I can almost swim through the air.                                                                  & Humidity            \\
     \hline
-    bl                  & The light I'm getting is blue dominant, which might not be the best.                                               & normal            \\
+    \texttt{hs}        & sudden humidity spike.                                                                                                & Humidity            \\
     \hline
-    rl                  & The light that I'm getting is red, which might not be the best.                                                    & normal            \\
+    \texttt{hd}        & humidity just dropped.                                                                                                & Humidity            \\
     \hline
-    huh                 & I feel bored; nothing happened in the past 30 minutes. What should I do?                                           & monitoring        \\
+
+    % Movement and Interaction Flags
+    \texttt{mv}        & i am being moved or at least i sense someone directly interacting with me.                                            & Interaction         \\
     \hline
-    wat                 & I have been watered; I am now good to go.                                                                          & normal            \\
+    \texttt{nmv}       & someone's moving around at night. Not the usual schedule.                                                             & Interaction         \\
     \hline
-    test                & Test works.                                                                                                        & normal            \\
+
+    % Environmental Conditions
+    \texttt{dr}        & is that a draft? I can feel the air moving.                                                                           & Air Movement        \\
     \hline
-    lml                 & The light I am getting is at a nice medium.                                                                        & normal            \\
+    \texttt{drs}       & the draft stopped. The air is still again.                                                                            & Air Movement        \\
     \hline
-    lmh                 & The light I see is nice, but it might become too much if it keeps going like this.                                 & normal            \\
+    \texttt{fr}        & warm and damp... not ideal. This could lead to fungus issues.                                                         & Compound Conditions \\
     \hline
-    ct low              & The light feels quite warm and yellow.                                                                             & normal            \\
+    \texttt{lvpd}      & air's pretty saturated. Transpiration's going to be slow today.                                                       & Compound Conditions \\
     \hline
-    ct high             & The light feels very cool and blue.                                                                                & normal            \\
+    \texttt{hvpd}      & dry air's making me lose water faster.                                                                                & Compound Conditions \\
     \hline
-    red heavy           & There's too much red light reaching me.                                                                            & normal            \\
+    \texttt{or}        & there seems to be a conflict between soil moisture and air humidity levels.                                           & Compound Conditions \\
     \hline
-    blue heavy          & There's too much blue light reaching me.                                                                           & normal            \\
+
+    % Activity and State Flags
+    \texttt{huh}       & nothing much happening. Just another quiet moment.                                                                    & General State       \\
     \hline
-    green heavy         & There's an unusual amount of green light.                                                                          & normal            \\
+    \texttt{sleep}     & im feeling tired. Time to slow down for the night.                                                                    & Circadian           \\
     \hline
-    poor light quality, & The quality of light doesn't feel right.                                                                           & normal            \\
+    \texttt{wake}      & i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... & Circadian           \\
     \hline
-    fungal risk         & These warm and humid conditions worry me about fungal growth.                                                      & monitoring        \\
-    \hline
-    low vpd             & The air feels heavy, making it hard for me to breathe properly.                                                    & monitoring        \\
-    \hline
-    high vpd            & The air is making me lose water too quickly.                                                                       & monitoring        \\
-    \hline
-    overwatering risk   & It's too wet both in my soil and in the air!                                                                       & immediate         \\
-    \hline
-    temp unstable       & My temperature has been fluctuating quite a bit lately.                                                            & monitoring        \\
-    \hline
-    light unstable      & The light conditions have been quite inconsistent.                                                                 & monitoring        \\
-    \hline
-    moisture stagnant   & My soil moisture hasn't changed much; I might need some attention.                                                 & monitoring        \\
-    \hline
-    vpd low             & The vapour pressure deficit has been consistently low, which might affect my transpiration.                        & monitoring        \\
-    \hline
-    vpd high            & The vapour pressure deficit has been too high for a while, making me lose water faster.                            & monitoring        \\
+    \texttt{nwat}      & water? At this hour? Unusual timing.                                                                                  & Nighttime Events    \\
     \hline
 \end{longtable}
+
+\subsection{Flag Categories}
+
+The environmental flags are organized into several categories based on the type of environmental condition they represent:
+
+\begin{description}
+    \item[\textbf{Soil Moisture}] Flags related to watering events and soil moisture levels (\texttt{wl}, \texttt{wh}, \texttt{wat})
+    \item[\textbf{Light Conditions}] Flags monitoring light levels throughout the day (\texttt{ll}, \texttt{lmh}, \texttt{vhl}, \texttt{nlh})
+    \item[\textbf{Temperature}] Flags detecting temperature changes and extremes (\texttt{th}, \texttt{tl}, \texttt{tu})
+    \item[\textbf{Humidity}] Flags monitoring air moisture and humidity changes (\texttt{hl}, \texttt{hh}, \texttt{hs}, \texttt{hd})
+    \item[\textbf{Interaction}] Flags detecting human interaction and movement (\texttt{mv}, \texttt{nmv})
+    \item[\textbf{Air Movement}] Flags detecting drafts and air circulation (\texttt{dr}, \texttt{drs})
+    \item[\textbf{Compound Conditions}] Flags representing complex environmental states (\texttt{fr}, \texttt{lvpd}, \texttt{hvpd}, \texttt{or})
+    \item[\textbf{General State}] Flags representing periods of no significant activity (\texttt{huh})
+    \item[\textbf{Circadian}] Flags related to sleep-wake cycles (\texttt{sleep}, \texttt{wake})
+    \item[\textbf{Nighttime Events}] Flags for unusual nighttime activities (\texttt{nwat})
+\end{description}
