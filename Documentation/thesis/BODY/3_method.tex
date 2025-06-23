@@ -7,10 +7,8 @@ Going over the plant used~\ref{used_plant} and then going up layer by layer from
 
 \section{Layer 0: The Flesh}\label{used_plant}
 To test a plant's inputs, we would need to find a plant with optimal living conditions. Then, using sensors, we can monitor its current conditions.
-For that, we have chosen a basil plant, which requires considerable attention and care but yields more output than plants that don't need much to survive.
-To give me a deeper connection with the plant, I decided to name her Roberta Tyme.
-This was decided as the name of the emotional model used to run the agent was `DistilRoBERTa-base'.
-Basil's commonality also proved helpful, as websites such as openplantbook can provide perfect living conditions.
+For that, we have chosen a Senechio Archieri plant, which doesn't requires considerable attention and still yields enough information to test our agent.
+The Senechio Archieri is a succulent plant that thrives in a variety of conditions, making it an ideal candidate for our project.
 
 \section{Layer 1: Hardware}\label{used_hardware}
 This section explains the physical components needed to help our agent obtain
@@ -67,6 +65,20 @@ By calibrating the sensor with known dry and wet soil conditions, it is possible
 Here, we encountered a problem: after completing the calibration, the sensor would not provide any readings during the runs. This was because the sensors that were purchased were lacking a resistor; a fix is visible in Figure~\ref{fig:moisture_sensor} and consisted of placing a 100k ohm resistor between the ground and the measurement lines.
 With this, we can create a final circuit that works similarly to the breadboard version.
 
+\subsubsection{Light sensor setup}
+The BH1745 is a digital sensor that provides both light intensity and color measurements, allowing our agent to get light information about its environment. It is capable of detecting red, green, blue, and clear light components, enabling the calculation of both luminance (in lux) and color temperature.
+All this allows the agent to receive both the colour information and the light intensity, which can be used to determine the time of day or what kind of light conditions are present in its surroundings.
+
+The sensor features a wide detection range from 0.005 to 40,000 lux, making it suitable for monitoring conditions from dim indoor lighting to bright outdoor sunlight.
+An important technical advantage of the BH1745 is its built-in 50/60Hz light noise rejection, which filters out interference from artificial lighting sources—an essential feature for accurate measurements in environments where both natural and artificial light are present.
+To determine the dominant color in the environment, the sensor uses algorithms that analyze the ratio between the red, green, and blue channels.
+
+Integrating the BH1745 into our system presented significant technical challenges.
+Throughout the project, we encountered issues with obtaining consistent and reliable readings, which required the development of multiple sampling strategies and auto-gain adjustment algorithms. These adaptations were necessary to ensure that the data collected could be utilized by our agent.
+Our implementation utilizes varied gain settings (1$\times$, 2$\times$, and 16$\times$) and measurement times (160ms and 320ms) to optimize performance across varying lighting conditions.
+In low-light environments, higher gain settings improve sensitivity, while in bright conditions, lower gain settings prevent sensor saturation.
+
+
 \subsection{Finalized circuit}\label{used_circuit}
 We are basing our circuit on the design seen in Figure~\ref{fig:final_circuit}. On the diagram, we attempted to illustrate how everything connects, but the design program we used had some limitations. So we had to use some older versions of the sensors with different pinouts. The circuit still functions as intended, utilising the microcontroller's pinout and the sensors used in the project.
 \begin{figure}
@@ -122,7 +134,7 @@ This layered approach to data processing ensures that the agent receives both ra
 LangChain is a popular open-source framework for developing applications powered by large language models (LLMs), providing modular building blocks for prompt chaining, tool integration, and memory management~\cite{LangChain}.
 It simplifies the development of LLM-driven agents by offering standardised abstractions for chat models, chains, agents, and retrieval strategies.
 
-Building on LangChain, LangGraph~\cite{langgraph_docs} extends these capabilities by introducing a graph-based architecture for orchestrating robust, stateful, multi-actor workflows.
+Building on LangChain, LangGraph~\cite{langgraph_docs,LangChain} extends these capabilities by introducing a graph-based architecture for orchestrating robust, stateful, multi-actor workflows.
 LangGraph enables developers to model agent workflows as directed graphs, where each node represents a distinct processing state (such as reasoning, appraisal, or tool invocation), and edges determine transitions based on the agent's context and inputs.
 This structure enables flexible, deterministic progression through states, supporting both advanced and straightforward behaviours.
 
@@ -136,12 +148,10 @@ LangChain remains essential for its standardised interfaces:
 \end{itemize}
 
 \subsection{Agent}\label{used_agent}
-The agent is the central part of the software that allows all other sections to interact.
-It consists of nodes and ways to move between them.
-Each node is a specific processing state, and its main parts are the reasoner, the appraisal\(s\), and the tool node.
-We will review the reasoning and appraisal more in the following sections and mention them here.
-The agent is created using Langgraph, which provides pre-made tools for making the agent progression pipeline. This is done by creating a graph of states and progressions. Given inputs, the graph will deterministically provide progress through states and an output.
-We will add the processed sensor data to it and, based on it, provide an output.
+The agent is the central part of the software that allows all other sections to interact. It consists of nodes and ways to move between them.
+Each node is a specific processing state, and its main parts are the reasoner, the appraisal\(s\), and the tool node. We will review the reasoning and appraisal more in the following sections and mention them here. The agent is created using Langgraph, which provides pre-made tools for making the agent progression pipeline.
+This is done by creating a graph of states and progressions. Given inputs, the graph will deterministically provide progress through states and an output.
+We will add the processed sensor data to it and, based on it, provide an output. More about the agents reasoning model can be found in Section~\ref{reasoning}, and the appraisal model can be found in Section~\ref{used_emotionality}.
 
 \subsection{Tools}\label{used_api}
 For a piece of code to be classified as an agent, it would need to be able to obtain information from the environment and interact with it.
@@ -156,7 +166,7 @@ This modular approach ensures that different agent configurations receive only t
 Tools are implemented as LangChain BaseTool subclasses, providing standardised interfaces for the agent to interact with various data sources and capabilities.
 Each tool handles its error management and logging, contributing to the system's robustness.
 The tools span multiple functional categories: environmental sensing, knowledge retrieval, emotional processing, and memory management.
-All of these features are critical to having the output vary and change over time, allowing the agent to learn from experiences and remember how it previously dealt with a specific situation.
+Tools allow the output vary and change over time, helping the agent to learn from experiences and remember how it previously dealt with a specific situation.
 
 
 \subsection{Tool descriptions}
@@ -190,7 +200,7 @@ The ToolManager class dynamically configures available tools based on the agent'
       \item \textbf{Specific Knowledge Retrieval} (\texttt{retrieve\_specific\_knowledge}): Searches both stored memories and interaction history for information about specific topics, providing comprehensive knowledge access.
 \end{itemize}
 
-\subsection{Information Storage}\label{used_servers}
+\subsection{Information Retrieval}\label{used_servers}
 To retrieve the memories created, we need to store them locally when the agent reaches a saturation point of the context.
 This was done by counting the messages and then summarising what happened to the agent if a threshold was reached.
 We add the highest pad values for an occurrence to correlate the highest emotionality values with the given memory.
@@ -206,33 +216,97 @@ Combining these methods provides the agent with a comprehensive understanding of
 
 \section{Layer 3: Reasoning}\label{reasoning}
 
-For our code to function as an agent, it needs to determine the subsequent actions to take.
-In our case, this is done by having a reasoner node that every agent utilises to assess its situation and decide on the next steps based on the input provided and the context of the environment.
-For our agent, this is a node within the agent workflow responsible for determining the final response by generating a response or utilising tools to gather more context, which helps inform that response.
+\begin{center}
+      \textit{`There is nothing either good or bad, but thinking makes it so'}\\
+      \vspace{2mm}
+      --- \textit{Hamlet}, II.ii.1350
+\end{center}
 
-\subsection{Reasoning}
+The reasoning layer enables our system to function as an autonomous agent by implementing decision-making capabilities that determine subsequent actions~\cite{Inteligent_agents_theory, langgraph_docs}. This layer operates through a reasoner node that evaluates the current situation, assesses available options, and decides whether to generate a direct response or utilise tools to gather additional context before responding.
+
+\subsection{Reasoning module}
 The reasoning component forms the cognitive heart of our plant agent, serving as the primary mechanism for interpreting inputs, processing contextual information, and generating coherent responses.
-Unlike traditional chatbots that match patterns or templates, our system employs a sophisticated reasoning process embedded within the agent workflow architecture.
+Unlike traditional chatbots that rely on pattern matching or template responses, our system employs a multi-layered reasoning architecture powered by LLMs that integrates diverse information streams to produce contextually rich outputs.
 
-At its core, this reasoning system assembles a comprehensive context that incorporates multiple information streams:
+Within the LangGraph workflow~\cite{langgraph_docs}, the reasoning module operates as a state-processing node that receives the current agent state, evaluates available actions, and determines the next step in the decision process. The reasoner handles the final prompt assembly, incorporating dynamically injected variables\footnote{Variables we add into the prompt during the run, that update over time} and conversation history before passing this context to the language model for response generation.
 
+The final response generation integrates all gathered context to produce output that maintains consistency with the plant's established personality and current emotional state.
+
+\subsection{Agent Specific Prompting}
+
+The prompting system represents a critical component that adapts dynamically based on each agent's configuration profile, following established prompt engineering principles~\cite{prompt_eng, Elements_of_prompt}.
+Rather than employing static templates, our system constructs prompts dynamically based on the agent's capabilities, operational parameters, and current state.
+
+\subsubsection{Base Prompt Structure}
+Every agent begins with a foundational prompt that establishes its role and environmental context:
+\begin{verbatim}
+You are a {plant_type} experiencing life in your environment.
+You have access to various capabilities to sense and understand 
+your surroundings.
+\end{verbatim}
+This foundational prompt can be customized by specifying different plant types, allowing for species-specific behavioral adaptations.
+
+\subsubsection{Emotional State Integration}
+For agents with emotional modeling enabled, the system incorporates current emotional state information following the conventions established in Section~\ref{section:prompt_eng}. The emotional information is presented in two distinct formats depending on the agent's configuration:
+
+\textbf{Numerical PAD representation:} When using the basic emotional model, the system includes precise PAD coordinates based on our dimensional emotion model:
+\begin{verbatim}
+Internal state (PAD): {emotionality}
+Pleasure: 0.2347, Arousal: -0.1523, Dominance: 0.4891
+\end{verbatim}
+
+\textbf{Natural language representation:} When configured for text-based emotional representation, the system generates natural language descriptions of the current emotional state, providing more intuitive emotional context:
+\begin{verbatim}
+Current state: {emotionality}
+Slightly dignified.
+\end{verbatim}
+
+\subsubsection{Advanced Emotional Context}
+Advanced emotional agents with emotional episodes enabled receive additional contextual information about ongoing emotional narratives, supporting the concept of emotional memory and continuity:
+\begin{verbatim}
+Current context: {emotional_episode}
+Currently experiencing mild stress from recent 
+environmental changes, particularly the sudden temperature drop
+three hours ago which triggered feelings of vulnerability.
+\end{verbatim}
+This episodic information maintains emotional continuity across interactions and enables more nuanced responses that acknowledge ongoing emotional narratives.
+
+\subsubsection{Memory System Integration}
+Agents configured with memory capabilities receive explicit acknowledgment of their memory access, following principles of working memory and long-term memory integration:
+\begin{verbatim}
+You have access to your stored memories and can recall 
+past experiences.
+\end{verbatim}
+This explicit acknowledgment enables the agent to recognize its memory capabilities and utilize the appropriate memory retrieval tools during reasoning.
+
+The system prompt concludes with behavioral guidance that encourages natural, contextually appropriate responses:
+
+\begin{verbatim}
+Respond naturally based on your current situation 
+and available information.
+\end{verbatim}
+This guidance directs the agent to generate responses that are contextually relevant and reflect its unique emotional state and capabilities.
+
+\subsubsection{Contextual Variable Injection and Prompt Assembly}
+
+During each reasoning cycle, the system dynamically assembles a dictionary of contextual variables that are injected into the prompt template. This approach follows established patterns for dynamic prompt construction and includes:
 \begin{itemize}
-      \item Plant identity information (species, personality traits)
-      \item Conversation history and recent interactions
-      \item Environmental context (sensor data, time of day)
-      \item Emotional state representation (when enabled)
-      \item Episodic and semantic memory elements
+      \item \texttt{plant\_type}: The specific plant species or type configuration
+      \item \texttt{emotionality}: Current emotional state (PAD values or natural language)
+      \item \texttt{current\_episodes}: Active emotional episodes and ongoing narratives
+      \item \texttt{messages}: Complete conversation history for contextual continuity
 \end{itemize}
 
-The reasoning process follows a clear deliberative cycle. First, it constructs a contextualised prompt that encapsulates all relevant information streams.
-Active emotional modelling includes the current PAD (Pleasure-Arousal-Dominance) values, which represent the plant's affective state.
+This dynamic variable injection enables a system that can adapt emotionally and contextually to environmental conditions and agent interactions, creating more engaging and realistic conversational experiences.
 
-After context assembly, a critical decision occurs: whether to generate an immediate response or collect additional information through tools.
-This `cognitive' capability represents a significant advancement beyond simple response generation systems.
-When tool usage is deemed necessary, the system can query environmental data, access memory systems, or perform other information-gathering actions before finalising its response.
-
-The final response generation integrates all gathered context to produce output that is consistent with the plant's established personality and current emotional state.
-This integration creates responses that aren't merely plausible text completions but represent a contextually aware perspective that evolves.
+\subsubsection{Final Prompt Structure}
+The complete prompt assembly follows a structured format that maximizes contextual understanding:
+\begin{itemize}
+      \item \textbf{System Prompt:} Contains the base role definition, capability descriptions, emotional state information, and memory access acknowledgments
+      \item \textbf{Recent Event Summary:} Provides contextual information about recent environmental changes or interactions not captured in the conversation history
+      \item \textbf{Conversation History:} Includes the most recent 15 messages exchanged with the agent and its responses
+\end{itemize}
+This structured approach enables the agent to maintain coherent understanding of its identity, emotional state, and ongoing interactions, facilitating the generation of contextually appropriate and emotionally consistent responses.
 
 \section{Layer 4: Emotions}\label{used_emotionality}
 
@@ -243,9 +317,12 @@ We only have one modality for our case, but the same principles apply.
 
 \subsection{Internal Model of Emotion}\label{sec:used_internally}
 
-For the internal emotional appraisal of our plant agents, we employ the Emotion English DistilRoBERTa-base model~\cite{hartmann2022emotionenglish}. This model is designed to classify Ekman's six basic emotions plus a neutral class: anger, disgust, fear, joy, neutral, sadness, and surprise.
+For the internal emotional appraisal of our plant agents, we employ the Emotion English DistilRoBERTa-base model~\cite{hartmann2022emotionenglish}.
+This model is designed to classify Ekman's six basic emotions plus a neutral class: anger, disgust, fear, joy, neutral, sadness, and surprise.
+Its based on the DistilRoBERTa\cite{hartmann2022emotionenglish} architecture, which is a distilled version of the RoBERTa\cite{liu2019robertarobustlyoptimizedbert} model, optimised for efficiency while retaining high performance on emotion classification tasks.
 
-The model processes agent-generated text and outputs a vector of probabilities for each emotion category. These probability distributions are then mapped to the PAD (Pleasure-Arousal-Dominance) space using the established emotion-to-PAD mappings detailed in Section~\ref{sec:pad_mapping}. This transformation converts discrete emotion classifications into continuous emotional coordinates that can be mathematically processed and integrated with our emotional decay models.
+The model processes agent-generated text and outputs a vector of probabilities for each emotion category. These probability distributions are then mapped to the PAD (Pleasure-Arousal-Dominance) space using the established emotion-to-PAD mappings detailed in Section~\ref{sec:pad_mapping}.
+This transformation converts discrete emotion classifications into continuous emotional coordinates that can be mathematically processed and integrated with our emotional decay models.
 
 \subsection{Emotional Model Architecture}
 Our implementation uses the PAD (Pleasure-Arousal-Dominance) model to represent the plant agent's emotions. In this model, each emotional state is described by a vector of three numbers:
@@ -281,11 +358,11 @@ The agent's emotional state changes over time in response to events, but also na
 \]
 where $PAD_i$ is the PAD vector for event $i$, $t_i$ is the time of that event, and $\lambda$ is the decay rate. Each event's emotional impact fades exponentially over time, and the current state is the sum of all these fading effects.
 
-To better reflect real emotional processes, each dimension (Pleasure, Arousal, Dominance) can have its decay rate:
+To better reflect emotional processes, each dimension (Pleasure, Arousal, Dominance) can have its decay rate:
 \[
       P_{new} = P_{old} \cdot e^{-\lambda_P \Delta t}
 \]
-and similarly for $A$ and $D$. In practice, pleasure is set to decay faster than dominance, since feelings of pleasure or displeasure tend to fade more quickly than feelings of control or submission.{find citation}
+and similarly for $A$ and $D$. In practice, pleasure is set to decay faster than dominance, since research on emotion duration suggests that valence-related emotions (pleasure/displeasure) exhibit different temporal dynamics compared to control-related feelings~\cite{Verduyn2021}.
 The chosen decay rates and other hyperparameters are discussed in Section~\ref{sec:run_hyperparameters}.
 The decay is set to roughly cut the intensity of each dimension by half when the agent is in sleep mode.
 
@@ -344,18 +421,18 @@ To express intensity, we compute the distance $d$ to the nearest emotion and app
 
 
 \subsection{Emotion Processing Pipeline}
-The emotional processing unfolds through several interconnected stages that transform text input into affective responses:
+The emotional processing pipeline transforms textual input into dynamic emotional states through a multi-stage workflow using the internal emotional module. The system integrates the DistilRoBERTa-base emotion classifier~\cite{hartmann2022emotionenglish} with LLM-based contextual analysis to generate structured emotional assessments.
 
-The appraisal stage evaluates incoming text and environmental changes against criteria of goal relevance, unexpectedness, and control potential.
-Rather than relying on simplistic keyword matching, our system employs an LLM approach that considers context, memories, and the current state to determine emotional significance.
-After appraisal, the emotional model creates emotional events with specific PAD coordinates, intensity, and importance metrics that determine how strongly they influence the overall emotional state.
-High-importance events trigger emotional episodes, which are sustained affective reactions that persist over time and gradually decay according to plausible dynamics.
-Unlike static models that respond identically to repeated stimuli, our system exhibits adaptation effects where emotional responses diminish with repeated exposure to similar events.
+The pipeline operates through the \texttt{appraise} method, which processes input text and creates an \texttt{emotional event} objects containing PAD coordinates, intensity metrics, and importance ratings.
+Events exceeding the configurable importance threshold (default 0.6) trigger \texttt{emotional episode} formation for sustained affective reactions.
+The system maintains temporal dynamics through additive decaying sums and sigmoid smoothing to prevent jarring emotional transitions~\cite{pad_fusion}. If the sigmoid smoothing is not enabled, the pad values can change abruptly, which can lead to unrealistic emotional responses.
 
 \subsection{Integration with Agent Reasoning}
-The emotional system is not an isolated module but is deeply integrated with the agent's reasoning processes. The current emotional state forms part of the reasoning context, colouring interpretations and influencing response characteristics.
-For example, the same query receives a notably different response depending on whether the agent's emotional state is predominantly positive or negative.
-
-Additionally, emotional similarity serves as a retrieval cue for memory access, enabling the agent to recall past experiences based on their emotional signature rather than just their semantic content. This creates powerful associative capabilities that mimic human emotional memory.
-
-Ultimately, this emotional layer transforms our agent from an information processor into an entity with apparent psychological depth. Integrating cognitive and affective processes creates more natural and engaging interactions- an essential quality for social agents meant to sustain long-term interactions with humans.
+The emotional system integrates with the agent's reasoning through the LangGraph workflow architecture~\cite{langgraph_docs}.
+The agent class orchestrates emotional processing via configurable appraisal nodes that can be positioned before reasoning (pre-appraisal), after reasoning (post-appraisal), or both.
+This allows the agent to introspect on its emotional state before generating responses, ensuring that emotional context is considered in decision-making.
+Emotional state information is injected into prompts through dynamic variable substitution, with support for both numerical PAD representation and natural language descriptions generated by the \texttt{get\_pad\_text} method.
+When memory capabilities are enabled, the \texttt{find\_similar\_emotional\_moments} tool provides emotional similarity-based retrieval, extending beyond semantic search to enable memory access based on affective resonance. An embedding table can be found in Section~\ref{appendix:emotional-embedding}
+This allows the agent to introspect on its emotional state before generating responses, ensuring that emotional context is considered in decision-making.
+Emotional state information is injected into prompts through dynamic variable substitution, with support for both numerical PAD representation and natural language descriptions generated by the \texttt{get\_pad\_text} method.
+When memory capabilities are enabled, the \texttt{find\_similar\_emotional\_moments} tool provides emotional similarity-based retrieval, extending beyond semantic search to enable memory access based on affective resonance. An embedding table can be found in Section~\ref{appendix:emotional-embedding}

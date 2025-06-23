@@ -34,30 +34,30 @@
 
 % Filling out the text
 \usepackage[parfill]{parskip}
-\setlength\parskip{0.5\baselineskip plus 0.1\baselineskip minus 0.1\baselineskip}
+\setlength\parskip{0.4\baselineskip plus 0.1\baselineskip minus 0.1\baselineskip}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%		~~~~ GEOMETRY STYLE ~~~~
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 % SET PAGE MARGINS
-\usepackage[top=30mm, bottom=30mm, inner=35mm, outer=35mm, headsep=10mm,
+\usepackage[top=30mm, bottom=30mm, inner=34.5mm, outer=34.5mm, headsep=10mm,
   footskip=12mm]{geometry}
 
 % INCREASES THE SPACE BETWEEN LINES, EASIER READABILITY
 \usepackage{setspace}
-\setstretch{1.4}
+\setstretch{1.3}
 
 % SET MAXIMUM DEPTH OF TOC AND SECTIONS
 \setcounter{secnumdepth}{4}
 \setcounter{tocdepth}{1}
 
 % SET SPACE BETWEEN TEXT AND FOOTNOTES
-\setlength{\skip\footins}{8mm}
+\setlength{\skip\footins}{6mm}
 
 % SET PARAGRAPH INDENT
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{2mm}
+\setlength{\parskip}{2mm} % This is now handled by parskip package above
 
 % This removes the forced empty pages
 \let\cleardoublepage\clearpage
@@ -183,10 +183,10 @@
 % Set space above and below a math enviroment
 \makeatletter
 \g@addto@macro\normalsize{%
-  \setlength\abovedisplayskip{8mm}
-  \setlength\belowdisplayskip{8mm}
-  \setlength\abovedisplayshortskip{6mm}
-  \setlength\belowdisplayshortskip{6mm}
+  \setlength\abovedisplayskip{6mm}
+  \setlength\belowdisplayskip{6mm}
+  \setlength\abovedisplayshortskip{4mm}
+  \setlength\belowdisplayshortskip{4mm}
 }
 \makeatother
 

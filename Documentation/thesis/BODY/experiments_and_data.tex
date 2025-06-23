@@ -111,7 +111,7 @@ One disadvantage of large language models is that they were not designed to comp
 They are algorithms that predict the next word based on training and given sentences.
 If one of the inputs, specifically PAD values, gets sent to the LLM, it is unlikely to take them to heart or adequately understand them.
 To counter this, the agent is provided with details on interpreting the PAD values within its prompt. However, to ensure that the agent can understand them, we will also give it the option to use text-based emotionality instead of numbers.
-On the one hand, this is very similar to the steps we use to perceive emotions. ----- add citations----
+On the one hand, this is very similar to the steps we use to perceive emotions. --- add citations---
 We do not usually fully comprehend them or know exactly how we feel at a given moment.
 Nevertheless, as we want the output to be as precise as possible when expressing emotionality, a system is created that checks optimal pad values for a given emotional state and returns the closest one, along with the degree of closeness.
 So, slightly happy would be where we are closest to the happy values, but not fully there.
@@ -151,7 +151,7 @@ They can be seen in the table below:
 \begin{table}[htbp]
       \centering
       \caption{Agent Hyperparameter Configuration}\label{tab:hyperparameters}
-      \begin{tabular}{@{}l@{}c@{}p{5cm}@{}p{3cm}@{}}
+      \begin{tabular}{@{}l@{}c@{}p{4.5cm}@{}p{3cm}@{}}
             \toprule
             \textbf{Variable Name} & \textbf{Initial Value} & \textbf{Used By}   & \textbf{Used For}                                    \\
             \midrule
@@ -233,32 +233,14 @@ The raw experimental data underwent systematic processing through a comprehensiv
 \subsubsection{File Aggregation and Quality Classification}
 All JSON files from both experimental conditions were combined into a unified dataset with 3,443 total interaction records. Each record was automatically classified with a \texttt{data\_quality} field (``good'' or ``bad'') based on the source directory, and an \texttt{agent\_type} field was extracted from the filename patterns to identify the technical agent configuration.
 
-\subsubsection{Agent Name Standardization}
-Technical agent identifiers were mapped to human-readable names using a standardized naming scheme:
-\begin{itemize}
-      \item \texttt{basic\_agent} $\rightarrow$ Kevin
-      \item \texttt{pre\_basic} $\rightarrow$ Trixie
-      \item \texttt{post\_basic} $\rightarrow$ Katya
-      \item \texttt{both\_basic} $\rightarrow$ alex
-      \item \texttt{complex} $\rightarrow$ Luka
-      \item \texttt{advance\_emotional} $\rightarrow$ Ian
-\end{itemize}
-
 \subsubsection{Tool Data Restructuring}
-The original data structure contained separate \texttt{tool\_calls} and \texttt{tool\_responses} arrays that were combined into structured \texttt{tools} objects. Each tool interaction now contains the tool name, input arguments, and response data in a unified format. When no tools were used during an interaction, this field is set to \texttt{null}.
+The original data structure contained separate \texttt{tool\_calls} and \texttt{tool\_responses} arrays that were combined into structured \texttt{tools} objects.
+Each tool interaction now contains the tool name, input arguments, and response data in a unified format.
+When no tools were used during an interaction, this field is set to \texttt{null}.
 
 \subsubsection{Temporal Data Enhancement}
-Interaction timestamps were converted from Unix timestamps to proper datetime objects with intelligent date progression logic, accounting for multi-day experimental runs per agent and data quality combination. This enables temporal analysis of agent behaviour patterns over time.
-
-\subsubsection{Sentiment Derivation from PAD Values}
-Four sentiment classification columns were generated from PAD values using threshold-based classification:
-\begin{itemize}
-      \item \texttt{sentiment\_initial\_pad}: From initial emotional state
-      \item \texttt{sentiment\_pad\_before}: From pre-appraisal emotional state
-      \item \texttt{sentiment\_pad\_agent\_response}: From post-response emotional state
-      \item \texttt{sentiment\_highest\_pad\_event}: From peak emotional activation
-\end{itemize}
-Sentiment values: +1 (positive) if PAD sum > 0.1, -1 (negative) if sum < -0.1, 0 (neutral) otherwise. For non-emotional agents, all sentiment fields are set to 0.
+Interaction timestamps were converted from Unix timestamps to proper datetime objects with intelligent date progression logic, accounting for multi-day experimental runs per agent and data quality combination.
+This enables temporal analysis of agent behaviour patterns over time.
 
 \subsubsection{Text Processing for NLP Analysis}
 Agent responses were processed to create \texttt{agent\_response\_text}: cleaned, lowercase text with emojis removed and standardized formatting, suitable for natural language processing tasks and emotional content analysis.
@@ -289,36 +271,41 @@ The progression of agent capabilities is reflected in both their emotional proce
 \begin{table}[htbp]
       \centering
       \caption{Agent emotional processing capabilities}\label{tab:agent_features}
-      \begin{tabular}{l l c c c c}
+      \begin{tabular}{@{}l@{\hspace{1em}}l@{\hspace{0.5em}}c@{\hspace{0.5em}}c@{\hspace{0.5em}}c@{\hspace{0.5em}}c@{}}
             \toprule
-            \textbf{Agent} & \textbf{Technical ID} & \textbf{Pre-appraisal} & \textbf{Post-appraisal} & \textbf{Mood Episodes} & \textbf{Memory} \\
-            \midrule Kevin & basic\_agent          & \texttimes~            & \texttimes~             & \texttimes~            & \texttimes~     \\
-            Trixie         & pre\_basic            & \checkmark~            & \texttimes~             & \texttimes~            & \texttimes~     \\
-            Katya          & post\_basic           & \texttimes~            & \checkmark~             & \texttimes~            & \texttimes~     \\
-            Alex           & both\_basic           & \checkmark~            & \checkmark~             & \texttimes~            & \texttimes~     \\
-            Luka           & complex               & \checkmark~            & \checkmark~             & \checkmark~            & \texttimes~     \\
-            Ian            & advance\_emotional    & \checkmark~            & \checkmark~             & \checkmark~            & \checkmark~     \\
+            \textbf{Agent} & \textbf{Technical ID} & \textbf{Pre-apr.} & \textbf{Post-apr.} & \textbf{Episodes} & \textbf{Memory} \\
+            \midrule
+            Kevin          & basic\_agent          & \texttimes        & \texttimes         & \texttimes        & \texttimes      \\
+            Trixie         & pre\_basic            & \checkmark        & \texttimes         & \texttimes        & \texttimes      \\
+            Katya          & post\_basic           & \texttimes        & \checkmark         & \texttimes        & \texttimes      \\
+            Alex           & both\_basic           & \checkmark        & \checkmark         & \texttimes        & \texttimes      \\
+            Luka           & complex               & \checkmark        & \checkmark         & \checkmark        & \texttimes      \\
+            Ian            & advance\_emotional    & \checkmark        & \checkmark         & \checkmark        & \checkmark      \\
             \bottomrule
       \end{tabular}
 \end{table}
 
 All agents have access to basic environmental tools (\texttt{sense\_environment}, \texttt{get\_time\_now}, \texttt{get\_plant\_information}), while emotional agents additionally have access to introspective capabilities (\texttt{check\_how\_you\_feel}).
 
-Tools available to each agent can be found in the table below
+Tools available to each agent can be found in the table below:
+
 \begin{table}[htbp]
-      \centering
       \caption{Agent tool configuration}\label{tab:agent_tools}
-      \begin{tabular}{l c c c c c c c c c}
-            \toprule
-            \textbf{Agent} & \textbf{Time} & \textbf{Sensors} & \textbf{Plant Info} & \textbf{Emotional State} & \textbf{Recent Memory} & \textbf{Search Memory} & \textbf{Emotional Search} & \textbf{Full Search} & \textbf{Store Memory} \\
-            \midrule Kevin & \checkmark~   & \checkmark~      & \checkmark~         & \texttimes~              & \texttimes~            & \texttimes~            & \texttimes~               & \texttimes~          & \texttimes~           \\
-            Trixie         & \checkmark~   & \checkmark~      & \checkmark~         & \checkmark~              & \texttimes~            & \texttimes~            & \texttimes~               & \texttimes~          & \texttimes~           \\
-            Katya          & \checkmark~   & \checkmark~      & \checkmark~         & \checkmark~              & \texttimes~            & \texttimes~            & \texttimes~               & \texttimes~          & \texttimes~           \\
-            Alex           & \checkmark~   & \checkmark~      & \checkmark~         & \checkmark~              & \texttimes~            & \texttimes~            & \texttimes~               & \texttimes~          & \texttimes~           \\
-            Luka           & \checkmark~   & \checkmark~      & \checkmark~         & \checkmark~              & \texttimes~            & \texttimes~            & \texttimes~               & \texttimes~          & \texttimes~           \\
-            Ian            & \checkmark~   & \checkmark~      & \checkmark~         & \checkmark~              & \checkmark~            & \checkmark~            & \checkmark~               & \checkmark~          & \checkmark~           \\
-            \bottomrule
-      \end{tabular}
+      \small
+      \makebox[\textwidth][c]{%
+            \begin{tabular}{@{}l@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{}}
+                  \toprule
+                  \textbf{Agent} & \textbf{Time} & \textbf{Sensors} & \textbf{Plant} & \textbf{Emotional} & \textbf{Recent} & \textbf{Search} & \textbf{Emotional} & \textbf{Full}   & \textbf{Store}  \\
+                                 &               &                  & \textbf{Info}  & \textbf{State}     & \textbf{Memory} & \textbf{Memory} & \textbf{Search}    & \textbf{Search} & \textbf{Memory} \\
+                  \midrule
+                  Kevin          & \checkmark    & \checkmark       & \checkmark     & \texttimes         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\
+                  Trixie         & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\
+                  Katya          & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\
+                  Alex           & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\
+                  Luka           & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\            Ian            & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \checkmark      & \checkmark      & \checkmark         & \checkmark      & \checkmark      \\
+                  \bottomrule
+            \end{tabular}
+      }
 \end{table}
 
 \subsubsection{Dataset Distribution}
@@ -326,18 +313,19 @@ The final processed dataset contains 3,443 total interaction records distributed
 
 \begin{table}[htbp]
       \centering
-      \caption{Dataset distribution by agent}\label{tab:dataset_distribution}
-      \begin{tabular}{l l r r r}
+      \caption{Dataset distribution by agent}\label{tab:dataset_distribution}      \begin{tabular}{@{}l@{\hspace{1em}}l@{\hspace{1em}}r@{\hspace{1em}}r@{\hspace{1em}}r@{}}
             \toprule
-            \textbf{Agent} & \textbf{Technical ID} & \textbf{Total Records} & \textbf{Good Condition} & \textbf{Bad Condition} \\
-            \midrule Kevin & basic\_agent          & 313                    & 156                     & 157                    \\
-            trixie         & pre\_basic            & 626                    & 313                     & 313                    \\
-            Katya          & post\_basic           & 626                    & 313                     & 313                    \\
-            Alex           & both\_basic           & 626                    & 313                     & 313                    \\
-            Luka           & complex               & 626                    & 313                     & 313                    \\
-            Ian            & advance\_emotional    & 626                    & 313                     & 313                    \\
+            \textbf{Agent} & \textbf{Technical ID} & \textbf{Total}   & \textbf{Good}      & \textbf{Bad}       \\
+                           &                       & \textbf{Records} & \textbf{Condition} & \textbf{Condition} \\
             \midrule
-            \textbf{Total} &                       & \textbf{3,443}         & \textbf{1,694}          & \textbf{1,749}         \\
+            Kevin          & basic\_agent          & 313              & 156                & 157                \\
+            Trixie         & pre\_basic            & 626              & 313                & 313                \\
+            Katya          & post\_basic           & 626              & 313                & 313                \\
+            Alex           & both\_basic           & 626              & 313                & 313                \\
+            Luka           & complex               & 626              & 313                & 313                \\
+            Ian            & advance\_emotional    & 626              & 313                & 313                \\
+            \midrule
+            \textbf{Total} &                       & \textbf{3,443}   & \textbf{1,694}     & \textbf{1,749}     \\
             \bottomrule
       \end{tabular}
 \end{table}

@@ -2091,6 +2091,40 @@
       \verb https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf
       \endverb
     \endentry
+    \entry{cap_sensor}{misc}{}{}
+      \name{author}{1}{}{%
+        {{hash=2b591660651c4ad2301736a4469efa1a}{%
+           family={Kumar},
+           familyi={K\bibinitperiod},
+           given={Puneeth},
+           giveni={P\bibinitperiod}}}%
+      }
+      \list{language}{1}{%
+        {en-US}%
+      }
+      \strng{namehash}{2b591660651c4ad2301736a4469efa1a}
+      \strng{fullhash}{2b591660651c4ad2301736a4469efa1a}
+      \strng{fullhashraw}{2b591660651c4ad2301736a4469efa1a}
+      \strng{bibnamehash}{2b591660651c4ad2301736a4469efa1a}
+      \strng{authorbibnamehash}{2b591660651c4ad2301736a4469efa1a}
+      \strng{authornamehash}{2b591660651c4ad2301736a4469efa1a}
+      \strng{authorfullhash}{2b591660651c4ad2301736a4469efa1a}
+      \strng{authorfullhashraw}{2b591660651c4ad2301736a4469efa1a}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{Makerguides.com}
+      \field{month}{9}
+      \field{title}{How To Use A Capacitive Soil Moisture Sensor With Arduino}
+      \field{year}{2022}
+      \verb{urlraw}
+      \verb https://www.makerguides.com/capacitive-soil-moisture-sensor-with-arduino/
+      \endverb
+      \verb{url}
+      \verb https://www.makerguides.com/capacitive-soil-moisture-sensor-with-arduino/
+      \endverb
+    \endentry
     \entry{MQTT}{report}{}{}
       \name{author}{1}{}{%
         {{hash=cfd3c6c4bb8d76ddc340f7df27a7dc8e}{%
@@ -2281,6 +2315,30 @@
       \endverb
       \keyw{Robustness;Atherosclerosis;Humans;Emotion recognition;User interfaces;Digital art;Displays;Merging;Speech;Appraisal}
     \endentry
+    \entry{hartmann2022emotionenglish}{misc}{}{}
+      \name{author}{1}{}{%
+        {{hash=334144d5b914378a41c9139c252d4a7b}{%
+           family={Hartmann},
+           familyi={H\bibinitperiod},
+           given={Jochen},
+           giveni={J\bibinitperiod}}}%
+      }
+      \strng{namehash}{334144d5b914378a41c9139c252d4a7b}
+      \strng{fullhash}{334144d5b914378a41c9139c252d4a7b}
+      \strng{fullhashraw}{334144d5b914378a41c9139c252d4a7b}
+      \strng{bibnamehash}{334144d5b914378a41c9139c252d4a7b}
+      \strng{authorbibnamehash}{334144d5b914378a41c9139c252d4a7b}
+      \strng{authornamehash}{334144d5b914378a41c9139c252d4a7b}
+      \strng{authorfullhash}{334144d5b914378a41c9139c252d4a7b}
+      \strng{authorfullhashraw}{334144d5b914378a41c9139c252d4a7b}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{howpublished}{\url{https://huggingface.co/j-hartmann/emotion-english-distilroberta-base/}}
+      \field{title}{Emotion English DistilRoBERTa-base}
+      \field{year}{2022}
+    \endentry
     \entry{Landowska_2018}{article}{}{}
       \name{author}{1}{}{%
         {{hash=7bdefab817a0bf3fa07f2db80dad24bf}{%
@@ -2319,50 +2377,6 @@
       \verb{doi}
       \verb 10.3390/app8020274
       \endverb
-    \endentry
-    \entry{Latent_Dirichlet_allocation}{article}{}{}
-      \name{author}{3}{}{%
-        {{hash=108998f0d44d4dce8ccb93e4d78cd5c6}{%
-           family={Blei},
-           familyi={B\bibinitperiod},
-           given={David\bibnamedelima M.},
-           giveni={D\bibinitperiod\bibinitdelim M\bibinitperiod}}}%
-        {{hash=49e889356ff39df159461bc2895c7e16}{%
-           family={Ng},
-           familyi={N\bibinitperiod},
-           given={Andrew\bibnamedelima Y.},
-           giveni={A\bibinitperiod\bibinitdelim Y\bibinitperiod}}}%
-        {{hash=8a36116840c7ee55901618c95fd08a58}{%
-           family={Jordan},
-           familyi={J\bibinitperiod},
-           given={Michael\bibnamedelima I.},
-           giveni={M\bibinitperiod\bibinitdelim I\bibinitperiod}}}%
-      }
-      \list{publisher}{1}{%
-        {JMLR.org}%
-      }
-      \strng{namehash}{50a4a559b35564cbc2f774144099d967}
-      \strng{fullhash}{ee51b7141ddf1c81ca1f40c31a7ae6be}
-      \strng{fullhashraw}{ee51b7141ddf1c81ca1f40c31a7ae6be}
-      \strng{bibnamehash}{ee51b7141ddf1c81ca1f40c31a7ae6be}
-      \strng{authorbibnamehash}{ee51b7141ddf1c81ca1f40c31a7ae6be}
-      \strng{authornamehash}{50a4a559b35564cbc2f774144099d967}
-      \strng{authorfullhash}{ee51b7141ddf1c81ca1f40c31a7ae6be}
-      \strng{authorfullhashraw}{ee51b7141ddf1c81ca1f40c31a7ae6be}
-      \field{sortinit}{1}
-      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
-      \field{labelnamesource}{author}
-      \field{labeltitlesource}{title}
-      \field{abstract}{We describe latent Dirichlet allocation (LDA), a generative probabilistic model for collections of discrete data such as text corpora. LDA is a three-level hierarchical Bayesian model, in which each item of a collection is modeled as a finite mixture over an underlying set of topics. Each topic is, in turn, modeled as an infinite mixture over an underlying set of topic probabilities. In the context of text modeling, the topic probabilities provide an explicit representation of a document. We present efficient approximate inference techniques based on variational methods and an EM algorithm for empirical Bayes parameter estimation. We report results in document modeling, text classification, and collaborative filtering, comparing to a mixture of unigrams model and the probabilistic LSI model.}
-      \field{issn}{1532-4435}
-      \field{journaltitle}{J. Mach. Learn. Res.}
-      \field{month}{3}
-      \field{number}{null}
-      \field{title}{Latent dirichlet allocation}
-      \field{volume}{3}
-      \field{year}{2003}
-      \field{pages}{993\bibrangedash 1022}
-      \range{pages}{30}
     \endentry
     \entry{VADER}{article}{}{}
       \name{author}{2}{}{%
@@ -2406,6 +2420,179 @@
       \verb{url}
       \verb https://ojs.aaai.org/index.php/ICWSM/article/view/14550
       \endverb
+    \endentry
+    \entry{mohammad2025nrcvadlexiconv2}{misc}{}{}
+      \name{author}{1}{}{%
+        {{hash=5b5a1c2f4b7dfd05448a67c418f79779}{%
+           family={Mohammad},
+           familyi={M\bibinitperiod},
+           given={Saif\bibnamedelima M.},
+           giveni={S\bibinitperiod\bibinitdelim M\bibinitperiod}}}%
+      }
+      \strng{namehash}{5b5a1c2f4b7dfd05448a67c418f79779}
+      \strng{fullhash}{5b5a1c2f4b7dfd05448a67c418f79779}
+      \strng{fullhashraw}{5b5a1c2f4b7dfd05448a67c418f79779}
+      \strng{bibnamehash}{5b5a1c2f4b7dfd05448a67c418f79779}
+      \strng{authorbibnamehash}{5b5a1c2f4b7dfd05448a67c418f79779}
+      \strng{authornamehash}{5b5a1c2f4b7dfd05448a67c418f79779}
+      \strng{authorfullhash}{5b5a1c2f4b7dfd05448a67c418f79779}
+      \strng{authorfullhashraw}{5b5a1c2f4b7dfd05448a67c418f79779}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{eprintclass}{cs.CL}
+      \field{eprinttype}{arXiv}
+      \field{title}{NRC VAD Lexicon v2: Norms for Valence, Arousal, and Dominance for over 55k English Terms}
+      \field{year}{2025}
+      \verb{eprint}
+      \verb 2503.23547
+      \endverb
+      \verb{urlraw}
+      \verb https://arxiv.org/abs/2503.23547
+      \endverb
+      \verb{url}
+      \verb https://arxiv.org/abs/2503.23547
+      \endverb
+    \endentry
+    \entry{bird2009natural}{book}{}{}
+      \name{author}{3}{}{%
+        {{hash=a6ad72a87713a430f7335c5656da28f1}{%
+           family={Bird},
+           familyi={B\bibinitperiod},
+           given={Steven},
+           giveni={S\bibinitperiod}}}%
+        {{hash=95e002ca584c2d8d701c96f08c6d589f}{%
+           family={Klein},
+           familyi={K\bibinitperiod},
+           given={Ewan},
+           giveni={E\bibinitperiod}}}%
+        {{hash=2814798d9a65d66800fc6e2ec5ad7483}{%
+           family={Loper},
+           familyi={L\bibinitperiod},
+           given={Edward},
+           giveni={E\bibinitperiod}}}%
+      }
+      \list{publisher}{1}{%
+        {" O'Reilly Media, Inc."}%
+      }
+      \strng{namehash}{2312f0d2c204493e5707317fa8ed8afb}
+      \strng{fullhash}{f0999d1f539a44b08b01482038a721f8}
+      \strng{fullhashraw}{f0999d1f539a44b08b01482038a721f8}
+      \strng{bibnamehash}{f0999d1f539a44b08b01482038a721f8}
+      \strng{authorbibnamehash}{f0999d1f539a44b08b01482038a721f8}
+      \strng{authornamehash}{2312f0d2c204493e5707317fa8ed8afb}
+      \strng{authorfullhash}{f0999d1f539a44b08b01482038a721f8}
+      \strng{authorfullhashraw}{f0999d1f539a44b08b01482038a721f8}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Natural language processing with Python: analyzing text with the natural language toolkit}
+      \field{year}{2009}
+    \endentry
+    \entry{camacho-collados-etal-2022-tweetnlp}{inproceedings}{}{}
+      \name{author}{9}{}{%
+        {{hash=9e89e8aee4214a80b57bc9bf8a273c69}{%
+           family={Camacho-collados},
+           familyi={C\bibinithyphendelim c\bibinitperiod},
+           given={Jose},
+           giveni={J\bibinitperiod}}}%
+        {{hash=e44da7f1f23a82224cda055f823c6207}{%
+           family={Rezaee},
+           familyi={R\bibinitperiod},
+           given={Kiamehr},
+           giveni={K\bibinitperiod}}}%
+        {{hash=e0cd61fd0be87f9fded80fd6cb6ca079}{%
+           family={Riahi},
+           familyi={R\bibinitperiod},
+           given={Talayeh},
+           giveni={T\bibinitperiod}}}%
+        {{hash=c60851bd09258a040f5b4399fa216495}{%
+           family={Ushio},
+           familyi={U\bibinitperiod},
+           given={Asahi},
+           giveni={A\bibinitperiod}}}%
+        {{hash=4c247ca09eac6a9145d254f8f65eb4c6}{%
+           family={Loureiro},
+           familyi={L\bibinitperiod},
+           given={Daniel},
+           giveni={D\bibinitperiod}}}%
+        {{hash=ce1a8f6a23809f920351458a0f4b5d0c}{%
+           family={Antypas},
+           familyi={A\bibinitperiod},
+           given={Dimosthenis},
+           giveni={D\bibinitperiod}}}%
+        {{hash=6a5e6fd1d646d7d63852d624c8f414d1}{%
+           family={Boisson},
+           familyi={B\bibinitperiod},
+           given={Joanne},
+           giveni={J\bibinitperiod}}}%
+        {{hash=f6e179e8b9bcb004c549ae195861cad8}{%
+           family={Espinosa\bibnamedelima Anke},
+           familyi={E\bibinitperiod\bibinitdelim A\bibinitperiod},
+           given={Luis},
+           giveni={L\bibinitperiod}}}%
+        {{hash=5980faf2bc12df4292ae048cbc559435}{%
+           family={Liu},
+           familyi={L\bibinitperiod},
+           given={Fangyu\bibnamedelima and},
+           giveni={F\bibinitperiod\bibinitdelim a\bibinitperiod}}}%
+      }
+      \list{location}{1}{%
+        {Abu Dhabi, UAE}%
+      }
+      \list{publisher}{1}{%
+        {Association for Computational Linguistics}%
+      }
+      \strng{namehash}{7e6d2092471a2ad34f75a92e0440ae3a}
+      \strng{fullhash}{bf9722b406c3af407e8ed5254aeb928b}
+      \strng{fullhashraw}{bf9722b406c3af407e8ed5254aeb928b}
+      \strng{bibnamehash}{7e6d2092471a2ad34f75a92e0440ae3a}
+      \strng{authorbibnamehash}{7e6d2092471a2ad34f75a92e0440ae3a}
+      \strng{authornamehash}{7e6d2092471a2ad34f75a92e0440ae3a}
+      \strng{authorfullhash}{bf9722b406c3af407e8ed5254aeb928b}
+      \strng{authorfullhashraw}{bf9722b406c3af407e8ed5254aeb928b}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Proceedings of the 2022 Conference on Empirical Methods in Natural Language Processing: System Demonstrations}
+      \field{month}{12}
+      \field{title}{{T}weet{NLP}: Cutting-Edge Natural Language Processing for Social Media}
+      \field{year}{2022}
+      \field{pages}{38\bibrangedash 49}
+      \range{pages}{12}
+      \verb{urlraw}
+      \verb https://aclanthology.org/2022.emnlp-demos.5
+      \endverb
+      \verb{url}
+      \verb https://aclanthology.org/2022.emnlp-demos.5
+      \endverb
+    \endentry
+    \entry{grootendorst2022bertopic}{article}{}{}
+      \name{author}{1}{}{%
+        {{hash=a07dee61406b9c48310bff46188c983b}{%
+           family={Grootendorst},
+           familyi={G\bibinitperiod},
+           given={Maarten},
+           giveni={M\bibinitperiod}}}%
+      }
+      \strng{namehash}{a07dee61406b9c48310bff46188c983b}
+      \strng{fullhash}{a07dee61406b9c48310bff46188c983b}
+      \strng{fullhashraw}{a07dee61406b9c48310bff46188c983b}
+      \strng{bibnamehash}{a07dee61406b9c48310bff46188c983b}
+      \strng{authorbibnamehash}{a07dee61406b9c48310bff46188c983b}
+      \strng{authornamehash}{a07dee61406b9c48310bff46188c983b}
+      \strng{authorfullhash}{a07dee61406b9c48310bff46188c983b}
+      \strng{authorfullhashraw}{a07dee61406b9c48310bff46188c983b}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{arXiv preprint arXiv:2203.05794}
+      \field{title}{BERTopic: Neural topic modeling with a class-based TF-IDF procedure}
+      \field{year}{2022}
     \endentry
   \enddatalist
 \endrefsection

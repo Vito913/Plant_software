@@ -5,9 +5,24 @@
 
 \chapter{Introduction}\label{chap:intro}
 \pagestyle{fancy}
-Artificial intelligence has experienced significant advancements and applications that were once considered the realm of science fiction. One such application is the creation of agent-based systems capable of interacting with their environment, processing information, and making decisions. This thesis explores the development of a system that utilizes data sourced from plant sensors. Many large plantations today employ IoT devices to monitor growth, pests, plant health, and more. These systems typically rely on logic-based monitoring services to facilitate these tasks.
+The rapid evolution of artificial intelligence has catalyzed the emergence of autonomous agent systems capable of sophisticated environmental interaction and decision-making~\cite{computer_agents_1997,Inteligent_agents_theory}. Among the diverse applications of these technologies, plant monitoring systems have become a particularly compelling domain, leveraging Internet-of-Things (IoT) enabled sensors to facilitate real-time collection of data on growth conditions, environmental parameters, and plant health metrics~\cite{sensors, Nanobiotechnology}.
 
-This thesis introduces a novel approach to plant monitoring systems by implementing an emotionally aware AI agent, which employs the PAD (Pleasure, Arousal, Dominance) emotional model. Different implementations have been tested to evaluate the effectiveness of emotional models in Large Language Model (LLM) agents. The system integrates real-time sensor data processing, emotional state management, and memory capabilities to foster a more engaging and personalized interaction between plants and their caretakers.
+However, current agricultural monitoring systems present significant limitations.
+They predominantly rely on rule-based logic and binary threshold-based alerts, constraining their ability to provide nuanced, contextually appropriate responses to complex environmental situations~\cite{sensors}.
+Similarly, existing emotional AI systems typically implement single-stage emotion processing~\cite{emotional_models}, lacking the sophistication needed for dynamic environmental adaptation.
+These limitations create a research gap: the absence of plant monitoring systems that can exhibit sophisticated, emotionally-informed responses to environmental changes through continuous adaptation rather than discrete rule-based reactions.
 
-The thesis details the questions our finalized system aims to address, the technologies that enable its functionality, and the existing literature on these technologies and emotional models. This review highlights the current state of the art and examines how to measure emotionality and its associated challenges.
-It also examines innovative approaches to enhancing emotional systems within LLM agents, informed by insights derived from the various complexity layers of our framework.
+This thesis addresses this gap by introducing a novel approach to plant monitoring through the development of an emotionally-aware AI agent that employs computational appraisal theory~\cite{Ellsworth_Scherer_2003,Scherer_2001,emotional_models} integrated with the PAD (Pleasure, Arousal, Dominance) dimensional emotion model~\cite{Pad_definition,emotional_models}.
+Our hybrid architecture implements both pre-reasoning and post-reasoning appraisal mechanisms, enabling immediate emotional response to environmental stimuli while simultaneously allowing reflective emotional adjustment based on cognitive processing outcomes.
+This dual-stage approach provides both reactive and reflective emotional capabilities, generating continuous emotional representations that evolve over time in response to real-time sensor data.
+
+The system's continuous emotional representation through PAD dimensional modeling enables smooth transitions between emotional states rather than discrete classifications, better reflecting natural emotional processes and environmental change patterns.
+Through experimental validation across six distinct agent configurations, we evaluate the effectiveness of this hybrid emotional architecture in enhancing agent responsiveness and behavioral sophistication compared to traditional LLM agent systems, demonstrating measurable improvements in contextual sensitivity and environmental adaptation.
+
+This thesis is structured as follows: Chapter~\ref{chap:literature} provides a comprehensive literature review of computational agents, emotional models, and plant monitoring systems, establishing the theoretical foundations for our hybrid emotional architecture.
+Chapter~\ref{chap:method} details the methodology and system architecture, describing our novel dual-stage appraisal mechanism and the integration of PAD dimensional modeling with computational appraisal theory.
+Chapter~\ref{sec:experimental_setup_and_data_collection} presents the experimental setup and data collection procedures used to evaluate the emotional agent across six distinct configurations.
+Chapter~\ref{chap:results} analyzes the experimental results, examining both internal emotional processing dynamics and external behavioral expressions of the plant monitoring agents. Chapter~\ref{chap:discussion} synthesizes the findings, discussing the theoretical implications of the destabilization-stabilization principle and the practical applications of emotionally-aware plant monitoring systems.
+Finally, the appendices provide supplementary technical details and additional experimental data.
+
+\section{Research Objectives and Hypothesis}

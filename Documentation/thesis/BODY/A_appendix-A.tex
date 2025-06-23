@@ -10,89 +10,89 @@
 This appendix provides a comprehensive reference of all environmental flags used in the plant monitoring system and their corresponding natural language messages. These mappings are defined in the \texttt{flagger\_helper.py} module and determine how environmental conditions are translated into textual stimuli for the agents.
 
 \begin{longtable}{|p{2cm}|p{8cm}|p{4cm}|}
-    \hline
-    \textbf{Flag Code} & \textbf{Natural Language Message}                                                                                     & \textbf{Category}   \\
-    \hline
-    \endfirsthead
+      \hline
+      \textbf{Flag Code} & \textbf{Natural Language Message}                                                                                     & \textbf{Category}   \\
+      \hline
+      \endfirsthead
 
-    \multicolumn{3}{|c|}%
-    {{\bfseries \tablename\ \thetable{} -- continued from previous page}}                                                                                            \\
-    \hline
-    \textbf{Flag Code} & \textbf{Natural Language Message}                                                                                     & \textbf{Category}   \\
-    \hline
-    \endhead
+      \multicolumn{3}{|c|}%
+      {{\bfseries \tablename\ \thetable{} -- continued from previous page}}                                                                                            \\
+      \hline
+      \textbf{Flag Code} & \textbf{Natural Language Message}                                                                                     & \textbf{Category}   \\
+      \hline
+      \endhead
 
-    \hline \multicolumn{3}{|r|}{{Continued on next page}}                                                                                                            \\ \hline
-    \endfoot
+      \hline \multicolumn{3}{|r|}{{Continued on next page}}                                                                                                            \\ \hline
+      \endfoot
 
-    \hline
-    \endlastfoot
+      \hline
+      \endlastfoot
 
-    % Soil Moisture Flags
-    \texttt{wl}        & soil's getting a bit dry. Should probably get some water.                                                             & Soil Moisture       \\
-    \hline
-    \texttt{wh}        & soil's pretty soggy. Might need to ease up on watering.                                                               & Soil Moisture       \\
-    \hline
-    \texttt{wat}       & someone just watered me. Nice and refreshing.                                                                         & Soil Moisture       \\
-    \hline
+      % Soil Moisture Flags
+      \texttt{wl}        & soil's getting a bit dry. Should probably get some water.                                                             & Soil Moisture       \\
+      \hline
+      \texttt{wh}        & soil's pretty soggy. Might need to ease up on watering.                                                               & Soil Moisture       \\
+      \hline
+      \texttt{wat}       & someone just watered me. Nice and refreshing.                                                                         & Soil Moisture       \\
+      \hline
 
-    % Light Level Flags
-    \texttt{ll}        & it's pretty dark in here.                                                                                             & Light Conditions    \\
-    \hline
-    \texttt{lmh}       & i can feel the light. Just what I need for a productive day.                                                          & Light Conditions    \\
-    \hline
-    \texttt{vhl}       & ah, all this sunlight! Excellent for photosynthesis. Soaking it all up!                                               & Light Conditions    \\
-    \hline
-    \texttt{nlh}       & why is it so bright? It should be dark now.                                                                           & Light Conditions    \\
-    \hline
+      % Light Level Flags
+      \texttt{ll}        & it's pretty dark in here.                                                                                             & Light Conditions    \\
+      \hline
+      \texttt{lmh}       & i can feel the light. Just what I need for a productive day.                                                          & Light Conditions    \\
+      \hline
+      \texttt{vhl}       & ah, all this sunlight! Excellent for photosynthesis. Soaking it all up!                                               & Light Conditions    \\
+      \hline
+      \texttt{nlh}       & why is it so bright? It should be dark now.                                                                           & Light Conditions    \\
+      \hline
 
-    % Temperature Flags
-    \texttt{th}        & getting a bit too warm for comfort here.                                                                              & Temperature         \\
-    \hline
-    \texttt{tl}        & it's chilly. Everything's slowing down.                                                                               & Temperature         \\
-    \hline
-    \texttt{tu}        & temperature's shifting a bit. Nothing major though.                                                                   & Temperature         \\
-    \hline
+      % Temperature Flags
+      \texttt{th}        & getting a bit too warm for comfort here.                                                                              & Temperature         \\
+      \hline
+      \texttt{tl}        & it's chilly. Everything's slowing down.                                                                               & Temperature         \\
+      \hline
+      \texttt{tu}        & temperature's shifting a bit. Nothing major though.                                                                   & Temperature         \\
+      \hline
 
-    % Humidity Flags
-    \texttt{hl}        & air's feeling pretty dry.                                                                                             & Humidity            \\
-    \hline
-    \texttt{hh}        & it feels so humid I can almost swim through the air.                                                                  & Humidity            \\
-    \hline
-    \texttt{hs}        & sudden humidity spike.                                                                                                & Humidity            \\
-    \hline
-    \texttt{hd}        & humidity just dropped.                                                                                                & Humidity            \\
-    \hline
+      % Humidity Flags
+      \texttt{hl}        & air's feeling pretty dry.                                                                                             & Humidity            \\
+      \hline
+      \texttt{hh}        & it feels so humid I can almost swim through the air.                                                                  & Humidity            \\
+      \hline
+      \texttt{hs}        & sudden humidity spike.                                                                                                & Humidity            \\
+      \hline
+      \texttt{hd}        & humidity just dropped.                                                                                                & Humidity            \\
+      \hline
 
-    % Movement and Interaction Flags
-    \texttt{mv}        & i am being moved or at least i sense someone directly interacting with me.                                            & Interaction         \\
-    \hline
-    \texttt{nmv}       & someone's moving around at night. Not the usual schedule.                                                             & Interaction         \\
-    \hline
+      % Movement and Interaction Flags
+      \texttt{mv}        & i am being moved or at least i sense someone directly interacting with me.                                            & Interaction         \\
+      \hline
+      \texttt{nmv}       & someone's moving around at night. Not the usual schedule.                                                             & Interaction         \\
+      \hline
 
-    % Environmental Conditions
-    \texttt{dr}        & is that a draft? I can feel the air moving.                                                                           & Air Movement        \\
-    \hline
-    \texttt{drs}       & the draft stopped. The air is still again.                                                                            & Air Movement        \\
-    \hline
-    \texttt{fr}        & warm and damp... not ideal. This could lead to fungus issues.                                                         & Compound Conditions \\
-    \hline
-    \texttt{lvpd}      & air's pretty saturated. Transpiration's going to be slow today.                                                       & Compound Conditions \\
-    \hline
-    \texttt{hvpd}      & dry air's making me lose water faster.                                                                                & Compound Conditions \\
-    \hline
-    \texttt{or}        & there seems to be a conflict between soil moisture and air humidity levels.                                           & Compound Conditions \\
-    \hline
+      % Environmental Conditions
+      \texttt{dr}        & is that a draft? I can feel the air moving.                                                                           & Air Movement        \\
+      \hline
+      \texttt{drs}       & the draft stopped. The air is still again.                                                                            & Air Movement        \\
+      \hline
+      \texttt{fr}        & warm and damp... not ideal. This could lead to fungus issues.                                                         & Compound Conditions \\
+      \hline
+      \texttt{lvpd}      & air's pretty saturated. Transpiration's going to be slow today.                                                       & Compound Conditions \\
+      \hline
+      \texttt{hvpd}      & dry air's making me lose water faster.                                                                                & Compound Conditions \\
+      \hline
+      \texttt{or}        & there seems to be a conflict between soil moisture and air humidity levels.                                           & Compound Conditions \\
+      \hline
 
-    % Activity and State Flags
-    \texttt{huh}       & nothing much happening. Just another quiet moment.                                                                    & General State       \\
-    \hline
-    \texttt{sleep}     & im feeling tired. Time to slow down for the night.                                                                    & Circadian           \\
-    \hline
-    \texttt{wake}      & i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... & Circadian           \\
-    \hline
-    \texttt{nwat}      & water? At this hour? Unusual timing.                                                                                  & Nighttime Events    \\
-    \hline
+      % Activity and State Flags
+      \texttt{huh}       & nothing much happening. Just another quiet moment.                                                                    & General State       \\
+      \hline
+      \texttt{sleep}     & im feeling tired. Time to slow down for the night.                                                                    & Circadian           \\
+      \hline
+      \texttt{wake}      & i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... & Circadian           \\
+      \hline
+      \texttt{nwat}      & water? At this hour? Unusual timing.                                                                                  & Nighttime Events    \\
+      \hline
 \end{longtable}
 
 \subsection{Flag Categories}
@@ -100,14 +100,74 @@ This appendix provides a comprehensive reference of all environmental flags used
 The environmental flags are organized into several categories based on the type of environmental condition they represent:
 
 \begin{description}
-    \item[\textbf{Soil Moisture}] Flags related to watering events and soil moisture levels (\texttt{wl}, \texttt{wh}, \texttt{wat})
-    \item[\textbf{Light Conditions}] Flags monitoring light levels throughout the day (\texttt{ll}, \texttt{lmh}, \texttt{vhl}, \texttt{nlh})
-    \item[\textbf{Temperature}] Flags detecting temperature changes and extremes (\texttt{th}, \texttt{tl}, \texttt{tu})
-    \item[\textbf{Humidity}] Flags monitoring air moisture and humidity changes (\texttt{hl}, \texttt{hh}, \texttt{hs}, \texttt{hd})
-    \item[\textbf{Interaction}] Flags detecting human interaction and movement (\texttt{mv}, \texttt{nmv})
-    \item[\textbf{Air Movement}] Flags detecting drafts and air circulation (\texttt{dr}, \texttt{drs})
-    \item[\textbf{Compound Conditions}] Flags representing complex environmental states (\texttt{fr}, \texttt{lvpd}, \texttt{hvpd}, \texttt{or})
-    \item[\textbf{General State}] Flags representing periods of no significant activity (\texttt{huh})
-    \item[\textbf{Circadian}] Flags related to sleep-wake cycles (\texttt{sleep}, \texttt{wake})
-    \item[\textbf{Nighttime Events}] Flags for unusual nighttime activities (\texttt{nwat})
+      \item[\textbf{Soil Moisture}] Flags related to watering events and soil moisture levels (\texttt{wl}, \texttt{wh}, \texttt{wat})
+      \item[\textbf{Light Conditions}] Flags monitoring light levels throughout the day (\texttt{ll}, \texttt{lmh}, \texttt{vhl}, \texttt{nlh})
+      \item[\textbf{Temperature}] Flags detecting temperature changes and extremes (\texttt{th}, \texttt{tl}, \texttt{tu})
+      \item[\textbf{Humidity}] Flags monitoring air moisture and humidity changes (\texttt{hl}, \texttt{hh}, \texttt{hs}, \texttt{hd})
+      \item[\textbf{Interaction}] Flags detecting human interaction and movement (\texttt{mv}, \texttt{nmv})
+      \item[\textbf{Air Movement}] Flags detecting drafts and air circulation (\texttt{dr}, \texttt{drs})
+      \item[\textbf{Compound Conditions}] Flags representing complex environmental states (\texttt{fr}, \texttt{lvpd}, \texttt{hvpd}, \texttt{or})
+      \item[\textbf{General State}] Flags representing periods of no significant activity (\texttt{huh})
+      \item[\textbf{Circadian}] Flags related to sleep-wake cycles (\texttt{sleep}, \texttt{wake})
+      \item[\textbf{Nighttime Events}] Flags for unusual nighttime activities (\texttt{nwat})
 \end{description}
+
+\subsection{emotional embedding}\label{appendix:emotional-embedding}
+
+The following table defines the PAD (Pleasure, Arousal, Dominance) values associated with different emotional states recognized by the plant monitoring system. These values are used to modulate the agents' behavior and responses based on the inferred emotional context.
+
+\begin{longtable}{|p{3cm}|p{3cm}|p{3cm}|p{3cm}|}
+      \hline
+      \textbf{Emotion} & \textbf{Pleasure} & \textbf{Arousal} & \textbf{Dominance} \\
+      \hline
+      \endfirsthead
+      \multicolumn{4}{|c|}%
+      {{\bfseries \tablename\ \thetable{} --- continued from previous page}}       \\
+      \hline
+      \textbf{Emotion} & \textbf{Pleasure} & \textbf{Arousal} & \textbf{Dominance} \\
+      \hline
+      \endhead
+
+      \hline \multicolumn{4}{|r|}{{Continued on next page}}                        \\ \hline
+      \endfoot
+
+      \hline
+      \endlastfoot
+
+      angry            & -0.51             & 0.59             & 0.25               \\
+      \hline
+      disgusted        & -0.40             & 0.20             & 0.10               \\
+      \hline
+      frightened       & -0.64             & 0.60             & -0.42              \\
+      \hline
+      happy            & 0.46              & 0.20             & 0.15               \\
+      \hline
+      sad              & -0.4              & -0.2             & -0.5               \\
+      \hline
+      surprised        & 0.30              & 0.67             & 0.25               \\
+      \hline
+      bored            & -0.65             & -0.62            & -0.33              \\
+      \hline
+      curious          & 0.22              & 0.62             & -0.01              \\
+      \hline
+      dignified        & 0.55              & 0.22             & 0.61               \\
+      \hline
+      elated           & 0.50              & 0.42             & 0.23               \\
+      \hline
+      excited          & 0.76              & 0.67             & 0.35               \\
+      \hline
+      inhibited        & -0.54             & -0.04            & -0.41              \\
+      \hline
+      loved            & 0.87              & 0.54             & -0.18              \\
+      \hline
+      puzzled          & -0.41             & 0.48             & -0.33              \\
+      \hline
+      sleepy           & 0.20              & -0.70            & -0.44              \\
+      \hline
+      unconcerned      & -0.13             & -0.41            & 0.08               \\
+      \hline
+      violent          & -0.50             & 0.62             & 0.38               \\
+      \hline
+      neutral          & 0.0               & 0.0              & 0.0                \\
+      \hline
+\end{longtable}

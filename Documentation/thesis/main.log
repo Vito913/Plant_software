@@ -1,104 +1,101 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.27 (MiKTeX 25.4) (preloaded format=pdflatex 2025.4.29)  21 JUN 2025 06:36
+This is pdfTeX, Version 3.141592653-2.6-1.40.27 (MiKTeX 25.4) (preloaded format=pdflatex 2025.6.22)  23 JUN 2025 19:35
 entering extended mode
  \write18 enabled.
  file:line:error style messages enabled.
  %&-line parsing enabled.
 **c:/Users/vitov/Documents/github/Plant_software/Documentation/thesis/main.tex
 (c:/Users/vitov/Documents/github/Plant_software/Documentation/thesis/main.tex
-LaTeX2e <2024-11-01> patch level 2
-L3 programming layer <2025-03-26>
+LaTeX2e <2025-06-01> patch level 1
+L3 programming layer <2025-05-26>
 (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/base\book.cls
-Document Class: book 2024/06/29 v1.4n Standard LaTeX document class
+Document Class: book 2025/01/22 v1.4n Standard LaTeX document class
 (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/base\bk12.clo
-File: bk12.clo 2024/06/29 v1.4n Standard LaTeX file (size option)
+File: bk12.clo 2025/01/22 v1.4n Standard LaTeX file (size option)
 )
-\c@part=\count197
-\c@chapter=\count198
-\c@section=\count199
-\c@subsection=\count266
-\c@subsubsection=\count267
-\c@paragraph=\count268
-\c@subparagraph=\count269
-\c@figure=\count270
-\c@table=\count271
+\c@part=\count275
+\c@chapter=\count276
+\c@section=\count277
+\c@subsection=\count278
+\c@subsubsection=\count279
+\c@paragraph=\count280
+\c@subparagraph=\count281
+\c@figure=\count282
+\c@table=\count283
 \abovecaptionskip=\skip49
 \belowcaptionskip=\skip50
-\bibindent=\dimen146
+\bibindent=\dimen148
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/base\fontenc.sty
-Package: fontenc 2021/04/29 v2.0v Standard LaTeX package
+Package: fontenc 2024/12/21 v2.1c Standard LaTeX package
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\mathpazo.sty
 Package: mathpazo 2020/03/25 PSNFSS-v9.3 Palatino w/ Pazo Math (D.Puga, WaS) 
 \symupright=\mathgroup4
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/tools\longtable.sty
-Package: longtable 2024-10-27 v4.22 Multi-page Table package (DPC)
+Package: longtable 2024-12-18 v4.23 Multi-page Table package (DPC)
 \LTleft=\skip51
 \LTright=\skip52
 \LTpre=\skip53
 \LTpost=\skip54
-\LTchunksize=\count272
-\LTcapwidth=\dimen147
+\LTchunksize=\count284
+\LTcapwidth=\dimen149
 \LT@head=\box53
 \LT@firsthead=\box54
 \LT@foot=\box55
 \LT@lastfoot=\box56
 \LT@gbox=\box57
-\LT@cols=\count273
-\LT@rows=\count274
-\c@LT@tables=\count275
-\c@LT@chunks=\count276
+\LT@cols=\count285
+\LT@rows=\count286
+\c@LT@tables=\count287
+\c@LT@chunks=\count288
 \LT@p@ftn=\toks17
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/booktabs\booktabs.sty
 Package: booktabs 2020/01/12 v1.61803398 Publication quality tables
-\heavyrulewidth=\dimen148
-\lightrulewidth=\dimen149
-\cmidrulewidth=\dimen150
-\belowrulesep=\dimen151
-\belowbottomsep=\dimen152
-\aboverulesep=\dimen153
-\abovetopsep=\dimen154
-\cmidrulesep=\dimen155
-\cmidrulekern=\dimen156
-\defaultaddspace=\dimen157
-\@cmidla=\count277
-\@cmidlb=\count278
-\@aboverulesep=\dimen158
-\@belowrulesep=\dimen159
-\@thisruleclass=\count279
-\@lastruleclass=\count280
-\@thisrulewidth=\dimen160
+\heavyrulewidth=\dimen150
+\lightrulewidth=\dimen151
+\cmidrulewidth=\dimen152
+\belowrulesep=\dimen153
+\belowbottomsep=\dimen154
+\aboverulesep=\dimen155
+\abovetopsep=\dimen156
+\cmidrulesep=\dimen157
+\cmidrulekern=\dimen158
+\defaultaddspace=\dimen159
+\@cmidla=\count289
+\@cmidlb=\count290
+\@aboverulesep=\dimen160
+\@belowrulesep=\dimen161
+\@thisruleclass=\count291
+\@lastruleclass=\count292
+\@thisrulewidth=\dimen162
 ) (packages.tex (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/lipsum\lipsum.sty (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/l3packages/l3keys2e\l3keys2e.sty (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/l3kernel\expl3.sty
-Package: expl3 2025-03-26 L3 programming layer (loader) 
+Package: expl3 2025-05-26 L3 programming layer (loader) 
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/l3backend\l3backend-pdftex.def
-File: l3backend-pdftex.def 2025-03-14 L3 backend support: PDF output (pdfTeX)
-\l__color_backend_stack_int=\count281
+File: l3backend-pdftex.def 2025-04-14 L3 backend support: PDF output (pdfTeX)
+\l__color_backend_stack_int=\count293
 ))
 Package: l3keys2e 2024-08-16 LaTeX2e option processing using LaTeX3 keys
 )
 Package: lipsum 2021-09-20 v2.7 150 paragraphs of Lorem Ipsum dummy text
-\g__lipsum_par_int=\count282
-\l__lipsum_a_int=\count283
-\l__lipsum_b_int=\count284
+\g__lipsum_par_int=\count294
+\l__lipsum_a_int=\count295
+\l__lipsum_b_int=\count296
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/lipsum\lipsum.ltd.tex)) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/appendix\appendix.sty
 Package: appendix 2020/02/08 v1.2c extra appendix facilities
-\c@@pps=\count285
-\c@@ppsavesec=\count286
-\c@@ppsaveapp=\count287
+\c@@pps=\count297
+\c@@ppsavesec=\count298
+\c@@ppsaveapp=\count299
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/ragged2e\ragged2e.sty
 Package: ragged2e 2023/06/22 v3.6 ragged2e Package
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/footmisc\footmisc.sty
-Package: footmisc 2025/03/10 v7.0a a miscellany of footnote facilities
- (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/footmisc\footmisc-2022-02-14.sty
-Package: footmisc 2024/12/24 v6.0g a miscellany of footnote facilities
+Package: footmisc 2025/05/09 v7.0b a miscellany of footnote facilities
 \FN@temptoken=\toks18
-\footnotemargin=\dimen161
-\@outputbox@depth=\dimen162
-Package footmisc Info: Declaring symbol style bringhurst on input line 699.
-Package footmisc Info: Declaring symbol style chicago on input line 707.
-Package footmisc Info: Declaring symbol style wiley on input line 716.
-Package footmisc Info: Declaring symbol style lamport-robust on input line 727.
-Package footmisc Info: Declaring symbol style lamport* on input line 747.
-Package footmisc Info: Declaring symbol style lamport*-robust on input line 768.
-))
+\footnotemargin=\dimen163
+Package footmisc Info: Declaring symbol style bringhurst on input line 549.
+Package footmisc Info: Declaring symbol style chicago on input line 557.
+Package footmisc Info: Declaring symbol style wiley on input line 566.
+Package footmisc Info: Declaring symbol style lamport-robust on input line 577.
+Package footmisc Info: Declaring symbol style lamport* on input line 597.
+Package footmisc Info: Declaring symbol style lamport*-robust on input line 618.
+)
 \CenteringLeftskip=\skip55
 \RaggedLeftLeftskip=\skip56
 \RaggedRightLeftskip=\skip57
@@ -114,7 +111,7 @@ Package footmisc Info: Declaring symbol style lamport*-robust on input line 768.
 \RaggedRightParindent=\skip67
 \JustifyingParindent=\skip68
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/graphics\graphicx.sty
-Package: graphicx 2021/09/16 v1.2d Enhanced LaTeX Graphics (DPC,SPQR)
+Package: graphicx 2024/12/31 v1.2e Enhanced LaTeX Graphics (DPC,SPQR)
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/graphics\keyval.sty
 Package: keyval 2022/05/29 v1.15 key=value parser (DPC)
 \KV@toks@=\toks19
@@ -129,16 +126,23 @@ Package graphics Info: Driver file: pdftex.def on input line 106.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/graphics-def\pdftex.def
 File: pdftex.def 2024/04/13 v1.2c Graphics/color driver for pdftex
 ))
-\Gin@req@height=\dimen163
-\Gin@req@width=\dimen164
+\Gin@req@height=\dimen164
+\Gin@req@width=\dimen165
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/babel\babel.sty
-Package: babel 2025/04/14 v25.7 The multilingual framework for pdfLaTeX, LuaLaTeX and XeLaTeX
-\babel@savecnt=\count288
-\U@D=\dimen165
+Package: babel 2025/05/14 v25.9 The multilingual framework for pdfLaTeX, LuaLaTeX and XeLaTeX
+\babel@savecnt=\count300
+LaTeX Encoding Info:    Redeclaring text command \ij (encoding OT1) on input line 2043.
+LaTeX Encoding Info:    Redeclaring text command \IJ (encoding OT1) on input line 2045.
+LaTeX Encoding Info:    Redeclaring text command \ij (encoding T1) on input line 2047.
+LaTeX Encoding Info:    Redeclaring text command \IJ (encoding T1) on input line 2048.
+LaTeX Encoding Info:    Ignoring declaration for text command \ij (encoding ?) on input line 2049.
+LaTeX Encoding Info:    Ignoring declaration for text command \IJ (encoding ?) on input line 2051.
+LaTeX Encoding Info:    Ignoring declaration for text command \SS (encoding ?) on input line 2076.
+\U@D=\dimen166
 \l@unhyphenated=\language79
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/babel\txtbabel.def)
 \bbl@readstream=\read2
-\bbl@dirlevel=\count289
+\bbl@dirlevel=\count301
 
 *************************************
 * Local config file bblopts.cfg used
@@ -147,27 +151,28 @@ Package: babel 2025/04/14 v25.7 The multilingual framework for pdfLaTeX, LuaLaTe
 File: bblopts.cfg 2005/09/08 v0.1 add Arabic and Farsi to "declared" options of babel
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/babel-english\english.ldf
 Language: english 2017/06/06 v3.3r English support from the babel system
+ (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/babel/locale/en\babel-english.tex
+Package babel Info: Importing font and identification data for english
+(babel)             from babel-en.ini. Reported on input line 11.
+)
 Package babel Info: Hyphen rules for 'canadian' set to \l@english
 (babel)             (\language0). Reported on input line 102.
 Package babel Info: Hyphen rules for 'australian' set to \l@ukenglish
 (babel)             (\language73). Reported on input line 105.
 Package babel Info: Hyphen rules for 'newzealand' set to \l@ukenglish
 (babel)             (\language73). Reported on input line 108.
-)) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/babel/locale/en\babel-english.tex
-Package babel Info: Importing font and identification data for english
-(babel)             from babel-en.ini. Reported on input line 11.
-) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/csquotes\csquotes.sty
+)) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/csquotes\csquotes.sty
 Package: csquotes 2024-04-04 v5.2o context-sensitive quotations (JAW)
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/etoolbox\etoolbox.sty
 Package: etoolbox 2025/02/11 v2.5l e-TeX tools for LaTeX (JAW)
-\etb@tempcnta=\count290
+\etb@tempcnta=\count302
 )
-\csq@reset=\count291
-\csq@gtype=\count292
-\csq@glevel=\count293
-\csq@qlevel=\count294
-\csq@maxlvl=\count295
-\csq@tshold=\count296
+\csq@reset=\count303
+\csq@gtype=\count304
+\csq@glevel=\count305
+\csq@qlevel=\count306
+\csq@maxlvl=\count307
+\csq@tshold=\count308
 \csq@ltx@everypar=\toks20
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/csquotes\csquotes.def
 File: csquotes.def 2024-04-04 v5.2o csquotes generic definitions (JAW)
@@ -188,7 +193,7 @@ Package: xkeyval 2022/06/16 v2.9 package option processing (HA)
 \XKV@toks=\toks21
 \XKV@tempa@toks=\toks22
 )
-\XKV@depth=\count297
+\XKV@depth=\count309
 File: xkeyval.tex 2014/12/03 v2.7a key=value parser (HA)
 )) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/adjustbox\adjcalc.sty
 Package: adjcalc 2012/05/16 v1.1 Provides advanced setlength with multiple back-ends (calc, etex, pgfmath)
@@ -198,32 +203,34 @@ Package: trimclip 2025/02/21 v1.2a Trim and clip general TeX material
 Package: collectbox 2022/10/17 v0.4c Collect macro arguments as boxes
 \collectedbox=\box58
 )
-\tc@llx=\dimen166
-\tc@lly=\dimen167
-\tc@urx=\dimen168
-\tc@ury=\dimen169
+\tc@llx=\dimen167
+\tc@lly=\dimen168
+\tc@urx=\dimen169
+\tc@ury=\dimen170
 Package trimclip Info: Using driver 'tc-pdftex.def'.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/adjustbox\tc-pdftex.def
 File: tc-pdftex.def 2025/02/26 v2.3 Clipping driver for pdftex
 ))
-\adjbox@Width=\dimen170
-\adjbox@Height=\dimen171
-\adjbox@Depth=\dimen172
-\adjbox@Totalheight=\dimen173
-\adjbox@pwidth=\dimen174
-\adjbox@pheight=\dimen175
-\adjbox@pdepth=\dimen176
-\adjbox@ptotalheight=\dimen177
+\adjbox@Width=\dimen171
+\adjbox@Height=\dimen172
+\adjbox@Depth=\dimen173
+\adjbox@Totalheight=\dimen174
+\adjbox@pwidth=\dimen175
+\adjbox@pheight=\dimen176
+\adjbox@pdepth=\dimen177
+\adjbox@ptotalheight=\dimen178
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/ifoddpage\ifoddpage.sty
 Package: ifoddpage 2022/10/18 v1.2 Conditionals for odd/even page detection
-\c@checkoddpage=\count298
+\c@checkoddpage=\count310
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/varwidth\varwidth.sty
 Package: varwidth 2009/03/30 ver 0.92;  Variable-width minipages
 \@vwid@box=\box59
-\sift@deathcycles=\count299
-\@vwid@loff=\dimen178
-\@vwid@roff=\dimen179
-)) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/graphics\lscape.sty
+\sift@deathcycles=\count311
+\@vwid@loff=\dimen179
+\@vwid@roff=\dimen180
+)
+==> First Aid for varwidth.sty applied!
+) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/graphics\lscape.sty
 Package: lscape 2020/05/28 v3.02 Landscape Pages (DPC)
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/parskip\parskip.sty
 Package: parskip 2021-03-14 v2.0h non-zero parskip adjustments
@@ -240,17 +247,17 @@ Package: ifvtex 2019/10/25 v1.7 ifvtex legacy package. Use iftex instead.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/iftex\iftex.sty
 Package: iftex 2024/12/12 v1.0g TeX engine tests
 ))
-\Gm@cnth=\count300
-\Gm@cntv=\count301
-\c@Gm@tempcnt=\count302
-\Gm@bindingoffset=\dimen180
-\Gm@wd@mp=\dimen181
-\Gm@odd@mp=\dimen182
-\Gm@even@mp=\dimen183
-\Gm@layoutwidth=\dimen184
-\Gm@layoutheight=\dimen185
-\Gm@layouthoffset=\dimen186
-\Gm@layoutvoffset=\dimen187
+\Gm@cnth=\count312
+\Gm@cntv=\count313
+\c@Gm@tempcnt=\count314
+\Gm@bindingoffset=\dimen181
+\Gm@wd@mp=\dimen182
+\Gm@odd@mp=\dimen183
+\Gm@even@mp=\dimen184
+\Gm@layoutwidth=\dimen185
+\Gm@layoutheight=\dimen186
+\Gm@layouthoffset=\dimen187
+\Gm@layoutvoffset=\dimen188
 \Gm@dimlist=\toks23
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/geometry\geometry.cfg)) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/setspace\setspace.sty
 Package: setspace 2022/12/04 v6.7b set line spacing
@@ -283,7 +290,7 @@ Package pdftexcmds Info: \pdf@ifprimitive is available.
 Package pdftexcmds Info: \pdfdraftmode found.
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/logreq\logreq.sty
 Package: logreq 2010/08/04 v1.0 xml request logger
-\lrq@indent=\count303
+\lrq@indent=\count315
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/logreq\logreq.def
 File: logreq.def 2010/08/04 v1.0 logreq spec v1.0
 )) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/base\ifthen.sty
@@ -292,49 +299,49 @@ Package: ifthen 2024/03/16 v1.1e Standard LaTeX ifthen package (DPC)
 \Urlmuskip=\muskip17
 Package: url 2013/09/16  ver 3.4  Verb mode for urls, etc.
 )
-\c@tabx@nest=\count304
-\c@listtotal=\count305
-\c@listcount=\count306
-\c@liststart=\count307
-\c@liststop=\count308
-\c@citecount=\count309
-\c@citetotal=\count310
-\c@multicitecount=\count311
-\c@multicitetotal=\count312
-\c@instcount=\count313
-\c@maxnames=\count314
-\c@minnames=\count315
-\c@maxitems=\count316
-\c@minitems=\count317
-\c@citecounter=\count318
-\c@maxcitecounter=\count319
-\c@savedcitecounter=\count320
-\c@uniquelist=\count321
-\c@uniquename=\count322
-\c@refsection=\count323
-\c@refsegment=\count324
-\c@maxextratitle=\count325
-\c@maxextratitleyear=\count326
-\c@maxextraname=\count327
-\c@maxextradate=\count328
-\c@maxextraalpha=\count329
-\c@abbrvpenalty=\count330
-\c@highnamepenalty=\count331
-\c@lownamepenalty=\count332
-\c@maxparens=\count333
-\c@parenlevel=\count334
-\blx@tempcnta=\count335
-\blx@tempcntb=\count336
-\blx@tempcntc=\count337
-\c@blx@maxsection=\count338
-\blx@maxsegment@0=\count339
-\blx@notetype=\count340
-\blx@parenlevel@text=\count341
-\blx@parenlevel@foot=\count342
-\blx@sectionciteorder@0=\count343
-\blx@sectionciteorderinternal@0=\count344
-\blx@entrysetcounter=\count345
-\blx@biblioinstance=\count346
+\c@tabx@nest=\count316
+\c@listtotal=\count317
+\c@listcount=\count318
+\c@liststart=\count319
+\c@liststop=\count320
+\c@citecount=\count321
+\c@citetotal=\count322
+\c@multicitecount=\count323
+\c@multicitetotal=\count324
+\c@instcount=\count325
+\c@maxnames=\count326
+\c@minnames=\count327
+\c@maxitems=\count328
+\c@minitems=\count329
+\c@citecounter=\count330
+\c@maxcitecounter=\count331
+\c@savedcitecounter=\count332
+\c@uniquelist=\count333
+\c@uniquename=\count334
+\c@refsection=\count335
+\c@refsegment=\count336
+\c@maxextratitle=\count337
+\c@maxextratitleyear=\count338
+\c@maxextraname=\count339
+\c@maxextradate=\count340
+\c@maxextraalpha=\count341
+\c@abbrvpenalty=\count342
+\c@highnamepenalty=\count343
+\c@lownamepenalty=\count344
+\c@maxparens=\count345
+\c@parenlevel=\count346
+\blx@tempcnta=\count347
+\blx@tempcntb=\count348
+\blx@tempcntc=\count349
+\c@blx@maxsection=\count350
+\blx@maxsegment@0=\count351
+\blx@notetype=\count352
+\blx@parenlevel@text=\count353
+\blx@parenlevel@foot=\count354
+\blx@sectionciteorder@0=\count355
+\blx@sectionciteorderinternal@0=\count356
+\blx@entrysetcounter=\count357
+\blx@biblioinstance=\count358
 \labelnumberwidth=\skip83
 \labelalphawidth=\skip84
 \biblabelsep=\skip85
@@ -346,9 +353,9 @@ Package: url 2013/09/16  ver 3.4  Verb mode for urls, etc.
 \blx@bcfin=\read3
 \blx@bcfout=\write3
 \blx@langwohyphens=\language81
-\c@mincomprange=\count347
-\c@maxcomprange=\count348
-\c@mincompwidth=\count349
+\c@mincomprange=\count359
+\c@maxcomprange=\count360
+\c@mincompwidth=\count361
 Package biblatex Info: Trying to load biblatex default data model...
 Package biblatex Info: ... file 'blx-dm.def' found.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/biblatex\blx-dm.def
@@ -358,74 +365,74 @@ Package biblatex Info: Trying to load biblatex style data model...
 Package biblatex Info: ... file 'ieee.dbx' not found.
 Package biblatex Info: Trying to load biblatex custom data model...
 Package biblatex Info: ... file 'biblatex-dm.cfg' not found.
-\c@afterword=\count350
-\c@savedafterword=\count351
-\c@annotator=\count352
-\c@savedannotator=\count353
-\c@author=\count354
-\c@savedauthor=\count355
-\c@bookauthor=\count356
-\c@savedbookauthor=\count357
-\c@commentator=\count358
-\c@savedcommentator=\count359
-\c@editor=\count360
-\c@savededitor=\count361
-\c@editora=\count362
-\c@savededitora=\count363
-\c@editorb=\count364
-\c@savededitorb=\count365
-\c@editorc=\count366
-\c@savededitorc=\count367
-\c@foreword=\count368
-\c@savedforeword=\count369
-\c@holder=\count370
-\c@savedholder=\count371
-\c@introduction=\count372
-\c@savedintroduction=\count373
-\c@namea=\count374
-\c@savednamea=\count375
-\c@nameb=\count376
-\c@savednameb=\count377
-\c@namec=\count378
-\c@savednamec=\count379
-\c@translator=\count380
-\c@savedtranslator=\count381
-\c@shortauthor=\count382
-\c@savedshortauthor=\count383
-\c@shorteditor=\count384
-\c@savedshorteditor=\count385
-\c@labelname=\count386
-\c@savedlabelname=\count387
-\c@institution=\count388
-\c@savedinstitution=\count389
-\c@lista=\count390
-\c@savedlista=\count391
-\c@listb=\count392
-\c@savedlistb=\count393
-\c@listc=\count394
-\c@savedlistc=\count395
-\c@listd=\count396
-\c@savedlistd=\count397
-\c@liste=\count398
-\c@savedliste=\count399
-\c@listf=\count400
-\c@savedlistf=\count401
-\c@location=\count402
-\c@savedlocation=\count403
-\c@organization=\count404
-\c@savedorganization=\count405
-\c@origlocation=\count406
-\c@savedoriglocation=\count407
-\c@origpublisher=\count408
-\c@savedorigpublisher=\count409
-\c@publisher=\count410
-\c@savedpublisher=\count411
-\c@language=\count412
-\c@savedlanguage=\count413
-\c@origlanguage=\count414
-\c@savedoriglanguage=\count415
-\c@pageref=\count416
-\c@savedpageref=\count417
+\c@afterword=\count362
+\c@savedafterword=\count363
+\c@annotator=\count364
+\c@savedannotator=\count365
+\c@author=\count366
+\c@savedauthor=\count367
+\c@bookauthor=\count368
+\c@savedbookauthor=\count369
+\c@commentator=\count370
+\c@savedcommentator=\count371
+\c@editor=\count372
+\c@savededitor=\count373
+\c@editora=\count374
+\c@savededitora=\count375
+\c@editorb=\count376
+\c@savededitorb=\count377
+\c@editorc=\count378
+\c@savededitorc=\count379
+\c@foreword=\count380
+\c@savedforeword=\count381
+\c@holder=\count382
+\c@savedholder=\count383
+\c@introduction=\count384
+\c@savedintroduction=\count385
+\c@namea=\count386
+\c@savednamea=\count387
+\c@nameb=\count388
+\c@savednameb=\count389
+\c@namec=\count390
+\c@savednamec=\count391
+\c@translator=\count392
+\c@savedtranslator=\count393
+\c@shortauthor=\count394
+\c@savedshortauthor=\count395
+\c@shorteditor=\count396
+\c@savedshorteditor=\count397
+\c@labelname=\count398
+\c@savedlabelname=\count399
+\c@institution=\count400
+\c@savedinstitution=\count401
+\c@lista=\count402
+\c@savedlista=\count403
+\c@listb=\count404
+\c@savedlistb=\count405
+\c@listc=\count406
+\c@savedlistc=\count407
+\c@listd=\count408
+\c@savedlistd=\count409
+\c@liste=\count410
+\c@savedliste=\count411
+\c@listf=\count412
+\c@savedlistf=\count413
+\c@location=\count414
+\c@savedlocation=\count415
+\c@organization=\count416
+\c@savedorganization=\count417
+\c@origlocation=\count418
+\c@savedoriglocation=\count419
+\c@origpublisher=\count420
+\c@savedorigpublisher=\count421
+\c@publisher=\count422
+\c@savedpublisher=\count423
+\c@language=\count424
+\c@savedlanguage=\count425
+\c@origlanguage=\count426
+\c@savedoriglanguage=\count427
+\c@pageref=\count428
+\c@savedpageref=\count429
 \shorthandwidth=\skip91
 \shortjournalwidth=\skip92
 \shortserieswidth=\skip93
@@ -449,19 +456,19 @@ Package biblatex Info: Trying to load generic definitions...
 Package biblatex Info: ... file 'biblatex.def' found.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/biblatex\biblatex.def
 File: biblatex.def 2024/03/21 v3.20 biblatex compatibility (PK/MW)
-\c@textcitecount=\count418
-\c@textcitetotal=\count419
-\c@textcitemaxnames=\count420
-\c@biburlbigbreakpenalty=\count421
-\c@biburlbreakpenalty=\count422
-\c@biburlnumpenalty=\count423
-\c@biburlucpenalty=\count424
-\c@biburllcpenalty=\count425
+\c@textcitecount=\count430
+\c@textcitetotal=\count431
+\c@textcitemaxnames=\count432
+\c@biburlbigbreakpenalty=\count433
+\c@biburlbreakpenalty=\count434
+\c@biburlnumpenalty=\count435
+\c@biburlucpenalty=\count436
+\c@biburllcpenalty=\count437
 \biburlbigskip=\muskip18
 \biburlnumskip=\muskip19
 \biburlucskip=\muskip20
 \biburllcskip=\muskip21
-\c@smartand=\count426
+\c@smartand=\count438
 )
 Package biblatex Info: Trying to load bibliography style 'ieee'...
 Package biblatex Info: ... file 'ieee.bbx' found.
@@ -479,8 +486,8 @@ Package biblatex Info: Trying to load bibliography style 'standard'...
 Package biblatex Info: ... file 'standard.bbx' found.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/biblatex/bbx\standard.bbx
 File: standard.bbx 2024/03/21 v3.20 biblatex bibliography style (PK/MW)
-\c@bbx:relatedcount=\count427
-\c@bbx:relatedtotal=\count428
+\c@bbx:relatedcount=\count439
+\c@bbx:relatedtotal=\count440
 )))
 
 Package biblatex Warning: Macro 'volume+number' undefined.
@@ -514,7 +521,7 @@ File: biblatex.cfg
 Package biblatex Info: Input encoding 'utf8' detected.
 Package biblatex Info: Document encoding is UTF8 ....
 Package biblatex Info: ... and expl3
-(biblatex)             2025-03-26 L3 programming layer (loader) 
+(biblatex)             2025-05-26 L3 programming layer (loader) 
 (biblatex)             is new enough (at least 2020/04/06),
 (biblatex)             setting 'casechanger=expl3'.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/biblatex\blx-case-expl3.sty (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/l3packages/xparse\xparse.sty
@@ -526,39 +533,39 @@ Package: titlesec 2025/01/04 v2.17 Sectioning titles
 \ttl@box=\box60
 \beforetitleunit=\skip105
 \aftertitleunit=\skip106
-\ttl@plus=\dimen188
-\ttl@minus=\dimen189
+\ttl@plus=\dimen189
+\ttl@minus=\dimen190
 \ttl@toksa=\toks25
-\titlewidth=\dimen190
-\titlewidthlast=\dimen191
-\titlewidthfirst=\dimen192
+\titlewidth=\dimen191
+\titlewidthlast=\dimen192
+\titlewidthfirst=\dimen193
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/caption\caption.sty
 Package: caption 2023/08/05 v3.6o Customizing captions (AR)
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/caption\caption3.sty
 Package: caption3 2023/07/31 v2.4d caption3 kernel (AR)
-\caption@tempdima=\dimen193
-\captionmargin=\dimen194
-\caption@leftmargin=\dimen195
-\caption@rightmargin=\dimen196
-\caption@width=\dimen197
-\caption@indent=\dimen198
-\caption@parindent=\dimen199
-\caption@hangindent=\dimen256
+\caption@tempdima=\dimen194
+\captionmargin=\dimen195
+\caption@leftmargin=\dimen196
+\caption@rightmargin=\dimen197
+\caption@width=\dimen198
+\caption@indent=\dimen199
+\caption@parindent=\dimen256
+\caption@hangindent=\dimen257
 Package caption Info: Standard document class detected.
 )
-\c@caption@flags=\count429
-\c@continuedfloat=\count430
+\c@caption@flags=\count441
+\c@continuedfloat=\count442
 Package caption Info: longtable package is loaded.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/caption\ltcaption.sty
 Package: ltcaption 2021/01/08 v1.4c longtable captions (AR)
 )) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/caption\subcaption.sty
 Package: subcaption 2023/07/28 v1.6b Sub-captions (AR)
 Package caption Info: New subtype `subfigure' on input line 238.
-\c@subfigure=\count431
+\c@subfigure=\count443
 Package caption Info: New subtype `subtable' on input line 238.
-\c@subtable=\count432
+\c@subtable=\count444
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\hyperref.sty
-Package: hyperref 2024-11-05 v7.01l Hypertext links for LaTeX
+Package: hyperref 2025-05-20 v7.01m Hypertext links for LaTeX
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/kvdefinekeys\kvdefinekeys.sty
 Package: kvdefinekeys 2019-12-19 v1.6 Define keys (HO)
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/pdfescape\pdfescape.sty
@@ -572,23 +579,23 @@ Package: refcount 2019/12/15 v3.6 Data extraction from label references (HO)
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/gettitlestring\gettitlestring.sty
 Package: gettitlestring 2019/12/15 v1.6 Cleanup title references (HO)
 )
-\c@section@level=\count433
+\c@section@level=\count445
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/stringenc\stringenc.sty
 Package: stringenc 2019/11/29 v1.12 Convert strings between diff. encodings (HO)
 )
-\@linkdim=\dimen257
-\Hy@linkcounter=\count434
-\Hy@pagecounter=\count435
+\@linkdim=\dimen258
+\Hy@linkcounter=\count446
+\Hy@pagecounter=\count447
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\pd1enc.def
-File: pd1enc.def 2024-11-05 v7.01l Hyperref: PDFDocEncoding definition (HO)
+File: pd1enc.def 2025-05-20 v7.01m Hyperref: PDFDocEncoding definition (HO)
 Now handling font encoding PD1 ...
 ... no UTF-8 mapping file for font encoding PD1
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/intcalc\intcalc.sty
 Package: intcalc 2019/12/15 v1.3 Expandable calculations with integers (HO)
 )
-\Hy@SavedSpaceFactor=\count436
+\Hy@SavedSpaceFactor=\count448
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\puenc.def
-File: puenc.def 2024-11-05 v7.01l Hyperref: PDF Unicode definition (HO)
+File: puenc.def 2025-05-20 v7.01m Hyperref: PDF Unicode definition (HO)
 Now handling font encoding PU ...
 ... no UTF-8 mapping file for font encoding PU
 )
@@ -600,17 +607,17 @@ Package hyperref Info: Plain pages OFF on input line 4172.
 Package hyperref Info: Backreferencing OFF on input line 4177.
 Package hyperref Info: Implicit mode ON; LaTeX internals redefined.
 Package hyperref Info: Bookmarks ON on input line 4424.
-\c@Hy@tempcnt=\count437
+\c@Hy@tempcnt=\count449
 LaTeX Info: Redefining \url on input line 4763.
-\XeTeXLinkMargin=\dimen258
+\XeTeXLinkMargin=\dimen259
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/bitset\bitset.sty
 Package: bitset 2019/12/09 v1.3 Handle bit-vector datatype (HO)
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/bigintcalc\bigintcalc.sty
 Package: bigintcalc 2019/12/15 v1.5 Expandable calculations on big integers (HO)
 ))
-\Fld@menulength=\count438
-\Field@Width=\dimen259
-\Fld@charsize=\dimen260
+\Fld@menulength=\count450
+\Field@Width=\dimen260
+\Fld@charsize=\dimen261
 Package hyperref Info: Hyper figures OFF on input line 6042.
 Package hyperref Info: Link nesting OFF on input line 6047.
 Package hyperref Info: Hyper index ON on input line 6050.
@@ -622,22 +629,21 @@ Package hyperref Info: PDF/A mode OFF on input line 6072.
 Package: atbegshi-ltx 2021/01/10 v1.0c Emulation of the original atbegshi
 package with kernel methods
 )
-\Hy@abspage=\count439
-\c@Item=\count440
-\c@Hfootnote=\count441
+\Hy@abspage=\count451
+\c@Item=\count452
+\c@Hfootnote=\count453
 )
 Package hyperref Info: Driver (autodetected): hpdftex.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\hpdftex.def
-File: hpdftex.def 2024-11-05 v7.01l Hyperref driver for pdfTeX
+File: hpdftex.def 2025-05-20 v7.01m Hyperref driver for pdfTeX
+\Fld@listcount=\count454
+\c@bookmark@seq@number=\count455
+ (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/rerunfilecheck\rerunfilecheck.sty
+Package: rerunfilecheck 2022-07-10 v1.10 Rerun checks for auxiliary files (HO)
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/base\atveryend-ltx.sty
 Package: atveryend-ltx 2020/08/19 v1.0a Emulation of the original atveryend package
 with kernel methods
-)
-\Fld@listcount=\count442
-\c@bookmark@seq@number=\count443
- (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/rerunfilecheck\rerunfilecheck.sty
-Package: rerunfilecheck 2022-07-10 v1.10 Rerun checks for auxiliary files (HO)
- (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/uniquecounter\uniquecounter.sty
+) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/generic/uniquecounter\uniquecounter.sty
 Package: uniquecounter 2019/12/15 v1.4 Provide unlimited unique counter (HO)
 )
 Package uniquecounter Info: New unique counter `rerunfilecheck' on input line 285.
@@ -670,31 +676,31 @@ Package bm Info: No bold for \OMX/zplm/m/n, using \pmb.
 \symboldupright=\mathgroup8
 LaTeX Font Info:    Redeclaring math alphabet \mathbf on input line 149.
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsmath.sty
-Package: amsmath 2024/11/05 v2.17t AMS math features
+Package: amsmath 2025/06/16 v2.17y AMS math features
 \@mathmargin=\skip108
 
 For additional information on amsmath, use the `?' option.
 (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amstext.sty
-Package: amstext 2021/08/26 v2.01 AMS text
+Package: amstext 2024/11/17 v2.01 AMS text
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsgen.sty
 File: amsgen.sty 1999/11/30 v2.0 generic functions
 \@emptytoks=\toks26
-\ex@=\dimen261
+\ex@=\dimen262
 )) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsbsy.sty
 Package: amsbsy 1999/11/29 v1.2d Bold Symbols
 LaTeX Info: Redefining \boldsymbol on input line 28.
-\pmbraise@=\dimen262
+\pmbraise@=\dimen263
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsopn.sty
 Package: amsopn 2022/04/08 v2.04 operator names
 )
-\inf@bad=\count444
+\inf@bad=\count456
 LaTeX Info: Redefining \frac on input line 233.
-\uproot@=\count445
-\leftroot@=\count446
+\uproot@=\count457
+\leftroot@=\count458
 LaTeX Info: Redefining \overline on input line 398.
 LaTeX Info: Redefining \colon on input line 409.
-\classnum@=\count447
-\DOTSCASE@=\count448
+\classnum@=\count459
+\DOTSCASE@=\count460
 LaTeX Info: Redefining \ldots on input line 495.
 LaTeX Info: Redefining \dots on input line 498.
 LaTeX Info: Redefining \cdots on input line 619.
@@ -704,64 +710,64 @@ LaTeX Info: Redefining \big on input line 721.
 LaTeX Info: Redefining \Big on input line 722.
 LaTeX Info: Redefining \bigg on input line 723.
 LaTeX Info: Redefining \Bigg on input line 724.
-\big@size=\dimen263
+\big@size=\dimen264
 LaTeX Font Info:    Redeclaring font encoding OML on input line 742.
 LaTeX Font Info:    Redeclaring font encoding OMS on input line 743.
-\macc@depth=\count449
+\macc@depth=\count461
 LaTeX Info: Redefining \bmod on input line 904.
 LaTeX Info: Redefining \pmod on input line 909.
 LaTeX Info: Redefining \smash on input line 939.
 LaTeX Info: Redefining \relbar on input line 969.
 LaTeX Info: Redefining \Relbar on input line 970.
-\c@MaxMatrixCols=\count450
+\c@MaxMatrixCols=\count462
 \dotsspace@=\muskip22
-\c@parentequation=\count451
-\dspbrk@lvl=\count452
+\c@parentequation=\count463
+\dspbrk@lvl=\count464
 \tag@help=\toks27
-\row@=\count453
-\column@=\count454
-\maxfields@=\count455
+\row@=\count465
+\column@=\count466
+\maxfields@=\count467
 \andhelp@=\toks28
-\eqnshift@=\dimen264
-\alignsep@=\dimen265
-\tagshift@=\dimen266
-\tagwidth@=\dimen267
-\totwidth@=\dimen268
-\lineht@=\dimen269
+\eqnshift@=\dimen265
+\alignsep@=\dimen266
+\tagshift@=\dimen267
+\tagwidth@=\dimen268
+\totwidth@=\dimen269
+\lineht@=\dimen270
 \@envbody=\toks29
 \multlinegap=\skip109
 \multlinetaggap=\skip110
 \mathdisplay@stack=\toks30
-LaTeX Info: Redefining \[ on input line 2953.
-LaTeX Info: Redefining \] on input line 2954.
+LaTeX Info: Redefining \[ on input line 2949.
+LaTeX Info: Redefining \] on input line 2950.
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/mathtools\mathtools.sty
 Package: mathtools 2024/10/04 v1.31 mathematical typesetting tools
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/tools\calc.sty
-Package: calc 2023/07/08 v4.3 Infix arithmetic (KKT,FJ)
-\calc@Acount=\count456
-\calc@Bcount=\count457
-\calc@Adimen=\dimen270
-\calc@Bdimen=\dimen271
+Package: calc 2025/03/01 v4.3b Infix arithmetic (KKT,FJ)
+\calc@Acount=\count468
+\calc@Bcount=\count469
+\calc@Adimen=\dimen271
+\calc@Bdimen=\dimen272
 \calc@Askip=\skip111
 \calc@Bskip=\skip112
-LaTeX Info: Redefining \setlength on input line 80.
-LaTeX Info: Redefining \addtolength on input line 81.
-\calc@Ccount=\count458
+LaTeX Info: Redefining \setlength on input line 86.
+LaTeX Info: Redefining \addtolength on input line 87.
+\calc@Ccount=\count470
 \calc@Cskip=\skip113
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/mathtools\mhsetup.sty
 Package: mhsetup 2021/03/18 v1.4 programming setup (MH)
 )
-\g_MT_multlinerow_int=\count459
-\l_MT_multwidth_dim=\dimen272
+\g_MT_multlinerow_int=\count471
+\l_MT_multwidth_dim=\dimen273
 \origjot=\skip114
-\l_MT_shortvdotswithinadjustabove_dim=\dimen273
-\l_MT_shortvdotswithinadjustbelow_dim=\dimen274
-\l_MT_above_intertext_sep=\dimen275
-\l_MT_below_intertext_sep=\dimen276
-\l_MT_above_shortintertext_sep=\dimen277
-\l_MT_below_shortintertext_sep=\dimen278
+\l_MT_shortvdotswithinadjustabove_dim=\dimen274
+\l_MT_shortvdotswithinadjustbelow_dim=\dimen275
+\l_MT_above_intertext_sep=\dimen276
+\l_MT_below_intertext_sep=\dimen277
+\l_MT_above_shortintertext_sep=\dimen278
+\l_MT_below_shortintertext_sep=\dimen279
 \xmathstrut@box=\box63
-\xmathstrut@dim=\dimen279
+\xmathstrut@dim=\dimen280
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/amsfonts\amssymb.sty
 Package: amssymb 2013/01/14 v3.01 AMS font symbols
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/amsfonts\amsfonts.sty
@@ -787,42 +793,42 @@ Package: textcomp 2024/04/24 v2.1b Standard LaTeX package
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/gensymb\gensymb.sty
 Package: gensymb 2022/10/17 v1.0.2 (KJH)
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/siunitx\siunitx.sty
-Package: siunitx 2025-04-19 v3.4.9 A comprehensive (SI) units package
-\l__siunitx_number_uncert_offset_int=\count460
-\l__siunitx_number_exponent_fixed_int=\count461
-\l__siunitx_number_min_decimal_int=\count462
-\l__siunitx_number_min_integer_int=\count463
-\l__siunitx_number_round_precision_int=\count464
-\l__siunitx_number_lower_threshold_int=\count465
-\l__siunitx_number_upper_threshold_int=\count466
-\l__siunitx_number_group_first_int=\count467
-\l__siunitx_number_group_size_int=\count468
-\l__siunitx_number_group_minimum_int=\count469
-\l__siunitx_angle_tmp_dim=\dimen280
+Package: siunitx 2025-05-22 v3.4.12 A comprehensive (SI) units package
+\l__siunitx_number_uncert_offset_int=\count472
+\l__siunitx_number_exponent_fixed_int=\count473
+\l__siunitx_number_min_decimal_int=\count474
+\l__siunitx_number_min_integer_int=\count475
+\l__siunitx_number_round_precision_int=\count476
+\l__siunitx_number_lower_threshold_int=\count477
+\l__siunitx_number_upper_threshold_int=\count478
+\l__siunitx_number_group_first_int=\count479
+\l__siunitx_number_group_size_int=\count480
+\l__siunitx_number_group_minimum_int=\count481
+\l__siunitx_angle_tmp_dim=\dimen281
 \l__siunitx_angle_marker_box=\box64
 \l__siunitx_angle_unit_box=\box65
-\l__siunitx_compound_count_int=\count470
+\l__siunitx_compound_count_int=\count482
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/translations\translations.sty
 Package: translations 2022/02/05 v1.12 internationalization of LaTeX2e packages (CN)
 )
 \l__siunitx_table_tmp_box=\box66
-\l__siunitx_table_tmp_dim=\dimen281
-\l__siunitx_table_column_width_dim=\dimen282
+\l__siunitx_table_tmp_dim=\dimen282
+\l__siunitx_table_column_width_dim=\dimen283
 \l__siunitx_table_integer_box=\box67
 \l__siunitx_table_decimal_box=\box68
 \l__siunitx_table_uncert_box=\box69
 \l__siunitx_table_before_box=\box70
 \l__siunitx_table_after_box=\box71
-\l__siunitx_table_before_dim=\dimen283
-\l__siunitx_table_carry_dim=\dimen284
-\l__siunitx_unit_tmp_int=\count471
-\l__siunitx_unit_position_int=\count472
-\l__siunitx_unit_total_int=\count473
+\l__siunitx_table_before_dim=\dimen284
+\l__siunitx_table_carry_dim=\dimen285
+\l__siunitx_unit_tmp_int=\count483
+\l__siunitx_unit_position_int=\count484
+\l__siunitx_unit_total_int=\count485
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/tools\array.sty
-Package: array 2024/10/17 v2.6g Tabular extension package (FMi)
-\col@sep=\dimen285
+Package: array 2025/06/08 v2.6j Tabular extension package (FMi)
+\col@sep=\dimen286
 \ar@mcellbox=\box72
-\extrarowheight=\dimen286
+\extrarowheight=\dimen287
 \NC@list=\toks37
 \extratabsurround=\skip118
 \backup@length=\skip119
@@ -859,16 +865,16 @@ LaTeX Font Info:    ... okay on input line 15.
 Package ragged2e Info: ABD: executing \RaggedRight on input line 15.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/context/base/mkii\supp-pdf.mkii
 [Loading MPS to PDF converter (version 2006.09.02).]
-\scratchcounter=\count474
-\scratchdimen=\dimen287
+\scratchcounter=\count486
+\scratchdimen=\dimen288
 \scratchbox=\box74
-\nofMPsegments=\count475
-\nofMParguments=\count476
+\nofMPsegments=\count487
+\nofMParguments=\count488
 \everyMPshowfont=\toks38
-\MPscratchCnt=\count477
-\MPscratchDim=\dimen288
-\MPnumerator=\count478
-\makeMPintoPDFobject=\count479
+\MPscratchCnt=\count489
+\MPscratchDim=\dimen289
+\MPnumerator=\count490
+\makeMPintoPDFobject=\count491
 \everyMPtoPDFconversion=\toks39
 ) (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/epstopdf-pkg\epstopdf-base.sty
 Package: epstopdf-base 2020-01-24 v2.11 Base part for package epstopdf
@@ -884,14 +890,14 @@ File: epstopdf-sys.cfg 2021/03/18 v2.0 Configuration of epstopdf for MiKTeX
 * layout: <same size as paper>
 * layoutoffset:(h,v)=(0.0pt,0.0pt)
 * modes: twoside 
-* h-part:(L,W,R)=(99.58464pt, 398.3386pt, 99.58464pt)
+* h-part:(L,W,R)=(98.162pt, 401.18387pt, 98.162pt)
 * v-part:(T,H,B)=(85.35826pt, 674.33032pt, 85.35826pt)
 * \paperwidth=597.50787pt
 * \paperheight=845.04684pt
-* \textwidth=398.3386pt
+* \textwidth=401.18387pt
 * \textheight=674.33032pt
-* \oddsidemargin=27.31465pt
-* \evensidemargin=27.31465pt
+* \oddsidemargin=25.89201pt
+* \evensidemargin=25.89201pt
 * \topmargin=-27.36447pt
 * \headheight=15.0pt
 * \headsep=28.45274pt
@@ -900,7 +906,7 @@ File: epstopdf-sys.cfg 2021/03/18 v2.0 Configuration of epstopdf for MiKTeX
 * \marginparwidth=88.0pt
 * \marginparsep=7.0pt
 * \columnsep=10.0pt
-* \skip\footins=22.76219pt
+* \skip\footins=17.07164pt
 * \hoffset=0.0pt
 * \voffset=0.0pt
 * \mag=1000
@@ -970,7 +976,7 @@ Package translations Info: loading dictionary `translations-basic-dictionary' fo
 * \marginparwidth=88.0pt
 * \marginparsep=7.0pt
 * \columnsep=10.0pt
-* \skip\footins=22.76219pt
+* \skip\footins=17.07164pt
 * \hoffset=0.0pt
 * \voffset=0.0pt
 * \mag=1000
@@ -992,44 +998,44 @@ Package translations Info: loading dictionary `translations-basic-dictionary' fo
 pdfTeX warning (ext4): destination with the same identifier (name{page.1}) has been already used, duplicate ignored
 <to be read again> 
                    \relax 
-l.11 \end{abstract}
+l.14 \end{abstract}
                     [1
 
 
 ]) (main.toc
-LaTeX Font Info:    Trying to load font information for OT1+ppl on input line 4.
+LaTeX Font Info:    Trying to load font information for OT1+ppl on input line 3.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ot1ppl.fd
 File: ot1ppl.fd 2001/06/04 font definitions for OT1/ppl.
 )
-LaTeX Font Info:    Trying to load font information for OML+zplm on input line 4.
+LaTeX Font Info:    Trying to load font information for OML+zplm on input line 3.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\omlzplm.fd
 File: omlzplm.fd 2002/09/08 Fontinst v1.914 font definitions for OML/zplm.
 )
-LaTeX Font Info:    Trying to load font information for OMS+zplm on input line 4.
+LaTeX Font Info:    Trying to load font information for OMS+zplm on input line 3.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\omszplm.fd
 File: omszplm.fd 2002/09/08 Fontinst v1.914 font definitions for OMS/zplm.
 )
-LaTeX Font Info:    Trying to load font information for OMX+zplm on input line 4.
+LaTeX Font Info:    Trying to load font information for OMX+zplm on input line 3.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\omxzplm.fd
 File: omxzplm.fd 2002/09/08 Fontinst v1.914 font definitions for OMX/zplm.
 )
-LaTeX Font Info:    Trying to load font information for OT1+zplm on input line 4.
+LaTeX Font Info:    Trying to load font information for OT1+zplm on input line 3.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ot1zplm.fd
 File: ot1zplm.fd 2002/09/08 Fontinst v1.914 font definitions for OT1/zplm.
 )
 LaTeX Font Info:    Font shape `U/msa/m/n' will be
-(Font)              scaled to size 12.50409pt on input line 4.
+(Font)              scaled to size 12.50409pt on input line 3.
 LaTeX Font Info:    Font shape `U/msa/m/n' will be
-(Font)              scaled to size 9.37807pt on input line 4.
+(Font)              scaled to size 9.37807pt on input line 3.
 LaTeX Font Info:    Font shape `U/msa/m/n' will be
-(Font)              scaled to size 7.29405pt on input line 4.
+(Font)              scaled to size 7.29405pt on input line 3.
 LaTeX Font Info:    Font shape `U/msb/m/n' will be
-(Font)              scaled to size 12.50409pt on input line 4.
+(Font)              scaled to size 12.50409pt on input line 3.
 LaTeX Font Info:    Font shape `U/msb/m/n' will be
-(Font)              scaled to size 9.37807pt on input line 4.
+(Font)              scaled to size 9.37807pt on input line 3.
 LaTeX Font Info:    Font shape `U/msb/m/n' will be
-(Font)              scaled to size 7.29405pt on input line 4.
-LaTeX Font Info:    Trying to load font information for TS1+ppl on input line 4.
+(Font)              scaled to size 7.29405pt on input line 3.
+LaTeX Font Info:    Trying to load font information for TS1+ppl on input line 3.
  (C:\Users\vitov\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ts1ppl.fd
 File: ts1ppl.fd 2001/06/04 font definitions for TS1/ppl.
 )
@@ -1044,62 +1050,52 @@ File: ts1ppl.fd 2001/06/04 font definitions for TS1/ppl.
 
 [3] (BODY/1_introduction.tex
 Chapter 1.
-) (BODY/LiteratureReview.tex
+
+Overfull \hbox (3.19612pt too wide) in paragraph at lines 10--14
+[]\T1/ppl/m/n/12 However, cur-rent agri-cul-tural mon-i-tor-ing sys-tems present sig-nif-i-cant lim-
+ []
+
+
+Overfull \hbox (1.89185pt too wide) in paragraph at lines 15--18
+\T1/ppl/m/n/12 praisal mech-a-nisms, en-abling im-me-di-ate emo-tional re-sponse to en-vi-ron-men-
+ []
+
+
+Overfull \hbox (1.1355pt too wide) in paragraph at lines 19--21
+\T1/ppl/m/n/12 than dis-crete clas-si-fi-ca-tions, bet-ter re-flect-ing nat-u-ral emo-tional pro-cesses and
+ []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
 
 [4
 
 
-]
+]) (BODY/LiteratureReview.tex
+
+[5]
 Chapter 2.
 
 
-[5
+[6
 
 ]
-Overfull \hbox (2.19185pt too wide) in paragraph at lines 49--51
-[]\T1/ppl/m/n/12 Rationality --- the as-sump-tion that the agent will act in a way to achieve
- []
-
-
-Overfull \hbox (1.2779pt too wide) in paragraph at lines 73--86
-[]\T1/ppl/m/n/12 Generative Agents in Sim-u-lated En-vi-ron-ments [[][]8[][]]. Re-cent ad-vance-ments
- []
-
-
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
-
-[6]
 
 [7]
-Overfull \hbox (1.2303pt too wide) in paragraph at lines 126--134
-[]\T1/ppl/m/n/12 Franklin em-pha-sizes the im-por-tance of un-der-stand-ing how in-fants adapt
- []
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-
 
 [8]
-Overfull \hbox (13.19365pt too wide) in paragraph at lines 171--176
-[]\T1/ppl/m/n/12 In ad-di-tion to sen-so-ri-mo-tor in-ter-ac-tions, our agent will in-cor-po-rate human-
- []
-
-
-Underfull \vbox (badness 1748) has occurred while \output is active []
+Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
 [9]
-Overfull \hbox (3.79868pt too wide) in paragraph at lines 216--228
-[]\T1/ppl/m/n/12 In con-trast to RNNs and LSTMs, which han-dle to-kens se-quen-tially, Trans-
- []
-
-
-Overfull \hbox (20.6729pt too wide) in paragraph at lines 216--228
-\T1/ppl/m/n/12 en-hanc-ing both ef-fi-ciency and per-for-mance. The core mech-a-nism, self-attention,
+Overfull \hbox (10.34837pt too wide) in paragraph at lines 99--101
+[]\T1/ppl/m/n/12 In ad-di-tion to sen-so-ri-mo-tor in-ter-ac-tions, our agent will in-cor-po-rate human-
  []
 
 
@@ -1108,317 +1104,268 @@ Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 [10]
-Overfull \hbox (11.72104pt too wide) in paragraph at lines 229--237
-\T1/ppl/m/n/12 them-selves, which showed them bet-ter at for-mu-lat-ing an an-swer. This method
- []
+Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
-Overfull \hbox (0.9087pt too wide) in paragraph at lines 229--237
-\T1/ppl/m/n/12 is called Chain-of-thought [[][]22[][]] and pro-vides bet-ter rea-son-ing abil-i-ties within
- []
 
-<IMAGES/transformer.png, id=296, 1345.025pt x 761.84625pt>
+[11]
+<IMAGES/transformer.png, id=347, 1345.025pt x 761.84625pt>
 File: IMAGES/transformer.png Graphic file (type png)
 <use IMAGES/transformer.png>
-Package pdftex.def Info: IMAGES/transformer.png  used on input line 240.
+Package pdftex.def Info: IMAGES/transformer.png  used on input line 134.
 (pdftex.def)             Requested size: 376.60443pt x 213.31549pt.
-<IMAGES/The-Structure-of-a-BDI-Agent.png, id=303, 556.0775pt x 366.36874pt>
+<IMAGES/The-Structure-of-a-BDI-Agent.png, id=354, 556.0775pt x 366.36874pt>
 File: IMAGES/The-Structure-of-a-BDI-Agent.png Graphic file (type png)
 <use IMAGES/The-Structure-of-a-BDI-Agent.png>
-Package pdftex.def Info: IMAGES/The-Structure-of-a-BDI-Agent.png  used on input line 255.
+Package pdftex.def Info: IMAGES/The-Structure-of-a-BDI-Agent.png  used on input line 145.
 (pdftex.def)             Requested size: 378.1277pt x 249.12744pt.
 
+
+[12]
+LaTeX Font Info:    Font shape `U/msa/m/n' will be
+(Font)              scaled to size 10.42007pt on input line 155.
+LaTeX Font Info:    Font shape `U/msa/m/n' will be
+(Font)              scaled to size 7.91925pt on input line 155.
+LaTeX Font Info:    Font shape `U/msa/m/n' will be
+(Font)              scaled to size 6.25204pt on input line 155.
+LaTeX Font Info:    Font shape `U/msb/m/n' will be
+(Font)              scaled to size 10.42007pt on input line 155.
+LaTeX Font Info:    Font shape `U/msb/m/n' will be
+(Font)              scaled to size 7.91925pt on input line 155.
+LaTeX Font Info:    Font shape `U/msb/m/n' will be
+(Font)              scaled to size 6.25204pt on input line 155.
+
+
+[13 <./IMAGES/transformer.png>]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
-[11 <./IMAGES/transformer.png>]
-LaTeX Font Info:    Font shape `U/msa/m/n' will be
-(Font)              scaled to size 10.42007pt on input line 269.
-LaTeX Font Info:    Font shape `U/msa/m/n' will be
-(Font)              scaled to size 7.91925pt on input line 269.
-LaTeX Font Info:    Font shape `U/msa/m/n' will be
-(Font)              scaled to size 6.25204pt on input line 269.
-LaTeX Font Info:    Font shape `U/msb/m/n' will be
-(Font)              scaled to size 10.42007pt on input line 269.
-LaTeX Font Info:    Font shape `U/msb/m/n' will be
-(Font)              scaled to size 7.91925pt on input line 269.
-LaTeX Font Info:    Font shape `U/msb/m/n' will be
-(Font)              scaled to size 6.25204pt on input line 269.
-
-
-[12 <./IMAGES/The-Structure-of-a-BDI-Agent.png (PNG copy)>]
-Overfull \hbox (0.93236pt too wide) in paragraph at lines 295--299
-\T1/ppl/m/n/12 say for-mat, in-clud-ing an in-tro-duc-tion, main body and con-clu-sion. Aim
+[14 <./IMAGES/The-Structure-of-a-BDI-Agent.png (PNG copy)>]
+Overfull \hbox (0.37947pt too wide) in paragraph at lines 188--193
+\T1/ppl/m/n/12 con-trol or dom-i-nance, of-fer-ing en-hanced com-pu-ta-tional tractabil-ity for agent
  []
 
 
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-
-
-[13]
-Overfull \hbox (22.44977pt too wide) in paragraph at lines 331--339
-\T1/ppl/m/n/12 be-haviour has steadily grown in the agent re-search com-mu-nity [[][]31[][]] [[][]32[][]] [[][]30[][]] [[][]33[][]].
- []
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-
-
-[14]
 
 [15]
-<IMAGES/ComputationalApraisal.png, id=386, 627.09282pt x 338.76563pt>
-File: IMAGES/ComputationalApraisal.png Graphic file (type png)
-<use IMAGES/ComputationalApraisal.png>
-Package pdftex.def Info: IMAGES/ComputationalApraisal.png  used on input line 406.
-(pdftex.def)             Requested size: 388.79353pt x 210.0325pt.
-
-Underfull \vbox (badness 5161) has occurred while \output is active []
+Overfull \hbox (1.98776pt too wide) in paragraph at lines 203--206
+\T1/ppl/m/n/12 Un-like emo-tions, moods of-ten lack spe-cific trig-gers and pro-vide dif-fuse back-
+ []
 
 
+Underfull \vbox (badness 10000) has occurred while \output is active []
 
-[16 <./IMAGES/ComputationalApraisal.png>]
+
+
+[16]
+Overfull \hbox (2.21532pt too wide) in paragraph at lines 227--230
+\T1/ppl/m/n/12 abil-ity to rep-re-sent emo-tional blend-ing and in-ter-me-di-ate states, mak-ing them
+ []
+
+
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
 [17]
-<IMAGES/ACT-R.png, id=409, 338.76563pt x 561.59813pt>
+Overfull \hbox (1.30351pt too wide) in paragraph at lines 237--239
+\T1/ppl/m/n/12 ate sit-u-a-tions along mul-ti-ple di-men-sions be-fore emo-tional re-sponses emerge. 
+ []
+
+
+
+[18]
+<IMAGES/ComputationalApraisal.png, id=465, 627.09282pt x 338.76563pt>
+File: IMAGES/ComputationalApraisal.png Graphic file (type png)
+<use IMAGES/ComputationalApraisal.png>
+Package pdftex.def Info: IMAGES/ComputationalApraisal.png  used on input line 261.
+(pdftex.def)             Requested size: 388.79353pt x 210.0325pt.
+
+
+[19 <./IMAGES/ComputationalApraisal.png>]
+Overfull \hbox (9.39163pt too wide) in paragraph at lines 275--278
+\T1/ppl/m/n/12 Anatomical ap-proaches model emo-tional pro-cesses by sim-u-lat-ing neu-ral path-
+ []
+
+
+Overfull \hbox (2.08405pt too wide) in paragraph at lines 275--278
+\T1/ppl/m/n/12 amyg-dala pro-cesses fear re-sponses while the pre-frontal cor-tex reg-u-lates emo-
+ []
+
+
+Overfull \hbox (4.88004pt too wide) in paragraph at lines 275--278
+\T1/ppl/m/n/12 pro-vides one frame-work for im-ple-ment-ing these neu-ral path-way mod-els [[][]43[][]],
+ []
+
+<IMAGES/ACT-R.png, id=481, 338.76563pt x 561.59813pt>
 File: IMAGES/ACT-R.png Graphic file (type png)
 <use IMAGES/ACT-R.png>
-Package pdftex.def Info: IMAGES/ACT-R.png  used on input line 461.
+Package pdftex.def Info: IMAGES/ACT-R.png  used on input line 281.
 (pdftex.def)             Requested size: 135.50385pt x 224.63527pt.
 
 
-[18 <./IMAGES/ACT-R.png>]
-
-[19]
-Overfull \hbox (4.33847pt too wide) in paragraph at lines 518--524
-[]\T1/ppl/m/n/12 Our agents dif-fer from tra-di-tional mod-els as they will not be pro-grammed
- []
+[20 <./IMAGES/ACT-R.png>]
+Underfull \vbox (badness 2253) has occurred while \output is active []
 
 
-Overfull \hbox (7.01495pt too wide) in paragraph at lines 536--541
-[]\T1/ppl/m/n/12 Nowadays, we have a bet-ter un-der-stand-ing of how mem-ory works thanks
- []
-
-)
-Underfull \vbox (badness 1748) has occurred while \output is active []
-
-
-
-[20] (BODY/3_method.tex
 
 [21]
-Chapter 3.
+Overfull \hbox (7.31367pt too wide) in paragraph at lines 323--325
+[]\T1/ppl/m/n/12 Nowadays, we have a bet-ter un-der-stand-ing of how mem-ory works, thanks
+ []
 
-Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
-
-[22
-
-]
-<IMAGES/sensors_used.jpg, id=480, 2557.555pt x 1930.21124pt>
-File: IMAGES/sensors_used.jpg Graphic file (type jpg)
-<use IMAGES/sensors_used.jpg>
-Package pdftex.def Info: IMAGES/sensors_used.jpg  used on input line 42.
-(pdftex.def)             Requested size: 383.6167pt x 289.5192pt.
-
+[22]) (BODY/3_method.tex
 
 [23]
-<IMAGES/sensors.png, id=488, 788.19469pt x 443.40656pt>
+Chapter 3.
+
+
+[24
+
+]
+<IMAGES/sensors_used.jpg, id=562, 2557.555pt x 1930.21124pt>
+File: IMAGES/sensors_used.jpg Graphic file (type jpg)
+<use IMAGES/sensors_used.jpg>
+Package pdftex.def Info: IMAGES/sensors_used.jpg  used on input line 40.
+(pdftex.def)             Requested size: 383.6167pt x 289.5192pt.
+<IMAGES/sensors.png, id=565, 788.19469pt x 443.40656pt>
 File: IMAGES/sensors.png Graphic file (type png)
 <use IMAGES/sensors.png>
-Package pdftex.def Info: IMAGES/sensors.png  used on input line 51.
+Package pdftex.def Info: IMAGES/sensors.png  used on input line 49.
 (pdftex.def)             Requested size: 398.04118pt x 223.92192pt.
 
 
-[24 <./IMAGES/sensors_used.jpg>]
-<IMAGES/cappacitive sensor.jpg, id=501, 2675.9975pt x 1506.62875pt>
+[25]
+
+[26 <./IMAGES/sensors_used.jpg> <./IMAGES/sensors.png>]
+<IMAGES/cappacitive sensor.jpg, id=583, 2675.9975pt x 1506.62875pt>
 File: IMAGES/cappacitive sensor.jpg Graphic file (type jpg)
 <use IMAGES/cappacitive sensor.jpg>
-Package pdftex.def Info: IMAGES/cappacitive sensor.jpg  used on input line 62.
+Package pdftex.def Info: IMAGES/cappacitive sensor.jpg  used on input line 60.
 (pdftex.def)             Requested size: 374.6371pt x 210.92659pt.
 
-Underfull \vbox (badness 10000) has occurred while \output is active []
+Underfull \vbox (badness 7012) has occurred while \output is active []
 
 
 
-[25 <./IMAGES/sensors.png>]
-<IMAGES/circuit_image.png, id=514, 588.7596pt x 688.4922pt>
+[27 <./IMAGES/cappacitive sensor.jpg>]
+<IMAGES/circuit_image.png, id=595, 588.7596pt x 688.4922pt>
 File: IMAGES/circuit_image.png Graphic file (type png)
 <use IMAGES/circuit_image.png>
-Package pdftex.def Info: IMAGES/circuit_image.png  used on input line 74.
-(pdftex.def)             Requested size: 358.50229pt x 419.23373pt.
-<IMAGES/working iot.jpg, id=516, 1969.3575pt x 2437.105pt>
-File: IMAGES/working iot.jpg Graphic file (type jpg)
-<use IMAGES/working iot.jpg>
-Package pdftex.def Info: IMAGES/working iot.jpg  used on input line 81.
-(pdftex.def)             Requested size: 358.50229pt x 443.64305pt.
-
-
-[26 <./IMAGES/cappacitive sensor.jpg>]
-
-[27 <./IMAGES/circuit_image.png>]
-
-[28 <./IMAGES/working iot.jpg>]
-
-[29]
-
-[30]
-Overfull \hbox (4.95313pt too wide) in paragraph at lines 125--128
-\T1/ppl/m/n/12 multi-actor work-flows. Lang-Graph en-ables de-vel-op-ers to model agent work-
- []
-
-
-Overfull \hbox (0.96861pt too wide) in paragraph at lines 135--136
-[]\T1/ppl/b/n/12 Memory man-age-ment: \T1/ppl/m/n/12 Sup-ports both short-term and long-term mem-
- []
-
+Package pdftex.def Info: IMAGES/circuit_image.png  used on input line 86.
+(pdftex.def)             Requested size: 361.06302pt x 422.22781pt.
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
+[28]
+<IMAGES/working iot.jpg, id=603, 1969.3575pt x 2437.105pt>
+File: IMAGES/working iot.jpg Graphic file (type jpg)
+<use IMAGES/working iot.jpg>
+Package pdftex.def Info: IMAGES/working iot.jpg  used on input line 93.
+(pdftex.def)             Requested size: 361.06302pt x 446.80397pt.
+
+Underfull \vbox (badness 2635) has occurred while \output is active []
+
+
+
+[29 <./IMAGES/circuit_image.png>]
+
+[30 <./IMAGES/working iot.jpg>]
+
 [31]
-Overfull \hbox (17.46855pt too wide) in paragraph at lines 152--155
-\T1/ppl/m/n/12 tools are avail-able based on the agent's pro-file con-fig-u-ra-tion, in-clud-ing whether
+
+[32]
+Underfull \vbox (badness 6188) has occurred while \output is active []
+
+
+
+[33]
+Overfull \hbox (13.41168pt too wide) in paragraph at lines 162--165
+\T1/ppl/m/n/12 mem-ory func-tion-al-ity is en-abled, if an emo-tional model is present, and whether
  []
 
 
-Overfull \hbox (6.60661pt too wide) in paragraph at lines 156--160
+Overfull \hbox (3.76134pt too wide) in paragraph at lines 166--170
 []\T1/ppl/m/n/12 Tools are im-ple-mented as LangChain Base-Tool sub-classes, pro-vid-ing stan-
  []
 
 
 
-[32]
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-
-
-[33]
-Overfull \hbox (23.15544pt too wide) in paragraph at lines 181--182
+[34]
+Overfull \hbox (20.31017pt too wide) in paragraph at lines 191--192
 []\T1/ppl/b/n/12 Emotional Mem-ory Search \T1/ppl/m/n/12 (\T1/cmtt/m/n/12 find_-similar_-emotional_-moments\T1/ppl/m/n/12 ): Searches
  []
 
 
-Overfull \hbox (0.44337pt too wide) in paragraph at lines 184--184
-|[]\T1/ppl/b/n/12 Memory Man-age-ment Tools (Avail-able when mem-ory is en-abled)| 
- []
 
-
-Overfull \hbox (20.60703pt too wide) in paragraph at lines 190--191
+[35]
+Overfull \hbox (17.76175pt too wide) in paragraph at lines 200--201
 []\T1/ppl/b/n/12 Specific Knowl-edge Re-trieval \T1/ppl/m/n/12 (\T1/cmtt/m/n/12 retrieve_-specific_-knowledge\T1/ppl/m/n/12 ): Searches
  []
 
 
 
-[34]
-
-[35]
-
 [36]
-Underfull \vbox (badness 1810) has occurred while \output is active []
-
-
 
 [37]
-Overfull \hbox (20.25002pt too wide) in paragraph at lines 284--285
-[]\T1/ppl/m/n/12 To bet-ter re-flect real emo-tional pro-cesses, each di-men-sion (Plea-sure, Arousal,
+Overfull \hbox (10.86743pt too wide) in paragraph at lines 237--239
+\T1/ppl/m/n/12 cally based on each agent's con-fig-u-ra-tion pro-file, fol-low-ing es-tab-lished prompt
  []
-
-
-Underfull \vbox (badness 5862) has occurred while \output is active []
 
 
 
 [38]
-Overfull \hbox (9.15318pt too wide) in paragraph at lines 287--291
-\T1/ppl/m/n/12 dom-i-nance, since feel-ings of plea-sure or dis-plea-sure tend to fade more quickly
+Overfull \hbox (0.4872pt too wide) in paragraph at lines 272--273
+\T1/ppl/m/n/12 This episodic in-for-ma-tion main-tains emo-tional con-ti-nu-ity across in-ter-ac-tions
  []
 
 
-Overfull \hbox (12.21483pt too wide) detected at line 296
-\OML/zplm/m/it/12 PAD[] \OT1/zplm/m/n/12 = \OML/zplm/m/it/12 PAD[] \OT1/zplm/m/n/12 + (\OML/zplm/m/it/12 PAD[] \OMS/zplm/m/n/12 ^^@ \OML/zplm/m/it/12 PAD[]\OT1/zplm/m/n/12 ) \OMS/zplm/m/n/12 ^^A [] ^^A \OT1/zplm/m/n/12 (\OT1/ppl/m/n/12 1 \OMS/zplm/m/n/12 ^^@ []\OT1/zplm/m/n/12 )
- []
+Underfull \vbox (badness 3333) has occurred while \output is active []
 
 
 
 [39]
-Underfull \vbox (badness 4353) has occurred while \output is active []
+Overfull \hbox (4.47145pt too wide) in paragraph at lines 307--308
+[]\T1/ppl/b/n/12 Conversation His-tory: \T1/ppl/m/n/12 In-cludes the most re-cent 15 mes-sages ex-changed
+ []
+
+
+Overfull \hbox (1.73569pt too wide) in paragraph at lines 309--310
+\T1/ppl/m/n/12 This struc-tured ap-proach en-ables the agent to main-tain co-her-ent un-der-stand-
+ []
+
+
+Overfull \hbox (2.20323pt too wide) in paragraph at lines 309--310
+\T1/ppl/m/n/12 gen-er-a-tion of con-tex-tu-ally ap-pro-pri-ate and emo-tion-ally con-sis-tent re-sponses. 
+ []
+
+
+Overfull \hbox (0.41591pt too wide) in paragraph at lines 313--317
+\T1/ppl/m/n/12 tem mod-els emo-tions as com-plex, multi-dimensional states that emerge from
+ []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
 [40]
 
-[41]) (BODY/experiments_and_data.tex
+[41]
 
 [42]
-Chapter 4.
-
-Overfull \hbox (1.71976pt too wide) in paragraph at lines 11--15
-\T1/ppl/m/n/12 agent is im-ple-mented in Python and uti-lizes the \T1/cmtt/m/n/12 ChatOpenAI \T1/ppl/m/n/12 lan-guage model
+Overfull \hbox (0.55986pt too wide) in paragraph at lines 364--368
+\T1/ppl/m/n/12 dom-i-nance, since re-search on emo-tion du-ra-tion sug-gests that valence-related
  []
 
 
-Underfull \vbox (badness 1688) has occurred while \output is active []
-
-
-
-[43
-
-]
-
-[44]
-
-[45]
-
-[46]
-Overfull \hbox (28.69748pt too wide) in paragraph at lines 154--166
- [][] 
- []
-
-
-
-[47]
-<IMAGES/different_decays.png, id=676, 1148.3703pt x 426.393pt>
-File: IMAGES/different_decays.png Graphic file (type png)
-<use IMAGES/different_decays.png>
-Package pdftex.def Info: IMAGES/different_decays.png  used on input line 173.
-(pdftex.def)             Requested size: 318.67209pt x 118.3222pt.
-<IMAGES/decay.png, id=678, 1148.3703pt x 426.393pt>
-File: IMAGES/decay.png Graphic file (type png)
-<use IMAGES/decay.png>
-Package pdftex.def Info: IMAGES/decay.png  used on input line 182.
-(pdftex.def)             Requested size: 318.67209pt x 118.3222pt.
-
-
-[48]
-<IMAGES/intensity_comparison.png, id=686, 1293.633pt x 427.8384pt>
-File: IMAGES/intensity_comparison.png Graphic file (type png)
-<use IMAGES/intensity_comparison.png>
-Package pdftex.def Info: IMAGES/intensity_comparison.png  used on input line 192.
-(pdftex.def)             Requested size: 318.67209pt x 105.39255pt.
-
-
-[49 <./IMAGES/different_decays.png> <./IMAGES/decay.png> <./IMAGES/intensity_comparison.png>]
-Underfull \vbox (badness 2012) has occurred while \output is active []
-
-
-
-[50]
-Overfull \hbox (0.14072pt too wide) in paragraph at lines 222--223
-[]\T1/ppl/b/n/12 agent_-name\T1/ppl/m/n/12 : Human-readable agent name (Kevin, Trixie, Katya, Alex,
- []
-
-
-Overfull \hbox (2.67317pt too wide) in paragraph at lines 231--232
-\T1/ppl/m/n/12 The raw ex-per-i-men-tal data un-der-went sys-tem-atic pro-cess-ing through a com-
+Overfull \hbox (9.36955pt too wide) detected at line 373
+\OML/zplm/m/it/12 PAD[] \OT1/zplm/m/n/12 = \OML/zplm/m/it/12 PAD[] \OT1/zplm/m/n/12 + (\OML/zplm/m/it/12 PAD[] \OMS/zplm/m/n/12 ^^@ \OML/zplm/m/it/12 PAD[]\OT1/zplm/m/n/12 ) \OMS/zplm/m/n/12 ^^A [] ^^A \OT1/zplm/m/n/12 (\OT1/ppl/m/n/12 1 \OMS/zplm/m/n/12 ^^@ []\OT1/zplm/m/n/12 )
  []
 
 
@@ -1426,251 +1373,420 @@ Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
+[43]
+
+[44])
+Overfull \hbox (5.74352pt too wide) in paragraph at lines 431--46
+\T1/ppl/m/n/12 The emo-tional sys-tem in-te-grates with the agent's rea-son-ing through the Lang-
+ []
+
+
+Overfull \hbox (3.14645pt too wide) in paragraph at lines 431--46
+\T1/ppl/m/n/12 nat-u-ral lan-guage de-scrip-tions gen-er-ated by the \T1/cmtt/m/n/12 get_-pad_-text \T1/ppl/m/n/12 method. When
+ []
+
+
+Overfull \hbox (1.00238pt too wide) in paragraph at lines 431--46
+\T1/ppl/m/n/12 mem-ory ca-pa-bil-i-ties are en-abled, the \T1/cmtt/m/n/12 find_-similar_-emotional_-moments \T1/ppl/m/n/12 tool
+ []
+
+
+
+[45] (BODY/experiments_and_data.tex
+
+[46]
+Chapter 4.
+
+Overfull \hbox (0.88301pt too wide) in paragraph at lines 22--28
+\T1/ppl/m/n/12 work. It han-dles emo-tional stim-uli, up-dates emo-tional states, and man-
+ []
+
+
+Underfull \vbox (badness 2229) has occurred while \output is active []
+
+
+
+[47
+
+]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+
+[48]
+
+[49]
+
+[50]
+Overfull \hbox (11.62582pt too wide) in paragraph at lines 154--166
+ [][] 
+ []
+
+<IMAGES/different_decays.png, id=788, 1148.3703pt x 426.393pt>
+File: IMAGES/different_decays.png Graphic file (type png)
+<use IMAGES/different_decays.png>
+Package pdftex.def Info: IMAGES/different_decays.png  used on input line 173.
+(pdftex.def)             Requested size: 320.94832pt x 119.16801pt.
+<IMAGES/decay.png, id=790, 1148.3703pt x 426.393pt>
+File: IMAGES/decay.png Graphic file (type png)
+<use IMAGES/decay.png>
+Package pdftex.def Info: IMAGES/decay.png  used on input line 182.
+(pdftex.def)             Requested size: 320.94832pt x 119.16801pt.
+
+
 [51]
-Overfull \hbox (17.5424pt too wide) in paragraph at lines 248--249
+
+[52 <./IMAGES/different_decays.png> <./IMAGES/decay.png>]
+<IMAGES/intensity_comparison.png, id=806, 1293.633pt x 427.8384pt>
+File: IMAGES/intensity_comparison.png Graphic file (type png)
+<use IMAGES/intensity_comparison.png>
+Package pdftex.def Info: IMAGES/intensity_comparison.png  used on input line 192.
+(pdftex.def)             Requested size: 320.94832pt x 106.1433pt.
+
+
+[53 <./IMAGES/intensity_comparison.png>]
+
+[54]
+Overfull \hbox (14.69713pt too wide) in paragraph at lines 237--240
 \T1/ppl/m/n/12 The orig-i-nal data struc-ture con-tained sep-a-rate \T1/cmtt/m/n/12 tool_-calls \T1/ppl/m/n/12 and \T1/cmtt/m/n/12 tool_-responses
  []
 
 
-Overfull \hbox (3.9201pt too wide) in paragraph at lines 251--252
-\T1/ppl/m/n/12 date-time ob-jects with in-tel-li-gent date pro-gres-sion logic, ac-count-ing for multi-
+Overfull \hbox (4.57959pt too wide) in paragraph at lines 242--244
+\T1/ppl/m/n/12 Interaction times-tamps were con-verted from Unix times-tamps to proper date-
  []
 
 
 
-[52]
+[55]
 
-[53]
-Overfull \hbox (92.79422pt too wide) in paragraph at lines 292--303
- [][] 
- []
+[56]
+LaTeX Font Info:    Font shape `U/msa/m/n' will be
+(Font)              scaled to size 11.40997pt on input line 308.
+LaTeX Font Info:    Font shape `U/msa/m/n' will be
+(Font)              scaled to size 8.33606pt on input line 308.
+LaTeX Font Info:    Font shape `U/msb/m/n' will be
+(Font)              scaled to size 11.40997pt on input line 308.
+LaTeX Font Info:    Font shape `U/msb/m/n' will be
+(Font)              scaled to size 8.33606pt on input line 308.
 
-
-Overfull \hbox (377.3128pt too wide) in paragraph at lines 311--322
- [][] 
- []
-
-
-Overfull \hbox (6.98106pt too wide) in paragraph at lines 325--326
+Overfull \hbox (4.13579pt too wide) in paragraph at lines 312--313
 \T1/ppl/m/n/12 The fi-nal pro-cessed dataset con-tains 3,443 to-tal in-ter-ac-tion records dis-tributed
  []
 
+) (BODY/4_results.tex
 
-Overfull \hbox (42.8144pt too wide) in paragraph at lines 330--343
- [][] 
- []
-
-
-Underfull \vbox (badness 2088) has occurred while \output is active []
-
-
-
-[54]) (BODY/4_results.tex
-
-[55]
+[57]
 Chapter 5.
 
-Underfull \vbox (badness 10000) has occurred while \output is active []
 
-
-
-[56
+[58
 
 ]
-<IMAGES/run-time.png, id=751, 859.2903pt x 570.2103pt>
+<IMAGES/run-time.png, id=858, 859.2903pt x 570.2103pt>
 File: IMAGES/run-time.png Graphic file (type png)
 <use IMAGES/run-time.png>
-Package pdftex.def Info: IMAGES/run-time.png  used on input line 23.
-(pdftex.def)             Requested size: 358.50229pt x 237.89445pt.
-<IMAGES/text lenght.png, id=752, 570.933pt x 426.393pt>
+Package pdftex.def Info: IMAGES/run-time.png  used on input line 26.
+(pdftex.def)             Requested size: 361.06302pt x 239.5911pt.
+<IMAGES/text lenght.png, id=860, 859.2903pt x 570.2103pt>
 File: IMAGES/text lenght.png Graphic file (type png)
 <use IMAGES/text lenght.png>
-Package pdftex.def Info: IMAGES/text lenght.png  used on input line 29.
-(pdftex.def)             Requested size: 358.50229pt x 267.75067pt.
-
-Overfull \hbox (2.46597pt too wide) in paragraph at lines 33--37
-[]\T1/ppl/b/n/12 Temporal Per-for-mance: \T1/ppl/m/n/12 The agent run time anal-y-sis em-ploys vi-o-lin plots
- []
+Package pdftex.def Info: IMAGES/text lenght.png  used on input line 36.
+(pdftex.def)             Requested size: 361.06302pt x 239.5911pt.
 
 
-
-[57 <./IMAGES/run-time.png>]
+[59 <./IMAGES/run-time.png>]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
-[58 <./IMAGES/text lenght.png>]
-<IMAGES/sentimen distribution name.png, id=768, 614.295pt x 356.2911pt>
+[60 <./IMAGES/text lenght.png>]
+<IMAGES/sentimen distribution name.png, id=877, 860.013pt x 426.393pt>
 File: IMAGES/sentimen distribution name.png Graphic file (type png)
 <use IMAGES/sentimen distribution name.png>
-Package pdftex.def Info: IMAGES/sentimen distribution name.png  used on input line 70.
-(pdftex.def)             Requested size: 358.50229pt x 207.932pt.
+Package pdftex.def Info: IMAGES/sentimen distribution name.png  used on input line 79.
+(pdftex.def)             Requested size: 361.06302pt x 179.01227pt.
 
 
-[59]
-<IMAGES/sentiment distribution type.png, id=779, 859.2903pt x 426.393pt>
+[61]
+<IMAGES/sentiment distribution type.png, id=888, 1003.8303pt x 570.933pt>
 File: IMAGES/sentiment distribution type.png Graphic file (type png)
 <use IMAGES/sentiment distribution type.png>
-Package pdftex.def Info: IMAGES/sentiment distribution type.png  used on input line 84.
-(pdftex.def)             Requested size: 358.50229pt x 177.89319pt.
+Package pdftex.def Info: IMAGES/sentiment distribution type.png  used on input line 97.
+(pdftex.def)             Requested size: 361.06302pt x 205.35277pt.
+
+Underfull \vbox (badness 1454) has occurred while \output is active []
 
 
-[60 <./IMAGES/sentimen distribution name.png>]
-<IMAGES/text_vs_base_comparison.png, id=789, 859.2903pt x 426.393pt>
+
+[62 <./IMAGES/sentimen distribution name.png>]
+<IMAGES/text_vs_base_comparison.png, id=897, 859.2903pt x 426.393pt>
 File: IMAGES/text_vs_base_comparison.png Graphic file (type png)
 <use IMAGES/text_vs_base_comparison.png>
-Package pdftex.def Info: IMAGES/text_vs_base_comparison.png  used on input line 92.
-(pdftex.def)             Requested size: 318.67209pt x 158.12729pt.
+Package pdftex.def Info: IMAGES/text_vs_base_comparison.png  used on input line 106.
+(pdftex.def)             Requested size: 320.94832pt x 159.25937pt.
 
-
-[61 <./IMAGES/sentiment distribution type.png> <./IMAGES/text_vs_base_comparison.png>]
-<IMAGES/text_vs_base_heatmap.png, id=798, 1049.3604pt x 570.933pt>
-File: IMAGES/text_vs_base_heatmap.png Graphic file (type png)
-<use IMAGES/text_vs_base_heatmap.png>
-Package pdftex.def Info: IMAGES/text_vs_base_heatmap.png  used on input line 108.
-(pdftex.def)             Requested size: 358.50229pt x 195.0468pt.
-<IMAGES/trixie vs katya.png, id=799, 1003.8303pt x 888.1983pt>
-File: IMAGES/trixie vs katya.png Graphic file (type png)
-<use IMAGES/trixie vs katya.png>
-Package pdftex.def Info: IMAGES/trixie vs katya.png  used on input line 115.
-(pdftex.def)             Requested size: 358.50229pt x 317.20322pt.
-
-
-[62 <./IMAGES/text_vs_base_heatmap.png>]
-
-[63 <./IMAGES/trixie vs katya.png>]
-<IMAGES/pad_trajectories.png, id=813, 711.1368pt x 566.5968pt>
-File: IMAGES/pad_trajectories.png Graphic file (type png)
-<use IMAGES/pad_trajectories.png>
-Package pdftex.def Info: IMAGES/pad_trajectories.png  used on input line 130.
-(pdftex.def)             Requested size: 358.50229pt x 285.632pt.
-<IMAGES/pad_trough_processing_steps.png, id=814, 1436.0049pt x 443.7378pt>
-File: IMAGES/pad_trough_processing_steps.png Graphic file (type png)
-<use IMAGES/pad_trough_processing_steps.png>
-Package pdftex.def Info: IMAGES/pad_trough_processing_steps.png  used on input line 137.
-(pdftex.def)             Requested size: 358.50229pt x 110.77844pt.
-
-
-[64 <./IMAGES/pad_trajectories.png>]
-Overfull \hbox (2.56496pt too wide) in paragraph at lines 150--151
-\T1/ppl/m/n/12 ployed a mul-ti-faceted ap-proach that com-bined lex-i-cal and ma-chine learning-
+Overfull \hbox (3.29268pt too wide) in paragraph at lines 110--111
+[]\T1/ppl/m/n/12 The com-par-i-son re-veals sig-nif-i-cant dif-fer-ences be-tween base and text vari-
  []
 
+
+
+[63 <./IMAGES/sentiment distribution type.png> <./IMAGES/text_vs_base_comparison.png>]
+<IMAGES/text_vs_base_heatmap.png, id=906, 1049.3604pt x 570.933pt>
+File: IMAGES/text_vs_base_heatmap.png Graphic file (type png)
+<use IMAGES/text_vs_base_heatmap.png>
+Package pdftex.def Info: IMAGES/text_vs_base_heatmap.png  used on input line 122.
+(pdftex.def)             Requested size: 361.06302pt x 196.44067pt.
+<IMAGES/trixie vs katya.png, id=907, 1003.8303pt x 888.1983pt>
+File: IMAGES/trixie vs katya.png Graphic file (type png)
+<use IMAGES/trixie vs katya.png>
+Package pdftex.def Info: IMAGES/trixie vs katya.png  used on input line 130.
+(pdftex.def)             Requested size: 361.06302pt x 319.46654pt.
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
-[65 <./IMAGES/pad_trough_processing_steps.png>]
-<IMAGES/linguistic vs linguistic.png, id=837, 556.479pt x 422.0568pt>
-File: IMAGES/linguistic vs linguistic.png Graphic file (type png)
-<use IMAGES/linguistic vs linguistic.png>
-Package pdftex.def Info: IMAGES/linguistic vs linguistic.png  used on input line 166.
-(pdftex.def)             Requested size: 278.83578pt x 211.47867pt.
+[64 <./IMAGES/text_vs_base_heatmap.png>]
 
-Overfull \hbox (20.97284pt too wide) in paragraph at lines 173--174
-\T1/ppl/m/n/12 ture. Specif-i-cally, we em-ployed the Twitter-RoBERTa-base sen-ti-ment model [[][]57[][]],
- []
-
-
+[65 <./IMAGES/trixie vs katya.png>]
 
 [66]
-Overfull \hbox (6.69032pt too wide) in paragraph at lines 175--178
-[]\T1/ppl/m/n/12 The Twitter-RoBERTa model dif-fers from our in-ter-nal Dis-til-RoBERTa emo-
- []
+<IMAGES/pad_trajectories.png, id=929, 711.1368pt x 566.5968pt>
+File: IMAGES/pad_trajectories.png Graphic file (type png)
+<use IMAGES/pad_trajectories.png>
+Package pdftex.def Info: IMAGES/pad_trajectories.png  used on input line 157.
+(pdftex.def)             Requested size: 361.06302pt x 287.67235pt.
+<IMAGES/pad_trough_processing_steps.png, id=930, 1436.0049pt x 443.7378pt>
+File: IMAGES/pad_trough_processing_steps.png Graphic file (type png)
+<use IMAGES/pad_trough_processing_steps.png>
+Package pdftex.def Info: IMAGES/pad_trough_processing_steps.png  used on input line 164.
+(pdftex.def)             Requested size: 361.06302pt x 111.57063pt.
 
-<IMAGES/linguistic vs ml agreement.png, id=852, 1058.7555pt x 422.0568pt>
+
+[67 <./IMAGES/pad_trajectories.png> <./IMAGES/pad_trough_processing_steps.png>]
+
+[68]
+<IMAGES/linguistic vs linguistic.png, id=957, 556.479pt x 422.0568pt>
+File: IMAGES/linguistic vs linguistic.png Graphic file (type png)
+<use IMAGES/linguistic vs linguistic.png>
+Package pdftex.def Info: IMAGES/linguistic vs linguistic.png  used on input line 207.
+(pdftex.def)             Requested size: 280.82747pt x 212.9921pt.
+
+
+[69]
+
+[70 <./IMAGES/linguistic vs linguistic.png>]
+<IMAGES/linguistic vs ml agreement.png, id=974, 1058.7555pt x 422.0568pt>
 File: IMAGES/linguistic vs ml agreement.png Graphic file (type png)
 <use IMAGES/linguistic vs ml agreement.png>
-Package pdftex.def Info: IMAGES/linguistic vs ml agreement.png  used on input line 183.
-(pdftex.def)             Requested size: 278.83578pt x 111.14899pt.
+Package pdftex.def Info: IMAGES/linguistic vs ml agreement.png  used on input line 226.
+(pdftex.def)             Requested size: 280.82747pt x 111.94756pt.
 
 
-[67 <./IMAGES/linguistic vs linguistic.png>]
-<IMAGES/our vs theirs.png, id=862, 1289.2968pt x 688.0104pt>
+[71 <./IMAGES/linguistic vs ml agreement.png>]
+<IMAGES/our vs theirs.png, id=984, 1289.2968pt x 688.0104pt>
 File: IMAGES/our vs theirs.png Graphic file (type png)
 <use IMAGES/our vs theirs.png>
-Package pdftex.def Info: IMAGES/our vs theirs.png  used on input line 193.
-(pdftex.def)             Requested size: 278.83578pt x 148.7907pt.
+Package pdftex.def Info: IMAGES/our vs theirs.png  used on input line 238.
+(pdftex.def)             Requested size: 280.82747pt x 149.85101pt.
 
-Overfull \hbox (23.96072pt too wide) in paragraph at lines 197--198
+Overfull \hbox (21.11545pt too wide) in paragraph at lines 242--247
 \T1/ppl/m/n/12 based emo-tion-al-ity. The vi-su-al-i-sa-tion com-pares three ex-ter-nal meth-ods (VADER,
  []
 
-
-
-[68 <./IMAGES/linguistic vs ml agreement.png>]
-<IMAGES/Ours vs theirs agent name.png, id=870, 1390.4748pt x 422.0568pt>
+<IMAGES/Ours vs theirs agent name.png, id=986, 1390.4748pt x 422.0568pt>
 File: IMAGES/Ours vs theirs agent name.png Graphic file (type png)
 <use IMAGES/Ours vs theirs agent name.png>
-Package pdftex.def Info: IMAGES/Ours vs theirs agent name.png  used on input line 203.
-(pdftex.def)             Requested size: 278.83578pt x 84.63525pt.
+Package pdftex.def Info: IMAGES/Ours vs theirs agent name.png  used on input line 250.
+(pdftex.def)             Requested size: 280.82747pt x 85.24062pt.
 
-Overfull \hbox (5.10724pt too wide) in paragraph at lines 211--212
+Overfull \hbox (3.90726pt too wide) in paragraph at lines 254--255
+\T1/ppl/m/n/12 pat-terns, re-veal-ing dis-tinct char-ac-ter-is-tics across dif-fer-ent agent ar-chi-tec-tures: 
+ []
+
+
+Overfull \hbox (2.26196pt too wide) in paragraph at lines 258--261
 []\T1/ppl/b/n/12 Luka and Alex (Com-bined pro-cess-ing): \T1/ppl/m/n/12 Dis-play moderate-to-high agree-
  []
 
 
-Overfull \hbox (0.211pt too wide) in paragraph at lines 213--214
-[]\T1/ppl/b/n/12 Ian (Com-bined with mood/memory): \T1/ppl/m/n/12 Shows con-sis-tent mod-er-ate agree-
+Overfull \hbox (5.12076pt too wide) in paragraph at lines 258--261
+\T1/ppl/b/n/12 with mood/memory): \T1/ppl/m/n/12 Shows con-sis-tent mod-er-ate agree-ment (0.61--0.62), sug-
  []
 
-
-
-[69 <./IMAGES/our vs theirs.png> <./IMAGES/Ours vs theirs agent name.png>]
-
-[70]
-<IMAGES/flags_vs_responses.png, id=886, 826.0461pt x 1072.4868pt>
-File: IMAGES/flags_vs_responses.png Graphic file (type png)
-<use IMAGES/flags_vs_responses.png>
-Package pdftex.def Info: IMAGES/flags_vs_responses.png  used on input line 244.
-(pdftex.def)             Requested size: 358.50229pt x 465.44792pt.
-
-
-[71]
-
-[72 <./IMAGES/flags_vs_responses.png>]
-<IMAGES/tool usage distribution.png, id=900, 857.1222pt x 498.663pt>
-File: IMAGES/tool usage distribution.png Graphic file (type png)
-<use IMAGES/tool usage distribution.png>
-Package pdftex.def Info: IMAGES/tool usage distribution.png  used on input line 266.
-(pdftex.def)             Requested size: 358.50229pt x 208.57721pt.
-
-
-[73]
-Overfull \hbox (58.15063pt too wide) in paragraph at lines 285--308
- [][] 
- []
-
-<IMAGES/topic distribution.png, id=909, 1148.3703pt x 570.2103pt>
-File: IMAGES/topic distribution.png Graphic file (type png)
-<use IMAGES/topic distribution.png>
-Package pdftex.def Info: IMAGES/topic distribution.png  used on input line 313.
-(pdftex.def)             Requested size: 358.50229pt x 178.00757pt.
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
-[74 <./IMAGES/tool usage distribution.png>]
+[72 <./IMAGES/our vs theirs.png>]
+Underfull \vbox (badness 1038) has occurred while \output is active []
 
-[75]
-<IMAGES/flag topic distribution.png, id=924, 715.473pt x 570.2103pt>
-File: IMAGES/flag topic distribution.png Graphic file (type png)
-<use IMAGES/flag topic distribution.png>
-Package pdftex.def Info: IMAGES/flag topic distribution.png  used on input line 322.
-(pdftex.def)             Requested size: 358.50229pt x 285.7135pt.
-)
-Overfull \hbox (3.17418pt too wide) in paragraph at lines 325--52
-[]\T1/ppl/m/n/12 Here we can see that de-spite hav-ing dif-fer-ent emo-tional pro-cess-ing mech-
+
+
+[73 <./IMAGES/Ours vs theirs agent name.png>]
+Overfull \hbox (0.56053pt too wide) in paragraph at lines 293--294
+\T1/ppl/m/n/12 Figure [][]5.14[][] shows how dif-fer-ent agents re-act to en-vi-ron-men-tal changes. Each
  []
 
-(BODY/5_conclusions.tex
+<IMAGES/flags_vs_responses.png, id=1004, 826.0461pt x 1072.4868pt>
+File: IMAGES/flags_vs_responses.png Graphic file (type png)
+<use IMAGES/flags_vs_responses.png>
+Package pdftex.def Info: IMAGES/flags_vs_responses.png  used on input line 297.
+(pdftex.def)             Requested size: 361.06302pt x 468.78635pt.
 
-[76 <./IMAGES/topic distribution.png>]
+Underfull \vbox (badness 10000) has occurred while \output is active []
 
-[77 <./IMAGES/flag topic distribution.png>]
+
+
+[74]
+
+[75 <./IMAGES/flags_vs_responses.png>]
+Overfull \hbox (11.63283pt too wide) in paragraph at lines 305--308
+[]\T1/ppl/b/n/12 Trixie (0.457): \T1/ppl/m/n/12 Shows the high-est re-ac-tiv-ity be-cause it only has pre-appraisal
+ []
+
+<IMAGES/tool usage distribution.png, id=1018, 857.1222pt x 498.663pt>
+File: IMAGES/tool usage distribution.png Graphic file (type png)
+<use IMAGES/tool usage distribution.png>
+Package pdftex.def Info: IMAGES/tool usage distribution.png  used on input line 322.
+(pdftex.def)             Requested size: 361.06302pt x 210.06096pt.
+
+Underfull \vbox (badness 1565) has occurred while \output is active []
+
+
+
+[76]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+
+[77 <./IMAGES/tool usage distribution.png>]
+Overfull \hbox (12.85265pt too wide) in paragraph at lines 341--356
+ [][] 
+ []
+
+<IMAGES/topic distribution.png, id=1032, 1148.3703pt x 570.2103pt>
+File: IMAGES/topic distribution.png Graphic file (type png)
+<use IMAGES/topic distribution.png>
+Package pdftex.def Info: IMAGES/topic distribution.png  used on input line 361.
+(pdftex.def)             Requested size: 361.06302pt x 179.27786pt.
+<IMAGES/flag topic distribution.png, id=1036, 715.473pt x 570.2103pt>
+File: IMAGES/flag topic distribution.png Graphic file (type png)
+<use IMAGES/flag topic distribution.png>
+Package pdftex.def Info: IMAGES/flag topic distribution.png  used on input line 371.
+(pdftex.def)             Requested size: 240.71277pt x 191.83298pt.
+)
+Overfull \hbox (0.18774pt too wide) in paragraph at lines 365--52
+\T1/ppl/m/n/12 ar-chi-tec-tures, re-veal-ing how emo-tional pro-cess-ing mech-a-nisms in-flu-ence en-
+ []
+
+(BODY/discussion_and_conclusion.tex
+
+[78 <./IMAGES/topic distribution.png>]
+
+[79]
+
+[80 <./IMAGES/flag topic distribution.png>]
 Chapter 6.
+
+Overfull \hbox (7.15729pt too wide) in paragraph at lines 7--7
+|[]\T1/ppl/b/n/17.28 Foundations: The Destabilisation-Stabilisation
+ []
+
+
+Overfull \hbox (4.04782pt too wide) in paragraph at lines 11--15
+[]\T1/ppl/m/n/12 The sharp con-trast be-tween Trixie's per-sis-tent neg-a-tive state (lack-ing post-
+ []
+
+
+Underfull \vbox (badness 3039) has occurred while \output is active []
+
+
+
+[81
+
+]
+Overfull \hbox (5.58524pt too wide) in paragraph at lines 18--18
+|[]\T1/ppl/b/n/17.28 Behavioural and Com-pu-ta-tional Con-se-quences| 
+ []
+
+
+Overfull \hbox (4.14766pt too wide) in paragraph at lines 23--25
+\T1/ppl/m/n/12 tional aware-ness, with emo-tion-ally en-hanced agents re-quir-ing ap-prox-i-mately
+ []
+
+
+
+[82]
+Overfull \hbox (2.66484pt too wide) in paragraph at lines 33--33
+|[]\T1/ppl/b/n/17.28 The Mea-sure-ment Prob-lem: Chal-lenges in Val-
+ []
+
+
+
+[83]
+Overfull \hbox (4.44734pt too wide) in paragraph at lines 55--58
+\T1/ppl/m/n/12 tool util-i-sa-tion as agents failed to fully lever-age avail-able mem-ory and knowl-
+ []
+
+
+
+[84]
+
+[85]
+Overfull \hbox (8.50078pt too wide) in paragraph at lines 77--79
+[]\T1/ppl/m/n/12 These sens-ing gaps cre-ated blind spots in the agents' en-vi-ron-men-tal aware-
+ []
+
+
+LaTeX Warning: Reference `sec:challenges' on page 86 undefined on input line 87.
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+
+[86]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+
+[87]
+Overfull \hbox (10.22969pt too wide) in paragraph at lines 117--119
+[]\T1/ppl/b/n/12 Advanced Cog-ni-tive Ap-praisal In-te-gra-tion: \T1/ppl/m/n/12 Re-cent re-search demon-strates
+ []
+
+
+Overfull \hbox (7.67569pt too wide) in paragraph at lines 117--119
+\T1/ppl/m/n/12 that LLMs can gen-er-ate ef-fec-tive cog-ni-tive reap-praisal re-sponses when guided
+ []
+
+
+Overfull \hbox (4.8192pt too wide) in paragraph at lines 117--119
+\T1/ppl/m/n/12 rent pre- and post-appraisal ar-chi-tec-ture: self-responsibility, problem-focused
+ []
+
+
+
+[88]
+Overfull \hbox (2.99547pt too wide) in paragraph at lines 120--122
+\T1/ppl/m/n/12 po-ten-tially im-prove the mod-er-ate cor-re-la-tion (55--60%) be-tween in-ter-nal PAD
+ []
+
+
+Overfull \hbox (10.3962pt too wide) in paragraph at lines 123--124
+[]\T1/ppl/m/n/12 The con-sti-tu-tional frame-work's ex-pert eval-u-a-tion method-ol-ogy^^Vassessing
+ []
+
+
+
+[89]
+
+[90]
+Chapter 7.
 )
 Underfull \hbox (badness 10000) in paragraph at lines 63--68
 
@@ -1678,13 +1794,13 @@ Underfull \hbox (badness 10000) in paragraph at lines 63--68
 
 
 
-[78
+[91
 
 ]
 Appendix A.
 (BODY/A_appendix-A.tex
 
-[79
+[92
 
 ]
 pdfTeX warning (ext4): destination with the same identifier (name{appendix.A}) has been already used, duplicate ignored
@@ -1694,111 +1810,142 @@ l.5 \chapter{Appendix A}
                         
 Appendix A.
 
-Overfull \hbox (37.59995pt too wide) in alignment at lines 12--16
+Overfull \hbox (0.66783pt too wide) in paragraph at lines 10--11
+\T1/ppl/m/n/12 This ap-pendix pro-vides a com-pre-hen-sive ref-er-ence of all en-vi-ron-men-tal flags
+ []
+
+
+Overfull \hbox (34.75467pt too wide) in alignment at lines 12--16
  [] [] [] 
  []
 
 
-Overfull \hbox (37.59995pt too wide) in alignment at lines 16--23
+Overfull \hbox (34.75467pt too wide) in alignment at lines 16--23
  [] [] [] 
  []
 
 
-Overfull \hbox (37.59995pt too wide) in alignment at lines 23--26
+Overfull \hbox (34.75467pt too wide) in alignment at lines 23--26
  [] [] [] 
  []
 
 
-Overfull \hbox (37.59995pt too wide) in alignment at lines 26--29
+Overfull \hbox (34.75467pt too wide) in alignment at lines 26--29
  [] [] [] 
  []
 
 
-Overfull \hbox (37.59995pt too wide) in alignment at lines 29--96
+Overfull \hbox (34.75467pt too wide) in alignment at lines 29--96
  [] [] [] 
  []
 
-[80
+[93
 
 ]
 
-[81]
-Overfull \hbox (0.43991pt too wide) in paragraph at lines 104--105
-[]\T1/ppl/m/n/12 Flags mon-i-tor-ing light lev-els through-out the day (\T1/cmtt/m/n/12 ll\T1/ppl/m/n/12 , \T1/cmtt/m/n/12 lmh\T1/ppl/m/n/12 ,
+[94]
+Overfull \hbox (8.97813pt too wide) in paragraph at lines 109--110
+[]\T1/ppl/m/n/12 Flags rep-re-sent-ing com-plex en-vi-ron-men-tal states (\T1/cmtt/m/n/12 fr\T1/ppl/m/n/12 ,
  []
 
-)
+[95])
 
-[82]
-Overfull \hbox (5.57103pt too wide) in paragraph at lines 80--80
-[]\T1/ppl/m/n/12 M. Schlosser, ^^P  Agency,^^Q in E. N. Zalta, Ed., Win-ter 2019. Meta-physics
- []
-
-
-Overfull \hbox (8.47499pt too wide) in paragraph at lines 80--80
+[96]
+Overfull \hbox (5.62971pt too wide) in paragraph at lines 80--80
 \T1/ppl/m/n/12 prac-tice,^^Q en, \T1/ppl/m/it/12 The Knowl-edge En-gi-neer-ing Re-view\T1/ppl/m/n/12 , vol. 10, no. 2, pp. 115^^U
  []
 
 
+Overfull \hbox (10.25777pt too wide) in paragraph at lines 80--80
+\T1/ppl/m/n/12 for de-scrib-ing and mea-sur-ing in-di-vid-ual dif-fer-ences in tem-per-a-ment,^^Q
+ []
 
-[83
+
+Overfull \hbox (2.72575pt too wide) in paragraph at lines 80--80
+[]\T1/ppl/m/n/12 M. Schlosser, ^^P  Agency,^^Q in E. N. Zalta, Ed., Win-ter 2019. Meta-physics
+ []
+
+
+
+[97
 
 ]
+Overfull \hbox (3.43692pt too wide) in paragraph at lines 80--80
+[]\T1/ppl/m/n/12 J. Nyandwi, ^^P  The trans-former blueprint: A holis-tic guide to the trans-
+ []
 
-[84]
-Overfull \hbox (6.65086pt too wide) in paragraph at lines 80--80
+
+
+[98]
+Overfull \hbox (3.80559pt too wide) in paragraph at lines 80--80
 \T1/ppl/m/n/12 writ-ers,^^Q en, \T1/ppl/m/it/12 An-nals of Biomed-i-cal En-gi-neer-ing\T1/ppl/m/n/12 , vol. 51, no. 12, pp. 2629^^U
  []
 
 
-Overfull \hbox (11.49706pt too wide) in paragraph at lines 80--80
+
+[99]
+Overfull \hbox (0.89809pt too wide) in paragraph at lines 80--80
+[]\T1/ppl/m/n/12 P. Ver-duyn, ^^P  Emo-tion du-ra-tion,^^Q in \T1/ppl/m/it/12 Af-fect Dy-nam-ics\T1/ppl/m/n/12 , Cham: Springer,
+ []
+
+
+Overfull \hbox (8.65178pt too wide) in paragraph at lines 80--80
 []\T1/ppl/m/n/12 S. Mu-ruge-san, ^^P  Un-der-stand-ing web 2.0,^^Q \T1/ppl/m/it/12 IT Pro-fes-sional\T1/ppl/m/n/12 , vol. 9, pp. 34^^U
  []
 
 
-
-[85]
-Overfull \hbox (9.49274pt too wide) in paragraph at lines 80--80
+Overfull \hbox (6.64746pt too wide) in paragraph at lines 80--80
 []\T1/ppl/m/n/12 G. Miller, ^^P  How are mem-o-ries stored and re-trieved?^^Q \T1/ppl/m/it/12 Sci-ence\T1/ppl/m/n/12 , vol. 309,
  []
 
 
-Overfull \hbox (2.99364pt too wide) in paragraph at lines 80--80
+Overfull \hbox (0.14836pt too wide) in paragraph at lines 80--80
 []\T1/ppl/m/n/12 N. Cowan, ^^P  What are the dif-fer-ences be-tween long-term, short-term,
  []
 
 
 
-[86]
-Overfull \hbox (1.45706pt too wide) in paragraph at lines 80--80
-\T1/ppl/m/it/12 dom-i-nance for over 55k en-glish terms\T1/ppl/m/n/12 , 2025. arXiv: [][]$\T1/cmtt/m/n/12 2 5 0 3  . 2 3 5 4 7 $ [cs.CL][][]\T1/ppl/m/n/12 .
+[100]
+Overfull \hbox (6.8777pt too wide) in paragraph at lines 80--80
+[]\T1/ppl/m/n/12 A. Banks, ^^P  Mqtt ver-sion 5.0,^^Q OA-SIS, Tech. Rep., 2019. [On-line]. Avail-
+ []
+
+
+Overfull \hbox (3.28555pt too wide) in paragraph at lines 80--80
+[]\T1/ppl/m/n/12 S. Bird, E. Klein, and E. Loper, \T1/ppl/m/it/12 Nat-u-ral lan-guage pro-cess-ing with Python:
  []
 
 
 
-[87] (main.aux)
+[101]
+
+[102] (main.aux)
  ***********
-LaTeX2e <2024-11-01> patch level 2
-L3 programming layer <2025-03-26>
+LaTeX2e <2025-06-01> patch level 1
+L3 programming layer <2025-05-26>
  ***********
+
+
+LaTeX Warning: There were undefined references.
+
 Package rerunfilecheck Info: File `main.out' has not changed.
-(rerunfilecheck)             Checksum: 620131526E77F2D659B03A28158491D5;5099.
+(rerunfilecheck)             Checksum: F2B227C94F27AE0F5629123F94EDF66A;6718.
 Package logreq Info: Writing requests to 'main.run.xml'.
 \openout1 = `main.run.xml'.
 
  ) 
 Here is how much of TeX's memory you used:
- 30107 strings out of 469959
- 594001 string characters out of 5469834
- 1487813 words of memory out of 5000000
- 56154 multiletter control sequences out of 15000+600000
- 687748 words of font info for 168 fonts, out of 8000000 for 9000
+ 30263 strings out of 468219
+ 597827 string characters out of 5432869
+ 1510606 words of memory out of 5000000
+ 57992 multiletter control sequences out of 15000+600000
+ 696351 words of font info for 193 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 78i,16n,120p,1261b,2947s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 78i,16n,120p,1261b,2953s stack positions out of 10000i,1000n,20000p,200000b,200000s
  <C:\Users\vitov\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi600\ectt1200.pk><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmex10.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi10.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr10.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/mathpazo/fplmr.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/mathpazo/fplmri.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/symbols/msam10.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplb8a.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplr8a.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplr8a.pfb><C:/Users/vitov/AppData/Local/Programs/MiKTeX/fonts/type1/urw/palatino/uplri8a.pfb>
-Output written on main.pdf (88 pages, 9262304 bytes).
+Output written on main.pdf (103 pages, 9568806 bytes).
 PDF statistics:
- 1264 PDF objects out of 1440 (max. 8388607)
- 294 named destinations out of 1000 (max. 500000)
- 418 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 1502 PDF objects out of 1728 (max. 8388607)
+ 354 named destinations out of 1000 (max. 500000)
+ 466 words of extra memory for PDF output out of 10000 (max. 10000000)
 
