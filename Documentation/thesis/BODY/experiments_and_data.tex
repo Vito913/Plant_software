@@ -1,172 +1,142 @@
-\chapter{Experimental setup and data collection}\label{sec:experimental_setup_and_data_collection}
+\chapter{Experimental setup}\label{experimental_setup_and_data_collection}
 
-This chapter details the experimental procedures undertaken to evaluate the
-performance and behaviors of the \emph{PlantAgent} as well as processing the data outputted in section\ref{sec:data_collection}.
-The experiments assessed how variations in the agent's configuration, particularly its emotional
-appraisal mechanisms and reasoning capabilities, influence its interactions and output's emotionality.
-For the data collection aspect, we focused on data generated during each iteration of the agent's reasoning process.
+This chapter presents the experimental framework designed to systematically evaluate the \emph{PlantAgent} system's emotional and cognitive capabilities. The experimental design implements a progressive complexity approach, beginning with a baseline reactive agent and incrementally adding emotional processing, memory management, and advanced cognitive features to create six distinct agent architectures.
 
-\section{Agent setup}\label{sec:experimental_setup}
+We conducted controlled experiments across two environmental conditions—normal and stressful scenarios—generating comprehensive interaction data that captures both behavioural outcomes and internal cognitive processes. This chapter covers the system architecture, agent configurations (Kevin, Trixie, Katya, Alex, Luka, and Ian), hyperparameter selection, and data collection pipeline.
 
-As defined in our codebase, the \texttt{PlantAgent} class encapsulates the agent's core functionalities, integrating reasoning and emotional capabilities.
-The agent is implemented in Python and utilizes the \texttt{ChatOpenAI}
-language model for natural language processing and generation. Key components
-of the agent are:
+\section{Agent Architecture and Experimental Design}\label{sec:experimental_setup}
 
+The \texttt{PlantAgent} system implements a modular architecture that enables systematic evaluation of cognitive and emotional capabilities in AI agents. Following the environmental embodiment approach discussed in Section~\ref{embody}, the system achieves embodied interaction through continuous sensor monitoring, internal state processing, and adaptive response generation.
 
+The system consists of three main components: The \textbf{Reasoning Component} handles basic cognitive processes like environmental perception, decision-making, and response generation.
+The \textbf{Emotional Component} processes emotions using PAD-based affective modelling described in Section~\ref{used_emotionality}, enabling emotional responses at different stages of reasoning.
+The \textbf{Tool Management Component} manages environmental interaction through sensor access, plant care knowledge retrieval, memory management, and emotional introspection based on agent configuration.
+
+The modular architecture enables flexible agent configurations that can be systematically evaluated across various cognitive and emotional capabilities.
+Rather than testing exhaustive combinations, our experimental design employs six agent configurations that represent meaningful stages of cognitive development, each building incrementally upon the capabilities of the previous configuration.
+This methodology enables us to examine the specific impact of emotional processing, memory systems, and advanced cognitive features on agent behaviour and performance across controlled experimental conditions.
+
+\subsection{Level 1: Basic Reactive Agent (Kevin)}\label{basic}
+
+\textbf{Kevin} serves as our baseline agent, implementing a pure reactive architecture without emotional processing capabilities. Kevin operates with four base tools: sensor data retrieval, time information, plant care knowledge, and light condition monitoring. Following the Enhanced Reactive Agent paradigm discussed in Section~\ref{reactive_agents}, Kevin uses LLM-based reasoning for environmental stimulus interpretation while maintaining reactive responsiveness.
+
+Kevin serves as our experimental control condition, establishing baseline metrics for response appropriateness, tool usage efficiency, and plant care effectiveness against which the benefits of emotional processing in subsequent levels can be measured.
+
+\subsubsection{Level 1.1: Text or numbers}\label{text_or_pad}
+
+Large language models face fundamental limitations when processing numerical data, as they were designed to predict the next word based on textual patterns rather than perform mathematical operations~\cite{LM_Overview}.
+LLMs tokenise numbers as discrete text elements (such as `0.5' and `0.6') without inherently understanding their mathematical relationships or numerical proximity.
+This tokenisation approach means that when PAD values are provided as input, the model processes them as text strings rather than meaningful quantitative measures, potentially limiting their emotional reasoning capabilities.
+
+As discussed in Section~\ref{emo_detector}, computational emotion detection faces significant challenges when distinguishing between similar emotional states~\cite{SMIDT201548}.
+The parallel between human emotional granularity limitations and LLM numerical processing constraints, combined with the computational challenges of emotion detection, motivates our dual-representation approach for emotional data.
+Just as humans benefit from translating emotional experiences into more concrete linguistic descriptions, and computational systems perform better with contextually rich textual representations, LLMs may process emotional information more effectively when presented in natural language rather than numerical format.
+
+We therefore implement two methods for emotional representation in our agent system.
+As detailed in Section~\ref{used_emotionality} and Section~\ref{emotion_text_mapping} of the methodology chapter, agents are provided with either numerical PAD values (with explicit instructions for interpretation) or natural language descriptions of emotional state.
+The text-based mapping translates PAD coordinates into human-readable emotion labels and intensity qualifiers.
+
+By running all emotional agents with both representations, we empirically evaluate whether natural language descriptions enhance emotion comprehension and response quality, in line with the principle that higher emotional granularity facilitates more adaptive emotional processing.
+
+\subsection{Level 2: Basic Emotional Processing}\label{pre/post}
+
+Building upon Kevin's reactive foundation, Level 2 introduces emotional capabilities that transform how agents process environmental stimuli.
+These agents maintain internal emotional states using the hybrid PAD model detailed in Section~\ref{used_emotionality}, where stimuli are classified through Ekman's emotions before mapping to Pleasure-Arousal-Dominance coordinates.
+
+The critical innovation lies in \emph{when} emotional appraisal occurs relative to cognitive reasoning. We implement three configurations:
 \begin{itemize}
-      \item \textbf{Reasoning Module}: The \texttt{reasoner} method is the core
-            reasoning function, which processes input states and generates responses.
-            It utilizes run-time updatable prompts made from templates to interact with the language model.
-
-      \item \textbf{Emotional Model}: The \texttt{EmotionalResponse} class models
-            the agent's emotional state using the PAD (Pleasure, Arousal, Dominance)
-            framework. It handles emotional stimuli, updates emotional states,
-            and manages emotional episodes over time.
-            It can also return the emotionality converted to text.
-                  {pleasure:0, arousal:0, dominance:0} -> feeling neutral.
-
-      \item \textbf{Tool manager}: The \texttt{ToolManager} class manages the agent's
-            interactions with external tools, such as sensors and databases.
-            It handles tool responses and integrates them into the agent's reasoning process.
-            It does all of this by injecting dependencies within the tools based on the current state.
+      \item \textbf{Trixie} conducts pre-appraisal processing (before reasoning)
+      \item \textbf{Katya} performs post-appraisal assessment (after reasoning)
+      \item \textbf{Alex} combines both approaches for dual emotional processing
 \end{itemize}
 
+This progression from Kevin's rational processing to emotionally influenced decision-making represents the first significant architectural advancement, enabling agents to exhibit personality traits and adapt communication styles based on emotional experiences.
+A flowchart representing the processing stages for all agents with pre- and post-appraisal is shown in figure~\ref{fig:agent_levels}.
 
-\section{Experimental Setup}
-
-The experiments involved running the \texttt{PlantAgent} under various configurations to analyze the effects of different capabilities on its behaviour and outputs.
-For our purposes, here are all the relevant variables that we used to configure the agent:
-
-
-\begin{enumerate}
-
-      \item \textbf{Emotionality representation}:
-            \begin{itemize}
-                  \item \emph{Pad}: The agent will be given emotional values in the format of
-                        `Pleasure': [-1,1], `Arousal': [-1,1], `Dominance':[-1,1]
-                  \item \emph{Pad\_text}: Instead of numeric values, we will give a
-                        current emotion as a text based on the Pad values
-                        translated to text\ref{text_or_pad}
-            \end{itemize}
-
-      \item \textbf{Emotional Appraisal Type}:
-            \begin{itemize}
-                  \item \emph{None}: The agent performs no emotional appraisal.
-                  \item \emph{Pre-reasoning Appraisal}: Emotional appraisal is conducted
-                        before the reasoning process.
-                  \item \emph{Post-reasoning Appraisal}: Emotional appraisal is conducted
-                        after the reasoning process.
-                  \item \emph{Both}: Emotional appraisal is conducted before and after
-                        the reasoning process.
-            \end{itemize}
-
-      \item \textbf{Emotional Episodes}:
-            \begin{itemize}
-                  \item \emph{Enabled}: The agent, alongside its current affect, gets an emotional episode corresponding to the current affective state
-                  \item \emph{Disabled}: The agent does not get emotional episodes when running
-            \end{itemize}
-
-      \item \textbf{Memory Manager}:
-            \begin{itemize}
-                  \item \emph{Disabled}: If this gets set to False, we use a specified number of messages as context, and if we get more messages, we delete the last one
-                  \item \emph{Enabled}: Otherwise, we use a more sophisticated memory manager that summarises the previous chat and returns the last couple of messages alongside the summarised message, which gets sent to the Chroma database for lookup using Tools
-            \end{itemize}
-
-\end{enumerate}
+\begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.25\textwidth]{IMAGES/ian_workflow_diagram.png}
+      \caption{Processing stages for all agents with pre- and post- appraisal}\label{fig:agent_levels}
+\end{figure}
 
 
-\section{Chosen Experiments}
 
-From the variables above, there are still many runs that we can do, but we have decided to narrow it down. We decided to have one basic agent with no emotional features and gradually, level by level, add more features that could mimic how we process emotionality.
+\subsection{Level 3: Emotional Episodes and Sustained Responses --- Luka}\label{mood_agent}
 
-\subsection{Level 1: Only input/output}\label{basic}
+While Level 2 agents process emotions reactively to individual stimuli, \textbf{Luka} implements another advancement by implementing \textbf{Emotional Episodes}~\cite{Russell_2003}.
+This addresses a fundamental limitation in reactive emotional processing: emotions that reset immediately after each interaction fail to capture the temporal unfolding and sustained impact of significant environmental events.
 
-For the base model, we have decided to use one that utilizes the flag system in our system to dictate the stimulus, process it, and provide an output.
-This agent will know the time and the last time someone watered them and can check the current values of the sensors.
-All the more advanced agents will also have these baseline tools.
-The input will directly go into the reasoner, which will then decide, based on the input, whether it needs to use tools or return a response to the stimulus.
-If it chooses to use tools, it can only use the ones we mentioned earlier, which provide the agent with more context for its current situation. Based on this agent's capabilities, we have decided to name it \textbf{Kevin}.
-This agent will not have any emotionality modules, and thus, we expect it to behave in a purely rational and neutral manner.
+Building upon Russell's theoretical framework discussed in Section~\ref{emotion_foundations}, Luka implements emotional episodes as structured temporal sequences with identifiable phases~\cite{Russell_2003, Scherer_2001}.
+These episodes begin with eliciting environmental events that trigger appraisal processes, leading to coordinated changes in the agent's internal emotional state that persist beyond the initial stimulus~\cite{Verduyn2021}.
 
-\subsection{Level 2: Basic Emotional Model}\label{pre/post}
+The episode mechanism operates through a threshold-based system: when emotional responses exceed the predetermined episode threshold (detailed in Section~\ref{sec:run_hyperparameters}), the agent enters sustained emotional states that continue to influence subsequent cognitive processing.
 
-For the slightly more complex agent, we will add an emotional mode that tracks the agent's feelings based on PAD values.
-The pad values are extracted from a model that gets the text and returns mappings based on Ekman's big 6, and then
-this is mapped to PAD~\cite{Landowska_2018}.
-This then updates the current emotionality based on hyperparameters that track how much the stimuli should affect our agent (Emotional stability) and how long it takes for the emotions to converge towards neutral (Decay).
-This allows the agent to progress through time with its internal state, remembering how it should feel based on the accumulation of changes to the current PAD state.
-Based on this, we will have three agents with `appraisal' at different steps.
-The chosen types are the pre-appraisal (after stimulus, before reasoner), the post-appraisal (after
-reasoner response) and one agent with both. Because of the different appraisal types, we have decided to name the agents as follows:
-\begin{itemize}
-      \item \textbf{Trixy} --- Pre-appraisal agent
-      \item \textbf{Kayta} --- Post-appraisal agent
-      \item \textbf{Alex} --- Both appraisal types
-\end{itemize}
+However, Luka's episode implementation remains constrained by the LLM's context window limitations, which restrict long-term emotional continuity despite the episode mechanism's theoretical capacity for extended temporal influence. This limitation motivates the development of persistent memory systems that can transcend context window constraints.
 
-\subsubsection{Level 2.1: Text or numbers}\label{text_or_pad}
+\subsection{Level 4: Long-term Memory Integration --- Ian}\label{memory_agent}
 
-One disadvantage of large language models is that they were not designed to comprehend mathematics in the same way humans or calculators do.
-They are algorithms that predict the next word based on training and given sentences.
-If one of the inputs, specifically PAD values, gets sent to the LLM, it is unlikely to take them to heart or adequately understand them.
-To counter this, the agent is provided with details on interpreting the PAD values within its prompt. However, to ensure that the agent can understand them, we will also give it the option to use text-based emotionality instead of numbers.
-On the one hand, this is very similar to the steps we use to perceive emotions. --- add citations---
-We do not usually fully comprehend them or know exactly how we feel at a given moment.
-Nevertheless, as we want the output to be as precise as possible when expressing emotionality, a system is created that checks optimal pad values for a given emotional state and returns the closest one, along with the degree of closeness.
-So, slightly happy would be where we are closest to the happy values, but not fully there.
-This can be provided to the agent instead of the PAD values for a more effective response.
-We will run all the agents with both ways of representing emotionality to see if there is any difference in emotion comprehension.
+To address context window limitations, \textbf{Ian} adds persistent memory capabilities that enable learning from past experiences and emotional states. Ian extends beyond Luka's episodic processing by incorporating long-term memory systems that can store information across multiple sessions.
 
-\subsection{Level 3: Emotional episodes}\label{mood_agent}
+Ian's memory system implements five additional tools: \texttt{get\_recent\_interactions}, \texttt{remember}, \texttt{search\_by\_emotionality}, \texttt{full\_search}, and \texttt{memorize\_something}. The memory architecture uses ChromaDB with vector embeddings that combine PAD coordinates with text, enabling both emotional similarity matching and content-based retrieval.
 
-This more complex emotional agent utilizes both appraisal types alongside emotional episodes.
-These episodes further push the agent towards its current emotional state, based on the most potent stimulus that the agent has recently experienced.
-We will still have two versions of this agent working, as we want to see if text inputs only make the agent more emotional.
-However, what it remembers is still limited, as it only works with the context window of 16 messages alongside the PAD memory. This agent was named \textbf{Luka} and is designed to handle the aforementioned emotional episodes.
+The design creates a feedback loop in which Ian's current emotional state influences memory access, while significant emotional events trigger the automatic storage of memories. This should enable learning where past experiences inform current responses and emotional patterns develop over time.
 
-\subsection{Level 4: Full emotionality + Memory}\label{memory_agent}
+The key architectural advancement lies in Ian's ability to accumulate experiential knowledge: previous plant care experiences, emotional responses to environmental changes, and successful interaction patterns should be preserved and accessible for future decision-making.
+This persistent memory system should enable Ian to develop increasingly sophisticated responses based on accumulated experience, potentially leading to more nuanced plant care strategies and more believable emotional responses that reflect learned patterns rather than purely reactive responses.
 
-One thing we are missing from all the previous agents is that they do not have a memory that is outside the context of the last 16 messages.
-Because of this, all of them only have short-term memory.
-This allows us only to remember the currently active conversation. It does not allow us to learn from previous interactions or remember if something similar happened to us.
-The complete agent will have four more tools than other agents, allowing it to remember or memorise specific things it chooses.
-It can look up things related to how it currently feels, a specific stimulus in the form of text, or both combined, as the embeddings comprise the first 3 PAD values, and the rest contain the OpenAI embeddings.
-This also allows its emotionality to drive the agent's memory, not just the reasoning process.
+The progression from Kevin's stateless reactions through the introduction of appraisal and Luka's within-session episodes to Ian's cross-session learning represents the complete spectrum of cognitive sophistication in our experimental framework.
 
 \subsection{Run variety}
 
-To add variety, we conducted two experimental runs:
+To evaluate agent behaviour across different environmental conditions, we designed two scenarios that reflect the range of experiences a plant agent might encounter in day-to-day life.
+The first scenario simulates a typical day in the plant's life, characterised by regular environmental conditions, appropriate care intervals, and positive or neutral stimuli that promote healthy plant development.
 
-\begin{itemize}
-      \item A run where the agent/plant had a normal day
-      \item A stressful day to test the negative responses of the agent
-\end{itemize}
+The second scenario introduces stress factors designed to test the agents' resilience and adaptive capabilities under adverse conditions.
+This stressful day scenario incorporates various negative stimuli such as delayed watering, suboptimal lighting conditions, temperature fluctuations, and other environmental challenges that might trigger negative emotional responses.
+
+The contrast between these two experimental conditions should provide insights into the robustness and emotional stability of our various agent configurations.
 
 \subsection{Run hyperparameters}\label{sec:run_hyperparameters}
 
 Before we can start the agent run, we need to decide on initial values for hyperparameters.
-They can be seen in the table below:
+They can be seen in the table~\ref{tab:hyperparameters}.
 
 \begin{table}[htbp]
       \centering
       \caption{Agent Hyperparameter Configuration}\label{tab:hyperparameters}
-      \begin{tabular}{@{}l@{}c@{}p{4.5cm}@{}p{3cm}@{}}
+      \begin{tabular}{lcc}
             \toprule
-            \textbf{Variable Name} & \textbf{Initial Value} & \textbf{Used By}   & \textbf{Used For}                                    \\
+            \textbf{Variable Name} & \textbf{Initial Value} & \textbf{Used By}   \\
             \midrule
-            Emotional Stability    & 0.5                    & Emotional Model    & Controls how much new stimuli affect emotional state \\
-            Emotional Decay rate   & 0.05                   & Emotional Model    & Rate at which emotions return to neutral             \\
-            Episode Threshold      & 0.65                   & Emotional Episodes & Minimum intensity to trigger an emotional episode    \\
-            Episode Duration       & 24h                    & Emotional Episodes & Number of interactions an episode persists           \\
-            Memory Context Length  & 16                     & Memory Manager     & Maximum number of messages in context window         \\
-            Temperature            & 1                      & Reasoning Module   & Controls randomness in LLM responses                 \\
+            Emotional Stability    & 0.5                    & Emotional Model    \\
+            Emotional Decay rate   & 0.1                    & Emotional Model    \\
+            Episode Threshold      & 0.7                    & Emotional Episodes \\
+            Memory Context Length  & 10                     & Memory Manager     \\
+            Temperature            & 1                      & Reasoning Module   \\
             \bottomrule
       \end{tabular}
 \end{table}
 
-We can examine the emotional stability and decay rate to understand why we would want to use these values.
-For the decay graphs, based on the value of decay, graphs were made to calculate how quickly the agent's internal state returns to neutral.
+The emotional parameters were selected based on the theoretical foundations and mathematical models detailed in Section~\ref{used_emotionality}:
+
+\textbf{Emotional Stability (0.5):} As described in Section~\ref{used_emotionality}, this parameter determines how much the agent's emotions change in response to new events through the mathematical relationship:
+$PAD_{new} = PAD_{old} + (PAD_{event} - PAD_{old}) \cdot \text{intensity} \cdot (1 - \text{emotional\_stability})$.
+The choice of 0.5 provides moderate emotional responsiveness, balancing emotional authenticity with behavioural stability as demonstrated in our empirical analysis.
+
+The emotional stability parameter exhibits complementary behaviour: higher values create more stoic agents that require stronger stimuli to trigger emotional responses, while lower values increase emotional reactivity.
+The lower the value, the more sensitive the agent is to stimuli, which can lead to overreactions and emotional instability. The effects of which can be seen in figure~\ref{fig:IMAGES/stability.png}.
+\begin{figure}
+      \centering
+      \includegraphics[width=0.8\textwidth]{IMAGES/intensity_comparison.png}
+      \caption{comparison of emotional stability values}\label{fig:IMAGES/stability.png}
+\end{figure}
+
+\textbf{Emotional Decay Rate (0.1):} This parameter implements the exponential decay model detailed in Section~\ref{used_emotionality}, where emotional states naturally fade over time following: $PAD(t) = \sum_{i=0}^n PAD_i \cdot e^{-\lambda (t-t_i)}$.
+
+For the decay, graphs were made to calculate how quickly the agent's internal state returns to neutral.
+Figure~\ref{fig:IMAGES/different_decays.png} shows how quickly the agent's internal emotional state progresses if the value is set to 0.5, 0.1, 0.02, and 0.01. This analysis revealed that a decay rate of 0.1 provides optimal emotional persistence, decaying significantly after approximately 8 hours.
+
+The impact of decay values can also be seen in figure~\ref{fig:IMAGES/decay.png}, where the decay rate of 0.02 demonstrates how slower decay rates affect emotional magnitude during a run. The 0.02 rate shows relatively slow emotional decay, maintaining elevated emotional states for extended periods, which could lead to unrealistic emotional persistence.
 
 \begin{figure}
       \centering
@@ -174,36 +144,45 @@ For the decay graphs, based on the value of decay, graphs were made to calculate
       \caption{Different decay rates}\label{fig:IMAGES/different_decays.png}
 \end{figure}
 
-Figure~\ref{fig:IMAGES/different_decays.png} shows how quickly the agent's internal emotional state progresses if the value is set to .5, .02, and .01.
-This helped us deduce that if we do not want the agent to be overly emotional, we should set the decay rate to .02, as it is the most stable one.
 
 \begin{figure}
       \centering
       \includegraphics[width=0.8\textwidth]{IMAGES/decay.png}
-      \caption{Decay rate and emotional magnitude}\label{fig:IMAGES/decay.png}
+      \caption{Decay rate of 0.02 and its effect on emotional magnitude}\label{fig:IMAGES/decay.png}
 \end{figure}
 
-This graph shows how quickly the agent's internal emotional state progresses if the value is set to .02
 
-Focusing on stability, the higher the value, the more stoic the agent is. This is because it takes longer for the agent to change its emotional state in response to the stimuli.
+The remaining hyperparameters were systematically determined through iterative experimentation:
 
-\begin{figure}
-      \centering
-      \includegraphics[width=0.8\textwidth]{IMAGES/intensity_comparison.png}
-      \caption{comparison of emotional stability values}\label{fig:IMAGES/stability.png}
-\end{figure}
+\textbf{Temperature (1.0):} Controls randomness in language model output, with higher values (0.8--1.0) enabling more creative and diverse responses~\cite{LM_Overview}. This setting was chosen to maximise response variety while maintaining coherence, as lower temperatures produced mechanical responses that failed to capture individual agent personalities.
 
-The lower the value, the more sensitive the agent is to stimuli, which can lead to overreactions and emotional instability. The effects of which can be seen in figure~\ref{fig:IMAGES/stability.png}.
+\textbf{Memory Context Length (10 messages):} Balances computational efficiency with conversational coherence by retaining sufficient recent interaction history without overwhelming the system with excessive context that could dilute focus on current stimuli.
 
-Other values have been deduced based on iterating the agent's design. For example, the agent's responses were initially unconvincing, so the temperature was set to 1.
-We wanted more context, so the memory context length was set to 16, and the emotional episode threshold was set to 0.65.
-We wanted the agent to be able to react to stimuli but not overreact to them.
-The episode duration was set to 24 hours as we wanted the agent to be able to remember things for the duration of the experiment.
+\textbf{Emotional Episode Threshold (0.7):} As detailed in Section~\ref{used_emotionality}, this threshold determines when emotional events trigger sustained episodes. The value ensures episodes form for meaningful experiences while filtering minor fluctuations.
+
+
+\subsection{Run Overview}
+
+Our experimental design evaluates six distinct agent architectures across two environmental scenarios, resulting in 12 primary experimental conditions.
+Each agent configuration represents a specific combination of cognitive and emotional capabilities:
+
+\begin{itemize}
+      \item \textbf{Kevin (Basic):} 2 runs (good/bad conditions) --- baseline performance without emotional processing
+      \item \textbf{Trixie (Pre-appraisal):} 4 runs (good/bad × numerical/text PAD) --- emotional processing before reasoning
+      \item \textbf{Katya (Post-appraisal):} 4 runs (good/bad × numerical/text PAD) --- emotional processing after reasoning
+      \item \textbf{Alex (Dual-appraisal):} 4 runs (good/bad × numerical/text PAD) --- emotional processing both before and after reasoning
+      \item \textbf{Luka (Emotional Episodes):} 4 runs (good/bad × numerical/text PAD) --- sustained emotional states with episode formation
+      \item \textbf{Ian (Memory Integration):} 4 runs (good/bad × numerical/text PAD) --- persistent memory with emotion-driven retrieval
+\end{itemize}
+
+This configuration yields 22 total experimental runs, enabling systematic comparison across architectural complexity levels while controlling for environmental conditions.
+
 
 \section{Data Collection}\label{sec:data_collection}
 
-Data collection was performed during agent interactions across both experimental conditions (good and bad days) to validate the agents' emotional responses and behavioural patterns. Each agent interaction generated comprehensive data that was automatically captured and stored in JSON format within separate directories (\texttt{output/good\_data} and \texttt{output/bad\_data}) based on the experimental condition.
+Data collection was performed during agent interactions across both experimental conditions (good and bad days) to validate the agents' emotional responses and behavioural patterns.
 
+Each agent interaction generated comprehensive data that was automatically captured and stored in JSON format within separate directories (\texttt{output/good\_data} and \texttt{output/bad\_data}) based on the experimental condition.
 The raw data collection captured the following core fields for each interaction:
 
 \begin{itemize}
@@ -217,7 +196,7 @@ The raw data collection captured the following core fields for each interaction:
       \item \textbf{pad\_before}: PAD values during pre-appraisal processing. Set to \texttt{null} for non-emotional agents or agents without pre-appraisal
       \item \textbf{highest\_pad\_event}: Peak PAD values recorded during the interaction. Set to \texttt{null} for non-emotional agents
       \item \textbf{agent\_type}: Technical identifier for the agent configuration (e.g., ``basic\_agent'', ``advance\_emotional'')
-      \item \textbf{data\_quality}: Experimental condition classification (``good'' or ``bad'')
+      \item \textbf{data\_quality}: Experimental run classification (``good'' or ``bad'')
       \item \textbf{summary}: Agent-generated summary for memory management
       \item \textbf{agent\_name}: Human-readable agent name (Kevin, Trixie, Katya, Alex, Luka, Ian)
       \item \textbf{tools}: Structured tool interaction data containing tool names, arguments, and responses. Set to \texttt{null} when no tools were used
@@ -243,91 +222,10 @@ Interaction timestamps were converted from Unix timestamps to proper datetime ob
 This enables temporal analysis of agent behaviour patterns over time.
 
 \subsubsection{Text Processing for NLP Analysis}
-Agent responses were processed to create \texttt{agent\_response\_text}: cleaned, lowercase text with emojis removed and standardized formatting, suitable for natural language processing tasks and emotional content analysis.
+Agent responses were processed to create \texttt{agent\_response\_text}: cleaned, lowercase text with emojis removed and standardised formatting, suitable for natural language processing tasks and emotional content analysis.
 
 \subsubsection{Cognitive Process Extraction}
 Internal reasoning traces were captured in the \texttt{inner\_monologue} field, providing insight into the agent's complete cognitive process during each interaction. This field contains the agent's internal processing steps and the rationale behind its decision-making.
 
 \subsubsection{Data Imputation and Standardisation}
 Missing summaries were filled using truncated versions of the initial message, ensuring comprehensive representation of memory management data across all agents. PAD-related fields were set to \texttt{null} for non-emotional agents to maintain data integrity while indicating the absence of emotional processing capabilities.
-
-
-\subsection{Agent Configuration and Dataset Distribution}\label{sec:agent_configuration}
-
-The experimental dataset contains interactions from six distinct agent configurations, each representing a different level of emotional and cognitive sophistication:
-
-\begin{itemize}
-      \item \textbf{Kevin} (basic\_agent) --- Basic agent with no emotional processing capabilities
-      \item \textbf{Trixie} (pre\_basic) --- Pre-appraisal emotional processing
-      \item \textbf{Katya} (post\_basic) --- Post-appraisal emotional processing
-      \item \textbf{Alex} (both\_basic) --- Combined pre- and post-appraisal processing
-      \item \textbf{Luka} (complex) --- Alex capabilities plus emotional episodes (mood states)
-      \item \textbf{Ian} (advance\_emotional) --- Full emotional model with memory capabilities
-\end{itemize}
-
-\subsubsection{Agent Capabilities and Tool Access}
-The progression of agent capabilities is reflected in both their emotional processing features and available tools:
-
-\begin{table}[htbp]
-      \centering
-      \caption{Agent emotional processing capabilities}\label{tab:agent_features}
-      \begin{tabular}{@{}l@{\hspace{1em}}l@{\hspace{0.5em}}c@{\hspace{0.5em}}c@{\hspace{0.5em}}c@{\hspace{0.5em}}c@{}}
-            \toprule
-            \textbf{Agent} & \textbf{Technical ID} & \textbf{Pre-apr.} & \textbf{Post-apr.} & \textbf{Episodes} & \textbf{Memory} \\
-            \midrule
-            Kevin          & basic\_agent          & \texttimes        & \texttimes         & \texttimes        & \texttimes      \\
-            Trixie         & pre\_basic            & \checkmark        & \texttimes         & \texttimes        & \texttimes      \\
-            Katya          & post\_basic           & \texttimes        & \checkmark         & \texttimes        & \texttimes      \\
-            Alex           & both\_basic           & \checkmark        & \checkmark         & \texttimes        & \texttimes      \\
-            Luka           & complex               & \checkmark        & \checkmark         & \checkmark        & \texttimes      \\
-            Ian            & advance\_emotional    & \checkmark        & \checkmark         & \checkmark        & \checkmark      \\
-            \bottomrule
-      \end{tabular}
-\end{table}
-
-All agents have access to basic environmental tools (\texttt{sense\_environment}, \texttt{get\_time\_now}, \texttt{get\_plant\_information}), while emotional agents additionally have access to introspective capabilities (\texttt{check\_how\_you\_feel}).
-
-Tools available to each agent can be found in the table below:
-
-\begin{table}[htbp]
-      \caption{Agent tool configuration}\label{tab:agent_tools}
-      \small
-      \makebox[\textwidth][c]{%
-            \begin{tabular}{@{}l@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{}}
-                  \toprule
-                  \textbf{Agent} & \textbf{Time} & \textbf{Sensors} & \textbf{Plant} & \textbf{Emotional} & \textbf{Recent} & \textbf{Search} & \textbf{Emotional} & \textbf{Full}   & \textbf{Store}  \\
-                                 &               &                  & \textbf{Info}  & \textbf{State}     & \textbf{Memory} & \textbf{Memory} & \textbf{Search}    & \textbf{Search} & \textbf{Memory} \\
-                  \midrule
-                  Kevin          & \checkmark    & \checkmark       & \checkmark     & \texttimes         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\
-                  Trixie         & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\
-                  Katya          & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\
-                  Alex           & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\
-                  Luka           & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\            Ian            & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \checkmark      & \checkmark      & \checkmark         & \checkmark      & \checkmark      \\
-                  \bottomrule
-            \end{tabular}
-      }
-\end{table}
-
-\subsubsection{Dataset Distribution}
-The final processed dataset contains 3,443 total interaction records distributed as follows:
-
-\begin{table}[htbp]
-      \centering
-      \caption{Dataset distribution by agent}\label{tab:dataset_distribution}      \begin{tabular}{@{}l@{\hspace{1em}}l@{\hspace{1em}}r@{\hspace{1em}}r@{\hspace{1em}}r@{}}
-            \toprule
-            \textbf{Agent} & \textbf{Technical ID} & \textbf{Total}   & \textbf{Good}      & \textbf{Bad}       \\
-                           &                       & \textbf{Records} & \textbf{Condition} & \textbf{Condition} \\
-            \midrule
-            Kevin          & basic\_agent          & 313              & 156                & 157                \\
-            Trixie         & pre\_basic            & 626              & 313                & 313                \\
-            Katya          & post\_basic           & 626              & 313                & 313                \\
-            Alex           & both\_basic           & 626              & 313                & 313                \\
-            Luka           & complex               & 626              & 313                & 313                \\
-            Ian            & advance\_emotional    & 626              & 313                & 313                \\
-            \midrule
-            \textbf{Total} &                       & \textbf{3,443}   & \textbf{1,694}     & \textbf{1,749}     \\
-            \bottomrule
-      \end{tabular}
-\end{table}
-
-The distribution shows that all emotional agents (Trixie, Katya, Alex, Luka, Ian) have equal numbers of interactions (626 each), while the basic agent, Kevin, has fewer interactions. This is because we do not need to run a separate test using text-based emotionality, as it is not a feature of the basic agent.

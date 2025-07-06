@@ -1,55 +1,76 @@
 \pagestyle{fancy}
 \chapter{Discussion}\label{chap:discussion}
 
-This chapter provides a critical synthesis of the research findings, moving beyond a descriptive summary to interrogate the underlying principles and practical implications of designing emotionally aware, embodied AI\@.
-The discussion is structured to build a cohesive argument, starting from the core architectural insights, examining their behavioural and computational consequences, confronting the deep methodological challenges in evaluating artificial emotion, and finally, contextualising the work within its systemic limitations to chart a path for future research.
+This chapter synthesizes the main findings of the thesis, discusses their implications, and outlines both the limitations encountered and directions for future research.
+Specifically, it covers key insights from the experiments—focusing on how emotional models and agent architectures influence behavior and system performance—addresses technical and methodological constraints such as LLM and hardware limitations, and suggests future research directions for advancing emotionally-aware plant agents, including multi-agent systems, improved emotional models, and multimodal integration.
 
-\section{Foundations: The Destabilisation-Stabilisation Principle}
+\section{Interpretation of Results}\label{sec:discussion-interpretation}
 
-The most significant theoretical contribution of this research is the validation of a \textbf{destabilisation-stabilisation principle} as a prerequisite for balanced emotional processing in AI\@. Our experiments demonstrate that effective emotional regulation is not an emergent property of simply adding emotional models to an agent, but a direct consequence of a dual-mechanism architecture.
+Our findings provide a multifaceted view of the computational and behavioral implications of integrating emotional models into AI agents.
+This section synthesizes the key results, connecting them to the theoretical foundations laid out in Chapter~\ref{chap:literature} and discussing their broader significance.
 
-The sharp contrast between Trixie's persistent negative state (lacking post-appraisal stabilisation) and Katya's static positivity (lacking pre-appraisal destabilisation) provides strong evidence for this claim.
-However, it is crucial to second-guess this finding. Is this a genuine principle of artificial emotion, or an artefact of a brittle architecture?
-One could argue that a more sophisticated single-mechanism model might achieve balance on its own.
-Yet, the fact that both destabilising and stabilising components were necessary suggests that, at least for current agent designs, this duality is fundamental. This principle challenges the prevailing `more is better' approach to agent design, suggesting that the \emph{interaction} between components is more critical than their sophistication.
+\subsection{Architectural Design Dictates Emotional Stability}
 
-This internal architectural balance has a direct and measurable impact on the external expression. The high agreement rates of the balanced agent, Katya (73--79\%), compared to the unbalanced agent, Trixie (39--49\%), quantitatively demonstrate that internal coherence translates to more interpretable and predictable external behaviour. This finding has profound implications for human-AI interaction, as it suggests that the ``black box'' of agent emotion can be made more transparent through deliberate architectural design.
+A central finding of this thesis is that an agent's emotional stability is not an emergent property but a direct consequence of its underlying cognitive architecture.
+The performance analysis in Section~\ref{sec:performance-analysis} established a fundamental trade-off: our baseline non-emotional agent, Kevin, achieved faster response times but at the cost of highly variable and less predictable behavior.
 
-\section{Behavioural and Computational Consequences}
+In contrast, the emotional agents exchanged raw computational speed for behavioral consistency and temporal stability.
+This confirms that the overhead of emotional processing provides tangible benefits in creating more reliable and coherent agent behavior.
 
-The architectural design choices led to several downstream consequences, revealing a complex interplay between emotional processing, computational cost, and agent behaviour.
+The architectural comparisons in Section~\ref{subsec:agent-architecture-comparison} revealed the critical importance of a dual-appraisal system, a concept grounded in Scherer's Component Process Model discussed in Section~\ref{appraisal_models}.
+Agents with only a single appraisal mechanism exhibited extreme and unstable emotional profiles: Trixie (pre-appraisal only) was persistently negative, while Katya (post-appraisal only) was excessively positive.
 
-\subsection{The Computational Cost of Emotion}
-Our performance analysis quantifies the computational overhead of emotional awareness, with emotionally enhanced agents requiring approximately 2.6 times the processing time of the non-emotional baseline (4s vs. 1.53s).
-This finding provides a concrete metric for a trade-off that is often discussed but rarely measured in LLM-based agent research. While the scalability of additional features (mood, memory) with minimal further overhead is promising for resource-constrained environments, the initial cost remains substantial.
+Only the agents equipped with both pre- and post- appraisal stages achieved balanced and regulated emotional states.
+This empirically validates our design principle that both the initial, reactive evaluation of a stimulus (pre-appraisal) and the subsequent, reflective assessment of the response (post-appraisal) are necessary for a stable and adaptive emotional system.
 
-\textbf{Critical Assessment:} Is this 2.6x increase a fixed cost? It is more likely a variable dependent on the specific LLM, the complexity of the appraisal logic, and the hardware. The finding should be interpreted not as a universal constant, but as a stark demonstration that emotional processing is a computationally expensive feature that demands justification for its inclusion in any practical application.
+\subsection{The Nuanced Influence of Emotional Input Modality}
 
-\subsection{Behavioural Consistency and Response Optimisation}
-A counterintuitive finding was that the simplest agent, Kevin, produced the longest responses, while the emotionally aware agents were more concise. This challenges the assumption that emotional processing leads to more florid or verbose outputs. Instead, it suggests that emotional context acts as a focusing mechanism, constraining the agent's communication to be more relevant and purposeful.
+Our investigation into whether agents process textual emotional descriptors differently from numerical PAD values yielded nuanced results (Section~\ref{subsec:text-vs-nontext}).
+While we found no statistically significant difference at the population level, a clear architectural dependency emerged.
+The post-appraisal mechanism in agents like Katya amplified the effects of natural language cues, suggesting a heightened sensitivity to the semantic richness of text.
+Conversely, the pre-appraisal-only agent, Trixie, remained largely insensitive to the input modality.
 
-Furthermore, the flag analysis showed that all agents, regardless of their emotional architecture, focused on similar environmental stimuli. While this suggests a degree of reliability, it must be critically questioned. Does this consistency reflect robust ecological awareness, or does it expose the limitations of the experimental setup? In a more dynamic and unpredictable environment, the simplistic understanding of the baseline agent might fail catastrophically. In contrast, the nuanced emotional context of the advanced agents could prove essential for effective prioritisation. The current finding of consistency may therefore be a product of an environment that was not sufficiently challenging to reveal the actual value of the emotional architectures.
+This architectural dependency offers a key insight for the design of future emotional AI\@: the choice between symbolic (text) and sub-symbolic (numerical) emotional representations is not neutral.
+Its impact is mediated by the agent's cognitive architecture.
+This suggests that for more sophisticated agents capable of reflection (i.e., post-appraisal), providing richer, language-based emotional information may be more effective.
 
-\section{The Measurement Problem: Challenges in Validating Artificial Emotion}
+\subsection{The Gap Between Internal States and External Expression}
 
-This research highlights a fundamental crisis in the evaluation of artificial emotion: our tools for measurement are failing to keep pace with the complexity of the systems we are building.
+A compelling and perhaps surprising finding was the moderate correlation (55--60\%) between the agents' internal PAD values and the sentiment of their textual output, as analysed in Section~\ref{sec:external-emotionality}.
+This indicates that a significant portion of the agent's internal emotional state is ``lost in translation'' during verbal expression.
 
-\subsection{The Internal vs. External Alignment Paradox}
-The moderate correlation (55--60\%) between the agents' internal PAD states and external sentiment analysis is one of the most critical findings. The paradox that the most sophisticated agent, Ian, showed \emph{lower} agreement than simpler agents suggests that as we create more complex and nuanced internal emotional models, they begin to diverge from what our simplistic external tools can measure.
+This gap demonstrates the complexity of emotional manifestation and cautions against taking an agent's textual output as a direct readout of its internal state.
+This finding resonates with the challenges of emotion detection in humans and machines discussed in Section~\ref{emo_detector}, where expressed sentiment does not always perfectly mirror internal feelings.
+It suggests that our system, perhaps unintentionally, models a more realistic form of emotional expression, where internal and external states are related but not identical.
 
-This forces a difficult question: is the `ground truth' the internal state we designed, or the external sentiment that a human might perceive? The high agreement between different lexical analysis methods (95.4\%), coupled with their overwhelming positive bias (96--97\%), suggests these tools are not capturing the full spectrum of emotional expression.
-They are blunt instruments, and their continued use in research risks creating a misleading picture of progress in emotional AI\@.
+\subsection{Environmental Embodiment and Stimulus Salience}
 
-\subsection{The Illusion of Representational Equivalence}
-The finding that text-based and PAD-based emotional inputs produced statistically equivalent outcomes is a double-edged sword. On one hand, it offers developers valuable implementation flexibility. On the other hand, it may be an illusion created by inadequate statistical measures. The observable qualitative differences, particularly Katya's heightened pleasure with text input, suggest that the representation modality \emph{does} matter, but in ways our current metrics cannot capture. This discrepancy should not be dismissed. It indicates that our quantitative tools are failing to register subtle but potentially significant differences in agent behaviour, and that relying on them alone could lead to flawed design decisions.
+The analysis in Section~\ref{sec:flag-analysis} provided strong support for the concept of environmental embodiment introduced in Section~\ref{embody}.
+The agents' emotional responses were not arbitrary but were instead strongly correlated with biologically significant environmental events.
+
+The most intense emotional reactions were triggered by complex or critical changes like humidity shifts and diurnal cycles, rather than simple, isolated events like watering.
+This suggests that the emotional model successfully learned to prioritize stimuli that are most relevant to a plant's well-being, demonstrating a form of environmentally-grounded salience.
+
+
+\subsection{Validation Through Thematic Analysis}
+
+Finally, the topic modeling analysis in Section~\ref{sec:topic-modelling} provided independent validation for our architectural findings.
+It revealed distinct `communication fingerprints' for each agent type, confirming that the underlying emotional architecture shapes not just the emotional tone but also the thematic focus of the agent's output.
+Crucially, this analysis also showed that despite these differences, all agents maintained a consistent focus on core environmental functions.
+This confirms that emotional processing can be integrated to enhance behavioral consistency and richness without sacrificing the agent's primary monitoring capabilities, achieving a key goal of this research.
+
+
+\section{Limitations and Challenges}\label{sec:challenges}
 
 \subsection{LLM Limitations}\label{sec:llm-impact}
 
 The Large Language Model integration presented significant challenges that affected system reliability and consistency in emotional processing across three critical areas: model behavioural inconsistencies, prompt sensitivity, and output formatting issues.
 
-\textbf{Model Version Instability:} The transition from GPT-3.5-turbo to GPT-4.1-mini revealed the unpredictable nature of LLM behaviour across versions. While GPT-3.5-turbo spontaneously generated emoji-rich responses that enhanced agents' emotional expression, GPT-4.1-mini eliminated this behaviour due to its enhanced instruction-following capabilities and alignment training~\cite{neoteric_gpt4_comparison_2023, techtarget_gpt35_vs_gpt4_2024}.
-This fundamental shift from casual, conversational output to more professional, restrained communication necessitated significant adjustments to our emotional evaluation framework and underscored how model improvements can inadvertently diminish perceived emotional authenticity.
+\textbf{Model Version Instability:} The transition from GPT-3.5-turbo to GPT-4.1-mini revealed the unpredictable nature of LLM behaviour across versions.
+While GPT-3.5-turbo spontaneously generated emoji-rich responses that enhanced agents' emotional expression, GPT-4.
+1-mini eliminated this behaviour due to its enhanced instruction-following capabilities and alignment training~\cite{neoteric_gpt4_comparison_2023, techtarget_gpt35_vs_gpt4_2024}.
 
+This fundamental shift from casual, conversational output to more professional, restrained communication necessitated significant adjustments to our emotional evaluation framework and underscored how model improvements can inadvertently diminish perceived emotional authenticity.
 Budget constraints limited us to these cost-effective models, though GPT-4.1 would have provided superior multimodal capabilities for visual plant assessment integration.
 
 \textbf{Prompt Engineering Sensitivity:} Agent effectiveness proved highly sensitive to changes in prompt structure, requiring extensive iterative refinement.
@@ -57,18 +78,23 @@ Initial comprehensive prompts describing system components and operational conte
 Conversely, minimal prompts that avoided explicit emotionality explanations yielded balanced responses but revealed insufficient tool utilisation as agents failed to fully leverage available memory and knowledge retrieval capabilities despite having access to these tools.
 
 \textbf{Structured Output Reliability:} The \texttt{json\_parse} tool, used for extracting PAD values during emotional appraisal, frequently received malformed JSON output from the LLM, including problematic markdown formatting (\texttt{\char96\char96\char96 json}).
-These formatting inconsistencies necessitated the implementation of additional error handling and postprocessing mechanisms to extract valid emotional data from the LLM responses. This limitation highlighted the gap between LLM natural language generation capabilities and the structured output requirements of computational systems, showing that while LLMs excel at generating human-like text, they struggle with reliably producing structured data formats needed for computational processing.
+These formatting inconsistencies necessitated the implementation of additional error handling and postprocessing mechanisms to extract valid emotional data from the LLM responses.
+This limitation highlighted the gap between LLM natural language generation capabilities and the structured output requirements of computational systems, showing that while LLMs excel at generating human-like text, they struggle with reliably producing structured data formats needed for computational processing.
 
 \subsection{Hardware Limitations}\label{sec:hardware-limitations}
 
-The physical infrastructure supporting our emotionally-aware plant monitoring system encountered technical constraints that affected data quality and system reliability throughout the research period. These hardware challenges manifested in three primary areas: sensor reliability issues, component degradation over time, and limitations in sensing capability coverage.
+The physical infrastructure supporting our emotionally-aware plant monitoring system encountered technical constraints that affected data quality and system reliability throughout the research period.
+These hardware challenges manifested in three primary areas: sensor reliability issues, component degradation over time, and limitations in sensing capability coverage.
 
-\textbf{Sensor Reliability and Data Acquisition Challenges:} The most persistent and problematic technical constraint involved inconsistent sensor performance, particularly with the BH1745 light sensor. Despite implementing multiple sampling strategies, auto-gain adjustment algorithms, and various data collection approaches, obtaining reliable measurements for lux values, colour temperature, and RGB data remained problematic throughout most of the research period.
+\textbf{Sensor Reliability and Data Acquisition Challenges:} The most persistent and problematic technical constraint involved inconsistent sensor performance, particularly with the BH1745 light sensor.
+Despite implementing multiple sampling strategies, auto-gain adjustment algorithms, and various data collection approaches, obtaining reliable measurements for lux values, colour temperature, and RGB data remained problematic throughout most of the research period.
 When sensors provide inconsistent readings, the entire emotional processing pipeline becomes suspect, as agents base their emotional responses on potentially flawed environmental assessments.
 
-\textbf{Component Degradation and Maintenance Requirements:} The capacitive soil moisture sensor presented even more severe limitations through progressive degradation during extended deployment periods. Sensor corrosion occurred regularly, necessitating component replacement and coating with corrosion protective sprays as detailed in Section~\ref{used_sensors}.
+\textbf{Component Degradation and Maintenance Requirements:} The capacitive soil moisture sensor presented even more severe limitations through progressive degradation during extended deployment periods.
+Sensor corrosion occurred regularly, necessitating component replacement and coating with corrosion protective sprays as detailed in Section~\ref{used_sensors}.
 
-The maintenance burden extended beyond simple component replacement to encompass comprehensive calibration procedures each time sensors were serviced. This requirement introduced significant operational overhead and highlighted the gap between laboratory research conditions and the practical requirements of agricultural deployment. Which is weird if we think about the fact that a sensor that is supposed to measure moisture cannot get wet?
+The maintenance burden extended beyond simple component replacement to encompass comprehensive calibration procedures each time sensors were serviced.
+This requirement introduced significant operational overhead and highlighted the gap between laboratory research conditions and the practical requirements of agricultural deployment. %Which is weird if we think about the fact that a sensor that is supposed to measure moisture cannot get wet?
 
 \textbf{Sensing Coverage Limitations:} Another constraint of our hardware configuration was the incomplete coverage of plant health indicators that are needed for comprehensive monitoring.
 Proper measurements, such as soil pH levels, which play essential roles in plant health and nutrient uptake, remained beyond our sensing capabilities due to cost.
@@ -77,25 +103,29 @@ Similarly, advanced measurements, such as plant action potential—which provide
 These sensing gaps created blind spots in the agents' environmental awareness, limiting the accuracy and completeness of environmental processing and care recommendations.
 Section~\ref{used_sensors} highlights the trade-offs between system complexity, cost, and comprehensive monitoring capability.
 
-\textbf{Lack of Actuators}: To have a proper agent that can take care of the plant, we would have wanted to add pumps that would allow the agent to water the plant when it is dry. However, this was outside the scope of the project, and we did not have the budget to incorporate these actuators into our system. This means that our agents can only monitor the plant and provide recommendations, but they cannot take action to improve the plant's health.
+\textbf{Lack of Actuators}: To have a proper agent that can take care of the plant, we would have wanted to add pumps that would allow the agent to water the plant when it is dry.
+However, this was outside the scope of the project, and we did not have the budget to incorporate these actuators into our system.
+This means that our agents can only monitor the plant and provide recommendations, but they cannot take action to improve the plant's health.
 
 \subsection{Challenges in Emotional Evaluation}\label{sec:emotional-challenges}
+
+A persistent challenge throughout our experiments was the evaluation of emotional authenticity and the alignment between internal agent states and external expression.
+As detailed in the results, the correlation between internal PAD values and external sentiment analysis was only moderate (55--60\%), indicating that a significant portion of the agent's internal emotional state is not directly reflected in its textual output.
+
+This complicates the task of validating whether the agent's emotional responses are both computationally consistent and subjectively believable.
+Furthermore, we observed that lexical sentiment analysis methods (VADER, NRC-VAD) showed a strong positive bias, classifying the vast majority of agent outputs as positive, while transformer-based methods (CardiffNLP) provided more balanced results.
+
+This discrepancy highlights the limitations of relying on a single sentiment analysis approach and underscores the need for multi-method validation.
+The results also revealed that agent architecture significantly affects the agreement between internal and external emotion measures: agents with post-appraisal mechanisms (e.g., Katya) showed higher alignment, while pre-appraisal-only agents (e.g., Trixie) exhibited more volatility and lower agreement, suggesting that emotional evaluation metrics must be sensitive to architectural differences.
+
+Finally, emotional trajectories and the context of environmental stimuli influenced both internal and external emotional measures, further complicating evaluation, as agents responded more strongly to complex or critical environmental changes, and these responses were not always captured by standard sentiment metrics.
 
 
 \section{Future Research Directions}\label{sec:future-research}
 
-The emotionally-aware plant monitoring system presented in this thesis represents an initial exploration into embodied AI agents with computational emotional models. While our results demonstrate the feasibility of integrating PAD-based emotional processing with plant care applications, several promising research directions emerge from the limitations and findings discussed in Section~\ref{sec:challenges}.
+The emotionally-aware plant monitoring system presented in this thesis represents an initial exploration into embodied AI agents with computational emotional models.
+While our results demonstrate the feasibility of integrating PAD-based emotional processing with plant care applications, several promising research directions emerge from the limitations and findings discussed in Section~\ref{sec:challenges}.
 This section outlines key areas where future research can build upon our foundational work to advance the field of emotionally-aware embodied AI systems.
-
-\subsection{Multi-Modal LLM Implementations}\label{subsec:future-multimodal}
-
-Our current system relies primarily on textual interaction with environmental sensor data.
-Recent advances in multimodal LLMs~\cite{zhang2024mmllmsrecentadvancesmultimodal} suggest significant opportunities for enhancing plant monitoring through additional sensory modalities whose integration could be utilised directly by Large Language Models (LLMs) that can process and generate responses based on visual, auditory, and other sensory inputs. This would allow for richer, more nuanced emotional processing and environmental understanding.
-
-\textbf{Plant eyes} --- One of the many use cases of a multimodal approach could be the integration of visual information that would allow the agents to assess plant health and environmental conditions more effectively. This could include:
-Integration of computer vision capabilities that could enable agents to visually assess plant health through leaf colour, growth patterns, and visible stress indicators.
-
-\textbf{Voice Activation} --- Nowadays, many people own an Amazon Echo or similar devices, which are capable of processing audio input. To our agent, we could add a microphone that would allow the agent to listen to the environment and process audio data. This would enable the user to interact with and have conversations with the plant, thereby enhancing the emotional connection between the user and the plant.
 
 
 \subsection{Multi-Agent Systems and Social Behaviors}\label{subsec:future-multi-agent}
@@ -106,34 +136,88 @@ This direction builds upon the established effectiveness of multi-agent systems 
 \textbf{Inter-Agent Emotional Dynamics:} Our current system's destabilisation-stabilisation patterns could create compelling collective behaviours when multiple agents interact.
 For instance, when one plant agent experiences stress (negative PAD values), this emotional state could propagate to neighbouring agents through environmental correlations or direct communication protocols.
 
-\textbf{Collaborative Environmental Optimisation:} Multiple agents with different architectural configurations (Trixie's pre-appraisal reactivity, Katya's post-appraisal stability, Ian's memory integration) could develop complementary monitoring strategies. Agents detecting optimal conditions could share environmental insights with stressed neighbours, creating collaborative care networks that optimise resource allocation across plant communities.
+\textbf{Collaborative Environmental Optimisation:} Multiple agents with different architectural configurations (Trixie's pre-appraisal reactivity, Katya's post-appraisal stability, Ian's memory integration) could develop complementary monitoring strategies.
+Agents detecting optimal conditions could share environmental insights with stressed neighbours, creating collaborative care networks that optimise resource allocation across plant communities.
 
 \textbf{Emergent Social Dynamics:} Drawing inspiration from the generative agents research mentioned in Section~\ref{agency}, future systems could investigate whether plant agents develop social hierarchies, leadership roles, or collective decision-making processes when managing shared environments such as greenhouses or community gardens.
 
 \subsection{Emotional Model Enhancements}\label{subsec:future-emotional}
 
-Our research revealed several areas where the PAD-based emotional model could be enhanced, particularly regarding the subjective nature of emotional assessment.
+Our research revealed several areas where the PAD-based emotional model could be enhanced, particularly regarding the subjective nature of emotional assessment highlighted in Section~\ref{sec:challenges}.
 
 \textbf{Advanced Cognitive Appraisal Integration:} Recent research demonstrates that LLMs can generate effective cognitive reappraisal responses when guided by psychologically-grounded constitutional frameworks~\cite{zhan2024large}.
 The RESORT framework validates six key appraisal dimensions that can enhance our current pre- and post-appraisal architecture: self-responsibility, problem-focused coping, emotion-focused coping, self-controllability, attentional activity, and consistency with internal values.
 
-Our current system could be enhanced by integrating dimensional appraisal tools into the existing ToolManager class. When agents like Trixie experience persistent negative PAD values, specific tools could guide reappraisal: a \texttt{self\_responsibility\_appraisal} tool to reassess perceived responsibility for plant conditions, and \texttt{problem\_focused\_coping} tools to evaluate available interventions.
-This targeted approach could reduce the emotional volatility we observed in agents lacking stabilisation mechanisms and potentially improve the moderate correlation (55--60\%) between internal PAD values and external sentiment analysis~\cite{zhan2024large}.
+Our current system could be enhanced by integrating dimensional appraisal tools into the existing ToolManager class.
+When agents like Trixie experience persistent negative PAD values, specific tools could guide reappraisal: a \texttt{self\_responsibility\_appraisal} tool to reassess perceived responsibility for plant conditions, and \texttt{problem\_focused\_coping} tools to evaluate available interventions.
 
-The constitutional framework's expert evaluation methodology—assessing alignment, empathy, harmfulness, and factuality—also provides a promising standardised approach for evaluating emotional authenticity in AI systems, complementing our current PAD-based evaluations.
+The constitutional framework's expert evaluation methodology —assessing alignment, empathy, harmfulness, and factuality— also provides a promising standardised approach for evaluating emotional authenticity in AI systems, complementing our current PAD-based evaluations.
 
-\textbf{Temporal Emotional Dynamics:} Our current system captures emotional states over a few days. Future research should investigate emotional trajectories over more extended periods, including how plant agents recover from stress, develop resilience, and learn from repeated exposure to environmental challenges.
+\textbf{Temporal Emotional Dynamics:} Our current system captures emotional states over a few days.
+Future research should investigate emotional trajectories over more extended periods, including how plant agents recover from stress, develop resilience, and learn from repeated exposure to environmental challenges.
 
 \subsection{Methodological and Evaluation Improvements}\label{subsec:future-methodology}
 
-Our research highlighted fundamental challenges in evaluating emotional authenticity in AI systems. Future work should address these methodological limitations.
+Our research highlighted fundamental challenges in evaluating emotional authenticity in AI systems.
+Future work should address these methodological limitations.
 
-\textbf{Standardised Emotional Evaluation Metrics:} Development of objective measures for emotional appropriateness in plant care contexts. This could involve expert panels, longitudinal plant health outcomes correlated with emotional expression patterns, or standardised scenarios for emotional response evaluation.
+\textbf{Standardised Emotional Evaluation Metrics:} Development of objective measures for emotional appropriateness in plant care contexts.
+This could involve expert panels, longitudinal plant health outcomes correlated with emotional expression patterns, or standardised scenarios for emotional response evaluation.
 
-\textbf{Human-Agent Interaction Studies:} Investigation of how humans perceive and respond to emotionally-aware plant agents compared to traditional monitoring systems. Our current evaluation focused on internal consistency and computational metrics; however, future research should also examine user acceptance and engagement.
+\textbf{Human-Agent Interaction Studies:} Investigation of how humans perceive and respond to emotionally-aware plant agents compared to traditional monitoring systems.
+Our current evaluation focused on internal consistency and computational metrics; however, future research should also examine user acceptance and engagement.
 
-The future research directions outlined above build directly upon the foundations established in this thesis while addressing the limitations and challenges we encountered. These directions represent opportunities to advance both the theoretical understanding of emotional AI and its practical applications in human-computer interaction (HCI) contexts. The integration of improved emotional models, multimodal sensing, and multi-agent interaction strategies could lead to more effective, engaging, and practically viable emotionally aware embodied AI systems.
+\subsection{Memory Tool Improvements}\label{subsec:future-emotional-memory}
+
+A key limitation identified in our experiments was the lack of effective use of memory tools by the Ian agent, despite its architectural support for memory integration.
+This suggests that either the prompting, tool design, or the underlying LLM's ability to utilize such tools was insufficient.
+Future work should focus on refining the emotional model and the memory tool interface, including:
+
+\begin{itemize}
+    \item Revising prompts and tool instructions to better encourage and enable agents to use memory and reappraisal tools in context.
+    \item Improving the integration and accessibility of memory-related functions within the agent's architecture.
+    \item Rerunning experiments with these improvements to assess whether agents can meaningfully leverage memory for emotional regulation and behavioral adaptation.
+    \item Systematically evaluating the impact of memory usage on emotional stability, agent performance, and the alignment between internal states and external expression.
+\end{itemize}
+
+Addressing these issues will help close the gap observed in the current work and provide a more robust test of the theoretical benefits of memory-augmented emotional agents, as discussed in Section~\ref{emories} and highlighted by the lack of memory tool usage in our results.
 
 
+\subsection{Multi-Modal LLM Implementations}\label{subsec:future-multimodal}
 
-\chapter{Conclusions}
+Our current system relies primarily on textual interaction with environmental sensor data.
+Recent advances in multimodal LLMs~\cite{zhang2024mmllmsrecentadvancesmultimodal} suggest significant opportunities for enhancing plant monitoring through additional sensory modalities whose integration could be utilised directly by Large Language Models that can process and generate responses based on visual, auditory, and other sensory inputs.
+This would allow for richer, more nuanced emotional processing and environmental understanding.
+
+\textbf{Plant eyes} --- One of the many use cases of a multimodal approach could be the integration of visual information that would allow the agents to assess plant health and environmental conditions more effectively.
+This could include:
+Integration of computer vision capabilities that could enable agents to visually assess plant health through leaf colour, growth patterns, and visible stress indicators.
+
+\textbf{Voice Activation} --- Nowadays, many people own an Amazon Echo or similar devices, which are capable of processing audio input.
+To our agent, we could add a microphone that would allow the agent to listen to the environment and process audio data.
+This would enable the user to interact with and have conversations with the plant, thereby enhancing the emotional connection between the user and the plant.
+
+The future research directions outlined above build directly upon what we have accomplished while addressing the challenges we encountered.
+These directions offer opportunities to advance both our understanding of emotional AI and its practical applications.
+
+\section{Conclusion}
+
+This thesis tackled a key challenge in AI\@: how to create artificial agents that can process emotions while interacting with their environment.
+We developed plant monitoring agents that demonstrate how emotional models can be successfully integrated into AI systems without compromising their main job of monitoring plants.
+
+We had three main research goals: first, create an emotional system that combines different emotion theories; second, test how well different emotional setups work; and third, show how agents can interact meaningfully with their environment over time.
+We achieved all three goals through extensive testing and analysis.
+
+The key contribution of this work is the empirical validation that \textbf{dual-appraisal systems are essential for emotional stability in AI agents}.
+Through analysis of 3,443 interactions across six agent configurations, we demonstrated that agents with both pre-appraisal and post-appraisal mechanisms achieve balanced emotional regulation, while single-appraisal systems exhibit extreme and unstable emotional profiles.
+This finding provides concrete design guidance for future emotional AI systems.
+
+Our results show important trade-offs: emotional agents are slower (87\% overhead) but more consistent and predictable.
+We also found that only 55--60\% of an agent's internal emotions show up in what it says, which mirrors how human emotions work---what we feel inside doesn't always match what we express.
+The agents correctly prioritized important environmental changes like humidity shifts over simple events like watering.
+
+While challenges remain—especially with memory tools and evaluating emotional authenticity—this work provides a foundation for creating better emotional AI systems.
+The dual-reaction principle and environmental interaction approach offer both insights and practical guidance for future research.
+
+The implications go beyond plant monitoring to any situation where AI systems need to interact with environments, adapt their behavior, and seem believable to humans.
+As AI becomes more common in our daily lives, the ability to process emotions appropriately will be essential for creating effective and engaging systems.

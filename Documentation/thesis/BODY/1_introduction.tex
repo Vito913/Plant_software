@@ -1,28 +1,43 @@
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%%%%		~~~~ Introduction ~~~~
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Introduction}\label{chap:introduction}
+
+The pursuit of artificial intelligence has long been intertwined with the challenge of replicating human cognitive faculties, yet the realm of emotion has often been relegated to a secondary role.
+Conventional AI systems, particularly those embodied in autonomous agents, frequently operate on purely logical frameworks or employ rudimentary emotional models limited to discrete categories or simple sentiment analysis.
+This approach fails to capture the fluid, context-dependent nature of emotions, which are fundamental to adaptive behavior, decision-making, and meaningful interaction in complex, dynamic environments.
+The absence of sophisticated emotional processing represents a significant bottleneck, hindering the development of AI that can respond with nuance, maintain long-term coherence, and form a deeper, more grounded understanding of its surroundings.
+
+This thesis confronts this challenge by exploring the integration of sustained, dimensional emotional processing within an embodied AI agent.
+We move beyond simplistic models by proposing a hybrid emotional architecture that synergizes computational appraisal theory with the three-dimensional Pleasure-Arousal-Dominance (PAD) framework, all orchestrated through Large Language Model-based reasoning.
+As a novel testbed for this exploration, we utilize plant-computer interaction, which provides a rich, continuous stream of environmental data—a proxy for the sensory inputs an embodied agent would perceive.
+This domain allows for the study of long-term emotional adaptation and stability in response to subtle but persistent environmental shifts.
+
+At the core of our contribution is the empirical validation of a dual-stage appraisal mechanism, which regulates the agent's emotional state by evaluating stimuli both before and after cognitive reasoning.
+We hypothesize that this dual process is critical for achieving emotional balance, preventing the behavioral extremes of persistent negativity or excessive positivity that can arise from simpler appraisal models.
+By systematically comparing agents with different emotional architectures, this research provides a comprehensive analysis of how sophisticated emotional models impact agent behavior, performance, and interaction with the environment.
 
 
-\chapter{Introduction}\label{chap:intro}
-\pagestyle{fancy}
-The rapid evolution of artificial intelligence has catalyzed the emergence of autonomous agent systems capable of sophisticated environmental interaction and decision-making~\cite{computer_agents_1997,Inteligent_agents_theory}. Among the diverse applications of these technologies, plant monitoring systems have become a particularly compelling domain, leveraging Internet-of-Things (IoT) enabled sensors to facilitate real-time collection of data on growth conditions, environmental parameters, and plant health metrics~\cite{sensors, Nanobiotechnology}.
 
-However, current agricultural monitoring systems present significant limitations.
-They predominantly rely on rule-based logic and binary threshold-based alerts, constraining their ability to provide nuanced, contextually appropriate responses to complex environmental situations~\cite{sensors}.
-Similarly, existing emotional AI systems typically implement single-stage emotion processing~\cite{emotional_models}, lacking the sophistication needed for dynamic environmental adaptation.
-These limitations create a research gap: the absence of plant monitoring systems that can exhibit sophisticated, emotionally-informed responses to environmental changes through continuous adaptation rather than discrete rule-based reactions.
+\section{Research Objectives}\label{research_objectives}
 
-This thesis addresses this gap by introducing a novel approach to plant monitoring through the development of an emotionally-aware AI agent that employs computational appraisal theory~\cite{Ellsworth_Scherer_2003,Scherer_2001,emotional_models} integrated with the PAD (Pleasure, Arousal, Dominance) dimensional emotion model~\cite{Pad_definition,emotional_models}.
-Our hybrid architecture implements both pre-reasoning and post-reasoning appraisal mechanisms, enabling immediate emotional response to environmental stimuli while simultaneously allowing reflective emotional adjustment based on cognitive processing outcomes.
-This dual-stage approach provides both reactive and reflective emotional capabilities, generating continuous emotional representations that evolve over time in response to real-time sensor data.
+This research aims to develop and empirically validate a hybrid emotional architecture for embodied emotional AI agents that integrates computational appraisal theory with three-dimensional PAD emotion modelling.
+To address the identified limitations in existing plant monitoring systems and advance the field of affective computing in autonomous agent systems, the following research objectives guide this investigation:
 
-The system's continuous emotional representation through PAD dimensional modeling enables smooth transitions between emotional states rather than discrete classifications, better reflecting natural emotional processes and environmental change patterns.
-Through experimental validation across six distinct agent configurations, we evaluate the effectiveness of this hybrid emotional architecture in enhancing agent responsiveness and behavioral sophistication compared to traditional LLM agent systems, demonstrating measurable improvements in contextual sensitivity and environmental adaptation.
+\begin{enumerate}
+    \item \textbf{To design and implement a environmentally embodied architecture} that systematically compares different emotional appraisal mechanisms (pre-reasoning, post-reasoning, and dual-stage appraisal) within a LangGraph-based agent workflow, evaluating how the timing of emotional appraisal influences agent behavior, response quality, and environmental adaptation through controlled comparison of six distinct agent configurations.
 
-This thesis is structured as follows: Chapter~\ref{chap:literature} provides a comprehensive literature review of computational agents, emotional models, and plant monitoring systems, establishing the theoretical foundations for our hybrid emotional architecture.
-Chapter~\ref{chap:method} details the methodology and system architecture, describing our novel dual-stage appraisal mechanism and the integration of PAD dimensional modeling with computational appraisal theory.
-Chapter~\ref{sec:experimental_setup_and_data_collection} presents the experimental setup and data collection procedures used to evaluate the emotional agent across six distinct configurations.
-Chapter~\ref{chap:results} analyzes the experimental results, examining both internal emotional processing dynamics and external behavioral expressions of the plant monitoring agents. Chapter~\ref{chap:discussion} synthesizes the findings, discussing the theoretical implications of the destabilization-stabilization principle and the practical applications of emotionally-aware plant monitoring systems.
-Finally, the appendices provide supplementary technical details and additional experimental data.
+    \item \textbf{To evaluate the comparative effectiveness of numerical versus textual emotional representation} in PAD dimensional emotion modeling for large language model reasoning systems, investigating whether LLMs can more effectively comprehend and utilize numerical PAD values compared to descriptive emotional text through systematic analysis of internal emotional states, external behavioral expressions, and decision-making processes across multiple agent architectures.
 
-\section{Research Objectives and Hypothesis}
+    \item \textbf{To systematically analyse the behavioural and performance characteristics} of emotionally-enhanced agents against baseline reactive agents through comprehensive data collection of interaction records, measuring response times, communication patterns, emotional reactivity, tool usage patterns, and environmental stimulus processing capabilities across normal and stressful experimental conditions.
+
+    \item \textbf{To investigate the relationship between progressive cognitive complexity and agent adaptability} by examining how the incremental addition of emotional episodes and advanced memory management enhances agent learning and environmental interaction, analysing the correlation between internal emotional processing dynamics and external response characteristics in plant monitoring contexts.
+
+\end{enumerate}
+These objectives collectively aim to advance the theoretical understanding of emotional AI agents while providing practical insights into their application in plant monitoring systems.
+
+\subsection{Thesis Overview}
+
+Chapter~\ref{chap:literature} establishes the theoretical foundations spanning computational agency, embodiment theory, Large Language Models, and dimensional emotion models. It traces the evolution from reactive architectures to LLM-powered generative agents, examines agricultural sensor technologies, and presents Russell's PAD emotion framework that underpins our hybrid emotional architecture.
+
+Chapter~\ref{chap:method} presents the complete system architecture, from physical sensor integration through computational emotion modelling, detailing our novel dual-stage appraisal mechanism and the challenges of LLM-based emotional reasoning.
+Chapter~\ref{experimental_setup_and_data_collection} describes the progressive complexity experimental design and the six agent configurations that enable systematic evaluation of emotional processing components.
+Chapter~\ref{chap:results} provides a comprehensive quantitative and qualitative analysis of agent performance, internal emotional dynamics, and behavioural outcomes across normal and stressful environmental conditions.
+Chapter~\ref{chap:discussion} synthesises findings to validate the destabilisation-stabilisation principle, confronts methodological challenges in artificial emotion evaluation, and contextualises limitations to establish directions for future research.

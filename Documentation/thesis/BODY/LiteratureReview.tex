@@ -1,13 +1,9 @@
 \chapter{Literature Review}\label{chap:literature}
 
-\pagestyle{fancy}
-\section{What will we learn?}
-This literature review provides a comprehensive overview of the current state of research regarding computational agents, language models, emotional models of computation, and memory.
-We begin by introducing the concept of agency within the context of computational systems and discuss the challenges involved in creating such systems in Section~\ref{agency}.
-Afterwards, in Section~\ref{plants_agents}, we delve into technologies that enable us to interact with plants and utilise big data in the field.
-Section~\ref{embody} references the embodiment hypothesis and the steps for achieving such systems.
-After that, we diverge from philosophical topics to talk about Large Language Models (LLMs), their history, the recent advancements in that field, how to utilise them as agents, and a brief overview of LLM agents in Section~\ref{llms}.
-Section~\ref{emotions} explores the theoretical foundations of affective science, including core affect, emotions, and moods, before examining computational models of emotion such as appraisal-based, dimensional, and neural approaches. This section also covers emotion detection and recognition techniques relevant to creating believable emotional agents.
+This literature review establishes the theoretical foundations for developing emotionally-aware embodied AI agents through plant-computer interaction. The review synthesizes research across computational agents, embodied cognition, emotional modeling, and Large Language Models to motivate our hybrid approach that integrates continuous emotional processing with environmental perception.
+
+Section~\ref{agency} introduces computational agency and its evolution from rule-based systems to contemporary LLM-powered generative agents, establishing the theoretical basis for intelligent autonomous behavior. Section~\ref{plants_agents} examines the intersection of agriculture and AI, reviewing sensor technologies and data-driven approaches that enable plant monitoring systems. Section~\ref{embody} explores the embodiment hypothesis and its practical implementation principles, introducing the concept of environmental embodiment that extends beyond physical robotics to sustained informational coupling with living systems through sensor networks.
+Section~\ref{llms} traces the development of Large Language Models from statistical systems to transformer-based architectures, examining their application as reasoning engines for agent systems and the challenges of prompt engineering for consistent agent behavior. Section~\ref{emotions} provides a comprehensive overview of affective science, from Russell's core affect theory to Scherer's appraisal models, establishing the theoretical foundation for our dual-appraisal emotional architecture. Finally, Section~\ref{emories} examines memory systems in emotional agents.
 
 \section{Agency and agents}\label{agency}
 
@@ -19,26 +15,28 @@ Aristotle and Hume, among others, grappled with questions related to human agenc
 The notion of agency transcended philosophy and extended into computer science, where the focus shifted from human agents to computational ones.
 The goal here is to imbue machines with the ability to comprehend human interests and autonomously carry out tasks on their behalf~\cite{computer_agents_1997}.
 Initially, this was accomplished using symbolic automatons, programs that interact with the environment based on different states and rules, moving from one state to another as a model of finite state machines~\cite{Finite_state_machines}.
+
 Computer agents represent a departure from traditional automatons. Unlike rule-followers, they can think, adapt, and act independently~\cite{Xi_Chen_Guo_He_Ding_Hong_Zhang_Wang_Jin_Zhou_et}.
 As AI has advanced, the term agent has evolved to depict systems that display intelligent behaviours and qualities such as~\cite{Inteligent_agents_theory}:
 \begin{itemize}
-    \item Mobility --- moving around in a network or environment
-    \item Veracity --- never knowingly communicating false information
-    \item Benevolence --- not having conflicting goals
-    \item Rationality --- the assumption that the agent will act in a way to
-          achieve its goal
+      \item Mobility --- moving around in a network or environment
+      \item Veracity --- never knowingly communicating false information
+      \item Benevolence --- not having conflicting goals
+      \item Rationality --- the assumption that the agent will act in a way to
+            achieve its goal
 \end{itemize}
-Or, more informally, agents have to be Successful --- to the extent that they accomplish the specified task, Capable --- if they have the means to complete the task, and Perceptive --- if they can distinguish essential characteristics of the world that would allow them to use their actuators to achieve the task~\cite{agent_formalization}.
+Or, as Goodwin~\cite{agent_formalization} argues, agents have to be Successful --- to the extent that they accomplish the specified task, Capable --- if they have the means to complete the task, and Perceptive --- if they can distinguish essential characteristics of the world that would allow them to use their actuators to achieve the task~\cite{agent_formalization}.
 
-As this research advanced, new ways of creating these agent systems were discovered, such as utilising Large Language Models (LLMs) to act as the reasoning engine of the system and for the model to choose what the agent's next steps are to achieve a goal~\cite{Xi_Chen_Guo_He_Ding_Hong_Zhang_Wang_Jin_Zhou_et}.
+As this research advanced, new ways of creating agent systems were discovered, such as utilising LLMs to act as the reasoning engine of the system and for the model to choose what the agent's next steps are to achieve a goal~\cite{Xi_Chen_Guo_He_Ding_Hong_Zhang_Wang_Jin_Zhou_et}.
 LLMs are discussed further in Section~\ref{llms}.
-These agents are defined as generative agents as they are computational software agents that simulate believable agents' human behaviour by taking their current environment and past experiences as input and generating behaviour as output~\cite{Li_Wang_Zhang_Zhu_Hou_Lian_Luo_Yang_Xie_2023}.
+These systems are defined as `generative agents' as they are computational software agents that simulate believable human behaviour by taking their current environment and past experiences as input and generating behaviour as output~\cite{Li_Wang_Zhang_Zhu_Hou_Lian_Luo_Yang_Xie_2023}.
 
 Recent advancements in generative agents, as demonstrated in `Generative Agents in Simulated Environments'~\cite{sims_agents}, have shown that these agents are capable of exhibiting human-like behaviours within interactive simulations.
-Drawing inspiration from the virtual game The Sims, researchers have developed LLM agents capable of engaging in complex social interactions. This study created a simulated environment where agents could autonomously navigate, interact, and communicate with one another.
-One experiment within this study showed these agents autonomously organising a Valentine's Day celebration.
-In this scenario, 12 agents received direct invitations, while other guests arrived after hearing about the event from these agents.
-This emerging behaviour emphasises the agents' capacity to imitate human social dynamics, showcasing their potential to facilitate realistic interactions with both other agents~\cite{sims_agents} and humans~\cite{and_humans}, suggesting that agents powered by large language models (LLMs) could exhibit human-like qualities as they are trained on extensive human-generated text.
+Drawing inspiration from the virtual game The Sims, where characters maintain individual personalities, daily routines, and social relationships within a shared environment, researchers developed LLM agents with similar autonomous behaviours that demonstrate how entertainment game mechanics can be extended into scientific research on emergent social dynamics. This study created a simulated environment where agents could autonomously navigate, interact, and communicate with one another.
+One experiment within this study showed these agents autonomously organising a Valentine's Day celebration, demonstrating emergent social coordination without explicit programming for event organisation.
+In this scenario, 12 agents received direct invitations, while other guests arrived after hearing about the event from these agents, showcasing the agents' ability to spread information and coordinate social activities through natural conversation and relationship networks.
+
+This emerging behaviour emphasises the agents' capacity to imitate human social dynamics, showcasing their potential to facilitate realistic interactions with both other agents~\cite{sims_agents} and humans~\cite{and_humans}, suggesting that agents powered by LLMs could exhibit human-like qualities as they are trained on extensive human-generated text.
 
 \section{Plants and Agents}\label{plants_agents}
 Agriculture has undergone significant evolution with the advent of sensors and the Internet.
@@ -46,67 +44,54 @@ These technologies enable us to monitor the environmental conditions of many pla
 This impact is evident in products like the Xiaomi Mi Flower Care Touch Sensor~\cite{xiomi_sensor} and similar devices.
 These products have various built-in sensors that help care for plants more efficiently, providing accurate insights into their needs~\cite{xiomi_sensor}.
 Due to such products, we have extensive information about plants, plant care, and methods for automating plant growth and monitoring.
+
 Advances in this field have brought forth a revolution in big data in agriculture, from monitoring how each crop yields to logistics of delivering the crops to processing plants and getting that crop to the consumers~\cite{Big_data_in_agriculture}.
 By leveraging data-driven insights, farmers can make informed decisions on planting, sustaining, irrigation, pest control and resource allocation~\cite{Big_data_in_agriculture}.
 If we examine the micro-scale, the sensor of a single plant can be utilised to deduce pathogen-related stresses~\cite{sensors, Nanobiotechnology} and correctly assess the needs of a plant based on information from a database.
-Based on that, we can accurately determine what the plant needs or wants.
+Based on sensor data, and the optimal conditions for the plant, we can determine what the plant needs in a given moment.
 
 \section{Embodiment and Agents}\label{embody}
 
-The `embodiment hypothesis', proposed by Linda Smith, suggests that intelligence emerges through the interaction of an agent with its environment, primarily due to sensorimotor activity~\cite{Embodiment_in_babies}.
-This concept aligns with the work of Stan Franklin in `Autonomous Agents as Embodied AI'~\cite{FRANKLIN_1997}, where he explores the essential elements of embodied architectures and highlights the progression of research in embodied AI.\@
-Franklin argues that cognitive agents —autonomous entities that can sense and interact with their environment— are ideal subjects for studying embodiment in AI~\cite{FRANKLIN_1997}.
-These agents require both sensory-motor reactions and internal states to simulate proper embodiment.
-The interaction between these two aspects allows the generative agent to perceive itself as embodied.
+The embodiment hypothesis represents a fundamental paradigm shift in artificial intelligence, challenging the traditional computational approach where intelligence is viewed as abstract symbol manipulation occurring independently of physical interaction. Instead, this hypothesis proposes that intelligence emerges through continuous, dynamic interaction between an agent, its body, and its environment~\cite{Embodiment_in_babies,Brooks_1991,FRANKLIN_1997}.
 
-Franklin emphasises the importance of understanding how infants adapt and operate within their environments to create truly flexible and human-like intelligent machines.
-His work establishes the theoretical foundation for embodied agents; however, the practical implementation of these concepts requires a deeper examination of developmental research.
+This theoretical foundation traces back to Brooks's seminal 1991 work ``Intelligence without representation'', which rejected the dominant symbolic AI paradigm. Brooks argued that truly intelligent behaviour could only arise from situated, reactive systems that derive their capabilities through direct environmental interaction, rather than through complex internal world models or abstract reasoning processes~\cite{Brooks_1991}.
+The theoretical underpinning of embodied cognition demonstrates that cognition emerges from dynamic coupling between brain, body, and world through \textit{structural coupling}—a process where interacting systems become mutually dependent through continuous interaction, with each system influencing the other's internal structural formation while maintaining operational autonomy~\cite{FRANKLIN_1997}.
 
-Building on Franklin's theoretical framework, Smith and Gasser's seminal work on infant development provides concrete principles for developing embodied intelligent agents~\cite{Embodiment_in_babies}.
-Their research identifies key developmental mechanisms that inform the design of artificial agents to achieve human-like embodiment.
-Among the critical insights from their work, three principles emerge as particularly relevant for embodied AI systems:
+Linda Smith's developmental research provides crucial insights for translating theoretical embodiment to practical AI systems by identifying core mechanisms that enable intelligence to emerge through environmental interaction~\cite{Embodiment_in_babies}. Three mechanisms are particularly relevant for AI implementation:
 
-\begin{itemize}
-    \item **Grounding in a physical world**: Infants develop intelligence by
-          interacting physically with their environment.
-    \item **Multimodal integration**: Infants combine sensory inputs (e.g.,
-          vision, touch) to form a coherent understanding of their
-          surroundings.
-    \item **Social interaction**: Learning is deeply embedded in social
-          contexts, which helps infants understand complex behaviours.
-\end{itemize}
+\textbf{Multimodal self-education} describes how agents learn through direct perception-action coupling without external instruction, emphasising that intelligence develops through active exploration where agents simultaneously process multiple sensory modalities, creating rich, interconnected understanding of their environment.
+This mechanism forms the foundation for agents that develop capabilities through experience rather than programmed responses.
 
-Smith and Gasser's developmental approach demonstrates that intelligence emerges through the dynamic interaction between an agent's internal processes and environmental constraints.
-Their work shows that successful embodied systems must be designed not as isolated reasoning engines, but as integrated architectures that couple perception, action, and learning within environmental contexts.
-This developmental perspective suggests that embodied AI systems should be designed to interact physically, socially, and multimodally with their environment, thereby developing flexible intelligence.
+\textbf{Incremental development} explains how intelligence builds complexity gradually through sustained environmental interaction, ensuring that each new capability builds upon previously established foundations, creating robust and adaptable cognitive architectures.
+This process enables agents to respond appropriately to immediate environmental demands while maintaining coherent long-term development across multiple timescales.
 
-Complementing this developmental approach, Paolo et al.~\cite{paolo2024embodiedai} provide a contemporary perspective on multimodality in embodied AI systems.
-Their research emphasises that multimodality—simultaneous processing of information from multiple sensory modalities—is essential for achieving human-like embodiment in AI systems~\cite{Emboddiedai}.
-Paolo et al.\ argue that embodied AI agents must integrate perception, action, memory, and learning within a single architecture, extending Smith and Gasser's developmental insights into modern AI architectures.
-Their work demonstrates that agents should not only react to stimuli but also remember past interactions and learn from them to adapt their behaviour over time.
-This integration of memory and learning with sensorimotor processes represents a crucial advancement in embodied AI design, showing how developmental principles can be implemented in contemporary agent architectures.
+\textbf{Physical world grounding} ensures that cognitive structures remain fundamentally connected to patterns of environmental interaction, preventing abstract reasoning from becoming disconnected from experiential reality and maintaining the embodied nature of intelligence through contextual sensitivity to environmental constraints and opportunities.
 
-Returning to Franklin's architectural considerations, his proposal for embodied agents includes a synergistic approach that combines engineering and scientific methods to explore both design space (the range of possible agent designs) and niche space (the environmental contexts in which these agents operate)~\cite{FRANKLIN_1997}.
-This dual exploration framework addresses the practical challenges identified by both Smith and Gasser's developmental work and Paolo et al.\@'s architectural requirements.
-Franklin's approach is essential for developing agents that can adapt to diverse environments, as it recognises that embodiment is not a universal solution but must be tailored to specific environmental niches.
-For example, an agent designed for a specific niche might excel in one environment but struggle in another unless its design allows flexibility and adaptation across different contextual demands.
+These developmental mechanisms translate directly into practical AI system design.
+The contemporary embodied AI community has operationalised these insights through three core implementation principles~\cite{EAI_History_2024}: \textbf{Non-reliance on predefined logic} requires that intelligent behaviour emerges from environmental interaction patterns rather than rigid rule-based constraints; \textbf{Evolutionary learning integration} mandates continuous adaptation mechanisms that enable ongoing behavioural modification based on environmental feedback; and \textbf{Environmental co-construction} positions the environment as an active participant in shaping cognitive structures through sustained coupling rather than episodic task completion.
 
-However, our specific agent plant will have limited interaction with its environment.
-Its primary outputs will involve using tools to send users messages or alter their state in the environment.
-While these actions are constrained compared to more complex agents, they still represent a form of embodiment where the agent interacts with its surroundings based on sensory input.
-More details about the agent's tools can be found in Section~\ref{used_api}.
+However, contemporary AI implementations face significant integration challenges. While recent advances using foundation models successfully satisfy the first principle by avoiding rigid logic, most systems fundamentally lack the evolutionary learning frameworks and sustained environmental coupling mechanisms necessary for genuine embodiment~\cite{EAI_History_2024}.
 
-In addition to sensorimotor interactions, our agent will incorporate human-like features such as emotional states, memory, and the ability to recall past events.
-These internal states will influence how the agent processes environmental information, creating a more nuanced form of embodiment that integrates external stimuli and internal cognitive processes.
+\subsection{Environmental Embodiment: From Theory to Plant Monitoring}
+
+Recent developments in embodied AI have extended beyond traditional robotic platforms to encompass `Environmental Embodied AI' ---intelligent virtual agents capable of real-time perception and interaction with their environment through sensor inputs~\cite{Environmental_Embodied_AI_2024}.
+This approach shows that meaningful embodied interaction can be achieved through sustained sensor-mediated coupling with living systems.
+
+Our plant monitoring system demonstrates this environmental embodiment approach by continuously collecting data from temperature, humidity, soil moisture, and light sensors.
+The agent's understanding develops through ongoing interaction with the plant's environment via real-time data streams, while its emotional responses and memory formation are shaped by environmental changes.
+This creates ongoing coupling between the agent and its environment, where understanding emerges from continuous interaction rather than isolated data processing.
+
+This approach provides concrete mechanisms for sustained environmental coupling, offering a practical pathway for implementing embodied intelligence in agricultural monitoring systems.
+
 
 \section{LLMs and Agents}\label{llms}
 
-The development of natural language processing has evolved from a fundamental aspiration in computer science: enabling machines to understand and generate human language.
+The development of natural language processing has evolved from a aspiration in computer science to enabling machines to process and generate language.
 Early language models were primarily statistical systems, such as N-gram models, designed for specific tasks including text prediction, autocorrect functionality, and next-word prediction~\cite{LM_Overview}.
 These models typically served as components within larger systems, such as voice recognition applications, where they provided language modelling capabilities alongside other specialised modules.
 
 The evolution from these early statistical models to contemporary systems represents a significant paradigm shift in both scale and capability.
-Large Language Models (LLMs) represent the current state-of-the-art in this progression, utilising deep learning architectures to predict and generate human-like language~\cite{LM_Overview,llm_intro, Transformer}.
+Large Language Models represent the current state-of-the-art in this progression, utilising deep learning architectures to predict and generate human-like language~\cite{LM_Overview,llm_intro, Transformer}.
 Unlike their predecessors, which were designed for specific tasks, LLMs function as foundational models capable of performing diverse language-related tasks within a unified framework.
 
 The core mechanism underlying LLMs involves estimating the probability distribution of tokens or token sequences within extended contexts, enabling coherent text generation across various domains and styles.
@@ -130,52 +115,57 @@ This approach enables LLMs to break down complex problems into intermediate step
 The practical implementation of Chain-of-Thought prompting and other advanced LLM techniques has been facilitated by frameworks such as LangChain~\cite{LangChain}, which will be discussed in Section~\ref{langchain}.
 
 \begin{figure}[ht]
-    \centering
-    \includegraphics[scale=0.28]{IMAGES/transformer.png}
-    \caption{The architecture of a transformer LLM~\cite{Transformer}\label{fig:transformer}}
+      \centering
+      \includegraphics[scale=0.28]{IMAGES/transformer.png}
+      \caption{The architecture of a transformer LLM~\cite{Transformer}\label{fig:transformer}}
 \end{figure}
 
-\subsection{Agents}
+\subsection{Reactive Agents}\label{reactive_agents}
 
-This reasoning boost from `Chain-of-thought' enables us to create agents using LLMs as their reasoning engine.
-The type of agents that we will focus primarily is the belief-desire-intention agent (BDI)~\cite{DBI} where beliefs are the information that the agent has and the information that the LLM is trained on, desires are the better state the agent wants to go to, and intentions are the actions that the agent is taking to reach that state~\cite{DBI}.
-The internal workings of such an agent can be viewed in Figure~\ref{fig:BDI}.
-\begin{figure}[ht]
-    \centering
-    \includegraphics[scale = 0.68]{IMAGES/The-Structure-of-a-BDI-Agent.png}
-    \caption{The structure of a BDI agent~\cite{Norling_2001}\label{fig:BDI}}
-\end{figure}
-To create an agent, we need it to interact with an environment. We also allow it to utilise tools, which are APIs or functions that will enable the LLM to do specific tasks (i.e., send messages to users or calculate things with a
-calculator).
-In such a package, we can feed it the information from the sensors, and the LLM should be able to decide what is best for the plant.
+Chain-of-Thought prompting has enhanced LLM reasoning capabilities, enabling the development of sophisticated agents that use these models as cognitive engines~\cite{Wei_Wang_Schuurmans_Bosma_Ichter_Xia_Chi_Le_Zhou_2023}.
+Reactive agent architectures provide an effective foundation for autonomous systems operating in dynamic environments~\cite{brooks1991intelligence, wooldridge2009introduction}.
+These agents respond directly to environmental stimuli through pre-defined rules or stimulus-response mappings, without maintaining explicit internal world models~\cite{brooks1991intelligence}.
+Their strength lies in rapid environmental adaptation, reacting quickly to changing conditions without the computational overhead of complex planning processes~\cite{reactive_deliberative_2024, react_2023}.
+
+Our plant monitoring system builds upon this reactive paradigm by integrating sophisticated reasoning capabilities through Large Language Models while preserving the core reactive principles.
+This creates an `Enhanced Reactive Agent' that extends conventional reactive systems through three key improvements:
+
+\textbf{Contextual Reasoning}: Rather than relying solely on pre-defined rules, the agent employs LLM-based reasoning to interpret environmental conditions and generate contextually appropriate responses.
+This enables decision-making that transcends simple stimulus-response mappings~\cite{Wei_Wang_Schuurmans_Bosma_Ichter_Xia_Chi_Le_Zhou_2023,react_2023}.
+
+\textbf{Emotional Appraisal}: Emotional model integration allows the agent to maintain an internal affective state that influences responses, creating more adaptive behaviour patterns while preserving reactive responsiveness.
+
+\textbf{Memory-Enhanced Reactivity}: The agent accesses and utilizes past experiences through memory systems, enabling learned responses that improve over time without requiring explicit planning phases, all while maintaining reactive speed.
+
+This approach preserves the core advantages of reactive agents while incorporating the sophisticated reasoning capabilities required for complex plant care scenarios.
+The agent maintains its reactive architectural foundation while being enhanced with cognitive capabilities that enable more intelligent and adaptive environmental responses.
 
 \subsection{Prompt Engineering}\label{section:prompt_eng}
 
 For the agent to believe that it is that plant, we need to explain to the LLM in as much detail as possible what we want it to be able to do.
-Prompt engineering refers to developing and optimising prompts\footnote{Prompts are instruction messages that users use to interact with the LLM.} to effectively utilise large language models (LLMs) for various tasks and domains~\cite{prompt_eng}.
-A prompt refers to a collection of guidelines given to an LLM, which programs the LLM by tailoring it and improving or fine-tuning its abilities~\cite{prompt_eng}.
+Prompt engineering refers to developing and optimising prompts to effectively utilise large language models for various tasks and domains~\cite{prompt_eng,khatami2024promptengineeringguidanceconceptual,Elements_of_prompt}.
 
-An optimal prompt guides the LLM, enabling it to generate specific and accurate outputs.
-A prompt should include a specific set of instructions that the model must follow (Instructions), additional information or context to guide the model appropriately (Context), the input we are interested in and the format in which we will receive it (Input Formatting), and how we want the output to be structured (Output Indicator)~\cite{prompt_eng, Elements_of_prompt, Giray_2023}.
-An example of a good prompt based on the criteria mentioned above would be:
-\begin{itemize}
-    \item (Instruction) Write a summary of the provided academic paper
-    \item (Context) Explore the vast aspects mentioned in this paper, focusing on the impact of video games on our cognition and the applications that show this in detail.
-    \item (input formatting) The text provided to you is \{text\} and comes from a paper about the cognitive aspects of gaming. Discuss the advantages, challenges, and potential future advancements in this field
-    \item (output indicator) Please present your answer in a well-structured essay format, including an introduction, main body and conclusion. Aim for approximately 1500 words~\cite{Giray_2023}.
-\end{itemize}
-Extensive testing is necessary to create an effective prompt because each language model (LLM) responds differently based on its training data.
+An optimal prompt guides the LLM through four key components: Instructions (specific tasks the model must follow), Context (additional information to guide the model appropriately), Input Formatting (the expected input structure), and Output Indicators (how responses should be structured)~\cite{prompt_eng, Elements_of_prompt, Giray_2023}.
+However, creating effective system prompts for agents presents significant challenges, as these instructions must balance specificity with flexibility while maintaining consistent behaviour across diverse interactions.
+The fundamental principle underlying effective system prompt design is the clarification of modeling purpose and aim: without clear specification of the agent's intended behaviour, role, and operational boundaries, the system may exhibit unpredictable responses~\cite{prompt_eng}.
 
-All commercially available LLMs come with a system prompt, which the model analyses before processing the user's prompt.
-This system prompt dictates how the model is supposed to function and what it can or cannot say.
-While this is beneficial for applications requiring the LLM to behave politely and adhere to specific guidelines, it also enables some individuals to attempt to `jailbreak' or exploit the model, allowing it to deviate from its intended behaviour.
-Prompt injection attacks occur when users manipulate the LLM's system prompt using natural language~\cite{Devansh_2024}.
-Such attacks typically aim to achieve one of the following goals: leak the system prompt, subvert the model from its original purpose, or extract sensitive data~\cite{Devansh_2024}.
-These behaviours are undesirable, but they can be mitigated by limiting user token input, detecting and blocking malicious users, and periodically reviewing both inputs and outputs.
+System prompt design must address three interconnected challenges that mirror those found in computational modeling.
+First, \textbf{assumption management} requires explicitly stating underlying assumptions about the agent's environment, capabilities, and limitations, as all models are based on certain assumptions due to lack of information and necessary simplification~\cite{Giray_2023}.
+Second, \textbf{hierarchical information extraction} suggests that complex agent behaviors should be decomposed into structured components rather than monolithic specifications, following research demonstrating that avoiding nested or overly complex prompts improves accuracy and consistency~\cite{khatami2024promptengineeringguidanceconceptual}.
+Third, \textbf{output structure specification} requires defining not only what the agent should do but also how it should format responses, including decision-making transparency and error handling protocols.
+
+The technical implementation requires careful consideration of how LLMs process instruction components through attention mechanisms, making ordering and phrasing crucial for consistent interpretation.
+Instructions should follow a clear structure: role description, followed by objectives, and structured output requirements.
+Critical considerations include \textbf{data augmentation prevention} (explicit instructions to avoid generating non-existent facts when information is absent) and \textbf{instruction hierarchy} (breaking complex tasks into sequential, manageable components)~\cite{khatami2024promptengineeringguidanceconceptual}.
+Token limitations create additional constraints, as system prompts consume valuable context space, necessitating optimization between comprehensive instruction and operational efficiency.
+
+For agent applications requiring tool usage and environmental interaction, system prompts must clearly define action scope, safety constraints, and decision-making frameworks, which becomes particularly challenging when designing agents that must maintain character consistency while adapting to dynamic environments.
 
 \section{Emotions and Agents}\label{emotions}
 
-Emotions in humans are fundamental to cognitive functioning, influencing decision-making, attention allocation, and social interaction~\cite{Scheutz_2004, Ekman_1992}. These affective processes serve adaptive functions by signalling the significance of events and providing feedback mechanisms that guide behavioural responses~\cite{Scheutz_2004}. The growing interest in computational models of emotion within the agent research community reflects the recognition that believable artificial agents require emotional architectures that can influence cognition and decision-making processes~\cite{eval_emot,emotional_models, Scheutz_2004, Development_of_emotion}.
+Emotions in humans are the base to cognitive functioning, influencing decision-making, attention allocation, and social interaction~\cite{Scheutz_2004,Ekman_1992}.
+These affective processes serve adaptive functions by signalling the significance of events and providing feedback mechanisms that guide behavioural responses~\cite{Scheutz_2004}.
+The growing interest in computational models of emotion within the agent research community reflects the recognition that believable artificial agents require emotional architectures that can influence cognition and decision-making processes~\cite{eval_emot,emotional_models,Scheutz_2004,Development_of_emotion}.
 
 \subsection{Foundational Concepts in Affective Science}\label{emotion_foundations}
 
@@ -185,10 +175,10 @@ Before examining computational models and detection methods, we must establish c
 
 Russell's influential theoretical framework provides the foundation for understanding components of emotion by distinguishing between core affect, emotions, emotional episodes, and moods based on their structural and temporal characteristics~\cite{Russell_2003, Russell_Barrett_1999}.
 
-\textbf{Core Affect} is the fundamental building block of all emotional experience, defined as a continuous neurophysiological state characterised by two primary dimensions: pleasure-displeasure, and activation-deactivation~\cite{Russell_2003}.
+\textbf{Core Affect} is a building block of all emotional experience, defined as a continuous neurophysiological state characterised by two primary dimensions: pleasure-displeasure, and activation-deactivation~\cite{Russell_2003}.
 This background affective state exists at every moment, analogous to body temperature, and crucially remains \textit{objectless}—it lacks directedness toward any particular stimulus or event.
 Rather than being \textit{about} something, core affect represents one's current feeling state, influenced by physiological processes, environmental conditions, and ongoing psychological states~\cite{Russell_2003}.
-The two-dimensional structure forms Russell's \textit{affective circumplex}, providing a framework for representing subjective experience~\cite{Russell_2003}.
+The two-dimensional structure forms Russell's \textit{affective circumplex}, providing a framework for representing subjective experience~\cite{Russell_1980}.
 Extensions such as the PAD (Pleasure-Arousal-Dominance) model add a third dimension of control or dominance, offering enhanced computational tractability for agent architectures~\cite{Pad_definition}.
 
 \textbf{Emotions} emerge through psychological construction processes when core affect becomes cognitively interpreted and attributed to specific objects, events, or situations~\cite{Russell_2003}.
@@ -207,123 +197,131 @@ Moods can be understood as sustained patterns of core affect that shape an indiv
 This layered way of looking at emotions --- from basic affect through constructed emotions to extended moods --- gives us a roadmap for building computer systems that can show both quick emotional reactions and longer-lasting feelings, similarly to how we process them~\cite{Russell_2003, Russell_Barrett_1999}.
 
 
-\subsubsection{Theoretical Frameworks in Emotion Research}
+\subsection{Models of Emotion}\label{emomodels}
 
-Emotion research has been dominated by two complementary paradigms that offer different perspectives on emotional structure and organisation.
+Emotion research encompasses multiple theoretical frameworks that each offer distinct perspectives on emotional structure, organisation, and computational implementation.
+Understanding these models is essential for developing believable emotional agents, as each approach provides unique advantages for different computational contexts~\cite{emotional_models, Scheutz_2004, Development_of_emotion}.
 
-\textbf{Categorical Approaches} propose that emotions are discrete, biologically-grounded categories with distinct neural substrates and evolutionary functions. Ekman's basic emotion theory exemplifies this approach, identifying six fundamental emotions:
+\subsubsection{Categorical Models}
+
+Categorical approaches propose that emotions  are separate, biologically based categories with distinct neural substrates and evolutionary functions.
+Ekman's basic emotion theory exemplifies this approach, identifying six base emotions: happiness, sadness, anger, fear, disgust, and surprise~\cite{Ekman_1992}.
+
+Each emotion has characteristic expression patterns and adaptive significance, however, this perspective may oversimplify emotional complexity by forcing continuous experiences into discrete categories.
+Additionally there is no way to represent emotions that are not in the basic emotion set, such as hope or pride~\cite{emotional_models}.
+
+\subsubsection{Dimensional Models}
+
+Dimensional approaches conceptualise emotions as points within continuous affective spaces defined by predefined dimensions~\cite{emotional_models}.
+Russell's Circumplex Model positions affective states within a circular space defined by valence and arousal~\cite{Russell_1980}.
+Such mappings can be seen in Figure~\ref{fig:circumplex}, where emotions are represented as coordinates within a two-dimensional space, with valence (pleasure --- displeasure) on one axis and arousal (activation --- deactivation) on the other.
+
+The PAD (Pleasure-Arousal-Dominance) model extends the dimensions to three where dominance represents the degree of control or influence over the situation~\cite{Pad_definition}.
+These models offer significant computational advantages through mathematical tractability and the ability to represent emotional blending and intermediate states.
+\begin{figure}
+      \centering
+      \includegraphics[scale=0.3]{IMAGES/Circumplex.png}
+      \caption{The Circumplex Model of Affect~\cite{dimension_figure}\label{fig:circumplex}}
+\end{figure}
+
+Computational implementation typically involves n-dimensional arrays that map stimuli to affective coordinates and update emotional states through weighted combinations\cite{emotional_models, pad_fusion}.
+While computationally elegant, dimensional models may oversimplify the qualitative differences between emotional experiences.
+
+\subsubsection{Appraisal Models}\label{appraisal_models}
+
+Appraisal theory proposes that emotions arise from cognitive evaluations of events and their significance~\cite{Scherer_2001, Ellsworth_Scherer_2003, Scherer_Ekman_2014}.
+Rather than viewing emotions as automatic responses, this framework suggests individuals actively evaluate situations along multiple dimensions before emotional responses emerge.
+
+Scherer's Component Process Model (CPM) represents the most comprehensive appraisal framework, conceptualising emotion as `the interface between an organism and its environment mediating between constantly changing situations and events and the individual's behavioural responses'~\cite{Scherer_Ekman_2014}.
+The CPM identifies sequential cognitive evaluations called Stimulus Evaluation Checks (SECs) including:
+
 \begin{itemize}
-    \item \textbf{Happiness}
-    \item \textbf{Sadness}
-    \item \textbf{Anger}
-    \item \textbf{Fear}
-    \item \textbf{Disgust}
-    \item \textbf{Surprise}
-\end{itemize}
-
-Each of these emotions has characteristic expression patterns and adaptive significance~\cite{Ekman_1992}.
-This categorical perspective offers clear taxonomies that are useful for computational implementation, but may oversimplify the complexity of emotional experience.
-
-\textbf{Dimensional Approaches} conceptualise emotions as points within continuous affective spaces defined by fundamental dimensions.
-Russell's Circumplex Model positions affective states within a circular space defined by valence and arousal~\cite{Russell_1980}, while the PAD (Pleasure-Arousal-Dominance) model extends this to three dimensions~\cite{Pad_definition}.
-These dimensional approaches offer computational advantages through mathematical tractability and the ability to represent emotional blending and intermediate states, making them particularly suitable for agent architectures requiring continuous emotional state representation.
-
-\subsection{Computational Models of Emotion}\label{emomodels}
-
-Having established the theoretical foundations of affective science, we now examine how these concepts translate into computational implementations. The translation of emotion theory into computational models presents both theoretical and practical challenges, requiring attention to both computational efficiency and theoretical validity~\cite{emotional_models, Scheutz_2004, Development_of_emotion}. Computational modelling reveals underlying assumptions within theories and can expand the breadth of theoretical exploration~\cite{emotional_models}.
-
-\subsubsection{Appraisal Theory}
-
-Appraisal theory provides insights for computational emotion modelling by proposing that emotions arise from cognitive evaluations of events and their significance~\cite{Scherer_2001, Ellsworth_Scherer_2003, Scherer_Ekman_2014}.
-Rather than viewing emotions as automatic responses to stimuli, this framework suggests that individuals actively evaluate situations along multiple dimensions before emotional responses emerge.
-
-Scherer's Component Process Model (CPM) represents the most comprehensive appraisal framework, conceptualising emotion as `the interface between an organism and its environment mediating between constantly changing situations and events and the individual's behavioural responses  ' ~\cite{Scherer_Ekman_2014}.
-The CPM identifies sequential cognitive evaluations called Stimulus Evaluation Checks (SECs) that determine both the type and intensity of emotional responses. These appraisal dimensions include:
-
-\begin{itemize}
-    \item \textbf{Novelty}: Assessment of the unexpectedness and familiarity of events
-    \item \textbf{Intrinsic Pleasantness}: Evaluation of the inherent positive or negative qualities of stimuli
-    \item \textbf{Goal Conduciveness}: Determination of whether events facilitate or obstruct personal goals
-    \item \textbf{Power/Coping Potential}: Assessment of one's ability to control or cope with the situation
-    \item \textbf{Norm Compatibility}: Evaluation of whether events align with social and personal standards
+      \item \textbf{Novelty}: Assessment of the unexpectedness and familiarity of events
+      \item \textbf{Intrinsic Pleasantness}: Evaluation of the inherent positive or negative qualities of stimuli
+      \item \textbf{Goal Conduciveness}: Determination of whether events facilitate or obstruct personal goals
+      \item \textbf{Power/Coping Potential}: Assessment of one's ability to control or cope with the situation
+      \item \textbf{Norm Compatibility}: Evaluation of whether events align with social and personal standards
 \end{itemize}
 
 The sequential processing of these checks creates distinct appraisal patterns that differentiate emotional states, explaining why identical events can produce different emotions across individuals or contexts~\cite{Scherer_2001, Scherer_Ekman_2014}.
 This systematic evaluation framework provides a principled foundation for computational emotion systems.
 
-\textbf{Computational Implementation} of appraisal models typically involves systematic evaluation of agent interactions against these appraisal dimensions~\cite{Ellsworth_Scherer_2003,emotional_models}.
-Environmental stimuli are processed through computational analogues of the SECs, generating appraisal values that determine emotional responses.
-This can be achieved by utilising large language models to process environmental summaries and generate appraisal evaluations. However, this method requires careful calibration to capture the nuanced details of direct cognitive appraisal processes.
-The structured nature of appraisal theory makes it particularly suitable for agent architectures that require explainable and predictable emotional responses.
-
 \begin{figure}[htbp]
-    \centering
-    \includegraphics[scale = 0.62]{IMAGES/ComputationalApraisal.png}
-    \caption{A component model view of computational appraisal
-        models~\cite{emotional_models}\label{fig:compApraisal} }
+      \centering
+      \includegraphics[scale = 0.62]{IMAGES/ComputationalApraisal.png}
+      \caption{A component model view of computational appraisal models~\cite{emotional_models}\label{fig:compApraisal}}
 \end{figure}
 
-\subsubsection{Dimensional Models}
+Computational implementation involves evaluation of agent interactions against appraisal dimensions~\cite{Ellsworth_Scherer_2003,emotional_models}.
+Environmental stimuli are processed through computational analogues of the SECs, generating appraisal values that determine emotional responses.
+This can be achieved using large language models to process environmental summaries and generate appraisal evaluations, though careful calibration is required to capture nuanced cognitive appraisal processes\cite{zhan2024large}.
 
-Dimensional models place emotions within continuous spaces defined by fundamental affective dimensions. The PAD model represents each emotional state as coordinates in three-dimensional space: Pleasure or sometimes Valence, Arousal (activation), and Dominance (control)~\cite{emotional_models, Pad_definition}.
-This approach offers computational advantages through mathematical tractability and the ability to represent emotional blending and intermediate states.
-Implementation typically involves n-dimensional arrays that map stimuli to affective coordinates and update emotional states through weighted combinations of these coordinates.
-While computationally elegant, this approach may oversimplify the complexities of human emotional experience.
+\subsubsection{Neural and Anatomical Models}
 
-\subsubsection{Anatomical and Neural Models}
-
-Anatomical approaches model emotional processes by simulating neural pathways.
+Neural approaches model emotional processes by simulating brain pathways and anatomical structures.
 Different emotions are associated with specific brain regions—the amygdala processes fear responses while the prefrontal cortex regulates emotional expression~\cite{anatomical,emotional_models}.
 ACT-R (Adaptive Control of Thought-Rational) provides one framework for implementing these neural pathway models~\cite{ACT-R, anatomical}.
 
 \begin{figure}[ht]
-    \centering
-    \includegraphics[scale=0.4]{IMAGES/ACT-R.png}
-    \caption{ACT-R process~\cite{ACT-R}\label{fig:actr}
-    }
+      \centering
+      \includegraphics[scale=0.4]{IMAGES/ACT-R.png}
+      \caption{ACT-R process~\cite{ACT-R}\label{fig:actr}
+      }
 \end{figure}
 
-ACT-R provides a cognitive architecture that simulates human cognition across various tasks, incorporating both general cognitive frameworks and task-specific assumptions.
-These models require validation against human participant data to ensure biological plausibility.
+ACT-R simulates human cognition across various tasks, incorporating both general cognitive frameworks and task-specific assumptions.
+These models require validation against human participant data to ensure biological plausibility, making them computationally demanding but theoretically grounded.
 
 \subsection{Emotional Agents and Cognitive Architecture}
 
-The computational models discussed above form the foundation for creating emotional agents. Integrating emotion into autonomous agents addresses fundamental limitations of traditional rule-based systems, which lack the flexibility needed for complex, dynamic environments~\cite{DBI, feeling_agents}.
-Emotion provides an adaptive feedback mechanism, signalling the significance of events and guiding attention allocation. Formalised emotional states such as hope and fear can systematically influence planning and execution strategies, with joy encouraging plan continuation and distress prompting alternative approaches~\cite{emotional_models, feeling_agents}.
+The computational models discussed above form the foundation for creating emotional agents. Integrating emotion into autonomous agents addresses limitations of traditional rule-based systems, which lack the flexibility needed for complex, dynamic environments~\cite{DBI, feeling_agents}.
+
+Emotion provides an adaptive feedback mechanism, signalling the significance of events and guiding attention allocation.
+Formalised emotional states such as hope and fear can systematically influence planning and execution strategies, with joy encouraging plan continuation and distress prompting alternative approaches~\cite{emotional_models, feeling_agents}.
 
 \subsubsection{Implementation Approaches in this Research}
 
-Our approach, described in Section~\ref{used_emotionality}, adopts a hybrid computational emotion model that integrates appraisal theory with dimensional emotion representation. Instead of relying exclusively on categorical or dimensional models, we use a layered architecture that combines Russell's core affect framework and Scherer's appraisal theory, utilising PAD state representation and structured cognitive evaluation. Following Russell's psychological construction model~\cite{Russell_2003, Scherer_Ekman_2014}, emotions are treated as experiences constructed when core affect is attributed to environmental events.
+Our approach, detailed in Section~\ref{used_emotionality}, adopts a hybrid computational emotion model that integrates appraisal theory with dimensional emotion representation. Following Russell's psychological construction model~\cite{Russell_2003, Scherer_Ekman_2014}, emotions are treated as experiences constructed when core affect is attributed to environmental events.
 
 This is operationalised in two stages: first, a neural classifier identifies basic emotion-relevant features from text (in line with Ekman's categories). It maps them to initial PAD coordinates, representing the agent's core affective state.
 Next, an LLM conducts a structured appraisal, based on Scherer's SEC framework, to evaluate aspects such as novelty, goal conduciveness, and coping potential, determining the intensity and significance of the emotional response.
 
-Each appraisal creates an emotional event that embodies the transition from core affect to constructed emotion, as described in Russell's framework.
-These events are tracked in a rolling history, with particularly significant events (above a configurable importance threshold) triggering the formation of emotional episodes—bounded temporal sequences that align with Scherer's component process model of emotion unfolding over time~\cite{Russell_2003, Scherer_2001}.
-
-The dynamic evolution of emotional states reflects key principles from affective science: PAD values undergo exponential decay to model the natural fading of emotional impact over time, consistent with research on emotion duration~\cite{Verduyn2021}.
-This architecture captures the immediate discrete responses characteristic of emotional episodes as well as the longer-term mood influences that provide sustained background affective colouring, implementing the hierarchical organisation from core affect through emotions to extended moods established in our theoretical framework.
+Each appraisal creates an emotional event tracked in a rolling history, with significant events triggering emotional episodes—bounded temporal sequences aligned with Scherer's component process model~\cite{Russell_2003, Scherer_2001}.
+PAD values undergo exponential decay to model the natural fading of emotional impact over time~\cite{Verduyn2021,pad_fusion}, capturing both immediate discrete responses and longer-term mood influences.
 
 \subsection{Emotion Detection and Recognition}\label{emo_detector}
 
-The implementation of emotional agents requires robust mechanisms for detecting and interpreting emotional cues.
-Emotion detection represents a critical component for responsive emotional agents, branching from sentiment analysis to extract fine-grained emotions from speech, image, or text data~\cite{Acheampong_Nunoo-Mensah_Chen_2021}.
-While humans excel at recognising emotions through multimodal cues —vocal patterns, facial expressions, and contextual understanding— computational approaches face significant challenges when relying on limited data sources~\cite{sentiment_emotion_detection, Acheampong_Nunoo-Mensah_Chen_2021}.
+Creating emotional agents that respond appropriately to their environment requires effective mechanisms for detecting and interpreting emotions.
+Emotion detection forms the core component for emotional agents, extending beyond basic sentiment analysis to extract detailed emotions from speech, image, or text data~\cite{Acheampong_Nunoo-Mensah_Chen_2021}.
 
-Text-based emotion detection presents particular challenges due to linguistic ambiguity, evolving language usage, and cultural specificity of emotional expression~\cite{sentiment_emotion_detection}.
-The availability of large-scale emotional datasets from social media and text mining has significantly advanced this field~\cite{text_mining_opinions,web2}, though these datasets often reflect demographic and cultural biases that limit model generalisability.
-For our agent, we focus primarily on text-based emotion detection from environmental content, using these signals to inform the agent's internal updates of its emotional state.
+Humans excel at recognising emotions by processing vocal patterns, facial expressions, body language, and contextual cues simultaneously~\cite{barrett_2017}.
+However, even human emotion detection faces fundamental limitations, particularly in distinguishing between similar emotional states~\cite{Barrett_2001,SMIDT201548}.
+While humans can readily separate clearly different emotions like happiness and sadness, differentiating between emotions with similar emotional tone—such as anger versus frustration, or disappointment versus sadness—requires much finer discrimination capabilities~\cite{SMIDT201548}.
+
+Computational emotion detection systems inherit these human challenges while facing additional constraints imposed by their limited sensory capabilities.
+Unlike humans, computational approaches typically work with restricted data sources, often relying on a single modality such as text, audio, or visual input~\cite{sentiment_emotion_detection, Acheampong_Nunoo-Mensah_Chen_2021}.
+This limitation forces computational systems to extract emotional information from incomplete data, making the already challenging task of emotional granularity even more difficult.
+
+Text-based emotion detection creates especially complex challenges because language is naturally ambiguous.
+Systems must handle context, hidden meanings, subtle word choices, changing language patterns, and cultural differences in emotional expression~\cite{sentiment_emotion_detection}.
+Without vocal tone, facial expressions, and body language, text-based systems must rely entirely on word patterns~\cite{sentiment_emotion_detection}.
+While large datasets from social media have advanced this field~\cite{text_mining_opinions,web2}, biases in training data limit how well these systems work across different groups.
+
+Our agent focuses on text-based emotion detection from environmental content, using these emotional signals to update its internal emotional state.
+This approach recognizes both the technical limitations and practical constraints of working within a text-based interface while aiming to create emotionally responsive behavior.
 
 
-\section{Memory and Emotion in Agents}\label{emories}
+\section{Memory and Agents}\label{emories}
 
-Humanity wouldn't be able to function correctly without memory. Memories contribute to our uniqueness by allowing us to recall all our skills and store all the valuable (and useless) information we know. Understanding how memories are stored in the brain is essential to better understanding ourselves~\cite{Memory_initial, Cowan_2008}.
-The initial birth of modern memory research started with a publication that detailed a patient who had a majority of the temporal lobe removed to alleviate chronic epilepsy. When the surgery worked, the patient could not remember anything after the surgery, linking that part of the brain to the creation of memories~\cite{Memory_initial}.
+Humanity wouldn't be able to function correctly without memory. Memories contribute to our uniqueness by allowing us to recall all our skills and store all the valuable (and useless) information we know.
+Understanding how memories are stored in the brain is essential to better understanding ourselves~\cite{Memory_initial, Cowan_2008}.
+The initial birth of modern memory research started with a publication that detailed a patient who had a majority of the temporal lobe removed to alleviate chronic epilepsy.
+When the surgery worked, the patient could not remember anything after the surgery, linking that part of the brain to the creation of memories~\cite{Memory_initial}.
 
-Nowadays, we have a better understanding of how memory works, thanks to advancements in brain imaging technology.
-All this research has revealed to us the use case of the hippocampus, a critical brain region involved in combining information from short-term (lasting minutes) to long-term memory (memories deeper within the brain lasting weeks or months)~\cite{Memory_initial, Cowan_2008}.
+Thanks to advances in brain imaging technology, our understanding of how memory works has greatly improved.
+All this research has revealed to us the use case of the hippocampus, a brain region involved in combining information from short-term (lasting minutes) to long-term memory (memories deeper within the brain lasting weeks or months)~\cite{Memory_initial, Cowan_2008}.
 
 To retrieve a memory, the brain likely reactivates the same pattern of nerve cells initially involved in encoding the memory, which is facilitated by the hippocampus's role in coordinating these patterns across different brain regions~\cite{Memory_retrieve}.
 Memories are also tightly linked to emotions, which amplify them, making them more durable and vivid.
-This is because the amygdala, another fundamental brain structure, interacts with the hippocampus to enhance the consolidation of emotional experiences, ensuring that significant events are more likely to be remembered~\cite{emories}.
+This is because the amygdala, another brain structure, interacts with the hippocampus to enhance the consolidation of emotional experiences, ensuring that significant events are more likely to be remembered~\cite{emories}.
 

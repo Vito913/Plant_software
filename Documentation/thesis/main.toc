@@ -1,133 +1,136 @@
 \babel@toc {english}{}\relax 
-\contentsline {chapter}{\numberline {1}Introduction}{4}{chapter.1}%
-\contentsline {section}{\numberline {1.1}Research Objectives and Hypothesis}{5}{section.1.1}%
-\contentsline {chapter}{\numberline {2}Literature Review}{6}{chapter.2}%
-\contentsline {section}{\numberline {2.1}What will we learn?}{6}{section.2.1}%
-\contentsline {section}{\numberline {2.2}Agency and agents}{6}{section.2.2}%
-\contentsline {section}{\numberline {2.3}Plants and Agents}{8}{section.2.3}%
-\contentsline {section}{\numberline {2.4}Embodiment and Agents}{8}{section.2.4}%
-\contentsline {section}{\numberline {2.5}LLMs and Agents}{11}{section.2.5}%
-\contentsline {subsection}{\numberline {2.5.1}Agents}{12}{subsection.2.5.1}%
-\contentsline {subsection}{\numberline {2.5.2}Prompt Engineering}{13}{subsection.2.5.2}%
-\contentsline {section}{\numberline {2.6}Emotions and Agents}{15}{section.2.6}%
-\contentsline {subsection}{\numberline {2.6.1}Foundational Concepts in Affective Science}{15}{subsection.2.6.1}%
-\contentsline {subsubsection}{\numberline {2.6.1.1}Core Affective Components}{15}{subsubsection.2.6.1.1}%
-\contentsline {subsubsection}{\numberline {2.6.1.2}Theoretical Frameworks in Emotion Research}{17}{subsubsection.2.6.1.2}%
-\contentsline {subsection}{\numberline {2.6.2}Computational Models of Emotion}{18}{subsection.2.6.2}%
-\contentsline {subsubsection}{\numberline {2.6.2.1}Appraisal Theory}{18}{subsubsection.2.6.2.1}%
-\contentsline {subsubsection}{\numberline {2.6.2.2}Dimensional Models}{19}{subsubsection.2.6.2.2}%
-\contentsline {subsubsection}{\numberline {2.6.2.3}Anatomical and Neural Models}{20}{subsubsection.2.6.2.3}%
-\contentsline {subsection}{\numberline {2.6.3}Emotional Agents and Cognitive Architecture}{20}{subsection.2.6.3}%
-\contentsline {subsubsection}{\numberline {2.6.3.1}Implementation Approaches in this Research}{21}{subsubsection.2.6.3.1}%
-\contentsline {subsection}{\numberline {2.6.4}Emotion Detection and Recognition}{22}{subsection.2.6.4}%
-\contentsline {section}{\numberline {2.7}Memory and Emotion in Agents}{22}{section.2.7}%
-\contentsline {chapter}{\numberline {3}Methodology}{24}{chapter.3}%
-\contentsline {section}{\numberline {3.1}System overview}{24}{section.3.1}%
-\contentsline {section}{\numberline {3.2}Layer 0: The Flesh}{24}{section.3.2}%
-\contentsline {section}{\numberline {3.3}Layer 1: Hardware}{24}{section.3.3}%
-\contentsline {subsection}{\numberline {3.3.1}Microcontrollers}{24}{subsection.3.3.1}%
-\contentsline {subsection}{\numberline {3.3.2}Sensors}{25}{subsection.3.3.2}%
-\contentsline {subsubsection}{\numberline {3.3.2.1}Setting the moisture sensor up}{27}{subsubsection.3.3.2.1}%
-\contentsline {subsubsection}{\numberline {3.3.2.2}Light sensor setup}{28}{subsubsection.3.3.2.2}%
-\contentsline {subsection}{\numberline {3.3.3}Finalized circuit}{29}{subsection.3.3.3}%
-\contentsline {subsection}{\numberline {3.3.4}Server}{31}{subsection.3.3.4}%
-\contentsline {section}{\numberline {3.4}Layer 2: Software}{31}{section.3.4}%
-\contentsline {subsection}{\numberline {3.4.1}Sending sensor data}{31}{subsection.3.4.1}%
-\contentsline {subsection}{\numberline {3.4.2}Processing and Extracting Information from Sensors}{32}{subsection.3.4.2}%
-\contentsline {subsection}{\numberline {3.4.3}LangChain and LangGraph}{33}{subsection.3.4.3}%
-\contentsline {subsection}{\numberline {3.4.4}Agent}{34}{subsection.3.4.4}%
-\contentsline {subsection}{\numberline {3.4.5}Tools}{34}{subsection.3.4.5}%
-\contentsline {subsection}{\numberline {3.4.6}Tool descriptions}{35}{subsection.3.4.6}%
-\contentsline {subsubsection}{\numberline {3.4.6.1}Core Environmental Tools}{35}{subsubsection.3.4.6.1}%
-\contentsline {subsubsection}{\numberline {3.4.6.2}Knowledge and Information Tools}{35}{subsubsection.3.4.6.2}%
-\contentsline {subsubsection}{\numberline {3.4.6.3}Emotional Processing Tools (Available when emotional model is enabled)}{35}{subsubsection.3.4.6.3}%
-\contentsline {subsubsection}{\numberline {3.4.6.4}Memory Management Tools (Available when memory is enabled)}{36}{subsubsection.3.4.6.4}%
-\contentsline {subsection}{\numberline {3.4.7}Information Retrieval}{36}{subsection.3.4.7}%
-\contentsline {section}{\numberline {3.5}Layer 3: Reasoning}{37}{section.3.5}%
-\contentsline {subsection}{\numberline {3.5.1}Reasoning module}{37}{subsection.3.5.1}%
-\contentsline {subsection}{\numberline {3.5.2}Agent Specific Prompting}{38}{subsection.3.5.2}%
-\contentsline {subsubsection}{\numberline {3.5.2.1}Base Prompt Structure}{38}{subsubsection.3.5.2.1}%
-\contentsline {subsubsection}{\numberline {3.5.2.2}Emotional State Integration}{38}{subsubsection.3.5.2.2}%
-\contentsline {subsubsection}{\numberline {3.5.2.3}Advanced Emotional Context}{39}{subsubsection.3.5.2.3}%
-\contentsline {subsubsection}{\numberline {3.5.2.4}Memory System Integration}{39}{subsubsection.3.5.2.4}%
-\contentsline {subsubsection}{\numberline {3.5.2.5}Contextual Variable Injection and Prompt Assembly}{40}{subsubsection.3.5.2.5}%
-\contentsline {subsubsection}{\numberline {3.5.2.6}Final Prompt Structure}{40}{subsubsection.3.5.2.6}%
-\contentsline {section}{\numberline {3.6}Layer 4: Emotions}{41}{section.3.6}%
-\contentsline {subsection}{\numberline {3.6.1}Internal Model of Emotion}{41}{subsection.3.6.1}%
-\contentsline {subsection}{\numberline {3.6.2}Emotional Model Architecture}{41}{subsection.3.6.2}%
-\contentsline {subsection}{\numberline {3.6.3}Emotional Decay and Update Mechanisms}{42}{subsection.3.6.3}%
-\contentsline {subsubsection}{\numberline {3.6.3.1}Emotional Stability}{43}{subsubsection.3.6.3.1}%
-\contentsline {subsubsection}{\numberline {3.6.3.2}Smoothing Emotional Transitions}{43}{subsubsection.3.6.3.2}%
-\contentsline {subsection}{\numberline {3.6.4}Mathematical Mapping of Discrete Emotions and PAD}{44}{subsection.3.6.4}%
-\contentsline {subsubsection}{\numberline {3.6.4.1}Mapping Emotions to PAD Vectors}{44}{subsubsection.3.6.4.1}%
-\contentsline {subsubsection}{\numberline {3.6.4.2}Mapping PAD to Emotion Text}{45}{subsubsection.3.6.4.2}%
-\contentsline {subsection}{\numberline {3.6.5}Emotion Processing Pipeline}{45}{subsection.3.6.5}%
-\contentsline {subsection}{\numberline {3.6.6}Integration with Agent Reasoning}{46}{subsection.3.6.6}%
-\contentsline {chapter}{\numberline {4}Experimental setup and data collection}{47}{chapter.4}%
-\contentsline {section}{\numberline {4.1}Agent setup}{47}{section.4.1}%
-\contentsline {section}{\numberline {4.2}Experimental Setup}{48}{section.4.2}%
-\contentsline {section}{\numberline {4.3}Chosen Experiments}{49}{section.4.3}%
-\contentsline {subsection}{\numberline {4.3.1}Level 1: Only input/output}{49}{subsection.4.3.1}%
-\contentsline {subsection}{\numberline {4.3.2}Level 2: Basic Emotional Model}{49}{subsection.4.3.2}%
-\contentsline {subsubsection}{\numberline {4.3.2.1}Level 2.1: Text or numbers}{50}{subsubsection.4.3.2.1}%
-\contentsline {subsection}{\numberline {4.3.3}Level 3: Emotional episodes}{50}{subsection.4.3.3}%
-\contentsline {subsection}{\numberline {4.3.4}Level 4: Full emotionality + Memory}{51}{subsection.4.3.4}%
-\contentsline {subsection}{\numberline {4.3.5}Run variety}{51}{subsection.4.3.5}%
-\contentsline {subsection}{\numberline {4.3.6}Run hyperparameters}{51}{subsection.4.3.6}%
-\contentsline {section}{\numberline {4.4}Data Collection}{53}{section.4.4}%
-\contentsline {subsection}{\numberline {4.4.1}Data Processing Pipeline}{54}{subsection.4.4.1}%
-\contentsline {subsubsection}{\numberline {4.4.1.1}File Aggregation and Quality Classification}{55}{subsubsection.4.4.1.1}%
-\contentsline {subsubsection}{\numberline {4.4.1.2}Tool Data Restructuring}{55}{subsubsection.4.4.1.2}%
-\contentsline {subsubsection}{\numberline {4.4.1.3}Temporal Data Enhancement}{55}{subsubsection.4.4.1.3}%
-\contentsline {subsubsection}{\numberline {4.4.1.4}Text Processing for NLP Analysis}{55}{subsubsection.4.4.1.4}%
-\contentsline {subsubsection}{\numberline {4.4.1.5}Cognitive Process Extraction}{55}{subsubsection.4.4.1.5}%
-\contentsline {subsubsection}{\numberline {4.4.1.6}Data Imputation and Standardisation}{56}{subsubsection.4.4.1.6}%
-\contentsline {subsection}{\numberline {4.4.2}Agent Configuration and Dataset Distribution}{56}{subsection.4.4.2}%
-\contentsline {subsubsection}{\numberline {4.4.2.1}Agent Capabilities and Tool Access}{56}{subsubsection.4.4.2.1}%
-\contentsline {subsubsection}{\numberline {4.4.2.2}Dataset Distribution}{57}{subsubsection.4.4.2.2}%
-\contentsline {chapter}{\numberline {5}Results}{58}{chapter.5}%
-\contentsline {section}{\numberline {5.1}Overview}{58}{section.5.1}%
-\contentsline {section}{\numberline {5.2}Agent run stats}{58}{section.5.2}%
-\contentsline {subsection}{\numberline {5.2.1}Response Time and Text Length Characteristics}{59}{subsection.5.2.1}%
-\contentsline {section}{\numberline {5.3}Internal Emotionality Analysis}{61}{section.5.3}%
-\contentsline {subsection}{\numberline {5.3.1}Overall Affect}{61}{subsection.5.3.1}%
-\contentsline {subsection}{\numberline {5.3.2}Text vs Non-Text Agent Comparison}{62}{subsection.5.3.2}%
-\contentsline {subsubsection}{\numberline {5.3.2.1}Statistical Significance Testing}{66}{subsubsection.5.3.2.1}%
-\contentsline {subsection}{\numberline {5.3.3}Agent architecture Comparison}{66}{subsection.5.3.3}%
-\contentsline {section}{\numberline {5.4}External Emotionality Analysis}{68}{section.5.4}%
-\contentsline {subsubsection}{\numberline {5.4.0.1}Lexical Approaches to Sentiment Analysis}{68}{subsubsection.5.4.0.1}%
-\contentsline {paragraph}{\numberline {5.4.0.1.1}Extraction of VADER and NRC-VAD Sentiment Values}{69}{paragraph.5.4.0.1.1}%
-\contentsline {subsection}{\numberline {5.4.1}Lexical Sentiment Classification Validation}{69}{subsection.5.4.1}%
-\contentsline {subsubsection}{\numberline {5.4.1.1}Machine Learning Approaches to Sentiment Analysis}{70}{subsubsection.5.4.1.1}%
-\contentsline {subsection}{\numberline {5.4.2}Sentiment Analysis Results}{71}{subsection.5.4.2}%
-\contentsline {section}{\numberline {5.5}Environmental Flags and Agent Reactions}{74}{section.5.5}%
-\contentsline {subsection}{\numberline {5.5.1}Flag Messages}{74}{subsection.5.5.1}%
-\contentsline {subsection}{\numberline {5.5.2}Agent Reactions}{75}{subsection.5.5.2}%
-\contentsline {section}{\numberline {5.6}Differences in advanced models}{76}{section.5.6}%
-\contentsline {section}{\numberline {5.7}Topic Modeling Analysis}{77}{section.5.7}%
-\contentsline {subsection}{\numberline {5.7.1}Discovered Topics}{78}{subsection.5.7.1}%
-\contentsline {subsection}{\numberline {5.7.2}Agent-Specific Topic Preferences}{78}{subsection.5.7.2}%
-\contentsline {chapter}{\numberline {6}Discussion}{81}{chapter.6}%
-\contentsline {section}{\numberline {6.1}Foundations: The Destabilisation-Stabilisation Principle}{81}{section.6.1}%
-\contentsline {section}{\numberline {6.2}Behavioural and Computational Consequences}{82}{section.6.2}%
-\contentsline {subsection}{\numberline {6.2.1}The Computational Cost of Emotion}{82}{subsection.6.2.1}%
-\contentsline {subsection}{\numberline {6.2.2}Behavioural Consistency and Response Optimisation}{82}{subsection.6.2.2}%
-\contentsline {section}{\numberline {6.3}The Measurement Problem: Challenges in Validating Artificial Emotion}{83}{section.6.3}%
-\contentsline {subsection}{\numberline {6.3.1}The Internal vs. External Alignment Paradox}{83}{subsection.6.3.1}%
-\contentsline {subsection}{\numberline {6.3.2}The Illusion of Representational Equivalence}{84}{subsection.6.3.2}%
-\contentsline {subsection}{\numberline {6.3.3}LLM Limitations}{84}{subsection.6.3.3}%
-\contentsline {subsection}{\numberline {6.3.4}Hardware Limitations}{85}{subsection.6.3.4}%
-\contentsline {subsection}{\numberline {6.3.5}Challenges in Emotional Evaluation}{87}{subsection.6.3.5}%
-\contentsline {section}{\numberline {6.4}Future Research Directions}{87}{section.6.4}%
-\contentsline {subsection}{\numberline {6.4.1}Multi-Modal LLM Implementations}{87}{subsection.6.4.1}%
-\contentsline {subsection}{\numberline {6.4.2}Multi-Agent Systems and Social Behaviors}{88}{subsection.6.4.2}%
-\contentsline {subsection}{\numberline {6.4.3}Emotional Model Enhancements}{88}{subsection.6.4.3}%
-\contentsline {subsection}{\numberline {6.4.4}Methodological and Evaluation Improvements}{89}{subsection.6.4.4}%
-\contentsline {chapter}{\numberline {7}Conclusions}{91}{chapter.7}%
-\contentsline {chapter}{Appendix}{}{section*.36}
-\contentsline {chapter}{\numberline {A}Appendix title}{92}{appendix.A}%
-\contentsline {chapter}{\numberline {A}Appendix A}{93}{appendix.A}%
-\contentsline {section}{\numberline {A.1}Plant Monitoring System Flag Mappings}{93}{section.A.1}%
-\contentsline {subsection}{\numberline {A.1.1}Flag Categories}{94}{subsection.A.1.1}%
-\contentsline {subsection}{\numberline {A.1.2}emotional embedding}{95}{subsection.A.1.2}%
-\contentsline {chapter}{Bibliography}{102}{appendix*.37}%
+\contentsline {chapter}{\numberline {1}Introduction}{5}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Research Objectives}{6}{section.1.1}%
+\contentsline {subsection}{\numberline {1.1.1}Thesis Overview}{7}{subsection.1.1.1}%
+\contentsline {chapter}{\numberline {2}Literature Review}{8}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Agency and agents}{8}{section.2.1}%
+\contentsline {section}{\numberline {2.2}Plants and Agents}{10}{section.2.2}%
+\contentsline {section}{\numberline {2.3}Embodiment and Agents}{11}{section.2.3}%
+\contentsline {subsection}{\numberline {2.3.1}Environmental Embodiment: From Theory to Plant Monitoring}{13}{subsection.2.3.1}%
+\contentsline {section}{\numberline {2.4}LLMs and Agents}{13}{section.2.4}%
+\contentsline {subsection}{\numberline {2.4.1}Reactive Agents}{15}{subsection.2.4.1}%
+\contentsline {subsection}{\numberline {2.4.2}Prompt Engineering}{16}{subsection.2.4.2}%
+\contentsline {section}{\numberline {2.5}Emotions and Agents}{18}{section.2.5}%
+\contentsline {subsection}{\numberline {2.5.1}Foundational Concepts in Affective Science}{18}{subsection.2.5.1}%
+\contentsline {subsubsection}{\numberline {2.5.1.1}Core Affective Components}{18}{subsubsection.2.5.1.1}%
+\contentsline {subsection}{\numberline {2.5.2}Models of Emotion}{19}{subsection.2.5.2}%
+\contentsline {subsubsection}{\numberline {2.5.2.1}Categorical Models}{20}{subsubsection.2.5.2.1}%
+\contentsline {subsubsection}{\numberline {2.5.2.2}Dimensional Models}{20}{subsubsection.2.5.2.2}%
+\contentsline {subsubsection}{\numberline {2.5.2.3}Appraisal Models}{21}{subsubsection.2.5.2.3}%
+\contentsline {subsubsection}{\numberline {2.5.2.4}Neural and Anatomical Models}{22}{subsubsection.2.5.2.4}%
+\contentsline {subsection}{\numberline {2.5.3}Emotional Agents and Cognitive Architecture}{23}{subsection.2.5.3}%
+\contentsline {subsubsection}{\numberline {2.5.3.1}Implementation Approaches in this Research}{23}{subsubsection.2.5.3.1}%
+\contentsline {subsection}{\numberline {2.5.4}Emotion Detection and Recognition}{24}{subsection.2.5.4}%
+\contentsline {section}{\numberline {2.6}Memory and Agents}{25}{section.2.6}%
+\contentsline {chapter}{\numberline {3}Methodology}{27}{chapter.3}%
+\contentsline {section}{\numberline {3.1}System overview}{27}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Layer 0: The Flesh}{27}{section.3.2}%
+\contentsline {section}{\numberline {3.3}Layer 1: Hardware}{27}{section.3.3}%
+\contentsline {subsection}{\numberline {3.3.1}Microcontrollers}{27}{subsection.3.3.1}%
+\contentsline {subsection}{\numberline {3.3.2}Sensors}{28}{subsection.3.3.2}%
+\contentsline {subsubsection}{\numberline {3.3.2.1}Setting the moisture sensor up}{29}{subsubsection.3.3.2.1}%
+\contentsline {subsubsection}{\numberline {3.3.2.2}Light sensor setup}{31}{subsubsection.3.3.2.2}%
+\contentsline {subsection}{\numberline {3.3.3}Finalized circuit}{32}{subsection.3.3.3}%
+\contentsline {subsection}{\numberline {3.3.4}Server}{33}{subsection.3.3.4}%
+\contentsline {section}{\numberline {3.4}Layer 2: Software}{33}{section.3.4}%
+\contentsline {subsection}{\numberline {3.4.1}Sending sensor data}{34}{subsection.3.4.1}%
+\contentsline {subsection}{\numberline {3.4.2}Processing and Extracting Information from Sensors}{34}{subsection.3.4.2}%
+\contentsline {subsection}{\numberline {3.4.3}LangChain and LangGraph}{35}{subsection.3.4.3}%
+\contentsline {subsection}{\numberline {3.4.4}Agent}{36}{subsection.3.4.4}%
+\contentsline {subsection}{\numberline {3.4.5}Tools}{36}{subsection.3.4.5}%
+\contentsline {subsection}{\numberline {3.4.6}Tool descriptions}{37}{subsection.3.4.6}%
+\contentsline {subsubsection}{\numberline {3.4.6.1}Core Environmental Tools}{37}{subsubsection.3.4.6.1}%
+\contentsline {subsubsection}{\numberline {3.4.6.2}Knowledge and Information Tools}{37}{subsubsection.3.4.6.2}%
+\contentsline {subsubsection}{\numberline {3.4.6.3}Emotional Processing Tools (Available when emotional model is enabled)}{38}{subsubsection.3.4.6.3}%
+\contentsline {subsubsection}{\numberline {3.4.6.4}Memory Management and Information Retrieval (Available when memory is enabled)}{38}{subsubsection.3.4.6.4}%
+\contentsline {section}{\numberline {3.5}Layer 3: Reasoning}{39}{section.3.5}%
+\contentsline {subsection}{\numberline {3.5.1}Reasoning module}{40}{subsection.3.5.1}%
+\contentsline {subsection}{\numberline {3.5.2}Agent Specific Prompting}{40}{subsection.3.5.2}%
+\contentsline {subsubsection}{\numberline {3.5.2.1}Base Prompt Structure}{40}{subsubsection.3.5.2.1}%
+\contentsline {subsubsection}{\numberline {3.5.2.2}Emotional State Integration}{41}{subsubsection.3.5.2.2}%
+\contentsline {subsubsection}{\numberline {3.5.2.3}Advanced Emotional Context}{41}{subsubsection.3.5.2.3}%
+\contentsline {subsubsection}{\numberline {3.5.2.4}Memory System Integration}{41}{subsubsection.3.5.2.4}%
+\contentsline {subsubsection}{\numberline {3.5.2.5}Contextual Variable Injection and Prompt Assembly}{42}{subsubsection.3.5.2.5}%
+\contentsline {subsubsection}{\numberline {3.5.2.6}Final Prompt Structure}{42}{subsubsection.3.5.2.6}%
+\contentsline {section}{\numberline {3.6}Layer 4: Emotions}{43}{section.3.6}%
+\contentsline {subsection}{\numberline {3.6.1}Internal Model of Emotion}{43}{subsection.3.6.1}%
+\contentsline {subsection}{\numberline {3.6.2}Emotional Model Architecture}{44}{subsection.3.6.2}%
+\contentsline {subsection}{\numberline {3.6.3}Emotional Decay and Update Mechanisms}{44}{subsection.3.6.3}%
+\contentsline {subsubsection}{\numberline {3.6.3.1}Emotional Stability}{45}{subsubsection.3.6.3.1}%
+\contentsline {subsubsection}{\numberline {3.6.3.2}Smoothing Emotional Transitions}{46}{subsubsection.3.6.3.2}%
+\contentsline {subsection}{\numberline {3.6.4}Mathematical Mapping of Discrete Emotions and PAD}{46}{subsection.3.6.4}%
+\contentsline {subsubsection}{\numberline {3.6.4.1}Mapping Emotions to PAD Vectors}{46}{subsubsection.3.6.4.1}%
+\contentsline {subsubsection}{\numberline {3.6.4.2}Mapping PAD to Emotion Text}{47}{subsubsection.3.6.4.2}%
+\contentsline {subsection}{\numberline {3.6.5}Emotion Processing Pipeline}{47}{subsection.3.6.5}%
+\contentsline {subsection}{\numberline {3.6.6}Integration with Agent Reasoning}{48}{subsection.3.6.6}%
+\contentsline {chapter}{\numberline {4}Experimental setup}{49}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Agent Architecture and Experimental Design}{49}{section.4.1}%
+\contentsline {subsection}{\numberline {4.1.1}Level 1: Basic Reactive Agent (Kevin)}{50}{subsection.4.1.1}%
+\contentsline {subsubsection}{\numberline {4.1.1.1}Level 1.1: Text or numbers}{50}{subsubsection.4.1.1.1}%
+\contentsline {subsection}{\numberline {4.1.2}Level 2: Basic Emotional Processing}{51}{subsection.4.1.2}%
+\contentsline {subsection}{\numberline {4.1.3}Level 3: Emotional Episodes and Sustained Responses --- Luka}{52}{subsection.4.1.3}%
+\contentsline {subsection}{\numberline {4.1.4}Level 4: Long-term Memory Integration --- Ian}{53}{subsection.4.1.4}%
+\contentsline {subsection}{\numberline {4.1.5}Run variety}{54}{subsection.4.1.5}%
+\contentsline {subsection}{\numberline {4.1.6}Run hyperparameters}{54}{subsection.4.1.6}%
+\contentsline {subsection}{\numberline {4.1.7}Run Overview}{56}{subsection.4.1.7}%
+\contentsline {section}{\numberline {4.2}Data Collection}{57}{section.4.2}%
+\contentsline {subsection}{\numberline {4.2.1}Data Processing Pipeline}{58}{subsection.4.2.1}%
+\contentsline {subsubsection}{\numberline {4.2.1.1}File Aggregation and Quality Classification}{58}{subsubsection.4.2.1.1}%
+\contentsline {subsubsection}{\numberline {4.2.1.2}Tool Data Restructuring}{59}{subsubsection.4.2.1.2}%
+\contentsline {subsubsection}{\numberline {4.2.1.3}Temporal Data Enhancement}{59}{subsubsection.4.2.1.3}%
+\contentsline {subsubsection}{\numberline {4.2.1.4}Text Processing for NLP Analysis}{59}{subsubsection.4.2.1.4}%
+\contentsline {subsubsection}{\numberline {4.2.1.5}Cognitive Process Extraction}{59}{subsubsection.4.2.1.5}%
+\contentsline {subsubsection}{\numberline {4.2.1.6}Data Imputation and Standardisation}{59}{subsubsection.4.2.1.6}%
+\contentsline {chapter}{\numberline {5}Results}{60}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Overview}{60}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Performance Analysis}{60}{section.5.2}%
+\contentsline {section}{\numberline {5.3}Internal Emotionality Analysis}{63}{section.5.3}%
+\contentsline {subsection}{\numberline {5.3.1}Overall Affect}{63}{subsection.5.3.1}%
+\contentsline {subsection}{\numberline {5.3.2}Text vs Non-Text Agent Comparison}{64}{subsection.5.3.2}%
+\contentsline {subsubsection}{\numberline {5.3.2.1}Statistical Significance Testing}{67}{subsubsection.5.3.2.1}%
+\contentsline {subsection}{\numberline {5.3.3}Agent architecture Comparison}{68}{subsection.5.3.3}%
+\contentsline {subsubsection}{\numberline {5.3.3.1}Detailed Architectural Analysis}{70}{subsubsection.5.3.3.1}%
+\contentsline {section}{\numberline {5.4}External Emotionality Analysis}{71}{section.5.4}%
+\contentsline {subsection}{\numberline {5.4.1}Sentiment Analysis Methodology}{71}{subsection.5.4.1}%
+\contentsline {paragraph}{\numberline {5.4.1.0.1}Extraction of VADER and NRC-VAD Sentiment Values}{71}{paragraph.5.4.1.0.1}%
+\contentsline {subsection}{\numberline {5.4.2}Lexical Sentiment Classification Validation}{72}{subsection.5.4.2}%
+\contentsline {subsubsection}{\numberline {5.4.2.1}Internal-External Validation}{73}{subsubsection.5.4.2.1}%
+\contentsline {subsection}{\numberline {5.4.3}Architectural Impact on Sentiment Recognition}{73}{subsection.5.4.3}%
+\contentsline {subsection}{\numberline {5.4.4}Systematic Biases and Method Comparison}{74}{subsection.5.4.4}%
+\contentsline {section}{\numberline {5.5}Environmental Flags and Agent Reactions}{75}{section.5.5}%
+\contentsline {subsection}{\numberline {5.5.1}Flag Messages}{75}{subsection.5.5.1}%
+\contentsline {subsection}{\numberline {5.5.2}Agent Reactions}{76}{subsection.5.5.2}%
+\contentsline {section}{\numberline {5.6}Differences in advanced models}{78}{section.5.6}%
+\contentsline {section}{\numberline {5.7}Topic Modeling Analysis and Behavioral Validation}{79}{section.5.7}%
+\contentsline {subsection}{\numberline {5.7.1}Methodology}{79}{subsection.5.7.1}%
+\contentsline {subsection}{\numberline {5.7.2}Topic Identification and Semantic Analysis}{80}{subsection.5.7.2}%
+\contentsline {subsection}{\numberline {5.7.3}Architectural Differentiation in Communication Patterns}{82}{subsection.5.7.3}%
+\contentsline {subsection}{\numberline {5.7.4}Preservation of Core Environmental Functions}{83}{subsection.5.7.4}%
+\contentsline {chapter}{\numberline {6}Discussion}{84}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Interpretation of Results}{84}{section.6.1}%
+\contentsline {subsection}{\numberline {6.1.1}Architectural Design Dictates Emotional Stability}{84}{subsection.6.1.1}%
+\contentsline {subsection}{\numberline {6.1.2}The Nuanced Influence of Emotional Input Modality}{85}{subsection.6.1.2}%
+\contentsline {subsection}{\numberline {6.1.3}The Gap Between Internal States and External Expression}{85}{subsection.6.1.3}%
+\contentsline {subsection}{\numberline {6.1.4}Environmental Embodiment and Stimulus Salience}{86}{subsection.6.1.4}%
+\contentsline {subsection}{\numberline {6.1.5}Validation Through Thematic Analysis}{86}{subsection.6.1.5}%
+\contentsline {section}{\numberline {6.2}Limitations and Challenges}{86}{section.6.2}%
+\contentsline {subsection}{\numberline {6.2.1}LLM Limitations}{86}{subsection.6.2.1}%
+\contentsline {subsection}{\numberline {6.2.2}Hardware Limitations}{88}{subsection.6.2.2}%
+\contentsline {subsection}{\numberline {6.2.3}Challenges in Emotional Evaluation}{89}{subsection.6.2.3}%
+\contentsline {section}{\numberline {6.3}Future Research Directions}{90}{section.6.3}%
+\contentsline {subsection}{\numberline {6.3.1}Multi-Agent Systems and Social Behaviors}{90}{subsection.6.3.1}%
+\contentsline {subsection}{\numberline {6.3.2}Emotional Model Enhancements}{91}{subsection.6.3.2}%
+\contentsline {subsection}{\numberline {6.3.3}Methodological and Evaluation Improvements}{92}{subsection.6.3.3}%
+\contentsline {subsection}{\numberline {6.3.4}Memory Tool Improvements}{92}{subsection.6.3.4}%
+\contentsline {subsection}{\numberline {6.3.5}Multi-Modal LLM Implementations}{93}{subsection.6.3.5}%
+\contentsline {section}{\numberline {6.4}Conclusion}{93}{section.6.4}%
+\contentsline {chapter}{Appendix}{}{section*.34}
+\contentsline {chapter}{\numberline {A}Appendix title}{95}{appendix.A}%
+\contentsline {chapter}{\numberline {A}Appendix A}{96}{appendix.A}%
+\contentsline {section}{\numberline {A.1}Plant Monitoring System Flag Mappings}{96}{section.A.1}%
+\contentsline {subsection}{\numberline {A.1.1}Flag Categories}{97}{subsection.A.1.1}%
+\contentsline {subsection}{\numberline {A.1.2}emotional embedding}{98}{subsection.A.1.2}%
+\contentsline {subsection}{\numberline {A.1.3}Agent Capabilities and Tool Access}{99}{subsection.A.1.3}%
+\contentsline {section}{\numberline {A.2}Prompts}{99}{section.A.2}%
+\contentsline {subsection}{\numberline {A.2.1}Appraisal Prompts}{100}{subsection.A.2.1}%
+\contentsline {chapter}{Bibliography}{106}{appendix*.37}%

@@ -171,3 +171,85 @@ The following table defines the PAD (Pleasure, Arousal, Dominance) values associ
       neutral          & 0.0               & 0.0              & 0.0                \\
       \hline
 \end{longtable}
+
+
+\subsection{Agent Capabilities and Tool Access}
+The progression of agent capabilities is reflected in both their emotional processing features and available tools:
+
+\begin{table}[htbp]
+      \centering
+      \caption{Agent emotional processing capabilities}\label{tab:agent_features}
+      \begin{tabular}{@{}l@{\hspace{1em}}l@{\hspace{0.5em}}c@{\hspace{0.5em}}c@{\hspace{0.5em}}c@{\hspace{0.5em}}c@{}}
+            \toprule
+            \textbf{Agent} & \textbf{Technical ID} & \textbf{Pre-apr.} & \textbf{Post-apr.} & \textbf{Episodes} & \textbf{Memory} \\
+            \midrule
+            Kevin          & basic\_agent          & \texttimes        & \texttimes         & \texttimes        & \texttimes      \\
+            Trixie         & pre\_basic            & \checkmark        & \texttimes         & \texttimes        & \texttimes      \\
+            Katya          & post\_basic           & \texttimes        & \checkmark         & \texttimes        & \texttimes      \\
+            Alex           & both\_basic           & \checkmark        & \checkmark         & \texttimes        & \texttimes      \\
+            Luka           & complex               & \checkmark        & \checkmark         & \checkmark        & \texttimes      \\
+            Ian            & advance\_emotional    & \checkmark        & \checkmark         & \checkmark        & \checkmark      \\
+            \bottomrule
+      \end{tabular}
+\end{table}
+
+All agents have access to basic environmental tools (\texttt{sense\_environment}, \texttt{get\_time\_now}, \texttt{get\_plant\_information}), while emotional agents additionally have access to introspective capabilities (\texttt{check\_how\_you\_feel}).
+
+Tools available to each agent can be found in the table below:
+
+\begin{table}[htbp]
+      \caption{Agent tool configuration}\label{tab:agent_tools}
+      \small
+      \makebox[\textwidth][c]{%
+            \begin{tabular}{@{}l@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{\hspace{0.8em}}c@{}}
+                  \toprule
+                  \textbf{Agent} & \textbf{Time} & \textbf{Sensors} & \textbf{Plant} & \textbf{Emotional} & \textbf{Recent} & \textbf{Search} & \textbf{Emotional} & \textbf{Full}   & \textbf{Store}  \\
+                                 &               &                  & \textbf{Info}  & \textbf{State}     & \textbf{Memory} & \textbf{Memory} & \textbf{Search}    & \textbf{Search} & \textbf{Memory} \\
+                  \midrule
+                  Kevin          & \checkmark    & \checkmark       & \checkmark     & \texttimes         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\
+                  Trixie         & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\
+                  Katya          & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\
+                  Alex           & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\
+                  Luka           & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \texttimes      & \texttimes      & \texttimes         & \texttimes      & \texttimes      \\            Ian            & \checkmark    & \checkmark       & \checkmark     & \checkmark         & \checkmark      & \checkmark      & \checkmark         & \checkmark      & \checkmark      \\
+                  \bottomrule
+            \end{tabular}
+      }
+\end{table}
+
+
+\section{Prompts}\label{appendix:prompts}
+This section provides the prompts used to generate the agent responses in the plant monitoring system. The prompts are designed to elicit specific emotional responses based on the environmental conditions and the agents' emotional states.
+
+\subsection{Appraisal Prompts}
+
+The following is the prompt used for LLM-based emotional analysis in the plant monitoring system:
+
+\textbf{LLM Emotional Analysis Prompt:}
+
+\begin{verbatim}
+You are tasked with analyzing the emotional content of the following text:
+"{input_text}"
+
+For the emotionality you will be given PAD values that come from the text of the current event.
+The current PAD values are:
+
+- Pleasure: {pad_values["pleasure"]}
+- Arousal: {pad_values["arousal"]}
+- Dominance: {pad_values["dominance"]}
+
+{If recent_occurrence is provided:}
+    Recent context to consider: {recent_occurrence}
+
+Analyze the text and return a JSON response that includes:
+1. An intensity value between 0 and 1 - based on how intense the emotions are
+2. An importance value between 0 and 1 - based on how important the event is to you
+3. A brief emotional description (1-3 words)
+
+Return strictly in this JSON format:
+{
+    "intensity": <float>,
+    "importance": <float>,
+    "emotional_description": "Max 3 words",
+}
+\end{verbatim}
+

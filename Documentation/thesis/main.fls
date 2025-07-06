@@ -331,6 +331,7 @@ INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplb8
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb8r.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplr8t.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8r.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplro8t.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8t.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb8t.tfm
 INPUT .\main.toc
@@ -393,7 +394,6 @@ INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplb8t.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb8r.tfm
 OUTPUT main.toc
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplro8t.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplro8t.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplro8r.tfm
 INPUT .\BODY\1_introduction.tex
@@ -408,6 +408,9 @@ INPUT .\BODY\LiteratureReview.tex
 INPUT BODY\LiteratureReview.tex
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplr8c.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\fplmr.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplri8t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplri8t.vf
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplri8r.tfm
 INPUT .\IMAGES\transformer.png
 INPUT .\IMAGES\transformer.png
 INPUT .\IMAGES\transformer.png
@@ -417,65 +420,17 @@ INPUT .\IMAGES\transformer.png
 INPUT .\IMAGES\transformer.png
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8t.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb8t.tfm
-INPUT .\IMAGES\The-Structure-of-a-BDI-Agent.png
-INPUT .\IMAGES\The-Structure-of-a-BDI-Agent.png
-INPUT .\IMAGES\The-Structure-of-a-BDI-Agent.png
-INPUT .\IMAGES\The-Structure-of-a-BDI-Agent.png
-INPUT .\IMAGES\The-Structure-of-a-BDI-Agent.png
-INPUT .\IMAGES\The-Structure-of-a-BDI-Agent.png
-INPUT .\IMAGES\The-Structure-of-a-BDI-Agent.png
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7m.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7m.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7m.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7y.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7y.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7y.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7v.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7v.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7v.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7m.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7m.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7m.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7y.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7y.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7y.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msam10.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msam10.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msam10.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msbm10.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msbm10.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msbm10.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8c.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8c.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8c.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8t.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplb8t.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb8r.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplr8t.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8r.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplr8t.vf
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8r.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplr8t.vf
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8r.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplr8t.vf
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8r.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplri8t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplri8t.vf
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplri8r.tfm
+INPUT .\IMAGES\Circumplex.png
+INPUT .\IMAGES\Circumplex.png
+INPUT .\IMAGES\Circumplex.png
+INPUT .\IMAGES\Circumplex.png
+INPUT .\IMAGES\Circumplex.png
+INPUT .\IMAGES\Circumplex.png
+INPUT .\IMAGES\Circumplex.png
 INPUT .\IMAGES\ComputationalApraisal.png
 INPUT .\IMAGES\ComputationalApraisal.png
 INPUT .\IMAGES\ComputationalApraisal.png
@@ -509,6 +464,45 @@ INPUT .\IMAGES\sensors.png
 INPUT .\IMAGES\sensors.png
 INPUT .\IMAGES\sensors.png
 INPUT .\IMAGES\sensors.png
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7m.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7m.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7m.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7y.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7y.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7y.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7v.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7v.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7v.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7m.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7m.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7m.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7y.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7y.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7y.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msam10.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msam10.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msam10.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msbm10.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msbm10.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msbm10.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8c.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8c.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8c.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8t.tfm
 INPUT .\IMAGES\cappacitive sensor.jpg
 INPUT .\IMAGES\cappacitive sensor.jpg
 INPUT .\IMAGES\cappacitive sensor.jpg
@@ -516,6 +510,12 @@ INPUT .\IMAGES\cappacitive sensor.jpg
 INPUT .\IMAGES\cappacitive sensor.jpg
 INPUT .\IMAGES\cappacitive sensor.jpg
 INPUT .\IMAGES\cappacitive sensor.jpg
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplr8t.vf
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8r.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplr8t.vf
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8r.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplr8t.vf
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8r.tfm
 INPUT .\IMAGES\circuit_image.png
 INPUT .\IMAGES\circuit_image.png
 INPUT .\IMAGES\circuit_image.png
@@ -523,15 +523,15 @@ INPUT .\IMAGES\circuit_image.png
 INPUT .\IMAGES\circuit_image.png
 INPUT .\IMAGES\circuit_image.png
 INPUT .\IMAGES\circuit_image.png
+INPUT .\IMAGES\working iot.jpg
+INPUT .\IMAGES\working iot.jpg
+INPUT .\IMAGES\working iot.jpg
+INPUT .\IMAGES\working iot.jpg
+INPUT .\IMAGES\working iot.jpg
+INPUT .\IMAGES\working iot.jpg
+INPUT .\IMAGES\working iot.jpg
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\public\mathpazo\zplmr7y.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\cm\cmsy10.tfm
-INPUT .\IMAGES\working iot.jpg
-INPUT .\IMAGES\working iot.jpg
-INPUT .\IMAGES\working iot.jpg
-INPUT .\IMAGES\working iot.jpg
-INPUT .\IMAGES\working iot.jpg
-INPUT .\IMAGES\working iot.jpg
-INPUT .\IMAGES\working iot.jpg
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\public\mathpazo\zplmr7m.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\fplmri.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\cm\cmmi10.tfm
@@ -540,6 +540,7 @@ INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplr7
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplb7t.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\public\mathpazo\zplmr7t.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\cm\cmr10.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8t.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\public\mathpazo\zplmr7m.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\fplmri.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\cm\cmmi10.tfm
@@ -560,12 +561,25 @@ INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\fpl
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\cm\cmmi10.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8r.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplri8r.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8t.tfm
 INPUT .\BODY\experiments_and_data.tex
 INPUT .\BODY\experiments_and_data.tex
 INPUT .\BODY\experiments_and_data.tex
 INPUT .\BODY\experiments_and_data.tex
 INPUT BODY\experiments_and_data.tex
+INPUT .\IMAGES\ian_workflow_diagram.png
+INPUT .\IMAGES\ian_workflow_diagram.png
+INPUT .\IMAGES\ian_workflow_diagram.png
+INPUT .\IMAGES\ian_workflow_diagram.png
+INPUT .\IMAGES\ian_workflow_diagram.png
+INPUT .\IMAGES\ian_workflow_diagram.png
+INPUT .\IMAGES\ian_workflow_diagram.png
+INPUT .\IMAGES\intensity_comparison.png
+INPUT .\IMAGES\intensity_comparison.png
+INPUT .\IMAGES\intensity_comparison.png
+INPUT .\IMAGES\intensity_comparison.png
+INPUT .\IMAGES\intensity_comparison.png
+INPUT .\IMAGES\intensity_comparison.png
+INPUT .\IMAGES\intensity_comparison.png
 INPUT .\IMAGES\different_decays.png
 INPUT .\IMAGES\different_decays.png
 INPUT .\IMAGES\different_decays.png
@@ -580,44 +594,11 @@ INPUT .\IMAGES\decay.png
 INPUT .\IMAGES\decay.png
 INPUT .\IMAGES\decay.png
 INPUT .\IMAGES\decay.png
-INPUT .\IMAGES\intensity_comparison.png
-INPUT .\IMAGES\intensity_comparison.png
-INPUT .\IMAGES\intensity_comparison.png
-INPUT .\IMAGES\intensity_comparison.png
-INPUT .\IMAGES\intensity_comparison.png
-INPUT .\IMAGES\intensity_comparison.png
-INPUT .\IMAGES\intensity_comparison.png
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7m.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7m.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7y.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7y.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7v.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7v.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7m.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7m.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7y.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7y.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7t.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msam10.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msam10.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msbm10.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msbm10.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8c.tfm
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8c.tfm
 INPUT .\BODY\4_results.tex
 INPUT .\BODY\4_results.tex
 INPUT .\BODY\4_results.tex
 INPUT .\BODY\4_results.tex
 INPUT BODY\4_results.tex
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplr8c.vf
-INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\fplmr.tfm
 INPUT .\IMAGES\run-time.png
 INPUT .\IMAGES\run-time.png
 INPUT .\IMAGES\run-time.png
@@ -745,6 +726,32 @@ INPUT .\BODY\A_appendix-A.tex
 INPUT .\BODY\A_appendix-A.tex
 INPUT .\BODY\A_appendix-A.tex
 INPUT BODY\A_appendix-A.tex
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7m.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7m.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7y.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7y.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7v.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7v.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmr7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplb7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7m.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7m.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7y.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7y.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\zplmb7t.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msam10.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msam10.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msbm10.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\amsfonts\symbols\msbm10.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8c.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8c.tfm
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplr8c.vf
+INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\public\mathpazo\fplmr.tfm
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\palatino\pplrc8t.vf
 INPUT C:\Users\vitov\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\palatino\pplr8r.tfm
 INPUT main.aux
