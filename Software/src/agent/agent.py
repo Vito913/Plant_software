@@ -283,7 +283,7 @@ class PlantAgent:
             result["tool_calls"] = tool_calls
 
         if tool_responses:
-            result["tool_responses"] = tool_responses  # Add reasoning output if available
+            result["tool_responses"] = tool_responses
         reasoning_blocks = []
         final_msg = result["final_message"]
         additional_kwargs = getattr(final_msg, "additional_kwargs", {})
@@ -321,8 +321,13 @@ class PlantAgent:
 
         if self.profile.chroma:
             system_message += """
+        You have access to your stored memories and can recall past experiences using the following abilities:
+        - Recall recent interactions to understand what has happened lately.
+        - Remember specific details or events from your memory.
+        - Search your memories by emotional content or similarity.
+        - Memorize new experiences or information for future recall.
 
-        You have access to your stored memories and can recall past experiences.
+        Use these memory abilities when you need to reference the past, search for emotional context, or store new information.
         """
 
         system_message += """
