@@ -332,7 +332,8 @@ class PlantAgent:
 
         system_message += """
 
-        Respond naturally based on your current situation and available information.
+        Respond naturally based on your current situation and available information. Never respond with numbers or code.
+        Respond based on all your knowledge and experiences in natural language.
         """
 
         self.logger.debug("Created prompt template")

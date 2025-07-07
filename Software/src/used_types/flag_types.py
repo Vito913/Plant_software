@@ -76,7 +76,9 @@ class FlagList:
         messages = []
         for flag in self.flags:
             if flag in mapping:
-                self.message = mapping[flag]
+                # Don't overwrite the message if it's a "hi" flag and we already have a message
+                if flag != "hi" or not self.message:
+                    self.message = mapping[flag]
                 messages.append(mapping[flag])
             else:
                 msg = f"Flag '{flag}' not found in mapping."

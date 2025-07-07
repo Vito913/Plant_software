@@ -325,13 +325,14 @@ def process_flags(
         "nmv": "someone's moving around at night. Not the usual schedule.",
         "nlh": "why is it so bright? It should be dark now.",
     }
-    messages = flags.check_if_in_mapping(flag_mappings)
     time_of_day = get_time_of_day()
 
     if flags.has_flag("hi"):
         message = flags.message
         if message:
             return HumanMessage(content=message)
+
+    messages = flags.check_if_in_mapping(flag_mappings)
     if flags.has_flag("wake"):
         dream_prompt = """Generate a brief, whimsical plant dream sequence that could have occurred during the night.
                 Utilize recent interactions with the environment, to generate a dream sequence.
