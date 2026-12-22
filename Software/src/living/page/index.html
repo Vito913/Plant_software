@@ -20,6 +20,23 @@
   </form>
 
   <main>
+    <section class="wide" aria-labelledby="overview-title">
+      <h2 id="overview-title">All it can do and has done</h2>
+      <button id="show-overview" type="button">Show</button>
+      <div id="overview" hidden>
+        <h3>Can do</h3>
+        <ul id="can" class="columns"></ul>
+        <h3>Has done</h3>
+        <p id="since" class="quiet"></p>
+        <ul id="done" class="columns"></ul>
+        <h3>By itself</h3>
+        <ul id="acts" class="columns"></ul>
+        <h3>Its prompts</h3>
+        <p class="quiet">The instructions that its language model gets, word for word. You can read them here; they are changed in the files named below.</p>
+        <div id="prompts"></div>
+      </div>
+    </section>
+
     <section aria-labelledby="talk-title">
       <h2 id="talk-title">Talk</h2>
       <p id="voice" class="note" hidden></p>

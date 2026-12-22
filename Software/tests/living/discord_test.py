@@ -909,3 +909,12 @@ def test_a_secret_is_not_said_where_others_read_it(tmp_path: Path, gateway: Fake
         assert wait_for(lambda: rest.sent != [])
         assert "rather not say" in rest.texts[0]
         assert not wait_for(lambda: "Utrecht" in str(rest.sent), 0.3)
+
+
+def test_codes_of_discord_become_words(tmp_path: Path, gateway: FakeGateway) -> None:
+    with living(tmp_path, gateway, **TOGETHER) as (service, bot, rest):
+        assert wait_for(is_up(bot))
+        text = f"<@{BOT}> <#{ROOM}> ask <@{BEN}> and <@!{OWNER}> in <#5> <:party:77> <a:wow:78> <@&9> <t:1700000000:R> 1 <3 2"
+        says(gateway, text, 11, mentions=[{"id": BOT}, {"id": BEN, "username": "ben"}])
+        assert wait_for(lambda: rest.sent != [])
+        assert heard(service) == ["this channel ask ben and Vito in another channel :party: :wow: a group a certain time 1 <3 2"]

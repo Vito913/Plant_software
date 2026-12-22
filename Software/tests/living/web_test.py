@@ -49,7 +49,7 @@ def site(tmp_path: Path) -> Iterator[Site]:
 
 def test_everything_answers_before_the_first_reading(site: Site) -> None:
     pages = ("/", "/page/page.js", "/page/page.css", "/health")
-    for path in (*pages, "/api/feeling", "/api/character", "/api/body", "/api/moments", "/api/memories"):
+    for path in (*pages, "/api/feeling", "/api/character", "/api/body", "/api/moments", "/api/memories", "/api/overview"):
         answer = site.get(path)
         assert answer.status_code == 200, path
         assert "default-src 'none'" in answer.headers["Content-Security-Policy"]
@@ -139,7 +139,7 @@ def test_a_token_protects_all_but_the_empty_page(tmp_path: Path, capfd: pytest.C
     service.start()
     site = Site(service, TOKEN)
     good = {"Authorization": f"Bearer {TOKEN}"}
-    for path in ("/api/feeling", "/api/character", "/api/body", "/api/moments", "/api/memories", "/api/why?moment=x"):
+    for path in ("/api/feeling", "/api/character", "/api/body", "/api/moments", "/api/memories", "/api/overview", "/api/why?moment=x"):
         for headers in ({}, {"Authorization": "Bearer wrong"}, {"Authorization": TOKEN}, {"Authorization": "Bearer \xe9"}):
             assert site.get(path, headers=headers).status_code == 401
         assert site.get(path, headers=good).status_code != 401
@@ -281,3 +281,20 @@ def test_another_site_cannot_speak_through_the_browser(site: Site) -> None:
     for origin in ("cross-site", "same-site"):
         assert site.talk("Hello", headers={"Sec-Fetch-Site": origin}).status_code == 403
     assert site.talk("Hello", headers={"Sec-Fetch-Site": "same-origin"}).status_code == 200
+
+
+def test_the_overview_counts_what_was_done_and_shows_each_prompt(site: Site) -> None:
+    site.service.recorder.on_message(message())
+    site.talk("My cat is called PRIVATE")
+    told = site.get("/api/overview").json()
+    counts = {one["what"]: one["count"] for one in told["done"]["counts"]}
+    assert counts["message heard"] == 1
+    assert counts["of them answered in words"] == 1
+    assert told["done"]["days"] == 1
+    assert "PRIVATE" not in str(told)
+    can = {one["what"]: one for one in told["can"]}
+    assert can["Remember, and let old memories fade or come back"]["is_on"]
+    assert can["Talk with other plants"]["why_not"] == "no other plant is set up"
+    assert all(one["is_on"] != bool(one["why_not"]) for one in told["can"])
+    assert [len(one["parts"]) > 0 for one in told["prompts"]] == [True] * 4
+    assert "You are body and reasoning together." in told["prompts"][0]["parts"][0]["text"]

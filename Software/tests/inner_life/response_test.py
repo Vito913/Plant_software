@@ -293,3 +293,14 @@ def test_prompts_do_not_depend_on_the_working_directory(tmp_path, monkeypatch) -
     assert "#" not in read_prompt("persona.md", "always")
     with pytest.raises(KeyError):
         read_prompt("persona.md", "no such part")
+
+
+def test_from_the_first_words_of_a_talk_its_body_is_background_and_a_group_is_told() -> None:
+    for is_overheard in (False, True):
+        model = FakeModel()
+        situation = make_situation(kind=EventKind.CHAT, message="Say something")
+        situation = situation.model_copy(update={"event": situation.event.model_copy(update={"facts": ()})})
+        respond(situation, NEUTRAL, (), BORN, model=model, settings=Settings(), is_overheard=is_overheard)
+        [(system, prompt)] = model.prompts
+        assert "It is background, so leave it out" in prompt
+        assert (read_prompt("persona.md", "where others read along") in system) == is_overheard

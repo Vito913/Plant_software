@@ -95,6 +95,12 @@ class Ledger:
                 (place, message),
             )
 
+    def calls_ever(self) -> int:
+        """Return how many calls to paid services were made in all."""
+        with self._lock:
+            row = self._file.execute("SELECT coalesce(sum(count), 0) FROM calls WHERE service LIKE 'claude%' OR service = 'jev'").fetchone()
+        return row[0]
+
     def name_of(self, account: str) -> str | None:
         """Return the name under which the plant knows an account elsewhere."""
         with self._lock:

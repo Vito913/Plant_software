@@ -27,6 +27,7 @@ from src.inner_life.ports import ServiceError
 from src.inner_life.types import Moment
 
 from .config import is_this_computer
+from .overview import overview_now
 from .seeing import LARGEST_PHOTO, read_photo
 from .service import BusyError, Service
 from .views import (
@@ -236,6 +237,10 @@ def _serve_life(app: Flask, service: Service) -> None:  # noqa: C901 - one small
     @app.get("/api/own-time")
     def own_time() -> Response:
         return jsonify(own_time_now(life, store, service.now(), _limit()) | {"is_on": service.outside.mind is not None})
+
+    @app.get("/api/overview")
+    def overview() -> Response:
+        return jsonify(overview_now(service))
 
     @app.get("/api/room")
     def room() -> Response:
