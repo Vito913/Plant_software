@@ -1,0 +1,22 @@
+# Keeps the plant alive: starts at boot, and again after a crash. setup.sh fills in USER, HOME and MODE.
+[Unit]
+Description=The living plant
+Wants=network-online.target time-sync.target
+After=network-online.target time-sync.target
+StartLimitIntervalSec=0
+
+[Service]
+User=@USER@
+WorkingDirectory=@HOME@/plant/Software
+ExecStart=@HOME@/plant/venv/bin/python -m src.living --config @HOME@/plant-life/settings.json @MODE@
+Restart=always
+RestartSec=20
+TimeoutStopSec=30
+UMask=0077
+MemoryMax=1500M
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
