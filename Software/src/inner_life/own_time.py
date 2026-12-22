@@ -35,9 +35,9 @@ from .opinions import (
     stance,
     told_what_hurt,
 )
-from .ports import FormFiller, ServiceError, Thing, World
+from .ports import FormFiller, Group, ServiceError, Thing, World
 from .reasons import ago, quoted, straight
-from .response import FORBIDDEN, FORBIDDEN_UNASKED, PICTURED, may_reach_out, read_prompt, who_just_left
+from .response import FORBIDDEN, FORBIDDEN_AT_EVENTS, FORBIDDEN_UNASKED, PICTURED, may_reach_out, read_prompt, who_just_left
 from .room import after_asking as after_asking_on_room, in_words as room_in_words
 from .talk import goes_on
 from .talking import answered, let_go, waiting
@@ -69,6 +69,14 @@ ACTS: Final[dict[str, str]] = {
     "use": "use something around you: `to` is its name, `text` the state it should have",
     "sleep": "end this turn: `minutes` until you want to wake up, `text` why then",
 }
+GROUP_ACTS: Final[dict[str, str]] = {  # only where there is a group
+    "react": "put an emoji on something that was said in the channel: `to` is its number, `text` the emoji",
+    "poll": "ask everybody in the channel something, and hear tomorrow what most of them chose: `text` is the question and then "
+    "two to five short answers, with a | before each",
+    "show": "change the line under your name for some hours: `text`, a few words",
+}
+MOST_CHOICES: Final = 5
+LONGEST_QUESTION, LONGEST_CHOICE, LONGEST_LINE = 200, 50, 60  # characters
 FORM: Final[dict[str, Any]] = {
     "type": "object",
     "properties": {
@@ -98,6 +106,7 @@ class Surroundings(NamedTuple):
         ask_plant: Says something to one of them; returns whether it arrived, and the answer or why there is none
         learn_from: Learns from what another plant answered, given the name, what was said to it, and the answer
         measure: What the sensors say now, to compare it later with what followed a use
+        group: People in a channel, whom it can reach without talking to one of them
         may_write: Whether it feels like writing to somebody unasked, or to nobody in particular, and why not
     """
 
@@ -113,6 +122,7 @@ class Surroundings(NamedTuple):
     learn_from: Callable[[LifeState, str, str, str], LifeState] | None = None
     measure: Callable[[], dict[Sensor, float]] = dict
     may_write: Callable[[LifeState, str | None], tuple[bool, str]] = lambda _state, _name: (True, "")
+    group: Group | None = None
 
 
 class Result(NamedTuple):
@@ -141,11 +151,16 @@ def take_turn(
     wakes_at, why = around.now + timedelta(minutes=GO_ON_AFTER), "You were not finished."
     woke = state.wakes_because or "You woke up by yourself."
     called = f"People call you {around.name}.\n\n" if around.name else ""
-    system = f"{read_prompt('own_time.md', 'own time')}\n\n{called}" + "\n".join(f"- {name}: {what}" for name, what in ACTS.items())
+    can_do, form, in_group = ACTS, FORM, ""
+    if around.group:
+        can_do, in_group = ACTS | GROUP_ACTS, f"{read_prompt('own_time.md', 'with a group')}\n\n"
+        form = FORM | {"properties": FORM["properties"] | {"action": {"type": "string", "enum": list(can_do)}}}
+    abilities = "\n".join(f"- {name}: {what}" for name, what in can_do.items())
+    system = f"{read_prompt('own_time.md', 'own time')}\n\n{in_group}{called}{abilities}"
     while len(acts) < settings.acts_most and (not acts or may_go_on()):
         prompt = _environment(state, around, world, settings, earlier, woke, acts)
         try:
-            wish = _Wish.read(mind.fill(system, prompt, FORM))
+            wish = _Wish.read(mind.fill(system, prompt, form))
         except ServiceError:
             if not acts:
                 raise
@@ -159,7 +174,11 @@ def take_turn(
             is_done = False
             result = f"Nothing happened: the {wish.to} is as it was. You used the {used} just now. Sleep until you can feel what that did."
         else:
-            state, is_done, result = _carry_out(wish, state, around, world, settings)
+            is_for_group = around.group is not None and wish.action in GROUP_ACTS
+            state, is_done, result = (
+                _with_group(wish, state, around, around.group, settings) if is_for_group
+                else _carry_out(wish, state, around, world, settings)
+            )
         acts.append(Act(thought=wish.thought, action=wish.action, to=wish.to, text=wish.text, result=result, is_done=is_done))
     turn = OwnTurn(
         id=f"{around.now.isoformat()}-own-time", time=around.now, woke_because=woke, acts=tuple(acts), wakes_at=wakes_at, why=why,
@@ -189,7 +208,7 @@ class _Wish(NamedTuple):
         minutes = given.get("minutes")
         return cls(
             line("thought"),
-            action if action in ACTS else "look",
+            action if action in ACTS | GROUP_ACTS else "look",
             line("to"),
             line("text"),
             float(minutes) if isinstance(minutes, int | float) and minutes == minutes else SHORTEST,  # noqa: PLR0124 - not a number
@@ -276,6 +295,46 @@ def _say(wish: _Wish, state: LifeState, around: Surroundings, settings: Settings
     state = after_unasked(state, wish.to, wish.text, now, settings).model_copy(update=update)
     state = answered(state, wish.to, now) if wish.to else let_go(state)
     return state, True, "It is said. Nobody has answered yet."
+
+
+def _with_group(
+    wish: _Wish, state: LifeState, around: Surroundings, group: Group, settings: Settings,
+) -> tuple[LifeState, bool, str]:
+    """Do one of the things that reach people in a channel; as `_carry_out`."""
+    if not wish.text:
+        return state, False, "Something was missing, so nothing happened."
+    if wish.action == "react":
+        return state, *group.react(wish.to.strip(" .#"), wish.text)
+    if wish.action == "poll":
+        return _ask_all(wish, state, around, group, settings)
+    if why := _why_not_for_all(state, wish.text) or ("it has to be shorter" if len(wish.text) > LONGEST_LINE else None):
+        return state, False, f"Not shown: {why}."
+    group.show(wish.text)
+    return state, True, "It stands under your name now."
+
+
+def _why_not_for_all(state: LifeState, text: str) -> str | None:
+    """Tell why words cannot stand where everybody reads them, None when they can."""
+    if FORBIDDEN_AT_EVENTS.search(straight(text)):
+        return "it held a number, code, talk of being a program, or something that would make somebody feel guilty"
+    return "somebody told you that about their own life" if _told_of(state, text) else None
+
+
+def _ask_all(wish: _Wish, state: LifeState, around: Surroundings, group: Group, settings: Settings) -> tuple[LifeState, bool, str]:
+    """Ask everybody something. The question is said as any other words, so all that holds for those holds for it too."""
+    question, *choices = [part.strip() for part in wish.text.split("|")]
+    choices = list(dict.fromkeys(filter(None, choices)))
+    if not (question and 2 <= len(choices) <= MOST_CHOICES):
+        return state, False, "Not asked: give a question and two to five answers that differ, with a | before each."
+    if len(question) > LONGEST_QUESTION or max(map(len, choices)) > LONGEST_CHOICE:
+        return state, False, "Not asked: the question or an answer has to be shorter."
+    if why := group.why_no_question() or next(filter(None, (_why_not_for_all(state, one) for one in (question, *choices))), None):
+        return state, False, f"Not asked: {why}."
+    state, is_said, told = _say(wish._replace(to="", text=question), state, around, settings)
+    if not is_said:
+        return state, False, told
+    group.ask(question, tuple(choices))
+    return state, True, "It is asked. You hear tomorrow what they chose."
 
 
 def _addressed(state: LifeState, to: str, now: datetime, settings: Settings) -> str | None:
@@ -427,6 +486,7 @@ def _environment(
         ]),
         _listed("The last talk, oldest line first:", talk) or "Nobody is talking with you.",
         _listed(TO_ANSWER, unanswered) if may else "",
+        *(_group_in_words(around.group) if around.group else ()),
         _listed("Noticed and said lately:", noticed),
         f"Speaking to people: {'you can now' if may else f'not now, because {why_not}'}.",
         f"Other plants you can talk with, also at night: {', '.join(around.plants)}." if around.plants else "",
@@ -440,6 +500,16 @@ def _environment(
         "What do you do now? Choose one thing.",
     ]
     return "\n\n".join(block for block in blocks if block)
+
+
+def _group_in_words(group: Group) -> tuple[str, ...]:
+    why_not = group.why_no_question()
+    said = group.said()
+    return (
+        _listed("Said in the channel lately, each with its number:", said),
+        f"Emoji that you can give: {' '.join(group.emoji())}" if said else "",
+        f"Asking everybody something: {f'not now, because {why_not}' if why_not else 'you can, if you wonder about something'}.",
+    )
 
 
 def _said_to(line: Exchange) -> str:

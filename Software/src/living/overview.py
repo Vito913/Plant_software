@@ -5,7 +5,7 @@ import re
 from typing import Any, Final
 
 from src.inner_life.opinions import SOMEONE
-from src.inner_life.own_time import ACTS
+from src.inner_life.own_time import ACTS, GROUP_ACTS
 from src.inner_life.response import PROMPTS
 
 from .service import Service
@@ -14,7 +14,7 @@ from .service import Service
 DID: Final = {
     "look": "looked around", "remember": "tried to remember something", "think_of": "thought about somebody or something",
     "make_up_mind": "made up its mind", "write": "wrote something down", "say": "spoke first", "use": "used something",
-    "sleep": "went back to sleep",
+    "sleep": "went back to sleep", "react": "gave an emoji", "poll": "asked everybody something", "show": "changed the line under its name",
 }
 USED_FOR: Final = {
     "persona.md": "How it talks", "listening.md": "How it understands what people say", "own_time.md": "What it does by itself",
@@ -45,7 +45,7 @@ def _abilities(service: Service) -> list[dict[str, Any]]:
     where = "in direct messages and one channel" if discord.channel_id else "in direct messages"
     where = "in one channel" if discord.only_channel else where
     whom = "with everybody there" if discord.everyone else "with its owner"
-    things = [thing.name for thing in service.things()]
+    things = [thing.name for thing in service.world.things()]
     others = [one.name for one in config.neighbours]
 
     def one(what: str, *, is_on: bool = True, why_not: str = "") -> dict[str, Any]:
@@ -57,6 +57,8 @@ def _abilities(service: Service) -> list[dict[str, Any]]:
         one("Talk on this page", is_on=has_voice, why_not=no_voice),
         one(f"Talk on Discord, {where}, {whom}", is_on=discord.on and has_voice, why_not=no_voice if discord.on else "off in the settings"),
         one("Answer with an emoji, and notice those on its words", is_on=discord.on and discord.only_channel, why_not="only in a channel"),
+        one("Give an emoji, ask everybody something and choose the line under its name, by itself",
+            is_on=service.group is not None and outside.mind is not None, why_not="only in a channel on Discord"),
         one("Answer /mood, /water, /aboutme and /forget", is_on=discord.on and discord.only_channel, why_not="only in a channel"),
         one("Look at a photo that you show it", is_on=outside.eyes is not None, why_not=no_voice),
         one("Remember, and let old memories fade or come back", is_on=switches.memory, why_not="switched off"),
@@ -82,7 +84,7 @@ def _deeds(service: Service) -> dict[str, Any]:
         (tally.turns, "time awake by itself", "times awake by itself"),
         (service.health()["paid_calls_ever"], "paid call to its language model", "paid calls to its language model"),
     ]
-    acts = sorted(((count, DID[act]) for act, count in tally.acts.items() if act in ACTS and act != "sleep"), reverse=True)
+    acts = sorted(((count, DID[act]) for act, count in tally.acts.items() if act in ACTS | GROUP_ACTS and act != "sleep"), reverse=True)
     return {
         "since": tally.since,
         "days": max(0, (service.now() - tally.since) // timedelta(days=1)) + 1 if tally.since else 0,
