@@ -193,8 +193,9 @@ Then click the bot in the member list of your server and send it a message. If n
   [its own time](#its-own-time). What Discord does not take within an hour is dropped, and can be read on the page.
 - **Order:** it waits until you have not sent anything for two seconds, and answers everything together.
 - **While it was off:** it hears what you wrote in the last day as one message, or only the last part when that is longer than
-  `http.message_limit`. Older messages are not answered, nor what stood there before its very first start.
-- *Words in italics* come from the program, not from the plant: no voice, busy, too long. Most kinds come at most once an hour. When it
+  `http.message_limit`. While Discord does not let it read those, newer messages wait too. Older messages are not answered, nor what stood there before its very first start.
+- *Words in italics* come from the program, not from the plant: no voice, busy, too long. Notices about
+  its voice and about photos come at most once an hour; that it did not hear you is told each time. When it
   chooses not to answer, nothing comes.
 - Do not run `--dry --discord` beside the real plant: both would answer.
 
