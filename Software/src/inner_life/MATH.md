@@ -296,7 +296,7 @@ at the next use if that is at least 10 minutes later: light by 50 lux and half a
 
 ## 9f. Boredom
 
-Home: `boredom.py`. What happens leaves freshness $f$ from 0 to 1. A newborn has 1. It halves in 30 lived hours, and an event adds
+Home: `boredom.py`. The living service has it on, the lab off (`gets_bored`), so its results do not depend on it. What happens leaves freshness $f$ from 0 to 1. A newborn has 1. It halves in 30 lived hours, and an event adds
 0.5 for a talk line and 0.15 for a touch, water, a sudden change, or a need that is unmet or met again. Night, morning and quiet add
 nothing, nor does a change that comes every day at this hour, because that is no event (8). Dullness is $b = 1 - f$.
 

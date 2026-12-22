@@ -71,6 +71,7 @@ from .types import (
     EventKind,
     Exchange,
     Fact,
+    Freshness,
     Heard,
     Judgement,
     Known,
@@ -132,6 +133,7 @@ class Life:
         name: str | None = None,
         neighbours: tuple[str, ...] = (),
         has_caretaker: bool = False,
+        gets_bored: bool = False,
     ) -> None:
         """Wake up where the stored life stopped, or be born at the first call.
 
@@ -149,6 +151,7 @@ class Life:
             name: What people call this plant
             neighbours: Names of other plants that may talk to it; whoever gives such a name is a plant to it
             has_caretaker: Somebody it never talks with looks after it, so water without a known giver is credited to nobody
+            gets_bored: Quiet days make it a little bored. Off in the lab, whose lives are compared without it
         """
         self.store = store
         self._born = settings or Settings()
@@ -164,6 +167,7 @@ class Life:
         self.name = " ".join(name.split()) if name else None
         self.neighbours = neighbours
         self._has_caretaker = has_caretaker
+        self._gets_bored = gets_bored
         self._plants = {key_of(one) for one in neighbours}
         self._body: BodyState | None = self.state.body if self.state else None
         self._clock_is_back = False  # so that it is logged once
@@ -390,7 +394,7 @@ class Life:
         return state.model_copy(update={
             "exchanges": (*state.exchanges, noticed),
             "last_company": self._company_after(state, now),
-            "fresh": freshness_after(state, Event(kind=EventKind.CHAT, time=now), now),
+            "fresh": self._fresh(state, Event(kind=EventKind.CHAT, time=now), now),
         })
 
     def _side_talk(self, state: LifeState, name: str | None, now: datetime) -> tuple[Exchange, ...]:
@@ -426,6 +430,9 @@ class Life:
         except ServiceError:
             likeness = [0.0] * len(memories)
         return about(text, memories, likeness, now, self.settings)
+
+    def _fresh(self, state: LifeState, event: Event, now: datetime) -> Freshness | None:
+        return freshness_after(state, event, now) if self._gets_bored else None
 
     def _is_night(self, local: datetime) -> bool:
         start, end = self.comfort.night_hours
@@ -1148,7 +1155,7 @@ class Life:
             "urge": wish,
             "last_night_memory": now if is_night_due else state.last_night_memory,
             "last_moment": moment.id,
-            "fresh": freshness_after(state, event, now),
+            "fresh": self._fresh(state, event, now),
             **self._waking(state, moment),
             "unanswered": 0 if is_person else state.unanswered + bool(answer and not is_plant),
             "last_company": now if is_person else self._company_after(state, now) if is_plant else state.last_company,

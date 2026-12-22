@@ -842,7 +842,7 @@ class LifeState(Shape):
         trials: Uses of things of which it does not know yet what follows
         tried: What it knows of each thing around it
         untold: What it lived through or found out and has told nobody
-        fresh: What is new to it, which fades into boredom; None before the first moment
+        fresh: What is new to it, which fades into boredom; None before the first moment, and when it never gets bored
         gaps: The last times in which it did not live, because the program was off
     """
 

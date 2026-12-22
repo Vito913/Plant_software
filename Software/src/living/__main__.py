@@ -89,6 +89,7 @@ def run(config: LivingConfig, *, stop: threading.Event, dry: argparse.Namespace 
             name=config.name,
             neighbours=tuple(one.name for one in config.neighbours),
             has_caretaker=is_home,
+            gets_bored=True,
         )
         pace = clock if dry else None
         world = house or room or Home(config.things, ledger, clock, today)

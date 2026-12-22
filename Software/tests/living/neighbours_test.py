@@ -299,7 +299,7 @@ def test_a_password_in_an_address_stays_out_of_errors(tmp_path: Path, monkeypatc
     assert "geheim" not in " ".join(logged)
 
 
-def test_names_and_neighbours_of_the_dry_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_names_and_neighbours_of_the_dry_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     given: list[LivingConfig] = []
     monkeypatch.setattr(program, "run", lambda config, **_: given.append(config))
     monkeypatch.setattr(program.signal, "signal", lambda *_: None)
@@ -307,6 +307,8 @@ def test_names_and_neighbours_of_the_dry_mode(monkeypatch: pytest.MonkeyPatch) -
     others = ["--neighbour", "Fern=http://127.0.0.1:8081", "--neighbour", "Oak=http://127.0.0.1:8082"]
     assert program.main(["--dry", "--name", "Ivy", *others]) == 0
     assert (given[0].name, [one.name for one in given[0].neighbours]) == ("Ivy", ["Fern", "Oak"])
-    assert program.main(["--dry", "--neighbour", "Fern=http://127.0.0.1:8081"]) == 1  # without a name of its own
+    nameless = tmp_path / "living.json"
+    nameless.write_text("{}", encoding="utf-8")
+    assert program.main(["--dry", "--config", str(nameless), "--neighbour", "Fern=http://127.0.0.1:8081"]) == 1  # without a name of its own
     with pytest.raises(SystemExit):
         program.main(["--name", "Ivy"])

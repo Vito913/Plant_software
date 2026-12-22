@@ -30,7 +30,7 @@ class HomeLife:
     def __init__(self, folder: Path, clock: HandClock, seed: int = 0) -> None:
         self.clock = clock
         self.service = make_service(folder, clock, name="Ian")
-        self.service.life._has_caretaker = True
+        self.service.life._has_caretaker = self.service.life._gets_bored = True
         last = self.service.store.latest(clock())
         self.room = HomeRoom(folder / "plant-room.json", clock, comfort=self.service.life.comfort, seed=seed, last=last)
         self.service.water = self.service._world = self.room
