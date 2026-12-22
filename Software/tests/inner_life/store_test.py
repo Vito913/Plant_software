@@ -509,3 +509,27 @@ def test_the_store_loads_no_heavy_packages() -> None:
 def test_times_are_exact_to_the_microsecond() -> None:
     at = datetime(2025, 6, 1, 10, 0, 0, 123457, tzinfo=UTC)
     assert store_module.from_micros(store_module.to_micros(at)) == at
+
+
+def test_the_model_is_loaded_ahead_and_nobody_waits_for_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    may_finish = threading.Event()
+    monkeypatch.setattr(LocalEmbedder, "_loaded", lambda _: may_finish.wait(5))
+    embedder = LocalEmbedder(tmp_path)
+    thread = embedder.load_ahead()
+    with pytest.raises(ServiceError, match="still being loaded"):
+        embedder.embed(["a"])
+    may_finish.set()
+    thread.join(5)
+    monkeypatch.setattr(LocalEmbedder, "_vectors", lambda _, texts: np.ones((len(texts), 384)))
+    assert len(embedder.embed(["a"])) == 1
+
+
+def test_a_model_that_cannot_be_loaded_ahead_stops_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(_: Path) -> None:
+        raise TimeoutError
+
+    monkeypatch.setattr("src.inner_life.store._download_model", fail)
+    embedder = LocalEmbedder(tmp_path)
+    embedder.load_ahead().join(5)
+    with pytest.raises(ServiceError, match="unavailable"):
+        embedder.embed(["a"])

@@ -1,9 +1,19 @@
 #!/bin/sh
 # Set the plant up on the Pi, or bring it up to date after send.sh. Safe to run again: a life that is there stays.
-# Usage, on the Pi: sh ~/plant/Software/_tools/pi/setup.sh [--home]     --home: a simulated body, until the board is there
+# Usage, on the Pi: sh ~/plant/Software/_tools/pi/setup.sh [--home] [--stick UUID]
+#   --home   a simulated body, until the board is there
+#   --stick  a USB stick that stays in the Pi and gets the daily copies too; `lsblk -f` shows its UUID. Nothing on it is erased
 set -eu
-mode=${1:-}
-[ -z "$mode" ] || [ "$mode" = "--home" ] || { echo "usage: setup.sh [--home]" >&2; exit 2; }
+mode= stick=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --home) mode=--home ;;
+    --stick) stick=${2:?--stick needs a UUID}; shift ;;
+    *) echo "usage: setup.sh [--home] [--stick UUID]" >&2; exit 2 ;;
+  esac
+  shift
+done
+case $stick in *[!0-9A-Za-z-]*) echo "that is no UUID: $stick" >&2; exit 2 ;; esac
 here=$HOME/plant/Software
 life=$HOME/plant-life
 cd "$here"
@@ -20,6 +30,30 @@ mkdir -p "$life"
 if [ ! -f "$life/settings.json" ]; then
   cp configs/living.json "$life/settings.json"
   echo "new settings in $life/settings.json"
+fi
+
+if [ -n "$stick" ]; then
+  device=/dev/disk/by-uuid/$stick
+  mount=/mnt/plant-copies
+  [ -b "$device" ] || { echo "no stick with UUID $stick is plugged in" >&2; exit 1; }
+  if ! grep -q "^UUID=$stick " /etc/fstab; then
+    # Opened when it is used, so pulling it out or starting without it stops nothing
+    options="nofail,noatime,uid=$(id -u),gid=$(id -g),umask=077,x-systemd.automount,x-systemd.device-timeout=10"
+    sudo mkdir -p "$mount"
+    echo "UUID=$stick $mount $(lsblk -no FSTYPE "$device") $options 0 0" | sudo tee -a /etc/fstab > /dev/null
+  fi
+  # The desktop may have opened it in another place, as another user would see it
+  other=$(findmnt -no TARGET "$device" | grep -vx "$mount" || true)
+  [ -z "$other" ] || sudo umount "$other"
+  sudo systemctl daemon-reload
+  sudo systemctl restart mnt-plant\\x2dcopies.automount
+  mkdir -p "$mount/plant"
+  python3 - "$life/settings.json" "$mount/plant" <<'END'
+import json, pathlib, sys
+path = pathlib.Path(sys.argv[1])
+path.write_text(json.dumps(json.loads(path.read_text("utf-8")) | {"backup_folder": sys.argv[2]}, indent=2, ensure_ascii=False) + "\n", "utf-8")
+END
+  echo "daily copies also go to $mount/plant on the stick"
 fi
 
 [ "$(timedatectl show -p NTPSynchronized --value)" = yes ] || echo "WARNING: the clock is not set from the network yet"

@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 from src.inner_life.config import Comfort, Switches
 from src.inner_life.moment import Life
-from src.inner_life.store import SqliteStore, StoreError
+from src.inner_life.store import LocalEmbedder, SqliteStore, StoreError
 from src.utils import get_time
 from src.utils.logging_config import get_component_logger
 
@@ -100,6 +100,8 @@ def run(config: LivingConfig, *, stop: threading.Event, dry: argparse.Namespace 
         )
         website = Website(make_app(service, token), config.http.host, config.http.port)
         bot = Discord(service, ledger, load_secret("DISCORD_TOKEN")) if config.discord.on else None
+        if isinstance(outside.embedder, LocalEmbedder):
+            outside.embedder.load_ahead()
         service.start()
         website.start()
         if bot:

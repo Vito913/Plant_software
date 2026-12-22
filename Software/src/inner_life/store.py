@@ -7,6 +7,7 @@ from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
 import hashlib
 import json
+import logging
 from pathlib import Path
 import sqlite3
 import tarfile
@@ -461,13 +462,37 @@ class LocalEmbedder:
         self._lock = threading.Lock()
         self._model: tuple[Any, Any] | None = None  # tokenizer and session
         self._failure: tuple[float, str] | None = None  # when loading failed, and why
+        self._is_loading = threading.Event()
+
+    def load_ahead(self) -> threading.Thread:
+        """Load the model in the background, so that nobody waits for a download in the middle of a talk.
+
+        Until it is there `embed` fails at once, and recall goes by feeling and words alone.
+        """
+        self._is_loading.set()
+
+        def load() -> None:
+            try:
+                with self._lock:
+                    self._loaded()
+            except ServiceError as error:
+                logging.getLogger("living.memory").warning("memories are found less well: %s", error)
+            finally:
+                self._is_loading.clear()
+
+        thread = threading.Thread(target=load, name="text model", daemon=True)
+        thread.start()
+        return thread
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
         """Return one vector of length 1 per text.
 
         Raises:
-            ServiceError: The model could not be downloaded, loaded or run
+            ServiceError: The model could not be downloaded, loaded or run, or is still being loaded ahead
         """
+        if self._is_loading.is_set():
+            msg = f"{self.name} is still being loaded"
+            raise ServiceError(msg)
         with self._lock:
             known = {text: self._cache[text] for text in dict.fromkeys(texts) if text in self._cache}
             missing = [text for text in dict.fromkeys(texts) if text not in known]

@@ -126,6 +126,7 @@ from .types import (
 )
 from .wants import calls, with_untold, woken_by
 
+NO_PICTURE: Final = "Nothing yet: you have not felt enough days here to tell. Say that you do not know how it looks."
 RECENT_DAYS: Final = 2  # what a judge hears about when asked how unexpected something is
 RECENT_FACTS: Final = 12
 CLOCK_SLACK: Final = timedelta(minutes=5)  # less is a message that waited for the moment before it, not a wrong clock
@@ -1059,7 +1060,7 @@ class Life:
             return ()
         ask = None if is_answer or not may_ask or (heard and heard.leaves) else to_ask(state.room, now)
         question = [f"You may ask, if it fits, whether it is right that {ask.text}."] if ask else []
-        return (*room_in_words(state.room, now, with_reasons=True), *question)
+        return (*(room_in_words(state.room, now, with_reasons=True) or (NO_PICTURE,)), *question)
 
     def _heard_itself(
         self,

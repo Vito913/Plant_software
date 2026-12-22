@@ -45,6 +45,21 @@ and daily copies as with the board, and has no end. Later stop it, start without
 - A quiet week leaves it well and a bit bored; see 9g in [MATH](../src/inner_life/MATH.md).
 - `--folder`, `--host` and `--port` work as always; `--dry` cannot be combined with it. It stores a reading a minute, about 0.6 MB a day.
 
+## On a Raspberry Pi
+
+For a Pi 5 with the 64-bit Raspberry Pi OS (Debian 13) and a login by SSH key. The scripts are in `_tools/pi/`.
+
+1. On your computer: `sh _tools/pi/send.sh user@pi` sends the committed code and the keys in `.secrets/`.
+2. On the Pi: `sh ~/plant/Software/_tools/pi/setup.sh --home --stick <UUID>`. It asks for your password. Leave out `--home` once the board is
+   there, and `--stick` if you have none.
+
+It then starts by itself after every boot and after a crash. For a new version do both steps again; the life stays. Its life and its
+settings are in `~/plant-life/`: put what only concerns you there, such as your Discord ID, not in `configs/`.
+
+- **The page:** `ssh -N -L 8080:127.0.0.1:8080 user@pi`, then open <http://127.0.0.1:8080>. So nobody else on the network can open it.
+- **Look or stop:** `journalctl -u plant -f`, `sudo systemctl stop plant`.
+- **The stick** gets the daily copies too, in a folder `plant`; other files on it stay as they are. When it is not there `/health` says so.
+
 ## Its voice
 
 1. Put a key of the [Claude Console](https://platform.claude.com), and nothing else, in the file `.secrets/claude_key`. Git
