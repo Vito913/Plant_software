@@ -350,7 +350,7 @@ def test_photos_and_long_messages_get_a_notice(tmp_path: Path, gateway: FakeGate
         assert wait_for(is_up(bot))
         gateway.hears("", 11, attachments=[{"id": "1"}])
         assert wait_for(lambda: len(rest.sent) == 1)
-        assert "cannot see photos" in rest.texts[0]
+        assert "no photos or files here" in rest.texts[0]
         gateway.hears("x" * 1001, 12)
         assert wait_for(lambda: len(rest.sent) == 2)
         assert "1000 characters" in rest.texts[1]

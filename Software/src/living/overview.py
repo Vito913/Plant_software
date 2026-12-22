@@ -57,6 +57,7 @@ def _abilities(service: Service) -> list[dict[str, Any]]:
         one("Talk on this page", is_on=has_voice, why_not=no_voice),
         one(f"Talk on Discord, {where}, {whom}", is_on=discord.on and has_voice, why_not=no_voice if discord.on else "off in the settings"),
         one("Answer with an emoji, and notice those on its words", is_on=discord.on and discord.only_channel, why_not="only in a channel"),
+        one("Answer /mood, /water, /aboutme and /forget", is_on=discord.on and discord.only_channel, why_not="only in a channel"),
         one("Look at a photo that you show it", is_on=outside.eyes is not None, why_not=no_voice),
         one("Remember, and let old memories fade or come back", is_on=switches.memory, why_not="switched off"),
         one("Have an opinion of each person, and forget what they ask it to", is_on=switches.opinions, why_not="switched off"),

@@ -226,6 +226,11 @@ whoever can write there can talk with it; who that is, you decide with the right
 - **People can talk with each other.** A message that calls or answers somebody else, and not the plant, is dropped unread.
 - **Signs:** 🌙 is "I want quiet now, maybe later". A few words that want nothing, such as "haha okay", now and then get an emoji and no answer. It notices a
   plainly kind or unkind emoji on its own words, as a small sign, at most five a day of each person. With several people in a talk, its answers show to which message they belong.
+- **Commands:** `/mood` tells how it feels and how its body is. `/water` gives a simulated plant water, twice a day for each person. `/aboutme` shows somebody,
+  and nobody else, what it thinks and knows of them. `/forget` lets it forget any of that. They work only in this channel, and only water costs a call.
+- **Photos** that somebody puts there (JPEG, PNG or WebP, at most 5 MB) are looked at by Claude, told in words and not kept. Five a day of each of the others.
+  Unlike on the page, the photo goes there as Discord has it, so with the place where it was taken if that is still in it.
+- **The line under its name** shows how it feels, or that it wants quiet, and never why.
 - **Limits:** it hears `messages_per_person` (40) a day of each of the others. Together they tire it as one person would, so it wants quiet at times.
 
 ## What it thinks of people

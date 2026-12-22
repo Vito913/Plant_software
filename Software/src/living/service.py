@@ -409,8 +409,10 @@ class Service:
             msg = "the plant is going to sleep"
             raise BusyError(msg)
 
-    def show(self, photo: Photo, message: str = "", who: str | None = None) -> Moment:
+    def show(self, photo: Photo, message: str = "", who: str | None = None, **how: bool) -> Moment:
         """Hold up a photo, with or without words, and return the moment with the answer. Looking at it costs one call more.
+
+        `how` is as in `talk`.
 
         Raises:
             ValueError: The words are too long
@@ -426,7 +428,7 @@ class Service:
                 pass  # looking is paid for, so first see that the plant has time; others may talk while it looks
             with _held(self._showing, "it is still looking at another photo"):
                 seen = describe(photo, self.outside.eyes)
-            return self._answer(message, who, seen)
+            return self._answer(message, who, seen, **how)
 
     def hear_plant(self, message: str, name: str) -> Moment:
         """Let another plant say something. It never waits long, and never comes between the plant and a person.
