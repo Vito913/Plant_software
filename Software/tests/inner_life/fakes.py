@@ -250,6 +250,9 @@ class FakeStore:
         self.saved_turns.append(turn)
         self.state = state
 
+    def save_state(self, state: LifeState) -> None:
+        self.state = state
+
     def forget(self, gone: Forgetting, state: LifeState) -> None:
         self.kept = {id_: gone.memory(memory) for id_, memory in self.kept.items()}
         self.saved = list(map(gone.moment, self.saved))

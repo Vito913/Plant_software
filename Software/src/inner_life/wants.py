@@ -1,4 +1,4 @@
-"""What the plant wants by itself: company, to find something out, to mend something, or to tell something.
+"""What the plant wants by itself: company, to find something out, to mend or tell something, or a bit of change.
 
 A want is worked out from what happened and how long ago, so it cannot be talked up or down. Only doing or living something
 eases it: a talk eases company, seeing what a thing does eases curiosity, a sorry or forgiveness eases mending, and
@@ -8,7 +8,9 @@ having told it eases telling. A want never gives a right: rest, night and the li
 from datetime import datetime, timedelta
 from typing import Final, Literal, NamedTuple
 
+from .boredom import WANTS_MOST, dullness
 from .config import Settings
+from .gaps import lived
 from .knowing import is_due, regret_left, words_in, worst_regret
 from .opinions import SOMEONE, cares_about, is_hurt_by, key_of, soreness
 from .reasons import quoted
@@ -31,14 +33,15 @@ UNTOLD_FOR: Final = timedelta(days=5)
 class Want(NamedTuple):
     """One want: what kind, how strong from 0 to 1, in words, and what there is to mend, which wakes the plant only once."""
 
-    kind: Literal["company", "curiosity", "mending", "telling"]
+    kind: Literal["company", "curiosity", "mending", "telling", "change"]
     size: float
     text: str
     mends: str | None = None
 
 
 def _all(state: LifeState, now: datetime, settings: Settings) -> list[Want]:
-    return [_company(state, now, settings), *_curiosity(state, now), *_mending(state, now, settings), *_telling(state, now)]
+    one_each = (_company(state, now, settings), _change(state, now))
+    return [*one_each, *_curiosity(state, now), *_mending(state, now, settings), *_telling(state, now)]
 
 
 def strongest(state: LifeState, now: datetime, settings: Settings) -> list[Want]:
@@ -80,7 +83,7 @@ def _company(state: LifeState, now: datetime, settings: Settings) -> Want:
     last = state.last_company or max(met, default=None)
     if last is None:
         return Want("company", COMPANY_UNKNOWN, "You would like to meet somebody.")
-    size = COMPANY_MOST * (1 - 0.5 ** (max(0.0, (now - last) / timedelta(hours=1)) / COMPANY_HALF_HOURS))
+    size = COMPANY_MOST * (1 - 0.5 ** (lived(last, now, state.gaps) / timedelta(hours=1) / COMPANY_HALF_HOURS))
     if state.unanswered >= settings.unanswered_most:
         size = min(size, UNANSWERED_HOLDS)
     return Want("company", size, "You would like some company. Nobody owes you that.")
@@ -127,6 +130,11 @@ def _telling(state: LifeState, now: datetime) -> list[Want]:
         return []
     size = 0.4 + 0.1 * (len(untold) - 1) + 0.2 * (1 - 0.5 ** ((now - untold[0].time) / timedelta(days=1)))
     return [Want("telling", min(1.0, size), f"You have told nobody yet: {quoted(untold[-1].text)}")]
+
+
+def _change(state: LifeState, now: datetime) -> Want:
+    text = "You are a little bored, because it has been quiet. Something new would be nice, and nobody has to bring it."
+    return Want("change", WANTS_MOST * dullness(state, now), text)
 
 
 # ---------- what is still to be told ----------

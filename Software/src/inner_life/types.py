@@ -807,6 +807,13 @@ class Moment(Shape):
     opinion: tuple[str, ...] = ()  # what it thought of whom or what this moment was about
 
 
+class Freshness(Shape):
+    """How much of what happened lately is still fresh, 1 for all of it, as of a time."""
+
+    left: Unit = 1.0
+    updated: AwareDatetime
+
+
 class LifeState(Shape):
     """What must survive between moments and restarts.
 
@@ -835,6 +842,8 @@ class LifeState(Shape):
         trials: Uses of things of which it does not know yet what follows
         tried: What it knows of each thing around it
         untold: What it lived through or found out and has told nobody
+        fresh: What is new to it, which fades into boredom; None before the first moment
+        gaps: The last times in which it did not live, because the program was off
     """
 
     mood: MoodState
@@ -865,6 +874,8 @@ class LifeState(Shape):
     trials: tuple[Trial, ...] = ()
     tried: dict[str, Tried] = {}
     untold: tuple[Exchange, ...] = ()
+    fresh: Freshness | None = None
+    gaps: tuple[Span, ...] = ()
 
     @classmethod
     def newborn(cls, now: datetime, temperament: Pad = NEUTRAL) -> Self:

@@ -22,11 +22,13 @@ from src.utils.logging_config import get_component_logger
 
 from .appraisal import appraise
 from .body import NEWS, event_keys, look, notice
+from .boredom import after_event as freshness_after, dullness, reason as boredom_in_words
 from .character import after_night, changes, is_asked, is_well, rest_in_words, settled, traits_of, trusting
 from .config import Comfort, Settings, Switches
 from .emotions import closest_emotion
 from .fading import refreshed, softened
 from .forgetting import REQUEST, Forgetting, in_quotes
+from .gaps import after_gap, lived
 from .judges import judge_input
 from .knowing import JUST_SAID, about_words, facts_in_words, shares, without, words_of_names
 from .listening import RulesListener, is_name
@@ -35,6 +37,7 @@ from .opinions import (
     OFFENCE,
     SOMEONE,
     after_event,
+    after_gift,
     after_talk,
     after_words,
     coloured,
@@ -88,6 +91,7 @@ from .types import (
     Reply,
     Sensor,
     Situation,
+    Span,
     Story,
     Traits,
 )
@@ -104,6 +108,8 @@ A_PHOTO: Final = "A photo was held up. What could be seen in it:"
 SEEN_KEPT: Final = 600  # characters of what a photo showed
 ONLY_A_PHOTO: Final = "(shows you a photo and says nothing)"
 IN_CONFIDENCE: Final = "(something that was said in confidence)"
+NEWS_OF_WATER: Final = "as after watering"  # in the fact that `body` writes
+WATERED_BY_SOMEBODY: Final = "Somebody watered you. Who it was is unknown."
 SPOKE_LATELY: Final = timedelta(days=1)  # own words that somebody can still call wrong
 
 
@@ -125,6 +131,7 @@ class Life:
         listener: Listener | None = None,
         name: str | None = None,
         neighbours: tuple[str, ...] = (),
+        has_caretaker: bool = False,
     ) -> None:
         """Wake up where the stored life stopped, or be born at the first call.
 
@@ -141,6 +148,7 @@ class Life:
             listener: Finds out what a person's words mean; without one a few word rules do
             name: What people call this plant
             neighbours: Names of other plants that may talk to it; whoever gives such a name is a plant to it
+            has_caretaker: Somebody it never talks with looks after it, so water without a known giver is credited to nobody
         """
         self.store = store
         self._born = settings or Settings()
@@ -155,6 +163,7 @@ class Life:
         self._listener = listener or RulesListener()
         self.name = " ".join(name.split()) if name else None
         self.neighbours = neighbours
+        self._has_caretaker = has_caretaker
         self._plants = {key_of(one) for one in neighbours}
         self._body: BodyState | None = self.state.body if self.state else None
         self._clock_is_back = False  # so that it is logged once
@@ -211,7 +220,44 @@ class Life:
                 if want and (want.kind == "curiosity" or may_reach_out(state, now, is_night=False, settings=self.settings)[0]):
                     # Not saved before the next moment, like `sleep_until`
                     self.state = woken_by(state, want, now)
-            return self._live(event, state, now) if event else None
+            return self._live(self._with_giver(event, state, now), state, now) if event else None
+
+    def _with_giver(self, event: Event, state: LifeState, now: datetime) -> Event:
+        """Say of water from the caretaker that somebody gave it, so that nobody it talks with is taken for them."""
+        if not self._has_caretaker or EventKind.WATERED not in event_keys(event) or has_watered_itself(state, now):
+            return event
+
+        def told(fact: Fact) -> Fact:
+            is_it = NEWS_OF_WATER in fact.text
+            return fact.model_copy(update={"text": f"{fact.text} {WATERED_BY_SOMEBODY}"}) if is_it else fact
+
+        return event.model_copy(update={"facts": tuple(map(told, event.facts))})
+
+    def receive_water(self, now: datetime, who: str | None = None) -> Moment:
+        """Live the moment in which somebody is seen to water it. Without a name they are credited with nothing."""
+        with self._lock:
+            now = now.astimezone(UTC)
+            state = self._awake(now)
+            self._body = self._look(now)
+            who = " ".join(who.split()) if who else None
+            who = who if who and is_name(who) and key_of(who) != key_of(self.name) and not self._is_plant(who) else None
+            text = f"{who} watered you." if who else WATERED_BY_SOMEBODY
+            fact = Fact(text=text, sensors=(Sensor.SOIL_MOISTURE,))
+            return self._live(Event(kind=EventKind.WATERED, time=now, who=who, facts=(fact,)), state, now)
+
+    def sleep_through(self, start: datetime, end: datetime) -> None:
+        """Keep that it did not live between two times, because the program was off, so that nothing is felt about them.
+
+        Raises:
+            StoreError: It could not be saved
+        """
+        with self._lock:
+            if self.state is None or end <= start:
+                return
+            gap = Span(start=start.astimezone(UTC), end=end.astimezone(UTC))
+            state = after_gap(self.state, gap, exchanges_kept=self.settings.exchanges_kept)
+            self.store.save_state(state)
+            self.state, self._body = state, state.body
 
     def hear(self, message: str, now: datetime, who: str | None = None, *, seen: str | None = None) -> Moment:
         """Live the moment in which a person or another plant says something, and try to answer.
@@ -341,7 +387,11 @@ class Life:
         noticed = Exchange(
             time=now, speaker="surroundings", text=f"You talked with {name}, another plant. It said {quoted(answer, 200)}",
         )
-        return state.model_copy(update={"exchanges": (*state.exchanges, noticed), "last_company": self._company_after(state, now)})
+        return state.model_copy(update={
+            "exchanges": (*state.exchanges, noticed),
+            "last_company": self._company_after(state, now),
+            "fresh": freshness_after(state, Event(kind=EventKind.CHAT, time=now), now),
+        })
 
     def _side_talk(self, state: LifeState, name: str | None, now: datetime) -> tuple[Exchange, ...]:
         """Return the talk that goes on with another plant."""
@@ -382,7 +432,10 @@ class Life:
         return start <= local.hour < end or (start > end and (local.hour >= start or local.hour < end))
 
     def _look(self, now: datetime) -> BodyState | None:
-        return look(now, self.store, self._body, comfort=self.comfort, settings=self.settings, sensitivity=self.traits.sensitivity)
+        dull = dullness(self.state, now)
+        return look(
+            now, self.store, self._body, comfort=self.comfort, settings=self.settings, sensitivity=self.traits.sensitivity, dullness=dull,
+        )
 
     def _awake(self, now: datetime) -> LifeState:
         if self.state is None:
@@ -570,10 +623,13 @@ class Life:
         opinions = state.opinions
         if appraisal and event.message is None:
             opinions = after_event(opinions, event, appraisal.feeling.pleasure, now, self._opened())
-        was_watered, by_itself = event.kind == EventKind.WATERED, has_watered_itself(state, now)
+        was_watered = event.kind == EventKind.WATERED
+        by_itself = not event.who and (self._has_caretaker or has_watered_itself(state, now))  # or of somebody it does not know
         opinions = with_promises_settled(
-            opinions, now, self._opened(), was_watered=was_watered and not by_itself, by_itself=was_watered and by_itself,
+            opinions, now, self._opened(), was_watered=was_watered and not by_itself, by_itself=was_watered and by_itself, by=event.who,
         )
+        if was_watered and event.who:
+            opinions = after_gift(opinions, event.who, now, self._opened())
         return state.model_copy(update={"opinions": opinions})
 
     def _opinion_told(self, event: Event, state: LifeState, now: datetime) -> tuple[str, ...]:
@@ -778,6 +834,7 @@ class Life:
             settings=self.settings,
             resting=rest_in_words(self.character, self._born),
             between_them=self._between_them(person, heard, state, situation.event.time),
+            dull=boredom_in_words(state, situation.event.time) if self.switches.body else None,
         )
 
     def _reply(
@@ -964,7 +1021,7 @@ class Life:
             f"{moment.id}/episode/{episode.id}",
             "episode",
             moment,
-            facts=(*words, *episode.facts, f"It ended after {_lasted(episode.started, moment.time)}{ended}."),
+            facts=(*words, *episode.facts, f"It ended after {_lasted(lived(episode.started, moment.time, state.gaps))}{ended}."),
             needs=_comfort_in(during),
             feelings=(episode.before, episode.peak, episode.end),
             importance=episode.importance,
@@ -1091,6 +1148,7 @@ class Life:
             "urge": wish,
             "last_night_memory": now if is_night_due else state.last_night_memory,
             "last_moment": moment.id,
+            "fresh": freshness_after(state, event, now),
             **self._waking(state, moment),
             "unanswered": 0 if is_person else state.unanswered + bool(answer and not is_plant),
             "last_company": now if is_person else self._company_after(state, now) if is_plant else state.last_company,
@@ -1241,8 +1299,8 @@ def _comfort_in(moments: Iterable[Moment]) -> dict[Need, float]:
     return lowest
 
 
-def _lasted(start: datetime, end: datetime) -> str:
-    hours = max(0, round((end - start) / timedelta(hours=1)))
+def _lasted(time: timedelta) -> str:
+    hours = max(0, round(time / timedelta(hours=1)))
     if hours < 1:
         return "less than an hour"
     count, unit = (round(hours / 24), "day") if hours >= 48 else (hours, "hour")

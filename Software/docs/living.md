@@ -25,6 +25,25 @@ out by code.
 | `--name Ivy`, `--neighbour NAME=URL` | see [other plants](#other-plants); the ones in the settings are left alone |
 | `--port 8081` | another port, also for the real plant |
 
+## A real life without the board
+
+```
+.venv/bin/python -m src.living --home
+```
+
+This lives the **real** life, `plant.db` in `folder`, at real speed, in a simulated room. It uses the same settings, voice, own time, paid calls
+and daily copies as with the board, and has no end. Later stop it, start without `--home`, and the board goes on with the same life.
+
+- **Room:** an east window, curtains, heating, and a grow lamp from 8:00 to 20:00. The plant can use a lamp, a blind and sips of water; `things` in the
+  settings are left alone. `plant-room.json` beside the life keeps the state of the pot.
+- **Caretaker:** looks two or three times a day, waters when the soil is getting dry, mists when the air is dry, airs the room and now and
+  then touches the pot. The plant notices that somebody cares for it, and credits none of the people it talks with.
+- **Give water** on the page pours 100 ml in your name, at most twice a day for all together, and not when the soil is wet.
+- **When it was off,** weather, soil and caretaker went on, but nothing was measured. The plant knows that it was not awake, and feels no
+  thirst, boredom or loneliness about that time. A computer that sleeps for an hour or more counts as off.
+- A quiet week leaves it well and a bit bored; see 9f in [MATH](../src/inner_life/MATH.md).
+- `--folder`, `--host` and `--port` work as always; `--dry` cannot be combined with it. It stores a reading a minute, about 0.6 MB a day.
+
 ## Its voice
 
 1. Put a key of the [Claude Console](https://platform.claude.com), and nothing else, in the file `.secrets/claude_key`. Git
@@ -191,6 +210,7 @@ Send `Authorization: Bearer <token>` when there is a token. Errors are `{"error"
 | `POST /api/talk` with `{"message": "...", "name": "..."}` | the moment with its answer, the name that was used in `who`, or `no_voice` with what to do; `because` holds the reasons; waits while the plant thinks |
 | `POST /api/show` with `{"photo": "<base64>", "message": "...", "name": "..."}` | the same, with what it saw in `seen`; at most 5 MB, sent within a minute, words are optional |
 | `POST /api/forget` with `{"name": "...", "text": "..."}` | forgets that fact, or 404 |
+| `POST /api/water` with `{"name": "..."}` | only with `--home` (`can_water` in `/health`), else 404: the moment in which it was watered; 409 when the soil is wet or it had enough today |
 | `POST /api/listen` with `{}` | somebody is typing; slows down the dry mode |
 | `GET /api/feeling` | present feeling and its causes |
 | `GET /api/character` | what life has made of it, through what, and the steps of the last night |
@@ -210,6 +230,7 @@ Send `Authorization: Bearer <token>` when there is a token. Errors are `{"error"
 | broken message | refused, counted, shown in the health report; taps wait for the next good one |
 | disk full or failing | readings of up to a day wait in memory; failing moments are tried less and less often |
 | SIGTERM or Ctrl+C | a moment in progress gets 8 seconds, else it never happened |
+| `plant-room.json` damaged (`--home`) | kept aside as `.damaged`; the room begins again with what was measured last |
 | crash | the life goes on from the last complete moment; taps not stored yet are kept |
 | power cut | the same, but the last readings and taps can be lost |
 | second start on the same life | refused |

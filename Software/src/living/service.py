@@ -36,7 +36,7 @@ from .neighbours import Neighbours
 from .outside import KEPT_FOR_TALKS, Outside
 from .recorder import Recorder
 from .seeing import Photo, describe
-from .world import EmptyWorld
+from .world import EmptyWorld, WaterCan
 
 LONGEST_PAUSE: Final = 600.0  # seconds between two tries when moments fail, because each try can cost money
 MOST_TALKING: Final = 4  # people answered or waiting at once
@@ -51,6 +51,7 @@ SLOW_LOOKS: Final = 1.0  # seconds between two looks while a simulated day runs 
 OWN_TIME_EVERY: Final = 60.0  # real seconds between two turns of its own, because each costs money
 LONGEST_REST: Final = 3600.0  # real seconds before a failed turn is tried again
 STEP_SLOW: Final = 20.0  # real seconds at real speed for each thing it does in a simulated day
+ASLEEP_FROM: Final = timedelta(hours=1)  # without a look, after which the time in between counts as not lived
 SPARE_BYTES: Final = 200_000_000  # that a copy must leave free
 
 
@@ -144,11 +145,13 @@ class Service:
         pace: Pace | None = None,
         world: World | None = None,
         neighbours: Neighbours | None = None,
+        water: WaterCan | None = None,
     ) -> None:
         """Join the parts; nothing runs yet.
 
         `stopping` is shared with whatever has to give up when the service ends. `pace` is the clock of a simulated life,
-        `world` holds what the plant can use by itself, and `neighbours` are the plants that it can talk with.
+        `world` holds what the plant can use by itself, `neighbours` are the plants that it can talk with, and
+        `water` is what people can water it with from the page.
         """
         self.pace = pace
         self.life = life
@@ -160,7 +163,9 @@ class Service:
         self.stopping = stopping
         self.last_error: tuple[datetime, str] | None = None
         self.last_copy: str | None = None
+        self.water = water
         self._clock = clock
+        self._awake_until = self._last_sign()  # the last time of which it is known that it lived
         self._world = world or EmptyWorld()
         self._is_called = threading.Event()  # a person waits to talk
         self._waiting = 0  # how many do
@@ -222,6 +227,22 @@ class Service:
         now, state = self._clock(), self.life.state
         return max(now, state.mood.updated) if state else now
 
+    def _last_sign(self) -> datetime | None:
+        """Return when the life was last awake before this start. A new life never was."""
+        state = self.life.state
+        if state is None:
+            return None
+        reading = self.store.latest(self._clock())
+        return max(state.mood.updated, reading.time) if reading else state.mood.updated
+
+    def _wake_up(self) -> None:
+        """Keep that a time in which the program or the computer was off was not lived. A simulated day jumps by itself."""
+        now, before = self.now(), self._awake_until
+        if self.pace is None and before and now - before > ASLEEP_FROM:
+            self.life.sleep_through(before, now)
+            self._logger.info("not awake from %s to %s; that time is a gap", before, now)
+        self._awake_until = now
+
     def _live(self) -> None:
         failures = 0
         while not self.stopping.wait(min(LONGEST_PAUSE, self._tick() * 2**failures)):
@@ -245,6 +266,7 @@ class Service:
                 return True
             began = time.monotonic()
             try:
+                self._wake_up()
                 self._remember_answers(self.life.tick(self.now()))
             except Exception as error:  # noqa: BLE001 - whatever failed, the plant tries again later
                 self.note_error("a moment failed", error)
@@ -276,6 +298,7 @@ class Service:
                 return None
             self._slow_for_own_time()
             try:
+                self._wake_up()
                 messenger = self.neighbours if self.neighbours.names() else None
                 turn = self.life.own_turn(self.now(), mind=mind, world=self._world, messenger=messenger, may_go_on=may_go_on)
             except Exception as error:  # noqa: BLE001 - whatever failed, the plant tries again later
@@ -419,6 +442,24 @@ class Service:
         spoken = [line.time for line in state.talk if line.speaker == "person"] if state else []
         return bool(spoken) and self.now() - spoken[-1] < TALK_LULL
 
+    def give_water(self, name: str | None = None) -> Moment:
+        """Let somebody water the plant from the page, and return the moment in which it notices.
+
+        Raises:
+            WaterError: The soil is wet, or there was enough today
+            ServiceError: There is nothing here to water it with
+            BusyError: The wait was too long, or the service is stopping
+        """
+        if self.water is None:
+            msg = "nobody can water it from here"
+            raise ServiceError(msg)
+        with _held(self._talking, "too many people talk to the plant at once"), self._turn_of_a_person():
+            self._wake_up()
+            self.water.give()
+            moment = self.life.receive_water(self.now(), name)
+            self._remember_answers(moment)
+            return moment
+
     def forget(self, name: str, text: str) -> bool:
         """Forget something that somebody told about themselves; False when it did not know that.
 
@@ -429,6 +470,7 @@ class Service:
             return self.life.forget(name, text)
 
     def _hear(self, message: str, who: str | None, seen: str | None) -> Moment:
+        self._wake_up()
         if not self.pace:
             return self.life.hear(message, self.now(), who, seen=seen)
         self.pace.is_answering = True
@@ -560,6 +602,7 @@ class Service:
                 "names": self.neighbours.names(), "messages_sent_today": self.neighbours.sent_today, "limit": self.neighbours.limit,
             },
             "can_see": self.outside.eyes is not None,
+            "can_water": self.water is not None,
             "last_look_ms": round(self._look_ms, 1),
             "memory_mb": memory_mb(),
             "last_copy": self.last_copy,

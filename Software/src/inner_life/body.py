@@ -21,6 +21,7 @@ from typing import Final, Literal, NamedTuple
 from zoneinfo import ZoneInfo
 
 from .config import Comfort, Settings
+from .gaps import lived
 from .ports import ReadingHistory
 from .types import NEUTRAL, BodyState, Cause, Event, EventKind, Fact, LifeState, Need, NeedState, Pad, Reading, Sensor, SensorStatus
 
@@ -101,6 +102,7 @@ NEED_WEIGHTS: Final[dict[Need, float]] = {
     Need.CALM: 0.4,
 }
 AT_EASE: Final = Pad(pleasure=0.2, arousal=-0.1, dominance=0.1)
+AT_EASE_AND_BORED: Final = Pad(pleasure=-0.15, arousal=-0.25, dominance=0.0)
 EASE_STRENGTH: Final = 0.1
 RELIEF_PLEASURE: Final = 0.8
 RELIEF_DOMINANCE: Final = 0.3
@@ -593,6 +595,7 @@ def _gut(
     scene: _Scene,
     previous: BodyState | None,
     sensitivity: Mapping[Need, float],
+    dullness: float,
 ) -> tuple[Pad, float]:
     """Return what the reliable needs feel like and how strongly. Without any, that is nothing."""
     now = {state.need: state.comfort for state in needs if state.reliable and state.comfort is not None}
@@ -606,10 +609,11 @@ def _gut(
     longest = max((state.unmet_hours for state in needs if state.need in now), default=0.0)
     wear = (1 - math.exp(-longest / WEAR_HOURS)) * min(1.0, 2 * discomfort)
     ease = 1 - min(1.0, 4 * discomfort)  # contentment gives way quickly once a need is unmet
+    at_ease = AT_EASE.towards(AT_EASE_AND_BORED, dullness)  # comfort that never changes is felt less and less
     feeling = Pad.clipped(
-        ease * AT_EASE.pleasure - discomfort + RELIEF_PLEASURE * relief,
-        ease * AT_EASE.arousal + DISTRESS_AROUSAL * discomfort * (1 - wear / 2) + CHANGE_AROUSAL * speed,
-        ease * AT_EASE.dominance - DISTRESS_DOMINANCE * discomfort - WEAR_DOMINANCE * wear + RELIEF_DOMINANCE * relief,
+        ease * at_ease.pleasure - discomfort + RELIEF_PLEASURE * relief,
+        ease * at_ease.arousal + DISTRESS_AROUSAL * discomfort * (1 - wear / 2) + CHANGE_AROUSAL * speed,
+        ease * at_ease.dominance - DISTRESS_DOMINANCE * discomfort - WEAR_DOMINANCE * wear + RELIEF_DOMINANCE * relief,
     )
     return feeling, min(1.0, max(EASE_STRENGTH, discomfort, relief, CHANGE_AROUSAL * speed))
 
@@ -767,6 +771,7 @@ def look(
     comfort: Comfort,
     settings: Settings,
     sensitivity: Mapping[Need, float] | None = None,
+    dullness: float = 0.0,
 ) -> BodyState | None:
     """Describe the body as the readings show it.
 
@@ -777,6 +782,7 @@ def look(
         comfort: Ranges in which the plant is well
         settings: When readings are old and when needs are unknown
         sensitivity: How strongly this plant feels each need, 1 when absent. It changes the gut feeling and nothing else
+        dullness: How little changed lately, 0 to 1. It changes what being at ease feels like and nothing else
 
     Returns:
         The body, or None when nothing was ever measured
@@ -786,7 +792,7 @@ def look(
         return None
     scene = _scene(now, reading, history, comfort, settings)
     needs = tuple(_need_state(need, scene, previous) for need in Need)
-    gut, strength = _gut(needs, scene, previous, sensitivity or {})
+    gut, strength = _gut(needs, scene, previous, sensitivity or {}, dullness)
     return BodyState(
         time=reading.time,
         needs=needs,
@@ -995,6 +1001,6 @@ def notice(
     if news:
         return _joined(news, now)
     last = max(state.event_times.values(), default=state.mood.updated)
-    if (silence := _minutes(last, now)) >= settings.quiet_hours * 60:
+    if (silence := lived(last, now, state.gaps) / timedelta(minutes=1)) >= settings.quiet_hours * 60:
         return Event(kind=EventKind.QUIET, time=now, facts=(Fact(text=f"Nothing has happened for {_span(silence)}."),))
     return None

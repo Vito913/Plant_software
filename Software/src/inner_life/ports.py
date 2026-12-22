@@ -183,6 +183,10 @@ class LifeStore(ReadingHistory, Protocol):
         """Save what the plant did in its own time with its new state: both, or nothing."""
         ...
 
+    def save_state(self, state: LifeState) -> None:
+        """Save a state that changed between moments."""
+        ...
+
     def forget(self, gone: "Forgetting", state: LifeState) -> None:
         """Take what somebody wants forgotten out of all memories, moments and turns, and save the new state."""
         ...

@@ -65,6 +65,22 @@ function showVoice({ model, pace, paid_calls_today: paid }) {
     : `Simulated time runs ${pace.usual_speed} times faster than real time. It slows down to real speed as soon as you type.`;
 }
 
+function showWater({ can_water: canWater }) {
+  at("water").hidden = !canWater;
+}
+
+at("water").addEventListener("click", async () => {
+  at("water").disabled = true;
+  try {
+    await ask("/api/water", { name: at("name").value.trim() });
+    at("talk-note").textContent = "You gave it a little water. It sinks in within the hour.";
+    await refresh();
+  } catch (error) {
+    at("talk-note").textContent = `No water given: ${error.message}`;
+  }
+  at("water").disabled = false;
+});
+
 function showName({ name, neighbours: others }) {
   neighbours = others?.names || [];
   if (!name || name === plantName) return;
@@ -361,6 +377,7 @@ async function refresh() {
     showHealth(health);
     showVoice(health);
     showName(health);
+    showWater(health);
     const paths = ["/api/feeling", "/api/character", "/api/body", "/api/moments?limit=30", "/api/own-time?limit=20", "/api/opinions"];
     const [feeling, character, body, recent, own, others] = await Promise.all(paths.map((path) => ask(path)));
     at("token-form").hidden = true;

@@ -19,7 +19,15 @@ import random
 from typing import Annotated, Any, Final, Literal, NamedTuple, Self
 from zoneinfo import ZoneInfo
 
-from pydantic import Field, NaiveDatetime, StringConstraints, ValidationError, model_validator
+from pydantic import (
+    Field,
+    NaiveDatetime,
+    SerializerFunctionWrapHandler,
+    StringConstraints,
+    ValidationError,
+    model_serializer,
+    model_validator,
+)
 import yaml
 
 from src.inner_life.config import Comfort
@@ -56,6 +64,8 @@ DRAFT_HOURS: Final = 1.5  # replaces both times above when a draft is at its str
 FULL_SUN_LUX: Final = 100_000.0
 HORIZON_LUX: Final = 400.0  # with the sun on the horizon
 CLOUD_SHADE: Final = 0.75  # share of the light that a closed cover takes away
+WINDOW_SKY: Final = 0.6  # share of the light that comes through a window while the sun is not in front of it
+WINDOW_SUN: Final = 1.6  # what a clear sun straight in front of it adds
 
 # Calm
 CALM_PER_TOUCH: Final = 0.25
@@ -94,6 +104,7 @@ type Temperature = Annotated[float, Field(ge=-40, le=60)]
 type Percent = Annotated[float, Field(ge=0, le=100)]
 type Amount = Annotated[float, Field(gt=0, le=5000)]
 type Device = Literal["air", "soil", "light", "touch"]
+type Side = Literal["north", "east", "south", "west"]
 type FaultKind = Literal["failed", "missing", "stuck", "out_of_range"]
 
 
@@ -127,11 +138,21 @@ class Lamp(Shape):
 
 
 class Room(Shape):
-    """What the thermostat is set to, and the lamp if there is one."""
+    """What the thermostat is set to, the lamp if there is one, and the side that the window faces.
+
+    Without `window` light depends on the height of the sun alone.
+    """
 
     heating_day: Temperature = 20.5
     heating_night: Temperature = 17.0
     lamp: Lamp | None = None
+    window: Side | None = None
+
+    @model_serializer(mode="wrap")
+    def _without_no_window(self, write: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave out a window that is not given, so that the digests of older scenarios stay as they were."""
+        told = write(self)
+        return told if self.window else {name: value for name, value in told.items() if name != "window"}
 
 
 class PlantState(Shape):
@@ -459,6 +480,19 @@ def daylight(height: float, clouds: float) -> tuple[float, float]:
     lux = HORIZON_LUX + FULL_SUN_LUX * height**1.2 if height > 0 else HORIZON_LUX * math.exp(46 * height)
     clear = 3500 + 2200 * min(1.0, max(0.0, height) / 0.35)  # a low sun is warm
     return lux * (1 - CLOUD_SHADE * clouds**2), clear + (6600 - clear) * clouds
+
+
+def sun_in_front(time: float, place: Place, side: Side) -> float:
+    """Return how squarely the sun stands in front of a window: 1 straight in, 0 beside or behind it, or at night."""
+    if sun_height(time, place) <= 0:
+        return 0.0
+    days = time / DAY
+    declination = math.radians(-23.44) * math.cos(math.tau * (days + 10) / 365.2425)
+    hour_angle = math.tau * (days % 1 - 0.5) + math.radians(place.longitude)
+    latitude = math.radians(place.latitude)
+    east = -math.cos(declination) * math.sin(hour_angle)
+    north = math.cos(latitude) * math.sin(declination) - math.sin(latitude) * math.cos(declination) * math.cos(hour_angle)
+    return max(0.0, {"north": north, "east": east, "south": -north, "west": -east}[side])
 
 
 class Surroundings(NamedTuple):
@@ -852,6 +886,8 @@ class Simulator:
         fixed_clouds = [span.clouds for span in shifts if span.clouds is not None]
         clouds = fixed_clouds[-1] if fixed_clouds else min(1.0, max(0.0, outdoor.clouds + self._clouds.at(days * 8)))
         lux, kelvin = daylight(sun_height(time, scenario.place), clouds)
+        if room.window:
+            lux *= WINDOW_SKY + WINDOW_SUN * (1 - clouds) * sun_in_front(time, scenario.place, room.window)
 
         # Coldest around 20 January, or half a year later in the south; warmest three hours after noon
         year = math.cos(math.tau * (time / DAY - 20) / 365.2425) * math.copysign(1, scenario.place.latitude)

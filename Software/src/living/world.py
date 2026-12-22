@@ -7,7 +7,7 @@ one of its states; addresses never reach the language model.
 from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta
 import sqlite3
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Protocol
 
 import requests
 
@@ -26,6 +26,22 @@ SIPS_PER_DAY: Final = 2
 BLIND: Final = {"open": 1.0, "half closed": 0.5, "closed": 0.05}
 
 
+class WaterError(Exception):
+    """No water is given now; the text says why."""
+
+
+class WaterCan(Protocol):
+    """What people can water the plant with from the page. The real plant has none."""
+
+    def give(self) -> None:
+        """Pour some water.
+
+        Raises:
+            WaterError: The soil is wet, or there was enough today
+        """
+        ...
+
+
 class EmptyWorld:
     """Nothing to use: the plant can only ask people."""
 
@@ -42,17 +58,17 @@ class SimulatedRoom:
     """A lamp, a blind and a few sips of water, which really change the simulated plant."""
 
     def __init__(self, hands: "Hands", clock: Callable[[], datetime]) -> None:
+        self.blind = "open"
+        self.sips: list[datetime] = []  # of the last day
         self._hands = hands
         self._clock = clock
-        self._blind = "open"
-        self._sips: list[datetime] = []
 
     def things(self) -> tuple[Thing, ...]:
         """Return the lamp, the blind and the water."""
         left = SIPS_PER_DAY - self._sips_today()
         return (
             Thing(name="lamp", what="shines on your leaves", states=("on", "off"), now="on" if self._hands.lamp_lux else "off"),
-            Thing(name="blind", what="keeps out light and warmth of the sun", states=tuple(BLIND), now=self._blind),
+            Thing(name="blind", what="keeps out light and warmth of the sun", states=tuple(BLIND), now=self.blind),
             Thing(
                 name="water",
                 what="a small sip for your soil, much less than a person gives; it takes an hour to sink in",
@@ -64,8 +80,8 @@ class SimulatedRoom:
 
     def _sips_today(self) -> int:
         now = self._clock()
-        self._sips = [time for time in self._sips if now - time < timedelta(days=1)]
-        return len(self._sips)
+        self.sips = [time for time in self.sips if now - time < timedelta(days=1)]
+        return len(self.sips)
 
     def use(self, name: str, state: str) -> tuple[bool, str]:
         """Change the room."""
@@ -73,11 +89,11 @@ class SimulatedRoom:
             self._hands.lamp_lux = LAMP_LUX if state == "on" else 0.0
             return True, f"The lamp is {state}."
         if name == "blind":
-            self._blind, self._hands.sun_share = state, BLIND[state]
+            self.blind, self._hands.sun_share = state, BLIND[state]
             return True, f"The blind is {state}."
         if self._sips_today() >= SIPS_PER_DAY:
             return False, "There is no water left for today. A person can give some."
-        self._sips.append(self._clock())
+        self.sips.append(self._clock())
         self._hands.pour.append(SIP_ML)
         return True, "A sip of water went into your soil."
 

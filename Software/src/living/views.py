@@ -5,6 +5,7 @@ import re
 from typing import Any, Final
 
 from src.inner_life.body import look
+from src.inner_life.boredom import dullness
 from src.inner_life.character import settled
 from src.inner_life.emotions import closest_emotion, describe
 from src.inner_life.fading import strength_now
@@ -67,7 +68,8 @@ def body_now(life: Life, store: SqliteStore, now: datetime) -> dict[str, Any]:
 
 def _look(life: Life, store: SqliteStore, now: datetime) -> BodyState | None:
     before = life.state.body if life.state else None
-    return look(now, store, before, comfort=life.comfort, settings=life.settings, sensitivity=life.traits.sensitivity)
+    dull = dullness(life.state, now)
+    return look(now, store, before, comfort=life.comfort, settings=life.settings, sensitivity=life.traits.sensitivity, dullness=dull)
 
 
 def character_now(life: Life, store: SqliteStore) -> dict[str, Any]:

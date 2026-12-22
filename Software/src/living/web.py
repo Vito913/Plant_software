@@ -41,6 +41,7 @@ from .views import (
     short,
     why,
 )
+from .world import WaterError
 
 PAGE: Final = Path(__file__).resolve().parent / "page"
 OPEN: Final = frozenset({"page", "page_file", "health"})
@@ -81,6 +82,7 @@ def make_app(service: Service, token: str | None) -> Flask:
     _guard(app, service, token)
     _serve_page(app, service, token)
     _serve_life(app, service)
+    _serve_water(app, service)
     return app
 
 
@@ -235,6 +237,24 @@ def _serve_life(app: Flask, service: Service) -> None:  # noqa: C901 - one small
     @app.get("/api/memories")
     def memories() -> Response:
         return jsonify(memories_now(store, life, service.now(), _limit()))
+
+
+def _serve_water(app: Flask, service: Service) -> None:
+    """Let people water a simulated plant."""
+
+    @app.post("/api/water")
+    def water() -> Response:
+        name = _name(_given())
+        if service.neighbours.called(name):
+            abort(400, "that is the name of another plant")
+        if service.water is None:
+            abort(404, "nobody can water it from here")
+        try:
+            return jsonify(short(service.give_water(name)))
+        except WaterError as error:
+            abort(409, str(error))
+        except BusyError as error:
+            abort(503, str(error))
 
 
 @contextlib.contextmanager

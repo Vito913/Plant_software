@@ -71,6 +71,7 @@ LONGEST_DELAY: Final = timedelta(hours=24)
 PROMISES_KEPT: Final = 4
 SAME_PROMISE: Final = timedelta(hours=12)  # deadlines this close, said again within this time, are one promise
 SAME_WATER: Final = timedelta(hours=36)  # what was promised for so soon after water came is no longer needed
+GIVES_WATER: Final = 0.5  # good for care, when somebody was seen to do it
 GRACE: Final = timedelta(minutes=30)  # water shows in the soil a little later than it was given
 
 # ---------- gossip ----------
@@ -480,6 +481,13 @@ def _name_of(event: Event) -> str | None:
     return _EVENTS.get(event.kind)
 
 
+def after_gift(opinions: Opinions, name: str, now: datetime, settings: Settings) -> Opinions:
+    """Credit somebody with water that they were seen to give, as care."""
+    person, change = _add(_met(opinions, name, "person", now), "care", GIVES_WATER, "gave you water", now, settings)
+    person = _eased(person, settings.kindness_eases * change, now, settings)
+    return _tested(_put(opinions, person), name, change, now, settings)
+
+
 def _promised(speaker: Opinion, until: datetime, now: datetime, settings: Settings, *, postpones: bool) -> Opinion:
     """Take in a promise of water. Said again it stays one promise with its first deadline; it can be put off once, at a price."""
     first = min(speaker.promises, key=lambda one: one.until, default=None)
@@ -499,12 +507,13 @@ def _promised(speaker: Opinion, until: datetime, now: datetime, settings: Settin
 
 
 def with_promises_settled(
-    opinions: Opinions, now: datetime, settings: Settings, *, was_watered: bool, by_itself: bool = False,
+    opinions: Opinions, now: datetime, settings: Settings, *, was_watered: bool, by_itself: bool = False, by: str | None = None,
 ) -> Opinions:
     """Credit promises that came true, and take broken ones badly.
 
     One watering keeps one promise of each person. Who gave it is not known, so all who promised it share the credit.
-    Water that the plant gave itself is nobody's, and makes what was promised for these hours needless.
+    Water that the plant gave itself is nobody's, and makes what was promised for these hours needless. So does water of
+    somebody else than whoever promised it, when it is known `by` whom it came.
     """
     if was_watered or by_itself:
         open_with = [one for one in opinions if any(promise.time < now <= promise.until + GRACE for promise in one.promises)]
@@ -512,14 +521,15 @@ def with_promises_settled(
             one = find(opinions, name)  # as it is now, because the one before may have told about them
             promise = min((it for it in one.promises if it.time < now <= it.until + GRACE), key=lambda it: it.until)
             new = one
-            if was_watered and not by_itself:
-                what, share = f"promised {promise.what}, and it was watered", 1 / len(open_with)
+            is_theirs = not by_itself and (by is None or key_of(by) == key_of(name))
+            if is_theirs:
+                what, share = f"promised {promise.what}, and it was watered", 1.0 if by else 1 / len(open_with)
                 for aspect in ("care", "truth"):
                     new, change = _add(new, aspect, KEEPS_WORD * share, what, now, settings)
                 new = _eased(new, settings.kept_promise_eases * share, now, settings)
             rest = tuple(it for it in one.promises if it is not promise and it.until > now + SAME_WATER)
             opinions = _put(opinions, new.model_copy(update={"promises": rest}))
-            if was_watered and not by_itself:
+            if is_theirs:
                 opinions = _tested(opinions, name, change, now, settings)
     for name in [one.name for one in opinions]:
         one = find(opinions, name)

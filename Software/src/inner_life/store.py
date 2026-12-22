@@ -296,6 +296,19 @@ class SqliteStore:
             msg = f"turn {turn.id!r} not saved: {error}"
             raise StoreError(msg) from error
 
+    def save_state(self, state: LifeState) -> None:
+        """Save a state that changed between moments.
+
+        Raises:
+            StoreError: The disk failed
+        """
+        try:
+            with self._transaction():
+                self._writer.execute("INSERT OR REPLACE INTO state VALUES (1, ?)", (_as_json(state),))
+        except sqlite3.Error as error:
+            msg = f"state not saved: {error}"
+            raise StoreError(msg) from error
+
     def forget(self, gone: Forgetting, state: LifeState) -> None:
         """Take what somebody wants forgotten out of all memories, moments and turns, and save the new state.
 

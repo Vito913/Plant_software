@@ -131,8 +131,9 @@ def test_a_silent_board_is_noticed_and_ticks_go_on(tmp_path: Path) -> None:
     health = service.health()
     assert health["last_reading_age_seconds"] == 2400
     assert "the last reading is 40 minutes old" in health["problems"]
-    clock.pass_(hours=4)
-    service.look()
+    for _ in range(6):  # it goes on looking; hours without a look would be a gap
+        clock.pass_(minutes=40)
+        service.look()
     assert service.store.moments()[-1].situation.event.kind == EventKind.QUIET
     assert not any(need.reliable for need in service.store.moments()[-1].situation.body.needs)
     service.stop()

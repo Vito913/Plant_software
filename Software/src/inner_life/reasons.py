@@ -65,6 +65,7 @@ def reasons(
     settings: Settings,
     resting: tuple[str, float] | None = None,
     between_them: Sequence[tuple[str, float]] = (),
+    dull: tuple[str, float] | None = None,
 ) -> tuple[str, ...]:
     """Say where the present feeling comes from, what explains it best first.
 
@@ -79,6 +80,7 @@ def reasons(
         settings: Temperament and half-lives
         resting: How the resting mood has shifted since the plant was born, in words and in pleasure
         between_them: What still hurts about whoever speaks, and what the plant regrets, in words and in pleasure
+        dull: That little changed lately, in words and in pleasure
     """
     found = [
         *_of_words(judgement, appraisal, situation.event),
@@ -88,6 +90,7 @@ def reasons(
         *_of_earlier(earlier, before, situation, settings),
         *_of_memories(appraisal, recalled, situation.time),
         *_of_mood(before, settings),
+        *([_Reason(*dull)] if dull else []),
         *([_Reason(*resting)] if resting and abs(resting[1]) >= NOTICEABLE else []),
     ]
     side = feeling.pleasure
@@ -182,7 +185,7 @@ def _of_body(body: BodyState | None, appraisal: Appraisal | None) -> list[_Reaso
     known.sort(key=lambda one: one.comfort or 0.0)
     found = [_Reason(_need_in_words(state), -1.0, stirs=True) for state in known if _is_off(state)]
     right = [_RIGHT[state.need] for state in body.needs if state in known and not _is_off(state)]
-    if right and appraisal.gut and appraisal.gut.pleasure > 0:
+    if right and appraisal.gut and (appraisal.gut.pleasure > 0 or len(right) == len(known)):
         listed = f"{', '.join(right[:-1])} and {right[-1]}" if len(right) > 1 else right[0]
         found.append(_Reason(f"The body is well in this: {listed}.", 1.0))
     return found
