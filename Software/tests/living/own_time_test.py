@@ -35,9 +35,7 @@ def test_it_acts_unasked_when_it_wanted_to_wake(tmp_path: Path, monkeypatch: pyt
     service, mind = awake(tmp_path, SAY, SLEEP, SLEEP, clock=clock)
     service.start()
     try:
-        assert wait_for(lambda: service.life.state is not None)
-        clock.pass_(minutes=2)
-        assert wait_for(lambda: len(service.store.turns(9)) == 1)
+        assert wait_for(lambda: len(service.store.turns(9)) == 1)  # a newborn wakes at once; only then may the clock move
         turn = service.store.turns(9)[0]
         assert [act.action for act in turn.acts] == ["say", "sleep"]
         asked = len(mind.prompts)
