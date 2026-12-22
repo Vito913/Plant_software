@@ -338,7 +338,7 @@ def test_one_night_across_midnight(mock_readings, mock_db):
         assert check_at(5, 0, 5, quiet) == []
         # A disturbance is reported and wakes the plant, which then falls asleep again
         assert check_at(5, 2, 0, {"light": 500, "shock": 1}) == ["nlh", "nmv"]
-        assert check_at(5, 2, 5, quiet) == ["sleep"]
+        assert check_at(5, 2, 6, quiet) == ["sleep"]  # not at five minutes sharp: real time runs on
         assert check_at(5, 5, 59, quiet) == []
         assert "wake" in check_at(5, 6, 1, quiet)
         assert "wake" not in check_at(5, 6, 10, quiet)

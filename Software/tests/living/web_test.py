@@ -240,7 +240,8 @@ def test_the_name_that_was_used_is_told(site: Site) -> None:
     assert site.talk("Hello again").json()["who"] is None  # a name belongs to the browser
 
 
-def test_wants_are_told_in_words(site: Site) -> None:
+def test_wants_are_told_in_words(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(site.service, "_wake_up", lambda: None)  # or a look just after the jump takes it for days without power
     assert site.get("/api/own-time").json()["wants"] == []
     site.talk("Hello")
     site.service._clock.pass_(days=9)
