@@ -141,7 +141,7 @@ def traits_of(character: Character, settings: Settings) -> Traits:
         elif part == "sensitivity" and need:
             sensitivity[need] = 1 + _limited(shift, settings.sensitivity_limit)
     met = shifts.get(("openness", None))
-    openness = None if met is None else settings.openness + _limited(met, settings.openness_limit)
+    openness = None if met is None else max(0.0, min(1.0, settings.openness + _limited(met, settings.openness_limit)))
     return Traits(rest=rest, trust=trust, sensitivity=sensitivity, openness=openness)
 
 
@@ -288,20 +288,22 @@ def _whole_day(day: Sequence[Moment], now: datetime, settings: Settings) -> list
     """Return how far a whole day felt from the resting mood, by the hours that lasted and not by the number of moments.
 
     What was left from the day before must not make a day good or bad: the mood after one terrible day would count as a
-    second one. So where a day went the other way than it felt, what it brought itself counts instead.
+    second one. So where a day brought nothing, or went the other way than it felt, what it brought itself counts instead.
     """
     start = day[0].time
+    # The first of several moments is that of the night before, which counted its event already. A single one is new itself
+    untouched = day[0].mood_before if len(day) == 1 else day[0].mood_after
     distances, brought, place = [], [], 0
     for sample in range(SAMPLES):
         time = start + (now - start) * ((sample + 0.5) / SAMPLES)
         while place + 1 < len(day) and day[place + 1].time <= time:
             place += 1
         felt = current(faded(day[place].mood_after, time, settings)).values
-        left = current(faded(day[0].mood_after, time, settings)).values  # if nothing had happened since
+        left = current(faded(untouched, time, settings)).values  # if nothing had happened since
         distances.append([value - rest for value, rest in zip(felt, settings.temperament.values, strict=True)])
         brought.append([value - rest for value, rest in zip(felt, left, strict=True)])
     means = ([sum(axis) / SAMPLES for axis in zip(*rows, strict=True)] for rows in (distances, brought))
-    return [distance if distance * own >= 0 else own for distance, own in zip(*means, strict=True)]
+    return [distance if distance * own > 0 else own for distance, own in zip(*means, strict=True)]
 
 
 def _kind_of_day(pleasure: float, day: Sequence[Moment], needs: dict[Need, _NeedDay]) -> str:
