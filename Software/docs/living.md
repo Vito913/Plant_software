@@ -166,7 +166,7 @@ Talks with plants are kept apart from talks with people.
 
 ## On Discord
 
-A bot lets you, and nobody else, talk with it on Discord, and sends you what it says by itself. **What you say to each other then
+A bot lets you talk with it on Discord, and nobody else unless you want that, and sends you what it says by itself. **What you say to each other then
 passes through Discord as well as Anthropic, and Discord keeps it, also after you let the plant forget something.** It is off until you do this:
 
 1. In Discord, make a server for you alone: the plus on the left, "Create My Own", "For me and my friends". A bot can only write to
@@ -202,6 +202,26 @@ Then click the bot in the member list of your server and send it a message. If n
   its voice and about photos come at most once an hour; that it did not hear you is told each time. When it
   chooses not to answer, nothing comes.
 - Do not run `--dry --discord` beside the real plant: both would answer.
+
+### Only in one channel, with everybody there
+
+```
+"discord": {"on": true, "owner_id": "...", "owner_name": "Vito", "channel_id": "...", "only_channel": true, "everyone": true}
+```
+
+With `only_channel` it hears, answers and writes by itself in that channel and nowhere else, so no longer in direct messages. With `everyone`,
+whoever can write there can talk with it; who that is, you decide with the rights of the channel. This needs the "Message Content Intent" (above).
+**What they say goes to Anthropic and is remembered, so tell them.**
+
+- **Each person has a profile** under their Discord username: what it thinks of them, and what they told it. It belongs to the account, also when the
+  username changes later. You keep the name in `owner_name`. A name that is taken, or that somebody on the page used, gets a number: `anna-2`.
+  Saying "my name is Vito" makes nobody you.
+- **Others can read along.** What somebody told as a secret is not said there, unless they bring it up there themselves. Other things that somebody told
+  about their life, also on the page, can come up when it talks with that person.
+- **People can talk with each other.** A message that calls or answers somebody else, and not the plant, is dropped unread.
+- **Signs:** 🌙 is "I want quiet now, maybe later". A few words that want nothing, such as "haha okay", now and then get an emoji and no answer. It notices a
+  plainly kind or unkind emoji on its own words, as a small sign, at most five a day of each person. With several people in a talk, its answers show to which message they belong.
+- **Limits:** it hears `messages_per_person` (40) a day of each of the others. Together they tire it as one person would, so it wants quiet at times.
 
 ## What it thinks of people
 

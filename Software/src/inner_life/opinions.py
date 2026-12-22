@@ -71,6 +71,7 @@ LONGEST_DELAY: Final = timedelta(hours=24)
 PROMISES_KEPT: Final = 4
 SAME_PROMISE: Final = timedelta(hours=12)  # deadlines this close, said again within this time, are one promise
 SAME_WATER: Final = timedelta(hours=36)  # what was promised for so soon after water came is no longer needed
+SIGN: Final = 0.1  # of a kind word
 GIVES_WATER: Final = 0.5  # good for care, when somebody was seen to do it
 GRACE: Final = timedelta(minutes=30)  # water shows in the soil a little later than it was given
 
@@ -502,6 +503,13 @@ def after_gift(opinions: Opinions, name: str, now: datetime, settings: Settings)
     """Credit somebody with water that they were seen to give, as care."""
     person, change = _add(_met(opinions, name, "person", now), "care", GIVES_WATER, "gave you water", now, settings)
     person = _eased(person, settings.kindness_eases * change, now, settings)
+    return _tested(_put(opinions, person), name, change, now, settings)
+
+
+def after_sign(opinions: Opinions, name: str, now: datetime, settings: Settings, *, is_kind: bool) -> Opinions:
+    """Count a small sign that somebody gave to its words, such as a heart or a thumb down, far less than words would."""
+    what = "liked what you said" if is_kind else "disliked what you said"
+    person, change = _add(_met(opinions, name, "person", now), "words", SIGN if is_kind else -SIGN, what, now, settings)
     return _tested(_put(opinions, person), name, change, now, settings)
 
 

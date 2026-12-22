@@ -539,3 +539,30 @@ def test_a_name_is_not_said_in_every_answer() -> None:
 
 def test_a_short_answer_is_not_only_an_echo() -> None:
     assert talking.shortened("Funny? A cactus walked in, nobody hugged it.", 7) == "A cactus walked in, nobody hugged it."
+
+
+@pytest.mark.parametrize(("message", "is_enough"), [
+    ("Haha okay", True), ("Haha okay?", False), ("My exam went well", False), ("Sorry", False), ("my father died", False),
+    ("The bus was late again and I stood there", False),
+])
+def test_a_few_words_that_want_nothing_can_get_only_a_sign(message: str, *, is_enough: bool) -> None:
+    home = Household(dice=ALWAYS)
+    home.say()
+    home.now += timedelta(minutes=1)
+    moment = home.life.hear(message, home.now, "Anna", can_nod=True)
+    assert (moment.reply.reason == talking.NOD_REASON) == is_enough
+    assert (moment.reply.text is None) == is_enough
+    assert home.life.state.talked.load <= 2
+
+
+def test_where_no_sign_can_be_given_it_answers() -> None:
+    home = Household(dice=ALWAYS)
+    home.say()
+    assert home.say("Haha okay").reply.text
+
+
+def test_only_an_account_keeps_somebody_from_being_another() -> None:
+    for is_vouched, who in ((True, "Anna"), (False, "Vito")):
+        home = Household()
+        home.life.hear("My name is Vito", home.now, "Anna", is_vouched=is_vouched)
+        assert home.life.state.talks_with == who

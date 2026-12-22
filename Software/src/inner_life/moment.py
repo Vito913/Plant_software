@@ -38,6 +38,7 @@ from .opinions import (
     SOMEONE,
     after_event,
     after_gift,
+    after_sign,
     after_talk,
     after_words,
     coloured,
@@ -69,6 +70,7 @@ from .room import (
 from .storytelling import tell
 from .talk import for_ears_of, importance, in_facts, is_moving, is_over, memory_for, said, without_talk, worth_keeping
 from .talking import (
+    NOD_REASON,
     QUIET_REASON,
     RESTED_AGAIN,
     Dice,
@@ -82,6 +84,7 @@ from .talking import (
     is_urgent,
     let_go,
     manner_of,
+    may_nod,
     may_write,
     must_say_sorry,
     shaped,
@@ -204,6 +207,7 @@ class Life:
         self._body: BodyState | None = self.state.body if self.state else None
         self._clock_is_back = False  # so that it is logged once
         self._zone = ZoneInfo(comfort.timezone)
+        self._is_vouched = self._can_nod = False  # about the words that are being heard
         self._lock = threading.RLock()
         self._logger = get_component_logger(component="inner_life", name="life", level=logging.INFO)
 
@@ -312,7 +316,30 @@ class Life:
         self.state = self.state.model_copy(update={"room": room})
         return self.state if is_same else state.model_copy(update={"room": room})
 
-    def hear(self, message: str, now: datetime, who: str | None = None, *, seen: str | None = None) -> Moment:
+    def notice_sign(self, now: datetime, who: str, *, is_kind: bool) -> None:
+        """Take in a small sign that somebody gave to its words, such as a heart. No moment is lived and no model is asked.
+
+        Raises:
+            StoreError: It could not be saved
+        """
+        with self._lock:
+            now = now.astimezone(UTC)
+            is_person = is_name(who) and not self._is_plant(who) and key_of(who) != key_of(self.name)
+            if self.state is None or not self.switches.opinions or not is_person:
+                return
+            state = self._awake(now)
+            line = Exchange(time=now, speaker="surroundings", text=f"{who} {'liked' if is_kind else 'did not like'} what you said.")
+            state = state.model_copy(update={
+                "opinions": after_sign(state.opinions, who, now, self.settings, is_kind=is_kind),
+                "exchanges": (*state.exchanges, line)[-self.settings.exchanges_kept :],
+            })
+            self.store.save_state(state)
+            self.state = state
+
+    def hear(
+        self, message: str, now: datetime, who: str | None = None, *,
+        seen: str | None = None, is_vouched: bool = False, can_nod: bool = False,
+    ) -> Moment:
         """Live the moment in which a person or another plant says something, and try to answer.
 
         Args:
@@ -321,6 +348,8 @@ class Life:
             who: The name that they give. Without one they are unknown, whoever spoke before; a name that they say in the
                 message counts for it, see `situation.event.who` of the moment
             seen: What a photo showed that they held up, in neutral sentences
+            is_vouched: `who` is sure, because of an account; then no name in their words makes them somebody else
+            can_nod: A sign can be given in place of an answer; the reason of the reply is then `NOD_REASON`
 
         Raises:
             ValueError: If the message is blank
@@ -339,7 +368,11 @@ class Life:
                 who = None  # it could pass for the plant itself or for an instruction
             facts = (Fact(text=f"{A_PHOTO} {quoted(seen, SEEN_KEPT)}"),) if seen else ()
             event = Event(kind=EventKind.CHAT, time=now, message=message, who=who, seen=seen, facts=facts)
-            return self._live(event, state, now)
+            self._is_vouched, self._can_nod = is_vouched and who is not None, can_nod
+            try:
+                return self._live(event, state, now)
+            finally:
+                self._is_vouched = self._can_nod = False
 
     def forget(self, name: str, text: str) -> bool:
         """Forget something that somebody told about their own life, with the words in which they told it.
@@ -487,9 +520,14 @@ class Life:
         """Decide how a person's words are answered; None is as ever, and so are the words of another plant."""
         if not self.switches.talking or event.message is None or self._is_plant(event.who):
             return None
-        return manner_of(
+        manner = manner_of(
             event, heard, person, state, pleasure, dice=self._dice, settings=self.settings, must_say_sorry=must_say_sorry(told),
         )
+        is_plain = manner is not None and manner.does == "answers" and not manner.is_free
+        is_enough = self._can_nod and is_plain and may_nod(event, heard, person, state, self.settings)
+        if is_enough and self._dice(f"nod {event.time.isoformat()}") < self.settings.nod_chance:
+            return Manner("nods", may_ask=False)
+        return manner
 
     def _after_reply(self, state: LifeState, manner: Manner | None, reply: Reply | None, event: Event, heard: Heard | None) -> LifeState:
         """Keep what this moment did to how much it feels like talking."""
@@ -695,6 +733,8 @@ class Life:
             notes.append(f"heard by {heard.listener}, because {heard.problem}")
         if heard.name and (self._is_plant(heard.name) or key_of(heard.name) == key_of(self.name)):
             heard = heard.model_copy(update={"name": None})  # nobody becomes a plant, or this one, by saying so
+        if self._is_vouched:
+            heard = heard.model_copy(update={"name": None})  # nor somebody else than the account says
         is_known = self._is_plant(event.who) or (event.who and heard.name and key_of(event.who) == key_of(heard.name))
         who = event.who if is_known else heard.name or event.who  # a name given in these words counts for them
         # Before these words count, or a promise that ran out could still be put off
@@ -1010,6 +1050,8 @@ class Life:
             return Reply(text=None, reason=why)
         if manner and manner.does == "quiet":
             return Reply(text=None, reason=QUIET_REASON, kind="wants_quiet")
+        if manner and manner.does == "nods":
+            return Reply(text=None, reason=NOD_REASON)
         has_feelings = self.switches.body or self.switches.reasoning
         shown = feeling if has_feelings else None
         is_about_character = self.switches.character and has_feelings and is_asked(situation, state.talk)

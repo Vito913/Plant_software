@@ -347,8 +347,10 @@ class Service:
             msg = f"a message can have at most {self.config.http.message_limit} characters"
             raise ValueError(msg)
 
-    def talk(self, message: str, who: str | None = None) -> Moment:
+    def talk(self, message: str, who: str | None = None, *, is_vouched: bool = False, can_nod: bool = False) -> Moment:
         """Say something to the plant and return the moment with its answer. Waits while it is busy with another moment.
+
+        `is_vouched` and `can_nod` are as in `Life.hear`.
 
         Raises:
             ValueError: The message is blank or too long
@@ -357,11 +359,17 @@ class Service:
         self.check(message)
         self.listen()
         with _held(self._talking, "too many people talk to the plant at once"):
-            return self._answer(message, who, None)
+            return self._answer(message, who, None, is_vouched=is_vouched, can_nod=can_nod)
 
-    def _answer(self, message: str, who: str | None, seen: str | None) -> Moment:
+    def notice_sign(self, who: str, *, is_kind: bool) -> None:
+        """Let the plant see that somebody liked its words, or did not. Raises as `talk` does."""
         with self._turn_of_a_person():
-            moment = self._hear(message, who, seen)
+            self._wake_up()
+            self.life.notice_sign(self.now(), who, is_kind=is_kind)
+
+    def _answer(self, message: str, who: str | None, seen: str | None, **how: bool) -> Moment:
+        with self._turn_of_a_person():
+            moment = self._hear(message, who, seen, **how)
             self._remember_answers(moment)
             self.listen()  # again, because an answer can take long and has to be read
             return moment
@@ -485,13 +493,13 @@ class Service:
         with self._turn_of_a_person():
             return self.life.forget(name, text)
 
-    def _hear(self, message: str, who: str | None, seen: str | None) -> Moment:
+    def _hear(self, message: str, who: str | None, seen: str | None, **how: bool) -> Moment:
         self._wake_up()
         if not self.pace:
-            return self.life.hear(message, self.now(), who, seen=seen)
+            return self.life.hear(message, self.now(), who, seen=seen, **how)
         self.pace.is_answering = True
         try:
-            return self.life.hear(message, self.now(), who, seen=seen)
+            return self.life.hear(message, self.now(), who, seen=seen, **how)
         finally:
             self.pace.is_answering = False
 

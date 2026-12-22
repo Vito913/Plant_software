@@ -1,12 +1,13 @@
-"""Lets the owner talk with the plant on Discord, both ways, and nobody else.
+"""Lets the owner talk with the plant on Discord, both ways, and others only in one channel and only if the owner wants that.
 
 Threads, so that the life never waits for Discord:
 
-    gateway   hears events, and throws away at once whatever is not a message of the owner
-    hearing   collects what the owner types, asks the plant, and hands on the answer
+    gateway   hears events, and throws away at once whatever is not said by somebody whom the plant hears
+    hearing   collects what somebody types, asks the plant, and hands on the answer
     sending   sends answers and unasked words, one after the other
 
-Discord vouches for the account, so what it says counts as said by the owner. A message counts as heard once its moment is
+Discord vouches for the account, so what it says counts as said by the owner, or by the person with that username: a name
+belongs to one account for good, and no words make somebody another person. A message counts as heard once its moment is
 saved. At each new login the messages since then are fetched; those of the last day are heard together, as one message.
 """
 
@@ -23,9 +24,12 @@ import sqlite3
 import threading
 import time
 from typing import Any, Final, NamedTuple
+from urllib.parse import quote
 
-from src.inner_life.opinions import key_of
-from src.inner_life.types import Reply
+from src.inner_life.listening import is_name
+from src.inner_life.opinions import brings_up, find, key_of
+from src.inner_life.talking import NOD_REASON
+from src.inner_life.types import Moment, Reply
 from src.utils import get_time
 from src.utils.logging_config import get_component_logger
 
@@ -34,6 +38,7 @@ from .ledger import Ledger
 from .service import BusyError, Service
 
 GUILD_MESSAGES: Final = 1 << 9
+GUILD_REACTIONS: Final = 1 << 10
 DIRECT_MESSAGES: Final = 1 << 12
 MESSAGE_CONTENT: Final = 1 << 15  # privileged; direct messages do not need it
 ORDINARY: Final = frozenset({0, 19})  # a message and a reply; every other type is written by Discord itself
@@ -57,16 +62,31 @@ LATE: Final = timedelta(days=1)  # older messages from while it was away are not
 FETCHED: Final = 100  # the most that Discord gives at once
 NOTICE_EVERY: Final = 3600.0  # seconds between two notices of the same kind
 STOP_WAIT: Final = 2.0  # seconds
+TOGETHER: Final = 600.0  # seconds in which others who spoke count as taking part, so that an answer shows whom it is for
+SIGNS_A_DAY: Final = 5  # of one person that count
+KIND: Final = frozenset("❤🧡💛💚💙💜🤍🤎🖤💗💖💕🥰😍😘😊🙂😄😂🤣👍👏🙌🤗🫶🌱🌿🌸🌻🌞✨🎉🔥💯🙏")
+UNKIND: Final = frozenset("👎😠😡🤬🖕🤮🤢💩😒🙄")
+WARM, GLAD, PLAIN, SORE, RESTING = "💚", "🌿", "🌱", "🥀", "🌙"  # what the plant gives itself
 DISCORD_BEGAN: Final = 1_420_070_400_000  # its numbers hold the milliseconds since then
 
 
 class Message(NamedTuple):
-    """Something that the owner sent."""
+    """Something that a person sent. `username` is unique on Discord, but can change; the account cannot."""
 
     channel: str
     number: int
     text: str
     has_file: bool
+    account: str
+    username: str
+
+
+class Sign(NamedTuple):
+    """An emoji that somebody put on words of the plant."""
+
+    account: str
+    username: str
+    is_kind: bool
 
 
 class Letter(NamedTuple):
@@ -75,6 +95,8 @@ class Letter(NamedTuple):
     channel: str | None  # None is the direct messages of the owner
     parts: deque[tuple[str, str]]
     written: float
+    about: int | None = None  # the message that it answers
+    emoji: str | None = None  # put on that message, in place of words
 
 
 class Discord:
@@ -86,19 +108,23 @@ class Discord:
         self._service = service
         self._ledger = ledger
         self._owner, self._owner_name, self._channel = settings.owner_id, settings.owner_name, settings.channel_id
+        self._is_only_there, self._hears_everyone = settings.only_channel, settings.everyone
+        self._most_a_day = settings.messages_per_person
         self._stopping = threading.Event()
         self._can_start = token is not None and TOKEN.fullmatch(token) is not None
         self._rest = rest or Rest(token or "", self._stopping)
-        intents = DIRECT_MESSAGES | (GUILD_MESSAGES | MESSAGE_CONTENT if self._channel else 0)
+        intents = (0 if self._is_only_there else DIRECT_MESSAGES) | (GUILD_MESSAGES | MESSAGE_CONTENT if self._channel else 0)
+        intents |= GUILD_REACTIONS if self._is_only_there else 0
         self._gateway = Gateway(token or "", intents, on_event=self._on_event, stopping=self._stopping, url=url)
         self._direct: str | None = None  # the channel with the owner
         self._me: str | None = None
-        self._inbox: queue.Queue[Message | None] = queue.Queue(WAITING)
+        self._inbox: queue.Queue[Message | Sign | None] = queue.Queue(WAITING)
         self._outbox: queue.Queue[Letter | None] = queue.Queue(UNSENT)
         self._has_missed = threading.Event()  # messages may have come while it was away
         self._catch_up_after = 0.0
         self._held: deque[Message] = deque(maxlen=WAITING)  # they came before the missed ones could be read
         self._newest: dict[str, int] = {}
+        self._spoke: dict[str, float] = {}  # when each account last did
         self._noticed: dict[str, float] = {}
         self._problems: dict[str, str] = {}
         self._sent = self._unsent = 0
@@ -119,6 +145,8 @@ class Discord:
             self._logger.error("discord: %s", self.problem)
             return
         self._logger.warning("what %s and the plant say to each other on Discord also passes through Discord", self._owner_name)
+        if self._hears_everyone:
+            self._logger.warning("everybody in the channel on Discord can talk with the plant; what they say goes to its language model")
         for thread in self._threads:
             thread.start()
 
@@ -156,6 +184,8 @@ class Discord:
         return {
             "state": self._gateway.state if self._can_start else "no token",
             "listens_in_channel": self._channel is not None,
+            "only_there": self._is_only_there,
+            "hears_everyone": self._hears_everyone,
             "sent": self._sent,
             "waiting_to_be_sent": self._outbox.qsize(),
             "given_up": self._unsent,
@@ -175,23 +205,49 @@ class Discord:
             except queue.Full:
                 self._logger.warning("discord: too many messages at once")
 
+        elif name == "MESSAGE_REACTION_ADD" and (sign := self._read_sign(data)):
+            with suppress(queue.Full):
+                self._inbox.put_nowait(sign)
+
+    def _read_sign(self, data: dict[str, Any]) -> Sign | None:
+        """Return a plainly kind or unkind emoji that somebody put on words of the plant; None for any other."""
+        user, who = (data.get("member") or {}).get("user") or {}, str(data.get("user_id"))
+        is_there = self._is_only_there and data.get("channel_id") == self._channel
+        if not is_there or self._me is None or data.get("message_author_id") != self._me or who == self._me or user.get("bot"):
+            return None
+        if who != self._owner and not self._hears_everyone:
+            return None
+        emoji = data.get("emoji") or {}
+        face = "" if emoji.get("id") else str(emoji.get("name") or "")[:1]  # one of the server itself can mean anything
+        return Sign(who, str(user.get("username") or ""), face in KIND) if face in KIND | UNKIND else None
+
     def _is_for_plant(self, data: dict[str, Any]) -> bool:
         """Tell whether a message came in the place where the plant listens."""
         channel = data.get("channel_id")
         if data.get("guild_id") is not None:
             return self._channel is not None and channel == self._channel
-        return data.get("channel_type", DIRECT) == DIRECT and self._direct in {None, channel}
+        return not self._is_only_there and data.get("channel_type", DIRECT) == DIRECT and self._direct in {None, channel}
 
     def _read(self, data: dict[str, Any]) -> Message | None:
-        """Return a message if the owner wrote it; None for one of anybody or anything else."""
+        """Return a message of somebody whom the plant hears; None for one of anybody or anything else."""
         author = data.get("author") or {}
-        if author.get("id") != self._owner or author.get("bot") or data.get("webhook_id") or data.get("type") not in ORDINARY:
+        is_heard = author.get("id") == self._owner or (self._hears_everyone and str(author.get("id") or "").isdigit())
+        if not is_heard or author.get("system") or author.get("bot") or data.get("webhook_id") or data.get("type") not in ORDINARY:
+            return None
+        if self._hears_everyone and self._is_between_others(data):
             return None
         text = HALF_LETTERS.sub("", str(data.get("content") or ""))
         if self._me:
             text = re.sub(rf"<@!?{self._me}>", "", text)
         has_file = bool(data.get("attachments") or data.get("sticker_items"))
-        return Message(str(data["channel_id"]), int(data["id"]), text.strip(), has_file)
+        username = str(author.get("username") or "")
+        return Message(str(data["channel_id"]), int(data["id"]), text.strip(), has_file, str(author["id"]), username)
+
+    def _is_between_others(self, data: dict[str, Any]) -> bool:
+        """Tell whether a message calls or answers somebody else, so that people can also talk with each other."""
+        called = {str(one.get("id")) for one in data.get("mentions") or ()}
+        answered = ((data.get("referenced_message") or {}).get("author") or {}).get("id")
+        return self._me not in called and answered != self._me and bool(called or answered)
 
     def _hear_next(self) -> None:
         """Wait for messages, and answer them once the owner stops typing."""
@@ -204,9 +260,10 @@ class Discord:
             return  # a newer message that counts as heard would hide the missed ones for good
         messages = tuple(self._held)
         self._held.clear()
-        fresh = self._not_heard_yet(messages)
-        for channel, those in groupby(sorted(fresh, key=lambda one: (one.channel, one.number)), key=lambda one: one.channel):
-            self._answer(channel, list(those))
+        fresh = sorted(self._not_heard_yet(messages), key=lambda one: (one.channel, one.number))
+        for (channel, _), those in groupby(fresh, key=lambda one: (one.channel, one.account)):
+            if not self._answer(channel, list(those)):
+                return
 
     def _collected(self) -> list[Message]:
         messages: list[Message] = []
@@ -218,8 +275,41 @@ class Discord:
                 break
             if message is None:
                 break
+            if isinstance(message, Sign):
+                self._see(message)
+                continue
             messages.append(message)
         return messages
+
+    def _see(self, sign: Sign) -> None:
+        """Let the plant notice an emoji on its words. One that comes at a bad time is let go."""
+        try:
+            if self._ledger.spend(f"discord sign {sign.account}", get_time().date(), SIGNS_A_DAY):
+                self._service.notice_sign(self._name_of(sign.account, sign.username), is_kind=sign.is_kind)
+        except (BusyError, sqlite3.Error) as error:
+            self._logger.warning("discord: an emoji was not noticed (%s)", type(error).__name__)
+
+    def _name_of(self, account: str, username: str) -> str:
+        """Return under which name the plant remembers an account: the username that it had first, or for the owner that of the settings."""
+        if account == self._owner:
+            return self._owner_name
+        if name := self._ledger.name_of(account):
+            return name
+        wanted = re.sub(r"^[\W\d_]+", "", username, flags=re.ASCII)[:26]
+        wanted = wanted if is_name(wanted) else "Guest"
+        config, state = self._service.config, self._service.life.state
+        taken = {key_of(one) for one in (None, self._owner_name, config.name, *(it.name for it in config.neighbours))}
+        for number in range(1, 1000):
+            name = wanted if number == 1 else f"{wanted}-{number}"
+            # Whoever gave this name on the page need not be the same person, and may have told things about themselves
+            known = find(state.opinions, name) if state else None
+            is_met = known is not None and bool(known.known or known.evidence or known.promises)
+            if key_of(name) in taken or is_met or self._ledger.account_of(key_of(name)):
+                continue
+            self._ledger.keep_name(account, key_of(name), name)
+            return name
+        msg = "no name is free"
+        raise ValueError(msg)
 
     def _not_heard_yet(self, messages: Sequence[Message]) -> list[Message]:
         """Leave out what Discord told twice."""
@@ -256,7 +346,7 @@ class Discord:
         """
         self._has_missed.clear()
         later: list[Message] = []
-        for place in (None, *([self._channel] if self._channel else [])):
+        for place in (*(() if self._is_only_there else (None,)), *([self._channel] if self._channel else [])):
             try:
                 channel = place or self._channel_with_owner()
                 given = self._rest.call("GET", f"/channels/{channel}/messages?limit={FETCHED}") or []
@@ -279,15 +369,34 @@ class Discord:
         missed = [one for data in given if (one := self._read(data)) and one.number > since and one.number not in live]
         later = [one for one in missed if live and one.number > min(live)]
         if earlier := self._not_heard_yet([one for one in missed if one not in later]):
-            self._answer(channel, earlier, only_once=True)
+            self._answer_missed(channel, earlier)
         elif newest > last and not live:
             self._keep_heard(channel, newest)
         return later
 
     # ---------- answering ----------
 
-    def _answer(self, channel: str, messages: Sequence[Message], *, only_once: bool = False) -> None:
-        """Let the plant hear messages as one, or as a few when they are too long together, and hand on what it answers."""
+    def _answer_missed(self, channel: str, messages: Sequence[Message]) -> None:
+        """Answer everybody who wrote meanwhile once, whoever has waited longest first."""
+        waiting: dict[str, list[Message]] = {}
+        for one in messages:
+            waiting.setdefault(one.account, []).append(one)
+        while waiting:
+            those = waiting.pop(next(iter(waiting)))
+            first_left = min((left[0].number for left in waiting.values()), default=None)
+            if not self._answer(channel, those, only_once=True, up_to=None if first_left is None else first_left - 1):
+                return
+        self._keep_heard(channel, max(one.number for one in messages))
+
+    def _answer(self, channel: str, messages: Sequence[Message], *, only_once: bool = False, up_to: int | None = None) -> bool:
+        """Let the plant hear messages of one person as one, or as a few when they are too long together, and hand on what it answers.
+
+        `up_to` is the last number that may count as heard, because others wait. False when the service stops before all is heard.
+        """
+        account, now = messages[0].account, time.monotonic()
+        who = self._name_of(account, messages[-1].username)
+        is_shared = any(other != account and now - at < TOGETHER for other, at in self._spoke.items())
+        self._spoke[account] = now
         name, limit = self._service.config.name or "The plant", self._service.config.http.message_limit
         if any(one.has_file for one in messages):
             self._notice(channel, "photo", f"{name} cannot see photos or files here. The page can show it a photo.")
@@ -299,17 +408,34 @@ class Discord:
         if only_once and len(groups) > 1:
             groups = groups[-1:]
             self._post(channel, f"*{name} was away, and heard only the last of your messages.*")
-        for group in groups:
-            if not self._talk(channel, "\n".join(one.text for one in group), name):
-                return  # it stops; the rest is heard at the next start
-            self._keep_heard(channel, group[-1].number)
-        self._keep_heard(channel, max(one.number for one in messages))
 
-    def _talk(self, channel: str, text: str, name: str) -> bool:
+        def keep(number: int) -> None:
+            self._keep_heard(channel, number if up_to is None else min(number, up_to))
+
+        for group in groups:
+            if account != self._owner and not self._has_time_for(account):
+                self._notice(channel, f"enough {account}", f"{name} has listened to {who} enough for today.")
+                break
+            if not self._talk(group, who, name, is_shared=is_shared):
+                return False  # it stops; the rest is heard at the next start
+            keep(group[-1].number)
+        keep(max(one.number for one in messages))
+        return True
+
+    def _has_time_for(self, account: str) -> bool:
+        try:
+            return self._ledger.spend(f"discord {account}", get_time().date(), self._most_a_day)
+        except sqlite3.Error:
+            return False
+
+    def _talk(self, group: Sequence[Message], who: str, name: str, *, is_shared: bool) -> bool:
         """Say something to the plant and hand on its answer. False when the service stops before the plant has heard it."""
+        channel, about, text = group[-1].channel, group[-1].number, "\n".join(one.text for one in group)
+        is_there = channel == self._channel
         try:
             with self._typing(channel):
-                reply = self._service.talk(text, self._owner_name).reply
+                moment = self._service.talk(text, who, is_vouched=True, can_nod=is_there and self._is_only_there)
+                reply = moment.reply
         except BusyError:
             if self._stopping.is_set() or self._service.stopping.is_set():
                 return False
@@ -320,10 +446,23 @@ class Discord:
             self._post(channel, f"*Something went wrong, so {name} did not hear that.*")
             return True
         if reply and reply.text:
-            self._post(channel, reply.text)
+            if is_there and self._tells_secret(reply.text, text):
+                self._post(channel, f"*{name} would rather not say that where others can read it.*", about)
+            else:
+                self._post(channel, reply.text, about if is_shared and is_there else None)
+        elif self._is_only_there and reply and (reply.kind == "wants_quiet" or reply.reason == NOD_REASON):
+            self._react(channel, about, RESTING if reply.kind == "wants_quiet" else _sign_for(moment))
         elif why := self._why_no_words(reply, name):
             self._notice(channel, "no words", why)
         return True
+
+    def _tells_secret(self, text: str, their_words: str = "") -> bool:
+        """Tell whether words hold what somebody told in confidence, unless the one who is answered just brought it up here."""
+        state = self._service.life.state
+        secrets_told = [one.text for person in state.opinions for one in person.known if one.is_secret] if state else []
+        return any(
+            brings_up(text, one, is_to_them=False) and not brings_up(their_words, one, is_to_them=False) for one in secrets_told
+        )
 
     def _why_no_words(self, reply: Reply | None, name: str) -> str | None:
         """Tell why it could not speak. None when it did not want to, because that is its own choice."""
@@ -357,9 +496,23 @@ class Discord:
     # ---------- sending ----------
 
     def say_unasked(self, text: str, to: str | None) -> None:
-        """Take what the plant says by itself, and send it to the owner if it is for them or for nobody in particular."""
-        if self._can_start and (to is None or key_of(to) == key_of(self._owner_name)):
-            self._post(None, text)
+        """Take what the plant says by itself, and send it to the owner if it is for them or for nobody in particular.
+
+        With only a channel it goes there, also when it is for somebody who talks there, but never with a secret.
+        """
+        is_for_owner = to is None or key_of(to) == key_of(self._owner_name)
+        if not self._can_start:
+            return
+        if not self._is_only_there:
+            if is_for_owner:
+                self._post(None, text)
+            return
+        try:
+            is_for_them = is_for_owner or (self._hears_everyone and self._ledger.account_of(key_of(to)) is not None)
+        except sqlite3.Error:
+            return
+        if is_for_them and not self._tells_secret(text):
+            self._post(self._channel, text)
 
     def _notice(self, channel: str, kind: str, text: str) -> None:
         """Tell something that is not said by the plant, each kind at most once an hour."""
@@ -368,10 +521,14 @@ class Discord:
             self._noticed[kind] = now + NOTICE_EVERY
             self._post(channel, f"*{text}*")
 
-    def _post(self, channel: str | None, text: str) -> None:
+    def _react(self, channel: str, about: int, emoji: str) -> None:
+        with suppress(queue.Full):
+            self._outbox.put_nowait(Letter(channel, deque(), time.monotonic(), about, emoji))
+
+    def _post(self, channel: str | None, text: str, about: int | None = None) -> None:
         parts = deque((secrets.token_hex(12), part) for part in split(text))
         try:
-            self._outbox.put_nowait(Letter(channel, parts, time.monotonic()))
+            self._outbox.put_nowait(Letter(channel, parts, time.monotonic(), about))
         except queue.Full:
             self._give_up("too many messages wait")
 
@@ -388,6 +545,8 @@ class Discord:
             try:
                 self._send(letter)
             except DiscordError as error:
+                if letter.emoji and error.is_final:
+                    return  # the message is gone, or it may not; words still go
                 self._problems["sending"] = str(error)
                 if error.is_final:
                     self._give_up(str(error))
@@ -401,10 +560,13 @@ class Discord:
 
     def _send(self, letter: Letter) -> None:
         channel = letter.channel or self._channel_with_owner()
+        if letter.emoji:
+            self._rest.call("PUT", f"/channels/{channel}/messages/{letter.about}/reactions/{quote(letter.emoji)}/@me")
+        answers = {"message_reference": {"message_id": str(letter.about), "fail_if_not_exists": False}} if letter.about else {}
         while letter.parts:
             mark, text = letter.parts[0]
             self._rest.call("POST", f"/channels/{channel}/messages", {
-                "content": text, "allowed_mentions": {"parse": []}, "flags": NO_PREVIEWS, "nonce": mark, "enforce_nonce": True,
+                "content": text, "allowed_mentions": {"parse": []}, "flags": NO_PREVIEWS, "nonce": mark, "enforce_nonce": True, **answers,
             })
             letter.parts.popleft()
 
@@ -421,6 +583,14 @@ class Discord:
                 raise DiscordError(msg)
             self._direct = str(given["id"])
         return self._direct
+
+
+def _sign_for(moment: Moment) -> str:
+    """Return the emoji that fits how it took the words and how it feels."""
+    effect = moment.heard.effect if moment.heard else 0.0
+    if effect <= -0.3:
+        return SORE
+    return WARM if effect >= 0.3 else GLAD if moment.feeling.pleasure > 0.15 else PLAIN
 
 
 def split(text: str, longest: int = LONGEST_MESSAGE) -> list[str]:

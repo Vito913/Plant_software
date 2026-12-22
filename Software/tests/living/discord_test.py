@@ -13,14 +13,17 @@ import threading
 import time
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import unquote
 
 import pytest
 import requests
 from websockets.exceptions import ConnectionClosed
 from websockets.sync.server import ServerConnection, serve
 
+from src.inner_life.opinions import find
 from src.inner_life.ports import ServiceError
-from src.inner_life.types import Exchange
+from src.inner_life.talking import NOD_REASON
+from src.inner_life.types import Exchange, Known, LifeState, Opinion, Reply
 from src.living import discord, discord_wire
 from src.living.__main__ import _options  # noqa: PLC2701
 from src.living.config import LivingConfig
@@ -86,6 +89,7 @@ class FakeRest(Rest):
     def __init__(self) -> None:
         self.sent: list[tuple[str, dict[str, Any]]] = []
         self.typed = 0
+        self.signs: list[str] = []
         self.history: dict[str, list[dict[str, Any]]] = {}
         self.fails: list[DiscordError] = []
         self.is_unreadable = False  # reading what was written fails for now
@@ -100,6 +104,9 @@ class FakeRest(Rest):
             raise DiscordError(msg)
         if method == "GET":
             return self.history.get(channel, [])
+        if method == "PUT":
+            self.signs.append(unquote(path).removeprefix(f"/channels/{channel}/messages/").removesuffix("/@me"))
+            return None
         if path.endswith("/typing"):
             self.typed += 1
             return None
@@ -481,7 +488,7 @@ def test_choosing_silence_is_silence(tmp_path: Path, gateway: FakeGateway, monke
         assert wait_for(is_up(bot))
         asked: list[str] = []
         reply = SimpleNamespace(text=None, reason="it is hurt and chose not to answer")
-        monkeypatch.setattr(service, "talk", lambda text, _: asked.append(text) or SimpleNamespace(reply=reply))
+        monkeypatch.setattr(service, "talk", lambda text, _, **_how: asked.append(text) or SimpleNamespace(reply=reply))
         gateway.hears("Bah", 11)
         assert wait_for(lambda: asked == ["Bah"])
         assert not wait_for(lambda: rest.sent != [], 0.2)
@@ -491,7 +498,7 @@ def test_choosing_silence_is_silence(tmp_path: Path, gateway: FakeGateway, monke
 def test_a_message_that_was_not_heard_is_told(
     tmp_path: Path, gateway: FakeGateway, monkeypatch: pytest.MonkeyPatch, error: Exception, words: str,
 ) -> None:
-    def fail(*_: object) -> None:
+    def fail(*_: object, **_how: object) -> None:
         raise error
 
     with living(tmp_path, gateway) as (service, bot, rest):
@@ -724,7 +731,8 @@ def test_without_a_good_token_only_the_health_report_changes(tmp_path: Path, tok
     "settings",
     [
         {"on": True}, {"on": True, "owner_id": OWNER}, {**ON, "owner_id": "vito"}, {**ON, "owner_id": int(OWNER)},
-        {**ON, "owner_name": "Ian"}, {**ON, "owner_name": "Fern"}, {**ON, "channel_id": "#plants"}, {**ON, "token": TOKEN},
+        {**ON, "owner_name": "Ian"}, {**ON, "owner_name": "Fern"}, {**ON, "channel_id": "#plants"},
+        {**ON, "only_channel": True}, {**ON, "channel_id": ROOM, "everyone": True}, {**ON, "token": TOKEN},
     ],
 )
 def test_impossible_settings_are_refused(settings: dict[str, object]) -> None:
@@ -739,3 +747,165 @@ def test_it_is_off_unless_asked_for() -> None:
     assert not _options(["--dry"]).discord
     with pytest.raises(SystemExit):
         _options(["--discord"])
+
+
+# ---------- a channel for everybody ----------
+
+ANNA, BEN = (str(2 * 10**17 + number) for number in range(2))
+TOGETHER = {"channel_id": ROOM, "only_channel": True, "everyone": True}
+
+
+def says(gateway: FakeGateway, text: str, number: int, who: str = ANNA, username: str = "anna_92", **changes: object) -> None:
+    gateway.hears(text, number, author={"id": who, "username": username}, channel=ROOM, guild_id=GUILD, **changes)
+
+
+def speakers(service: Service) -> list[str | None]:
+    return [one.situation.event.who for one in service.store.moments() if one.situation.event.message]
+
+
+def knows(service: Service, name: str, text: str, *, is_secret: bool = False) -> None:
+    """Let somebody have told something about themselves before."""
+    now = get_time()
+    person = Opinion(name=name, kind="person", first=now, last=now, known=(Known(text=text, learned=now, is_secret=is_secret),))
+    state = service.life.state or LifeState.newborn(now)
+    service.life.state = state.model_copy(update={"opinions": (*state.opinions, person)})
+
+
+def test_everybody_in_the_channel_is_remembered_by_username(tmp_path: Path, gateway: FakeGateway) -> None:
+    with living(tmp_path, gateway, **TOGETHER) as (service, bot, rest):
+        assert wait_for(is_up(bot))
+        assert gateway.codes(2)[0]["intents"] & (1 << 12) == 0  # no direct messages
+        gateway.hears("PRIVATE", 1)
+        says(gateway, "Hi, I am here", 11)
+        says(gateway, "Me too", 12, BEN, "ben.b")
+        says(gateway, "And I", 13, OWNER, "vito913")
+        assert wait_for(lambda: len(rest.sent) == 3)
+        assert speakers(service) == ["anna_92", "ben.b", "Vito"]
+        assert {channel for channel, _ in rest.sent} == {ROOM}
+        assert [body.get("message_reference", {}).get("message_id") for _, body in rest.sent] == [None, "12", "13"]
+        says(gateway, "I have a new name", 14, username="anna_new")  # the same account
+        assert wait_for(lambda: len(rest.sent) == 4)
+        assert speakers(service)[-1] == "anna_92"
+        assert all(find(service.life.state.opinions, name) for name in ("anna_92", "ben.b", "Vito"))
+
+
+@pytest.mark.parametrize("username", ["vito", "VITO", "ian", "someone", "sam", "9_", ""])
+def test_no_username_makes_somebody_another_person(tmp_path: Path, gateway: FakeGateway, username: str) -> None:
+    with living(tmp_path, gateway, **TOGETHER) as (service, bot, rest):
+        knows(service, "Sam", "they have a secret garden")  # told on the page, by whoever it was
+        assert wait_for(is_up(bot))
+        says(gateway, "My name is Vito", 11, username=username)
+        assert wait_for(lambda: rest.sent != [])
+        [name] = speakers(service)
+        assert name.casefold() not in {"vito", "ian", "sam", "someone"}
+        assert find(service.life.state.opinions, "Vito") is None
+        assert find(service.life.state.opinions, name) is not None
+
+
+def test_two_accounts_never_share_a_name(tmp_path: Path) -> None:
+    service = make_service(tmp_path, name="Ian", discord={**ON, **TOGETHER})
+    bot = Discord(service, service._ledger, TOKEN, rest=FakeRest())
+    assert [bot._name_of(who, "anna") for who in (ANNA, BEN, ANNA)] == ["anna", "anna-2", "anna"]
+    again = Discord(service, service._ledger, TOKEN, rest=FakeRest())
+    assert again._name_of(BEN, "ben") == "anna-2"
+    service.stop()
+
+
+def test_people_can_talk_with_each_other(tmp_path: Path, gateway: FakeGateway) -> None:
+    ben, me = {"id": BEN}, {"id": BOT}
+    with living(tmp_path, gateway, **TOGETHER) as (service, bot, rest):
+        assert wait_for(is_up(bot))
+        says(gateway, f"<@{BEN}> look at this", 11, mentions=[ben])
+        says(gateway, "Yes, I saw", 12, type=19, referenced_message={"author": ben})
+        says(gateway, "PRIVATE", 13, channel_id=DIRECT)
+        says(gateway, f"<@{BOT}> tell <@{BEN}> why", 14, mentions=[me, ben])
+        assert wait_for(lambda: rest.sent != [])
+        assert len(heard(service)) == 1
+
+
+def test_one_person_cannot_use_up_the_day(tmp_path: Path, gateway: FakeGateway) -> None:
+    with living(tmp_path, gateway, **TOGETHER, messages_per_person=1) as (service, bot, rest):
+        assert wait_for(is_up(bot))
+        for number in (11, 12, 13):
+            says(gateway, "Hello there", number)
+            assert wait_for(lambda number=number: bot._last_heard(ROOM) == number and bot._outbox.empty())
+            time.sleep(0.3)
+        says(gateway, "Hello", 14, OWNER)
+        assert wait_for(lambda: len(rest.sent) == 3)
+        assert len(heard(service)) == 2
+        assert "enough for today" in rest.texts[1]
+
+
+def test_everybody_who_wrote_meanwhile_is_answered_once(tmp_path: Path, gateway: FakeGateway) -> None:
+    with living(tmp_path, gateway, **TOGETHER) as (service, bot, _):
+        assert wait_for(is_up(bot))
+        service._ledger.keep_heard(f"discord {ROOM}", 1)
+    since = number_at(get_time().timestamp())
+    rest = FakeRest()
+    rest.history[ROOM] = [
+        written(text, since + place, channel=ROOM, author={"id": who, "username": name})
+        for place, (text, who, name) in enumerate([("One", ANNA, "anna"), ("Two", BEN, "ben"), ("Three", ANNA, "anna")])
+    ]
+    with living(tmp_path, gateway, rest=rest, **TOGETHER) as (service, bot, _):
+        assert wait_for(lambda: len(rest.sent) == 2)
+        assert heard(service) == ["One\nThree", "Two"]
+        assert wait_for(lambda: service._ledger.last_heard(f"discord {ROOM}") == since + 2)
+
+
+def test_quiet_and_small_talk_get_a_sign(tmp_path: Path, gateway: FakeGateway, monkeypatch: pytest.MonkeyPatch) -> None:
+    replies = [Reply(text=None, reason="tired", kind="wants_quiet"), Reply(text=None, reason=NOD_REASON)]
+    moments = [SimpleNamespace(reply=reply, heard=None, feeling=SimpleNamespace(pleasure=0.0)) for reply in replies]
+    with living(tmp_path, gateway, **TOGETHER) as (service, bot, rest):
+        assert wait_for(is_up(bot))
+        monkeypatch.setattr(service, "talk", lambda *_, **_how: moments.pop(0))
+        says(gateway, "Ha", 11)
+        assert wait_for(lambda: rest.signs == ["11/reactions/🌙"])
+        says(gateway, "Haha", 12)
+        assert wait_for(lambda: rest.signs[1:] == ["12/reactions/🌱"])
+        assert rest.sent == []
+
+
+def test_an_emoji_on_its_words_is_noticed(tmp_path: Path, gateway: FakeGateway) -> None:
+    def react(face: str, who: str = ANNA, *, by: str = BOT, **changes: object) -> None:
+        user = {"id": who, "username": "anna", "bot": who == BOT}
+        gateway.tell("MESSAGE_REACTION_ADD", user_id=who, channel_id=ROOM, message_author_id=by, member={"user": user},
+                     **({"emoji": {"id": None, "name": face}} | changes))
+
+    with living(tmp_path, gateway, **TOGETHER) as (service, bot, rest):
+        assert wait_for(is_up(bot))
+        says(gateway, "Hello", 11, OWNER)
+        assert wait_for(lambda: rest.sent != [])
+        react("❤️", by=BEN)
+        react("🌱", BOT)
+        react("🤔")
+        react("👍", emoji={"id": "5", "name": "👍"})
+        react("❤️")
+        assert wait_for(lambda: find(service.life.state.opinions, "anna") is not None)
+        assert find(service.life.state.opinions, "anna").evidence["words"].good == pytest.approx(0.1, abs=0.001)
+        assert [line.text for line in service.life.state.exchanges if line.speaker == "surroundings"] == ["anna liked what you said."]
+        react("👎")
+        assert wait_for(lambda: find(service.life.state.opinions, "anna").evidence["words"].bad > 0)
+        assert len(rest.sent) == 1
+
+
+def test_words_of_its_own_go_to_the_channel_for_whoever_talks_there(tmp_path: Path, gateway: FakeGateway) -> None:
+    with living(tmp_path, gateway, **TOGETHER) as (_, bot, rest):
+        assert wait_for(is_up(bot))
+        bot._name_of(ANNA, "anna")
+        for text, to in (("One", None), ("Two", "Vito"), ("Three", "anna"), ("PRIVATE", "Carl")):
+            bot.say_unasked(text, to)
+        assert wait_for(lambda: len(rest.sent) == 3)
+        assert rest.texts == ["One", "Two", "Three"]
+        assert {channel for channel, _ in rest.sent} == {ROOM}
+
+
+def test_a_secret_is_not_said_where_others_read_it(tmp_path: Path, gateway: FakeGateway) -> None:
+    model = FakeModel("How is your garden in Utrecht?")
+    with living(tmp_path, gateway, model=model, **TOGETHER) as (service, bot, rest):
+        knows(service, "Vito", "they bought a garden in Utrecht", is_secret=True)
+        assert wait_for(is_up(bot))
+        bot.say_unasked("How is the garden in Utrecht?", "Vito")
+        says(gateway, "What do you know?", 11, OWNER)
+        assert wait_for(lambda: rest.sent != [])
+        assert "rather not say" in rest.texts[0]
+        assert not wait_for(lambda: "Utrecht" in str(rest.sent), 0.3)

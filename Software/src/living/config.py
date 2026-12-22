@@ -118,18 +118,24 @@ class Neighbour(Shape):
 
 
 class DiscordBot(Shape):
-    """A bot on Discord through which the owner, and nobody else, can talk with the plant.
+    """A bot on Discord through which the owner, and others only if `everyone` is on, can talk with the plant.
 
     Attributes:
         owner_id: The number of the owner's account
         owner_name: What the plant calls the owner
         channel_id: A channel in which it listens too, besides direct messages
+        only_channel: It listens and writes there and nowhere else
+        everyone: Whoever can write in that channel can talk with it, each remembered under the username of their account
+        messages_per_person: How many messages of each of the others it hears a day, so that some calls stay for the owner
     """
 
     on: bool = False
     owner_id: DiscordId | None = None
     owner_name: PlantName | None = None
     channel_id: DiscordId | None = None
+    only_channel: bool = False
+    everyone: bool = False
+    messages_per_person: Annotated[int, Field(ge=1)] = 40
 
     @model_validator(mode="after")
     def _knows_the_owner(self) -> Self:
@@ -138,6 +144,9 @@ class DiscordBot(Shape):
             raise ValueError(msg)
         if self.owner_name and not is_name(self.owner_name):
             msg = "discord: `owner_name` has to be a name"
+            raise ValueError(msg)
+        if (self.only_channel and not self.channel_id) or (self.everyone and not self.only_channel):
+            msg = "discord: `everyone` needs `only_channel`, and that needs a `channel_id`"
             raise ValueError(msg)
         return self
 

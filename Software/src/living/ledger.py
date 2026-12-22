@@ -16,6 +16,7 @@ SCHEMA: Final = (
     )""",
     "CREATE TABLE IF NOT EXISTS calls (service TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (service, day))",
     "CREATE TABLE IF NOT EXISTS heard (place TEXT PRIMARY KEY, message INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS people (account TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS used (thing TEXT PRIMARY KEY, time INTEGER NOT NULL)",
 )
 
@@ -93,6 +94,24 @@ class Ledger:
                 "INSERT INTO heard VALUES (?, ?) ON CONFLICT (place) DO UPDATE SET message = max(message, excluded.message)",
                 (place, message),
             )
+
+    def name_of(self, account: str) -> str | None:
+        """Return the name under which the plant knows an account elsewhere."""
+        with self._lock:
+            row = self._file.execute("SELECT name FROM people WHERE account = ?", (account,)).fetchone()
+        return row[0] if row else None
+
+    def account_of(self, key: str) -> str | None:
+        """Return the account that has a name, given by its key."""
+        with self._lock:
+            row = self._file.execute("SELECT account FROM people WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else None
+
+    def keep_name(self, account: str, key: str, name: str) -> None:
+        """Give an account its name for good. sqlite3.IntegrityError when it has one, or another account has this name."""
+        with self._lock:
+            self._file.execute("PRAGMA synchronous = FULL")
+            self._file.execute("INSERT INTO people VALUES (?, ?, ?)", (account, key, name))
 
     def last_used(self, thing: str) -> int | None:
         """Return when a thing was last used, or tried, in microseconds."""
