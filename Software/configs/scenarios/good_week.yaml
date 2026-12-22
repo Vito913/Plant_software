@@ -1,0 +1,21 @@
+name: good_week
+purpose: Regular care, normal variation and some dull hours.
+start: 2026-04-13 00:00
+days: 7
+room: {lamp: {on: "17:30", off: "20:30"}}
+plant: {soil_moisture: 42, temperature: 18.5, humidity: 50, light_share: 0.06}
+caretaker:
+  water:
+    - {at: day 2 09:15, every_days: 3, ml: 200}
+  mist:
+    - {at: day 1 10:00, every_days: 2, ml: 20}
+touches:
+  - {at: day 3 14:10}
+  - {at: day 6 11:40}
+happenings:
+  - {kind: draft, from: day 4 13:00, to: day 4 13:20, strength: 0.3}
+  - {kind: weather, from: day 5 08:00, to: day 5 20:00, clouds: 0.95}
+chat:
+  - {at: day 1 18:20, text: "Good evening, how was your day?"}
+  - {at: day 4 08:45, text: "Good morning. Did you sleep well?"}
+  - {at: day 7 16:00, text: "How has this week been for you?"}

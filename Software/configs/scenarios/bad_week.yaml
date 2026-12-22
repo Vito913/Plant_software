@@ -1,0 +1,28 @@
+name: bad_week
+purpose: Late watering, heat, a cold draft, too little light and disturbed nights.
+start: 2026-04-13 00:00
+days: 7
+room: {lamp: {on: "17:30", off: "20:30", lux: 900}}
+plant: {soil_moisture: 28, temperature: 18.5, humidity: 50, light_share: 0.06}
+caretaker:
+  water:
+    - {at: day 6 19:00, ml: 120}
+  move:
+    - {at: day 3 20:00, light_share: 0.0015}
+touches:
+  - {at: day 2 02:10, times: 3}
+  - {at: day 4 03:30, times: 4}
+  - {at: day 5 23:40, times: 2}
+  - {at: day 7 01:15, times: 3}
+happenings:
+  - {kind: weather, from: day 1 06:00, to: day 3 18:00, warmer: 19, clouds: 0.1}
+  - {kind: weather, from: day 3 18:00, to: day 7 23:50, warmer: -2, clouds: 0.9}
+  - {kind: lamp_left_on, from: day 1 20:30, to: day 2 07:00}
+  - {kind: lamp_left_on, from: day 4 20:30, to: day 5 07:00}
+  - {kind: heating_failure, from: day 4 00:00, to: day 6 12:00}
+  - {kind: draft, from: day 4 22:00, to: day 5 09:00, strength: 0.3}
+  - {kind: draft, from: day 6 07:00, to: day 6 10:00, strength: 0.4}
+chat:
+  - {at: day 1 18:20, text: "Good evening, how was your day?"}
+  - {at: day 4 08:45, text: "Good morning. Did you sleep well?"}
+  - {at: day 7 16:00, text: "How has this week been for you?"}
