@@ -4,7 +4,7 @@ One job: update the mood from the incoming message.
 
 ## Inputs
 - Working (this run): `../01_sense/output/message.md`
-- Working (this run): `../05_remember/output/memory.md` (recent context, once it exists)
+- Working (this run): `../05_remember/output/memory.md` (only if the agent type has `memory_enabled`, once it exists: its last section is the recent context)
 - Reference (every run): `../../_shared/appraisal.md`
 
 Do NOT load: the persona, the history, `emotional_model.py`.

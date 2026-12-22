@@ -49,7 +49,8 @@ and daily copies as with the board, and has no end. Later stop it, start without
 
 For a Pi 5 with the 64-bit Raspberry Pi OS (Debian 13) and a login by SSH key. The scripts are in `_tools/pi/`.
 
-1. On your computer: `sh _tools/pi/send.sh user@pi` sends the committed code and the keys in `.secrets/`.
+1. On your computer: `sh _tools/pi/send.sh user@pi` sends the committed code and two keys of `.secrets/`: `claude_key` and `discord_token`.
+   Copy any other by hand to `~/plant/secrets/`, such as `neighbour_<name>`, `living_token` or `jev_key`.
 2. On the Pi: `sh ~/plant/Software/_tools/pi/setup.sh --home --stick <UUID>`. It asks for your password. Leave out `--home` once the board is
    there, and `--stick` if you have none.
 
@@ -57,8 +58,11 @@ It then starts by itself after every boot and after a crash. For a new version d
 settings are in `~/plant-life/`: put what only concerns you there, such as your Discord ID, not in `configs/`.
 
 - **The page:** `ssh -N -L 8080:127.0.0.1:8080 user@pi`, then open <http://127.0.0.1:8080>. So nobody else on the network can open it.
+- **Go back:** `~/plant/Software` is a link to one of the versions in `~/plant/releases`, of which the last three stay. Point it at an older
+  one with `ln -sfn ~/plant/releases/<version> ~/plant/Software`, then `sudo systemctl restart plant`.
 - **Look or stop:** `journalctl -u plant -f`, `sudo systemctl stop plant`.
-- **The stick** gets the daily copies too, in a folder `plant`; other files on it stay as they are. When it is not there `/health` says so.
+- **The stick** gets the daily copies too, in a folder `plant`; other files on it stay as they are. It may be exfat, vfat, ntfs, ext4,
+  xfs, btrfs or f2fs. When it is not there `/health` says so.
 
 ## Its voice
 
@@ -338,7 +342,8 @@ Send `Authorization: Bearer <token>` when there is a token. Errors are `{"error"
 **Put a copy back:** stop the service, move `plant.db`, `plant.db-wal` and `plant.db-shm` away, copy the file from
 `backups` to `plant.db`, and start.
 
-Set the Pi's clock from the network before the service starts. The board sends no times, so a wrong clock gives wrong times.
+The board sends no times, so a wrong clock gives wrong times. On the Pi each start therefore waits until the network has set the clock,
+but at most 90 seconds, because the plant also lives without network.
 
 ## Measured, and not
 

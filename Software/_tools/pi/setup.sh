@@ -37,18 +37,45 @@ if [ -n "$stick" ]; then
   device=/dev/disk/by-uuid/$stick
   mount=/mnt/plant-copies
   [ -b "$device" ] || { echo "no stick with UUID $stick is plugged in" >&2; exit 1; }
-  if ! grep -q "^UUID=$stick " /etc/fstab; then
-    # Opened when it is used, so pulling it out or starting without it stops nothing
-    options="nofail,noatime,uid=$(id -u),gid=$(id -g),umask=077,x-systemd.automount,x-systemd.device-timeout=10"
+  type=$(lsblk -dno FSTYPE "$device")
+  case $type in
+    vfat|exfat|ntfs) owner=uid=$(id -u),gid=$(id -g),umask=077 ;;  # these keep no owners themselves
+    ext2|ext3|ext4|xfs|btrfs|f2fs) owner= ;;
+    *) echo "the stick has the file system '$type'; use exfat, vfat, ntfs, ext4, xfs, btrfs or f2fs" >&2; exit 1 ;;
+  esac
+  # Opened when it is used, so pulling it out or starting without it stops nothing
+  line="UUID=$stick $mount $type nofail,noatime,${owner:+$owner,}x-systemd.automount,x-systemd.device-timeout=10 0 0"
+  # Whether an entry that is there already, its fields given one by one, does the same
+  fits() {
+    [ $# -le 6 ] && [ "$2" = "$mount" ] || return 1
+    case $1 in *"$stick"|*"$stick\"") ;; *) return 1 ;; esac
+    case ",$4," in *,x-systemd.automount,*) ;; *) return 1 ;; esac
+    if [ -n "$owner" ]; then
+      case ",$4," in *",uid=$(id -u),"*) ;; *) return 1 ;; esac
+      case ",$4," in *,umask=077,*) ;; *) return 1 ;; esac
+    else
+      case ",$4," in *,uid=*|*,gid=*|*,umask=*) return 1 ;; esac
+    fi
+  }
+  there=$(awk -v uuid="$stick" -v at="$mount" '$1 !~ /^#/ && (index($1, uuid) || $2 == at)' /etc/fstab)
+  if [ -z "$there" ]; then
     sudo mkdir -p "$mount"
-    echo "UUID=$stick $mount $(lsblk -no FSTYPE "$device") $options 0 0" | sudo tee -a /etc/fstab > /dev/null
+    [ -z "$(tail -c 1 /etc/fstab)" ] || echo | sudo tee -a /etc/fstab > /dev/null  # its last line had no end
+    echo "$line" | sudo tee -a /etc/fstab > /dev/null
+  elif ! fits $there; then  # it may be yours, so it is not changed here
+    printf '%s\n' "/etc/fstab already has this for the stick or for $mount:" "$there" "Put this line in its place, and run this again:" "$line" >&2
+    exit 1
   fi
   # The desktop may have opened it in another place, as another user would see it
   other=$(findmnt -no TARGET "$device" | grep -vx "$mount" || true)
   [ -z "$other" ] || sudo umount "$other"
   sudo systemctl daemon-reload
   sudo systemctl restart mnt-plant\\x2dcopies.automount
-  mkdir -p "$mount/plant"
+  if [ -n "$owner" ]; then
+    mkdir -p "$mount/plant"
+  else
+    sudo install -d -o "$(id -u)" -g "$(id -g)" -m 700 "$mount/plant"
+  fi
   python3 - "$life/settings.json" "$mount/plant" <<'END'
 import json, pathlib, sys
 path = pathlib.Path(sys.argv[1])
@@ -67,4 +94,6 @@ for _ in $(seq 60); do
   sleep 1
 done
 echo "the plant did not wake up; see: journalctl -u plant -n 50" >&2
+echo "to go back: ln -sfn ~/plant/releases/OLDER ~/plant/Software && sudo systemctl restart plant, with one of:" >&2
+ls "$HOME/plant/releases" >&2
 exit 1

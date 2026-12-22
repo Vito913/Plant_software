@@ -29,15 +29,17 @@ Answers of the judge are kept beside each run as `.judge.jsonl`.
 
 | Arm | Differs from `full` in |
 |---|---|
-| `no_feelings` | no needs, gut, reasoning, mood, reflection or memory |
+| `no_feelings` | no needs, gut, reasoning, mood, reflection or memory, and so no character or opinions either |
 | `no_memory` | nothing stored, nothing recalled |
 | `no_body_feeling` | measurements stay, needs and gut do not |
-| `no_reasoning`, `no_reflection` | that part is off |
+| `no_reasoning` | no reasoning, and no opinions, which need it |
+| `no_reflection` | that part is off |
 | `no_carry_over` | every moment starts from a neutral mood |
 | `mood_blind_recall` | no bonus for memories that felt like now |
 | `shuffled_recall` | as many memories, but random ones |
 | `wording_judge` | a text classifier judges the reply instead of the situation |
 | `no_character` | as born, every day: no shift of resting mood, trust or sensitivity, and memories do not soften |
+| `no_opinions` | it forms no opinions about people |
 
 A scenario with `character: held` keeps character as born in every arm. There `no_character` would be `full` again, so it is left out.
 

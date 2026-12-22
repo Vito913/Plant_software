@@ -3,7 +3,7 @@
 Usage, from Software/ (each stage's CONTEXT.md gives its exact command):
     .venv/bin/python _tools/plant.py sense --time ISO --flags wl,th
     .venv/bin/python _tools/plant.py appraise STAGE --checks novelty=0.3,pleasantness=-0.5,...
-    .venv/bin/python _tools/plant.py remember | trim | check STAGE
+    .venv/bin/python _tools/plant.py remember | trim [--no-memory] | check STAGE
 """
 
 import argparse
@@ -20,6 +20,7 @@ STAGES = ROOT / "stages"
 EVENT, MESSAGE = STAGES / "01_sense/output/event.json", STAGES / "01_sense/output/message.md"
 RESPONSE = STAGES / "03_respond/output/response.md"
 HISTORY, MEMORY = STAGES / "05_remember/output/history.md", STAGES / "05_remember/output/memory.md"
+STORED = STAGES / "05_remember/output/stored.json"  # which files the last entries of the history came from
 MOODS = {"02_appraise-event": MESSAGE, "04_appraise-response": RESPONSE}
 # Lowest value of each check; the highest is 1
 CHECKS = {
@@ -46,6 +47,12 @@ def save_json(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def event_of_message() -> dict | None:
+    """Return the sensor event that message.md tells, or None for a chat message."""
+    event = json.loads(read(EVENT)) if EVENT.exists() else {}
+    return event if event.get("message") == read(MESSAGE) else None
+
+
 def sense(args: argparse.Namespace) -> None:
     """Describe an event: the neutral message, time of day and simulated sensors."""
     from sync_shared import flag_messages
@@ -63,10 +70,11 @@ def sense(args: argparse.Namespace) -> None:
     set_current_time(when)
     sensors = get_conditions(flags, simulation=True)
     message = process_flags(FlagList(flags), llm=None, logger=logging.getLogger("plant"), conditions=sensors)
-    event = {"time": args.time, "time_of_day": get_time_of_day(), "flags": flags, "sensors": sensors}
+    text = str(message.content).strip()
+    event = {"time": args.time, "time_of_day": get_time_of_day(), "flags": flags, "sensors": sensors, "message": text}
     save_json(EVENT, event)
-    MESSAGE.write_text(f"{message.content}\n", encoding="utf-8")
-    print(json.dumps(event, indent=2, ensure_ascii=False), message.content, sep="\n")
+    MESSAGE.write_text(f"{text}\n", encoding="utf-8")
+    print(json.dumps(event, indent=2, ensure_ascii=False))
 
 
 def appraise(args: argparse.Namespace) -> None:
@@ -83,8 +91,7 @@ def appraise(args: argparse.Namespace) -> None:
         sys.exit("--checks needs " + ", ".join(f"{name} ({low} to 1)" for name, low in CHECKS.items()))
 
     conditions = {}
-    if EVENT.exists() and EVENT.stat().st_mtime <= MESSAGE.stat().st_mtime:
-        event = json.loads(read(EVENT))
+    if event := event_of_message():
         set_current_time(datetime.fromisoformat(event["time"]))
         conditions = event["sensors"]
 
@@ -174,21 +181,45 @@ def entries() -> list[str]:
     return [part.strip() for part in re.split(r"(?m)^(?=## (?:event|plant)$)", text) if part.strip()]
 
 
+def this_exchange() -> list[str]:
+    """Return the current message and reply as history entries."""
+
+    def entry(heading: str, path: Path) -> str:
+        # A line that looks like one of the headings would split the entry
+        text = re.sub(r"(?m)^(?=## (?:event|plant)$)", r"\\", read(path))
+        return f"## {heading}\n{text}"
+
+    return [entry("event", MESSAGE), entry("plant", RESPONSE)]
+
+
+def written() -> dict[str, int]:
+    """Return when the message and the reply were written, which tells equal words of two exchanges apart."""
+    return {path.name: path.stat().st_mtime_ns for path in (MESSAGE, RESPONSE)}
+
+
+def is_stored() -> bool:
+    """Whether the history ends with this very exchange."""
+    ends_with_it = entries()[-2:] == this_exchange()
+    return ends_with_it and STORED.exists() and json.loads(read(STORED)) == written()
+
+
 def remember(_: argparse.Namespace) -> None:
     """Append this exchange once and say whether a summary is due."""
-    history, new = entries(), [f"## event\n{read(MESSAGE)}", f"## plant\n{read(RESPONSE)}"]
-    if history[-2:] != new:
-        history += new
+    history = entries()
+    if not is_stored():
+        history += this_exchange()
         HISTORY.write_text("\n\n".join(history) + "\n", encoding="utf-8")
+        save_json(STORED, written())
     due = len(history) >= MAX_HISTORY
-    print(f"{len(history)} messages; summary {'due: write memory.md, then run trim' if due else 'not due'}")
+    print(f"{len(history)} messages; summary {'due' if due else 'not due'}")
 
 
-def trim(_: argparse.Namespace) -> None:
-    """Keep the newest messages once the summary is newer than the history."""
-    read(MEMORY)
-    if MEMORY.stat().st_mtime < HISTORY.stat().st_mtime:
-        sys.exit("memory.md is older than history.md; write the summary first")
+def trim(args: argparse.Namespace) -> None:
+    """Keep the newest messages, for an agent with memory only once the summary is newer than the history."""
+    if not args.no_memory:
+        read(MEMORY)
+        if MEMORY.stat().st_mtime < HISTORY.stat().st_mtime:
+            sys.exit("memory.md is older than history.md; write the summary first")
     HISTORY.write_text("\n\n".join(entries()[-KEEP_HISTORY:]) + "\n", encoding="utf-8")
     print(f"kept the last {KEEP_HISTORY} messages")
 
@@ -197,6 +228,8 @@ def problem(stage: str) -> str | None:
     """Return why a stage's output is not usable, or None."""
     if stage == "01_sense":
         read(MESSAGE)
+        if EVENT.exists() and event_of_message() is None:
+            return "event.json belongs to another message; delete it for a chat message"
     elif stage in MOODS:
         path = STAGES / stage / "output/mood.json"
         mood = json.loads(read(path))
@@ -211,7 +244,7 @@ def problem(stage: str) -> str | None:
             return "the reply is older than the message"
     elif len(entries()) >= MAX_HISTORY:
         return "history needs a summary and trim"
-    elif entries()[-2:] != [f"## event\n{read(MESSAGE)}", f"## plant\n{read(RESPONSE)}"]:
+    elif not is_stored():
         return "this exchange is not in history.md"
     return None
 
@@ -241,7 +274,9 @@ def main() -> None:
     command.add_argument("--checks", required=True)
     command.set_defaults(run=appraise)
     commands.add_parser("remember").set_defaults(run=remember)
-    commands.add_parser("trim").set_defaults(run=trim)
+    command = commands.add_parser("trim")
+    command.add_argument("--no-memory", action="store_true", help="for agent types without memory, which make no summary")
+    command.set_defaults(run=trim)
     command = commands.add_parser("check")
     command.add_argument("stage", choices=sorted(p.name for p in STAGES.iterdir() if p.is_dir()))
     command.set_defaults(run=check)

@@ -1,23 +1,49 @@
 #!/bin/sh
 # Copy the committed code and the two keys to the Pi. Usage, from Software/: sh _tools/pi/send.sh user@host
 # Then, on the Pi: sh ~/plant/Software/_tools/pi/setup.sh
+#
+# On the Pi, ~/plant/Software is a link to one whole version in ~/plant/releases, and ~/plant/secrets holds the keys of all.
 set -eu
 [ $# -eq 1 ] || { echo "usage: sh _tools/pi/send.sh user@host" >&2; exit 2; }
 [ -d src/living ] || { echo "run this from Software/" >&2; exit 2; }
 [ -z "$(git status --porcelain -- src configs _shared _tools dockerfiles)" ] || { echo "commit your changes first" >&2; exit 1; }
 
 echo "code: $(git log -1 --format='%h %s')"
-# Unpacked beside the old code and then swapped, so that a lost connection leaves the old one whole
-git archive --format=tar HEAD src configs _shared _tools dockerfiles | ssh "$1" '
+code=$(mktemp)
+trap 'rm -f "$code"' EXIT
+git archive --format=tar HEAD src configs _shared _tools dockerfiles > "$code"
+release=$(date -u +%Y%m%d-%H%M%S)-$(git log -1 --format=%h)
+sum=$(sha256sum < "$code")
+# The new version is made whole beside the old one; only then the link moves to it, in one step.
+# The sum is checked because a lost connection looks like the end of the file.
+ssh "$1" "release=$release sum='$sum'"'
   set -eu; umask 077
-  mkdir -p ~/plant/Software/.secrets ~/plant/new; rm -rf ~/plant/new/*
-  tar -xf - -C ~/plant/new
-  for part in src configs _shared _tools dockerfiles; do
-    rm -rf ~/plant/Software/$part; mv ~/plant/new/$part ~/plant/Software/$part
-  done'
+  mkdir -p ~/plant/releases ~/plant/secrets; cd ~/plant
+  rm -rf releases/*.partial code.tar link; new=releases/$release.partial
+  cat > code.tar
+  [ "$(sha256sum < code.tar)" = "$sum" ] || { echo "the code did not arrive whole; nothing is changed" >&2; exit 1; }
+  mkdir "$new"; tar -xf code.tar -C "$new"; rm code.tar
+  ln -s ../../secrets "$new/.secrets"
+  mv "$new" "releases/$release"
+  ln -s "releases/$release" link
+  if [ -d Software ] && [ ! -L Software ]; then  # as it was sent before there were releases; it is kept
+    [ ! -d Software/.secrets ] || [ -L Software/.secrets ] || cp -a Software/.secrets/. secrets/
+    chmod 700 secrets
+    old=releases/before-$release
+    mv Software "$old"; mv -T link Software || { mv "$old" Software; exit 1; }
+  else
+    mv -T link Software
+  fi
+  # The last three stay, for going back
+  ls -d releases/2* | sort | head -n -3 | while read -r old; do rm -rf "$old"; done' < "$code"
 for key in claude_key discord_token; do
   if [ -f ".secrets/$key" ]; then
-    ssh "$1" "umask 077; cat > ~/plant/Software/.secrets/$key" < ".secrets/$key"
+    # Its size is checked for the same reason, so that half a key never replaces a good one
+    ssh "$1" "key=$key size=$(($(wc -c < ".secrets/$key")))"'
+      set -eu; umask 077; cd ~/plant/secrets
+      cat > "$key.partial"
+      [ "$(wc -c < "$key.partial")" -eq "$size" ] || { rm "$key.partial"; echo "$key did not arrive whole; the old one stays" >&2; exit 1; }
+      mv "$key.partial" "$key"' < ".secrets/$key"
     echo "sent: $key"
   fi
 done

@@ -129,8 +129,7 @@ def test_one_photo_at_a_time_and_others_can_talk_meanwhile(shown: tuple[Shown, F
     eyes.release.clear()
     first = threading.Thread(target=site.show)
     first.start()
-    while not eyes.looked:
-        pass
+    assert wait_for(lambda: eyes.looked)
     assert site.show().status_code == 503
     assert site.talk("Hello").status_code == 200
     eyes.release.set()

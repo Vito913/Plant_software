@@ -1,10 +1,12 @@
 # Memory - how history becomes a memory
 
 From `src/helpers/memory_helper.py`. When the history reaches 16 messages, summarise the oldest and keep
-the last 8. A memory has two parts, kept apart so that the facts stay facts.
+the last 8. A memory has two parts, kept apart so that the facts stay facts. Each summary is a memory of its own:
+in the folders a new `## memory` section at the end of `memory.md`, never in place of an earlier one.
 
 `summary`:
 > "summary": one to four sentences, first person, past tense. Only what happened: what I sensed, what a person
+> said or asked, what I said or did. Keep what I sensed apart from what a person said. Plain and neutral: no
 > feelings, no judgement, no comfort, and nothing that is not in the experiences.
 
 `How it felt:`

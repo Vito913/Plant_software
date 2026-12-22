@@ -5,10 +5,12 @@ import json
 from pathlib import Path
 import socket
 import threading
+from zoneinfo import ZoneInfo
 
 import pytest
 import requests
 
+from src.inner_life.config import Comfort
 from src.inner_life.ports import ServiceError
 from src.living import __main__ as program, service as service_module
 from src.living.config import LivingConfig
@@ -136,7 +138,8 @@ def test_a_simulated_life_with_a_key_pays_from_the_purse_of_the_real_one(tmp_pat
     assert "limit of 5 calls" in said[2]["why_silent"]
     assert said[2]["no_voice"] is None  # it has one, but not today
     assert health["paid_calls_today"] == {"claude": {"used": 5, "limit": 5}}
-    assert Ledger(counts).spent("claude", program.get_time().astimezone().date()) == 5
+    zone = ZoneInfo(Comfort.from_plant_config(config.plant_config).timezone)  # the day of the plant, not of this computer
+    assert Ledger(counts).spent("claude", program.get_time().astimezone(zone).date()) == 5
 
 
 def test_the_real_plant_has_no_pace(tmp_path: Path) -> None:
