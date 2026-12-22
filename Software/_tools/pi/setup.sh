@@ -24,6 +24,7 @@ python3 -c 'import sys; sys.exit(sys.version_info < (3, 13))' || {
 python3 -c 'import ensurepip' 2>/dev/null || sudo apt-get install -y python3-venv
 [ -x "$HOME/plant/venv/bin/python" ] || python3 -m venv "$HOME/plant/venv"
 "$HOME/plant/venv/bin/pip" install --quiet --only-binary :all: --no-deps -r dockerfiles/living.requirements.txt
+"$HOME/plant/venv/bin/pip" check > /dev/null || { "$HOME/plant/venv/bin/pip" check >&2; exit 1; }  # the list has to be whole
 
 umask 077
 mkdir -p "$life"
