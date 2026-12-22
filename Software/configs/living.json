@@ -16,5 +16,6 @@
   "things": [],
   "neighbours": [],
   "neighbour_messages_per_day": 10,
+  "discord": {"on": false, "owner_id": null, "owner_name": null, "channel_id": null},
   "text_model": true
 }

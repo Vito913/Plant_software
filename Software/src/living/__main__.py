@@ -24,6 +24,7 @@ from src.utils.logging_config import get_component_logger
 
 from .board import Board, Source
 from .config import ConfigError, LivingConfig, load_secret, load_token
+from .discord import Discord
 from .ledger import Ledger
 from .neighbours import load_neighbours
 from .outside import TEXT_MODEL, connect, downloaded_embedder, has_voice
@@ -86,12 +87,17 @@ def run(config: LivingConfig, *, stop: threading.Event, dry: argparse.Namespace 
             neighbours=load_neighbours(config, ledger=ledger, today=today),
         )
         website = Website(make_app(service, token), config.http.host, config.http.port)
+        bot = Discord(service, ledger, load_secret("DISCORD_TOKEN")) if config.discord.on else None
         service.start()
         website.start()
+        if bot:
+            bot.start()
         logger.info("open http://%s:%d%s", config.http.host, website.port, " and give the token" if token else "")
         stop.wait()
         logger.info("stopping")
         website.stop()
+        if bot:
+            bot.stop()
         service.stop()
         if purse is not ledger:
             purse.close()
@@ -141,9 +147,10 @@ def _options(arguments: list[str] | None) -> argparse.Namespace:
     dry.add_argument(
         "--neighbour", action="append", default=[], metavar="NAME=URL", help="another plant to talk with, such as Fern=http://127.0.0.1:8081",
     )
+    dry.add_argument("--discord", action="store_true", help="also talk with the owner on Discord, as the settings say")
     options = parser.parse_args(arguments)
-    if not options.dry and (options.name or options.neighbour):
-        parser.error("--name and --neighbour are for --dry; the real plant has them in its settings")
+    if not options.dry and (options.name or options.neighbour or options.discord):
+        parser.error("--name, --neighbour and --discord are for --dry; the real plant has them in its settings")
     if options.dry and not (1 <= options.speed <= 10_000 and 10 <= options.step <= 3600):
         parser.error("--speed must be 1 to 10000, --step 10 to 3600")
     return options
@@ -168,6 +175,7 @@ def main(arguments: list[str] | None = None) -> int:
                 changes |= {"life_id": "dry", "backup_folder": None, "tick_seconds": options.step / options.speed}
                 pairs = [one.partition("=") for one in options.neighbour]  # never those of the real plant
                 changes |= {"name": options.name or config.name, "neighbours": [{"name": name, "url": url} for name, _, url in pairs]}
+                changes["discord"] = {**config.discord.model_dump(), "on": True} if options.discord else {}
                 changes |= {"plant_id": 1, "folder": options.folder or after.enter_context(tempfile.TemporaryDirectory(prefix="plant-"))}
             elif options.folder:
                 changes["folder"] = options.folder

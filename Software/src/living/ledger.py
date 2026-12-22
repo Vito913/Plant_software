@@ -1,4 +1,4 @@
-"""Small counts that must survive a restart but are not part of the life: taps not stored yet, and paid calls."""
+"""Small counts that must survive a restart but are not part of the life: taps not stored yet, paid calls, and what was read elsewhere."""
 
 from datetime import date
 from pathlib import Path
@@ -12,6 +12,7 @@ SCHEMA: Final = (
         one INTEGER PRIMARY KEY CHECK (one = 1), waiting INTEGER NOT NULL, given INTEGER NOT NULL, given_at INTEGER
     )""",
     "CREATE TABLE IF NOT EXISTS calls (service TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (service, day))",
+    "CREATE TABLE IF NOT EXISTS heard (place TEXT PRIMARY KEY, message INTEGER NOT NULL)",
 )
 
 
@@ -73,3 +74,18 @@ class Ledger:
         with self._lock:
             row = self._file.execute("SELECT count FROM calls WHERE service = ? AND day = ?", (service, day.isoformat())).fetchone()
         return row[0] if row else 0
+
+    def last_heard(self, place: str) -> int | None:
+        """Return the number of the last message that was heard in a place outside, such as a Discord channel."""
+        with self._lock:
+            row = self._file.execute("SELECT message FROM heard WHERE place = ?", (place,)).fetchone()
+        return row[0] if row else None
+
+    def keep_heard(self, place: str, message: int) -> None:
+        """Remember the last message that was heard in a place; never an earlier one than before."""
+        with self._lock:
+            self._file.execute("PRAGMA synchronous = FULL")
+            self._file.execute(
+                "INSERT INTO heard VALUES (?, ?) ON CONFLICT (place) DO UPDATE SET message = max(message, excluded.message)",
+                (place, message),
+            )
