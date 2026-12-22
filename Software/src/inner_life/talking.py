@@ -34,6 +34,8 @@ WORDS_AT_THE_END: Final = 18  # of an answer that lets a talk end
 WORDS_OF_NOTICE: Final = 24
 NAME_RESTS: Final = 4  # answers after which it may call somebody by their name again
 ECHO: Final = 4  # words
+NOD_REASON: Final = "a sign said enough"  # no kind of its own, so that an older version can still read this life
+NODS_AT_MOST: Final = 5  # words of theirs
 QUIET_REASON: Final = "it has talked a lot and wants quiet for a while"
 NOTICE_REASON: Final = "it has talked a lot, so it says that it wants quiet for a while"
 WANTS_QUIET: Final = "you talked a lot and want some quiet yourself for now"
@@ -95,14 +97,14 @@ class Manner(NamedTuple):
     """How it answers one message.
 
     Attributes:
-        does: "quiet" is no answer, "says_quiet" the one notice that it wants to be left alone
+        does: "quiet" is no answer, "nods" is only a sign, "says_quiet" the one notice that it wants to be left alone
         may_ask: It may ask something back
         words: Most words of the answer; None is no limit
         told: What the model is told about it
         is_free: The answer matters too much to limit it in any way
     """
 
-    does: Literal["answers", "says_quiet", "quiet"] = "answers"
+    does: Literal["answers", "nods", "says_quiet", "quiet"] = "answers"
     may_ask: bool = True
     words: int | None = None
     told: tuple[str, ...] = ()
@@ -258,6 +260,16 @@ def manner_of(
     left = [line for line in waiting(state, now) if key_of(line.who) == key_of(event.who) and line in for_ears_of(event.who, (line,))]
     told += [f"{STILL_UNANSWERED} {' '.join(quoted(line.text, 300) for line in left)}"] if left else []
     return Manner(may_ask=may_ask, words=words, told=(*told, MAY_ASK if may_ask else ASK_NOTHING))
+
+
+def may_nod(event: Event, heard: Heard | None, person: Opinion | None, state: LifeState, settings: Settings) -> bool:
+    """Tell whether a sign is enough of an answer: a few words that ask, tell and want nothing."""
+    message = event.message or ""
+    if heard is None or event.seen or "?" in message or len(message.split()) > NODS_AT_MOST or tells_something(message):
+        return False
+    on_room = heard.room_told or heard.room_right or heard.room_wrong
+    is_more = heard.facts or heard.offence or heard.is_secret or heard.waters_within_hours or on_room
+    return not is_more and not waiting(state, event.time) and cannot_wait(heard, person, message, event.time, settings) is None
 
 
 def shaped(reply: Reply, manner: Manner | None, language: str | None, *, who: str | None = None, talk: Sequence[Exchange] = ()) -> Reply:

@@ -321,6 +321,8 @@ Whole sentences are kept; a first one that is too long ends at a comma.
 lasts until `R` is 0.75 again, at least an hour, and what is said meanwhile does not change that. Always answered: need of help, an
 apology, a wish to forget, words of its own that hurt, a goodbye, a question about how it is, the first words of somebody after 12
 hours, and everything when no model could tell what the words mean. A need of help and the like have no limit on length or questions.
+Where it can give a sign, as on Discord, at most 5 words that ask, tell and want nothing get only that with chance 0.5 (`nod_chance`), which does not
+tire it. An emoji on its own words counts as 0.1 of a good or bad experience with words, within the most of a day.
 A question or news that got no answer waits at most 24 hours. It wakes for that when the quiet, the night and the hour after a goodbye are
 over, may come back to it once, and then lets it go.
 

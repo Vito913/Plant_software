@@ -167,6 +167,7 @@ class Settings(Shape):
     talk_trust_weight: NotNegative = 2.0  # the same for more or less trust than a stranger gets
     talk_hurt_weight: NotNegative = 3.0  # how strongly what still hurts lowers them
     talk_company_weight: NotNegative = 1.0  # how strongly a want for company raises them
+    nod_chance: Unit = 0.5  # that a few words which ask nothing get only a sign, where it can give one, such as on Discord
     talk_due_weight: NotNegative = 1.5  # raises only asking, when it is time to ask how something went
     write_first_every_hours: Positive = 4.0  # one decision to write first holds this long, unless somebody speaks
     talk_tires_after: Positive = 25.0  # exchanges in a row after which it is half as rested
