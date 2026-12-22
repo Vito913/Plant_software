@@ -382,11 +382,14 @@ class Discord:
             if self._gateway.is_refused:
                 self._give_up(self._gateway.state)
                 return
+            if time.monotonic() - letter.written > WORTH_SENDING:
+                self._give_up("it waited too long")
+                return
             try:
                 self._send(letter)
             except DiscordError as error:
                 self._problems["sending"] = str(error)
-                if error.is_final or time.monotonic() - letter.written > WORTH_SENDING:
+                if error.is_final:
                     self._give_up(str(error))
                     return
                 self._stopping.wait(min(LONGEST_WAIT, 2.0**failures))

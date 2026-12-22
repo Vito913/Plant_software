@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Final, Protocol
 import requests
 
 from src.inner_life.ports import Thing
+from src.inner_life.store import from_micros, to_micros
 
 from .config import Device
 from .ledger import Ledger
@@ -106,7 +107,6 @@ class Home:
         self._ledger = ledger
         self._clock = clock
         self._today = today
-        self._used: dict[str, datetime] = {}
         self._now: dict[str, str] = {}
 
     def things(self) -> tuple[Thing, ...]:
@@ -119,12 +119,14 @@ class Home:
     def use(self, name: str, state: str) -> tuple[bool, str]:
         """Call the address of a state, unless the device was used too often. Every try counts."""
         device, now = self._devices[name], self._clock()
-        if (used := self._used.get(name)) and now - used < timedelta(minutes=device.minutes_between):
-            return False, f"The {name} was used a moment ago and has to rest."
         try:
+            used = self._ledger.last_used(name)
+            # A clock that ran ahead must not stop it for days, so a time in the future counts only when it is near
+            if used is not None and abs(now - from_micros(used)) < timedelta(minutes=device.minutes_between):
+                return False, f"The {name} was used a moment ago and has to rest."
             if not self._ledger.spend(f"thing:{name}", self._today(), device.uses_per_day):
                 return False, f"The {name} was used enough for today."
-            self._used[name] = now
+            self._ledger.keep_used(name, to_micros(now))
             # Redirects are refused, so that a device cannot send the call on to somewhere else
             answer = requests.request(device.method, device.states[state], timeout=DEVICE_WAIT, allow_redirects=False)
             is_done = answer.ok and not answer.is_redirect

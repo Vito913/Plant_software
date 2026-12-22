@@ -232,6 +232,26 @@ def test_a_slow_or_absent_neighbour_is_given_up(tmp_path: Path, monkeypatch: pyt
     assert make_neighbours(tmp_path, port).say("Fern", "Hi") == (False, "Fern did not answer.")
 
 
+@pytest.mark.parametrize("start", [b"", b"HTTP/1.0 200 OK\r\n\r\n"])
+def test_a_neighbour_that_answers_letter_by_letter_is_hung_up_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, start: bytes) -> None:
+    monkeypatch.setattr(neighbours_module, "ANSWER_WAIT", 0.4)
+    gone = threading.Event()
+
+    def trickle(handler: BaseHTTPRequestHandler) -> None:
+        try:
+            handler.wfile.write(start)
+            for _ in range(100):
+                handler.wfile.write(b"x")
+                time.sleep(0.03)
+        except OSError:
+            gone.set()
+
+    with answering(trickle) as port:
+        assert not make_neighbours(tmp_path, port).say("Fern", "Hi")[0]
+        assert gone.wait(1.5)
+        assert wait_for(lambda: not any(thread.name == "neighbour" for thread in threading.enumerate()), 1)
+
+
 def test_a_shared_secret_opens_only_the_talk_and_only_for_that_plant(tmp_path: Path) -> None:
     (tmp_path / "neighbour_ivy").write_text(SECRET, encoding="utf-8")
     service = make_service(tmp_path / "fern", model=FakeModel("Hello, Ivy."), **settings("Fern", "Ivy"))

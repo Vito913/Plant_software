@@ -26,6 +26,14 @@ class ConfigError(Exception):
     """The service cannot start like this; the text says what to change."""
 
 
+def is_this_computer(host: str) -> bool:
+    """Tell whether a host can only be this computer. A name can point anywhere, so of the names only localhost counts."""
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return host == "localhost"
+
+
 class Mqtt(Shape):
     """Where the broker is."""
 
@@ -43,10 +51,7 @@ class Http(Shape):
     @property
     def is_local(self) -> bool:
         """Whether only this computer can reach the page."""
-        try:
-            return ipaddress.ip_address(self.host).is_loopback
-        except ValueError:
-            return self.host == "localhost"
+        return is_this_computer(self.host)
 
 
 class PaidService(Shape):

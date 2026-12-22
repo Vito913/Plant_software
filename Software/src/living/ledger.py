@@ -1,4 +1,7 @@
-"""Small counts that must survive a restart but are not part of the life: taps not stored yet, paid calls, and what was read elsewhere."""
+"""Small counts that must survive a restart but are not part of the life.
+
+Taps not stored yet, paid calls, what was read elsewhere, and when things were used.
+"""
 
 from datetime import date
 from pathlib import Path
@@ -13,6 +16,7 @@ SCHEMA: Final = (
     )""",
     "CREATE TABLE IF NOT EXISTS calls (service TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (service, day))",
     "CREATE TABLE IF NOT EXISTS heard (place TEXT PRIMARY KEY, message INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS used (thing TEXT PRIMARY KEY, time INTEGER NOT NULL)",
 )
 
 
@@ -89,3 +93,15 @@ class Ledger:
                 "INSERT INTO heard VALUES (?, ?) ON CONFLICT (place) DO UPDATE SET message = max(message, excluded.message)",
                 (place, message),
             )
+
+    def last_used(self, thing: str) -> int | None:
+        """Return when a thing was last used, or tried, in microseconds."""
+        with self._lock:
+            row = self._file.execute("SELECT time FROM used WHERE thing = ?", (thing,)).fetchone()
+        return row[0] if row else None
+
+    def keep_used(self, thing: str, time: int) -> None:
+        """Remember when a thing is used, before it is."""
+        with self._lock:
+            self._file.execute("PRAGMA synchronous = FULL")
+            self._file.execute("INSERT OR REPLACE INTO used VALUES (?, ?)", (thing, time))

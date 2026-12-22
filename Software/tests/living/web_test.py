@@ -4,12 +4,14 @@ from collections.abc import Iterator
 from datetime import date, timedelta
 from pathlib import Path
 import threading
+from typing import Any
 
 import pytest
 import requests
 
+from src.inner_life.opinions import trust_in
 from src.inner_life.types import Character, Influence, Known, LifeState, Need, Opinion
-from src.living import service as service_module
+from src.living import service as service_module, views
 from src.living.config import LivingConfig
 from src.living.outside import connect
 from src.living.service import Service
@@ -126,6 +128,10 @@ def test_another_name_for_this_computer_is_refused(site: Site) -> None:
     for host in ("evil.example", "evil.example:80", "[", ""):
         assert site.get("/api/feeling", headers={"Host": host}).status_code in {400, 403}, host
     assert site.get("/api/feeling", headers={"Host": "localhost:9"}).status_code == 200
+    for host in ("127.0.0.2:8080", "[::1]:8080"):
+        assert site.get("/api/feeling", headers={"Host": host}).status_code == 200, host
+    for host in ("192.168.1.20", "127.0.0.2.evil.example"):
+        assert site.get("/api/feeling", headers={"Host": host}).status_code == 403, host
 
 
 def test_a_token_protects_all_but_the_empty_page(tmp_path: Path, capfd: pytest.CaptureFixture[str]) -> None:
@@ -199,6 +205,21 @@ def test_character_is_shown_with_its_reasons(site: Site) -> None:
     ]
     assert told["trust"] == {"water": 0.2}
     assert told["last_steps"] == []
+
+
+def test_what_life_made_of_it_counts_once_on_the_page(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    service = make_service(tmp_path)
+    now, life = service.now(), service.life
+    influence = Influence(part="openness", reason="days with kind strangers", shift=0.1, first=now, last=now)
+    anna = Opinion(name="Anna", kind="person", first=now, last=now)
+    life.state = LifeState.newborn(now).model_copy(update={"character": Character(influences=(influence,)), "opinions": (anna,)})
+    used: list[Any] = []
+    monkeypatch.setattr(views, "trust_in", lambda one, when, settings: used.append(settings) or trust_in(one, when, settings))
+    monkeypatch.setattr(views, "wants_in_words", lambda *given: used.append(given[-1]) or ())
+    views.opinions_now(life, now)
+    views.own_time_now(life, service.store, now, 1)
+    assert [one.openness for one in used] == [pytest.approx(life._born.openness + 0.1)] * 2
+    service.stop()
 
 
 def test_a_fact_can_be_forgotten_once(site: Site) -> None:

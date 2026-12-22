@@ -1,8 +1,10 @@
 """The owner talks with the plant on Discord, against a Gateway and a REST service that run inside the test."""
 
+from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
+from datetime import timedelta
 import json
 import logging
 from pathlib import Path
@@ -22,10 +24,11 @@ from src.inner_life.types import Exchange
 from src.living import discord, discord_wire
 from src.living.__main__ import _options  # noqa: PLC2701
 from src.living.config import LivingConfig
-from src.living.discord import MESSAGE_CONTENT, Discord, number_at, split
+from src.living.discord import MESSAGE_CONTENT, WORTH_SENDING, Discord, Letter, number_at, split
 from src.living.discord_wire import DiscordError, Rest, is_of_discord
 from src.living.ledger import Ledger
 from src.living.service import BusyError, Service
+from src.living.unasked import said_unasked
 from src.utils import get_time
 from tests.inner_life.fakes import NOON, FakeMind, FakeModel
 from tests.living.parts import SlowModel, make_service, message, wait_for
@@ -510,6 +513,16 @@ def test_an_answer_waits_until_discord_is_back(tmp_path: Path, gateway: FakeGate
         assert wait_for(lambda: bot.problem is None)
 
 
+def test_words_that_waited_too_long_are_not_sent(tmp_path: Path, gateway: FakeGateway) -> None:
+    with living(tmp_path, gateway) as (_, bot, rest):
+        assert wait_for(is_up(bot))
+        bot._outbox.put(Letter(None, deque([("a", "old")]), time.monotonic() - WORTH_SENDING - 1))
+        bot._outbox.put(Letter(None, deque([("b", "new")]), time.monotonic()))
+        assert wait_for(lambda: rest.sent != [])
+        assert rest.texts == ["new"]
+        assert bot.health()["given_up"] == 1
+
+
 def test_a_long_text_is_cut_after_sentences() -> None:
     text = " ".join(f"This is sentence number {number}." for number in range(200))
     parts = split(text)
@@ -564,6 +577,21 @@ def test_answers_on_the_page_and_words_for_a_nameless_visitor_stay_there(tmp_pat
     service.life.state = to_anna
     service._pass_on(before)
     assert said == [("Are you still there?", "Anna")]
+    service.stop()
+
+
+def test_the_same_words_said_again_are_handed_on_once(tmp_path: Path) -> None:
+    service = make_service(tmp_path, lambda: NOON)
+    service.recorder.on_message(message())
+    service.look()
+    line = Exchange(time=NOON, speaker="plant", text="Hello?", who="Vito")
+    old = line.model_copy(update={"time": NOON - timedelta(days=1)})
+    before = service.life.state.model_copy(update={"talk": (old,), "exchanges": ()})
+    after = before.model_copy(update={"exchanges": (line,)})
+    assert said_unasked(before, after, NOON, service.life.settings) == [("Hello?", "Vito")]
+    assert said_unasked(after, after, NOON, service.life.settings) == []
+    by_person = before.model_copy(update={"talk": (line.model_copy(update={"speaker": "person"}),)})
+    assert said_unasked(by_person, after.model_copy(update={"talk": by_person.talk}), NOON, service.life.settings) == [("Hello?", "Vito")]
     service.stop()
 
 

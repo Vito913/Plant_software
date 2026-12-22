@@ -23,7 +23,10 @@ def said_unasked(before: LifeState | None, after: LifeState | None, now: datetim
     """
     if after is None:
         return []
-    known = {(line.text, line.who): line.time for line in (*before.exchanges, *before.talk)} if before else {}
+    known: dict[tuple[str, str | None], datetime] = {}
+    for line in sorted((*before.exchanges, *before.talk), key=lambda line: line.time) if before else ():
+        if line.speaker == "plant":
+            known[line.text, line.who] = line.time  # the last time that it said this
     # A clock that was set back moves old lines, but only to an earlier time
     new = [
         Said(line.text, line.who)

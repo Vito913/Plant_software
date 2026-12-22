@@ -6,7 +6,6 @@ from typing import Any, Final
 
 from src.inner_life.body import look
 from src.inner_life.boredom import dullness
-from src.inner_life.character import settled
 from src.inner_life.emotions import closest_emotion, describe
 from src.inner_life.fading import strength_now
 from src.inner_life.moment import Life
@@ -96,7 +95,7 @@ def character_now(life: Life, store: SqliteStore) -> dict[str, Any]:
 
 def opinions_now(life: Life, now: datetime) -> dict[str, Any]:
     """Return what it thinks of everybody and everything it knows, the last met first."""
-    settings, state = settled(life.settings, life.character), life.state
+    settings, state = life.settings, life.state
     known = sorted(state.opinions, key=lambda one: one.last, reverse=True) if state else []
     opinions = []
     for one in known:
@@ -124,7 +123,7 @@ def own_time_now(life: Life, store: SqliteStore, now: datetime, limit: int) -> d
     return {
         "wakes_at": state.wakes_at if state else None,
         "why_then": state.wakes_because if state else "",
-        "wants": list(wants_in_words(state, now, settled(life.settings, life.character))) if state else [],
+        "wants": list(wants_in_words(state, now, life.settings)) if state else [],
         "turns": [turn.model_dump(mode="json") for turn in reversed(store.turns(limit))],
         "talking": life.feels_like_talking(now),
         "diary": [{"time": line.time, "text": line.text} for line in reversed(state.diary)] if state else [],
