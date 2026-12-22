@@ -13,6 +13,7 @@ from random import Random
 import re
 from typing import Final, Literal, NamedTuple
 
+from .body import event_keys
 from .config import Settings
 from .knowing import FAULT, NOT_YET, is_due, is_named
 from .listening import RulesListener
@@ -20,7 +21,7 @@ from .opinions import FRESH, SOMEONE, key_of, soreness, trust_in
 from .reasons import quoted, straight
 from .response import FORBIDDEN_UNASKED
 from .talk import QUESTION, for_ears_of, tells_something
-from .types import Event, EventKind, Exchange, Heard, LifeState, Need, Opinion, Reply, Situation, Span, Talked
+from .types import Event, EventKind, Exchange, Heard, LifeState, Opinion, Reply, Situation, Span, Talked
 from .wants import company_wanted
 
 type Dice = Callable[[str], float]  # gives a number from 0 to 1 for an occasion, and the same one each time for the same occasion
@@ -57,7 +58,9 @@ IN_QUIET: Final = (
 STILL_UNANSWERED: Final = "You wanted quiet when they said this, and have not answered it. If it still matters, answer it too:"
 NOTICES: Final = {"English": "I'd like some quiet for a while now.", "Dutch": "Ik wil nu een tijdje rust."}
 SAYS_QUIET: Final = re.compile(
-    r"\b(?:quiet|silence|alone|rest|in peace|pause|(?:a|little) break|stil|stilte|rust|alleen|pauze)\b", re.IGNORECASE,
+    r"\b(?:quiet|silence|alone|rest|in peace|pause|(?:a|little) break|stil|stilte|rust|alleen|pauze"
+    r"|calme|tranquille|repos|ruhe|allein|silencio|tranquil[oa]|silenzio)\b",
+    re.IGNORECASE,
 )
 
 # ---------- how words are read and cut ----------
@@ -271,8 +274,8 @@ def shaped(reply: Reply, manner: Manner | None, language: str | None, *, who: st
         text = _without_guilt(text)
         text = shortened(text, manner.words) if text else NOTICES.get(language or "English", NOTICES["English"])
     if manner.does == "says_quiet":
-        if not SAYS_QUIET.search(text) and (notice := NOTICES.get(language or "English")):
-            text = f"{text} {notice}"  # or it would fall silent without having said why
+        if not SAYS_QUIET.search(text):  # or it would fall silent without having said why
+            text = f"{text} {NOTICES.get(language or 'English', NOTICES['English'])}"
         return reply.model_copy(update={"text": text, "reason": NOTICE_REASON, "kind": "says_wants_quiet"})
     return reply.model_copy(update={"text": text})
 
@@ -354,11 +357,11 @@ def may_write(
 
 def is_urgent(situation: Situation, settings: Settings) -> bool:
     """Tell whether its body needs something so badly that it says so, whether it feels like talking or not."""
-    if situation.event.kind is not EventKind.NEED_UNMET or situation.body is None:
+    if situation.body is None:
         return False
-    needs: Sequence[Need] = situation.event.needs
+    told = event_keys(situation.event)  # its kind names only the first of what it tells
     return any(
-        one.need in needs and one.reliable and one.comfort is not None and one.comfort < settings.urgent_comfort
+        f"{EventKind.NEED_UNMET}:{one.need}" in told and one.reliable and one.comfort is not None and one.comfort < settings.urgent_comfort
         for one in situation.body.needs
     )
 

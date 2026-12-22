@@ -13,7 +13,7 @@ from src.inner_life.knowing import FACTS_KEPT, facts_in_words, learned_about, re
 from src.inner_life.moment import Life
 from src.inner_life.opinions import find
 from src.inner_life.store import SqliteStore
-from src.inner_life.types import Exchange, Heard, Hearsay, Opinion, Told
+from src.inner_life.types import Character, Exchange, Heard, Hearsay, Influence, Opinion, Told
 from tests.inner_life.fakes import NOON, FakeMind, FakeModel, FakeStore, FakeWorld, WordEmbedder, make_reading
 
 SETTINGS = Settings()
@@ -294,6 +294,14 @@ def test_it_talks_with_another_plant_also_at_night_and_learns_from_it() -> None:
     assert [line.text for line in life.state.side_talks["fern"]] == ["How is your soil?", fern.answer]
 
 
+@pytest.mark.parametrize("kept", [0, 2])
+def test_talks_with_another_plant_stay_within_the_limit_of_what_is_noticed(kept: int) -> None:
+    life = make_life(Script(), neighbours=("Fern",), settings=Settings(exchanges_kept=kept))
+    for minute in range(10, 15):
+        assert say(life, "How is your soil?", to="Fern", messenger=Fern(), minutes=minute)[0].is_done
+        assert len(life.state.exchanges) <= kept
+
+
 def test_a_plant_that_calls_does_not_mix_with_a_talk_or_wake_it() -> None:
     life = make_life(Script(), neighbours=("Fern",))
     life.hear("hello Moss", NOON, "Anna")
@@ -346,6 +354,32 @@ def test_an_answer_that_repeats_what_is_to_be_forgotten_is_still_an_answer() -> 
     life = make_life(script, model=FakeModel("Your exam is forgotten."))
     life.hear("I have an exam", NOON, "Anna")
     assert life.hear("Please forget my exam", at(minutes=1), "Anna").reply.text == "It is forgotten."
+
+
+def test_what_its_days_made_of_its_openness_counts_once() -> None:
+    life = make_life(Script())
+    life.hear("hello", NOON, "Anna")
+    kind_days = Influence(part="openness", reason="days with kind words", shift=0.2, nights=9, first=NOON, last=NOON)
+    life.state = life.state.model_copy(update={"character": Character(influences=(kind_days,))})
+    assert life.settings.openness == pytest.approx(SETTINGS.openness + 0.2)
+    used = []
+    life._listener.listen = lambda *_, **__: used.append(1) or Heard(listener="script")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("src.inner_life.moment.after_words", lambda opinions, *given, **_: used.append(given[4].openness) or opinions)
+        life.hear("hello again", at(minutes=1), "Anna")
+    assert used == [1, pytest.approx(SETTINGS.openness + 0.2)]
+
+
+@pytest.mark.parametrize("taps", [0, 2])
+def test_a_promise_is_kept_also_when_the_watering_shook_the_plant(taps: int) -> None:
+    life = make_life(Script(i={"waters_within_hours": 4}))
+    life.hear("I will water you", NOON, "Anna")
+    for minute, soil in ((60, 35), (70, 35), (80, 48), (90, 50)):
+        life.sense(make_reading(at(minutes=minute), soil_moisture=soil, shocks=taps if minute == 80 else 0))
+        life.tick(at(minutes=minute))
+    anna = find(life.state.opinions, "Anna")
+    assert not anna.promises
+    assert "care" in anna.evidence
 
 
 def test_it_tries_one_thing_at_a_time() -> None:
