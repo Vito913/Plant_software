@@ -25,7 +25,7 @@ from typing import IO, TYPE_CHECKING, Any, Final, Protocol, Self
 from zoneinfo import ZoneInfo
 
 from src.inner_life.moment import Life
-from src.inner_life.ports import ServiceError, World
+from src.inner_life.ports import ServiceError, Thing, World
 from src.inner_life.store import SqliteStore, StoreError
 from src.inner_life.types import LifeState, Moment, OwnTurn
 from src.utils.logging_config import get_component_logger
@@ -347,10 +347,10 @@ class Service:
             msg = f"a message can have at most {self.config.http.message_limit} characters"
             raise ValueError(msg)
 
-    def talk(self, message: str, who: str | None = None, *, is_vouched: bool = False, can_nod: bool = False) -> Moment:
+    def talk(self, message: str, who: str | None = None, **how: bool) -> Moment:
         """Say something to the plant and return the moment with its answer. Waits while it is busy with another moment.
 
-        `is_vouched` and `can_nod` are as in `Life.hear`.
+        `how` can hold `is_vouched`, `can_nod` and `is_overheard`, as in `Life.hear`.
 
         Raises:
             ValueError: The message is blank or too long
@@ -359,7 +359,11 @@ class Service:
         self.check(message)
         self.listen()
         with _held(self._talking, "too many people talk to the plant at once"):
-            return self._answer(message, who, None, is_vouched=is_vouched, can_nod=can_nod)
+            return self._answer(message, who, None, **how)
+
+    def things(self) -> tuple[Thing, ...]:
+        """Return what the plant can use by itself."""
+        return tuple(self._world.things())
 
     def notice_sign(self, who: str, *, is_kind: bool) -> None:
         """Let the plant see that somebody liked its words, or did not. Raises as `talk` does."""
@@ -631,6 +635,7 @@ class Service:
                 "usual_speed": self.pace.usual_speed,
                 "seconds_slow": round(self.pace.seconds_slow),
             },
+            "paid_calls_ever": self._ledger.calls_ever(),
             "paid_calls_today": {
                 name: {"used": self.outside.used(name), "limit": limit} for name, limit in self.outside.limits.items()
             },

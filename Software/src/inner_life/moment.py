@@ -207,7 +207,7 @@ class Life:
         self._body: BodyState | None = self.state.body if self.state else None
         self._clock_is_back = False  # so that it is logged once
         self._zone = ZoneInfo(comfort.timezone)
-        self._is_vouched = self._can_nod = False  # about the words that are being heard
+        self._is_vouched = self._can_nod = self._is_overheard = False  # about the words that are being heard
         self._lock = threading.RLock()
         self._logger = get_component_logger(component="inner_life", name="life", level=logging.INFO)
 
@@ -338,7 +338,7 @@ class Life:
 
     def hear(
         self, message: str, now: datetime, who: str | None = None, *,
-        seen: str | None = None, is_vouched: bool = False, can_nod: bool = False,
+        seen: str | None = None, is_vouched: bool = False, can_nod: bool = False, is_overheard: bool = False,
     ) -> Moment:
         """Live the moment in which a person or another plant says something, and try to answer.
 
@@ -348,6 +348,7 @@ class Life:
             who: The name that they give. Without one they are unknown, whoever spoke before; a name that they say in the
                 message counts for it, see `situation.event.who` of the moment
             seen: What a photo showed that they held up, in neutral sentences
+            is_overheard: Others can read the answer too
             is_vouched: `who` is sure, because of an account; then no name in their words makes them somebody else
             can_nod: A sign can be given in place of an answer; the reason of the reply is then `NOD_REASON`
 
@@ -368,11 +369,11 @@ class Life:
                 who = None  # it could pass for the plant itself or for an instruction
             facts = (Fact(text=f"{A_PHOTO} {quoted(seen, SEEN_KEPT)}"),) if seen else ()
             event = Event(kind=EventKind.CHAT, time=now, message=message, who=who, seen=seen, facts=facts)
-            self._is_vouched, self._can_nod = is_vouched and who is not None, can_nod
+            self._is_vouched, self._can_nod, self._is_overheard = is_vouched and who is not None, can_nod, is_overheard
             try:
                 return self._live(event, state, now)
             finally:
-                self._is_vouched = self._can_nod = False
+                self._is_vouched = self._can_nod = self._is_overheard = False
 
     def forget(self, name: str, text: str) -> bool:
         """Forget something that somebody told about their own life, with the words in which they told it.
@@ -1083,6 +1084,7 @@ class Life:
             forgot=forgot,
             manner=manner.told if manner else (),
             room=self._room_told(state, situation.event, heard, now, may_ask=manner is None or manner.may_ask),
+            is_overheard=self._is_overheard,
         )
         reply = shaped(reply, manner, heard.language if heard else None, who=state.talks_with, talk=state.talk)
         if not reply.text or heard is None:

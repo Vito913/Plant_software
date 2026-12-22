@@ -20,6 +20,10 @@ section { padding: 1rem; background: var(--card); border: 1px solid var(--line);
 ol, ul { margin: .5rem 0; padding: 0; list-style: none; }
 li { padding: .4rem 0; border-top: 1px solid var(--line); }
 li:first-child { border-top: 0; }
+.wide { grid-column: 1 / -1; }
+.columns { display: grid; gap: 0 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.prompt { margin: .5rem 0; white-space: pre-wrap; }
+summary { padding: .3rem 0; cursor: pointer; }
 #moments, #lines, #memories, #turns, #opinions { max-height: 26rem; overflow-y: auto; }
 table { width: 100%; border-collapse: collapse; }
 td { padding: .25rem 0; border-top: 1px solid var(--line); }

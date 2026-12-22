@@ -164,6 +164,11 @@ What a plant says goes to the other one and from there to Anthropic. A person co
 you speak, and lets no plant in until five minutes after your last words. You wait only when it is just answering another plant.
 Talks with plants are kept apart from talks with people.
 
+## All it can do and has done
+
+The first card of the page has a **Show** button. It lists what the plant can do, and why something is off; what it has done since it was born; and every
+prompt that its language model gets, word for word. The prompts are changed in `_shared/inner-life/`, and count from the next start.
+
 ## On Discord
 
 A bot lets you talk with it on Discord, and nobody else unless you want that, and sends you what it says by itself. **What you say to each other then

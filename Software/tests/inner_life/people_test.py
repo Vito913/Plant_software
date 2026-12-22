@@ -388,3 +388,4 @@ def test_it_tries_one_thing_at_a_time() -> None:
     turn = make_life(Script()).own_turn(at(minutes=1), mind=mind, world=FakeWorld())
     assert [one.is_done for one in turn.acts[:2]] == [True, False]
     assert "Nothing happened" in turn.acts[1].result
+    assert "You used the lamp just now, so nothing else can be used" in mind.prompts[1][1]  # so that it need not try

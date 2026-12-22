@@ -519,6 +519,30 @@ async function showMemories() {
 }
 at("show-memories").addEventListener("click", showMemories);
 
+function promptItem({ use, file, parts }) {
+  const box = make("details");
+  box.append(make("summary", use), make("p", file, "quiet"));
+  for (const part of parts) box.append(make("h3", part.name), make("p", part.text, "prompt"));
+  return box;
+}
+
+async function showOverview() {
+  try {
+    const { can, done, prompts } = await ask("/api/overview");
+    const counted = ({ count, what }) => make("li", `${count} ${what}`);
+    list("can", can.map((one) => make("li", one.is_on ? `✓ ${one.what}` : `✗ ${one.what}. Not now: ${one.why_not}.`, one.is_on ? "" : "quiet")));
+    at("since").textContent = done.since ? `Since ${day(done.since)}, day ${done.days} of its life.` : "Nothing yet.";
+    list("done", done.counts.map(counted));
+    list("acts", done.acts.length ? done.acts.map(counted) : [make("li", "Nothing yet.")]);
+    list("prompts", prompts.map(promptItem));
+  } catch (error) {
+    list("can", [make("li", error.message, "alarm")]);
+  }
+  at("overview").hidden = false;
+  at("show-overview").textContent = "Refresh";
+}
+at("show-overview").addEventListener("click", showOverview);
+
 at("why-close").addEventListener("click", () => at("why").close());
 prepareVoice();
 prepareNotifications();

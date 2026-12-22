@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 import threading
 import time
-from typing import TYPE_CHECKING, Any, Final, Self
+from typing import TYPE_CHECKING, Any, Final, NamedTuple, Self
 
 import numpy as np
 from pydantic_core import to_json
@@ -78,6 +78,17 @@ def to_micros(moment: datetime) -> int:
 def from_micros(micros: int) -> datetime:
     """Return the time that `to_micros` was given, in UTC."""
     return EPOCH + micros * MICROSECOND
+
+
+class Tally(NamedTuple):
+    """What was done since the life began: `heard` and `answered` are messages, `acts` what it did in its own time."""
+
+    since: datetime | None
+    heard: int
+    answered: int
+    memories: int
+    turns: int
+    acts: dict[str, int]
 
 
 class SqliteStore:
@@ -362,6 +373,22 @@ class SqliteStore:
             finally:
                 self._writer.execute(f"PRAGMA busy_timeout = {round(BUSY_SECONDS * 1000)}")
         return not is_busy
+
+    def tally(self) -> Tally:
+        """Count what was done since the life began, without reading each moment whole. Only what was done counts, not what failed."""
+        said = "json_extract(data, '$.situation.event.message') IS NOT NULL"
+        words = "json_extract(data, '$.reply.text') IS NOT NULL"
+        [(heard, answered, first)] = self._read(f"SELECT total({said}), total({said} AND {words}), min(time) FROM moments")
+        [(turns, first_turn)] = self._read("SELECT count(*), min(time) FROM turns")
+        [(memories,)] = self._read("SELECT count(*) FROM memories")
+        [(first_reading,)] = self._read("SELECT min(time) FROM readings")
+        acts = self._read(
+            "SELECT json_extract(act.value, '$.action'), count(*) FROM turns, json_each(turns.data, '$.acts') AS act "
+            "WHERE json_extract(act.value, '$.is_done') GROUP BY 1",
+        )
+        began = min((one for one in (first, first_turn, first_reading) if one is not None), default=None)
+        since = None if began is None else datetime.fromtimestamp(began / 1e6, UTC)
+        return Tally(since, int(heard), int(answered), memories, turns, dict(acts))
 
     def turns(self, limit: int) -> list[OwnTurn]:
         """Return the last turns of its own, oldest first."""

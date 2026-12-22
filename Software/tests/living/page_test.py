@@ -34,7 +34,7 @@ def be_quiet(service: Service) -> bool:
 
 
 @pytest.mark.skipif(NODE is None, reason="Node is not installed")
-def test_the_page_does_what_it_offers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_page_does_what_it_offers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: PLR0915 - one visit
     service = make_service(tmp_path, model=FakeModel("I am well."), name="Ivy", http={"message_limit": 4000})
     mind = FakeMind({"action": "say", "text": UNASKED}, {"action": "sleep", "minutes": 9, "text": "later"})
     service.outside = replace(service.outside, eyes=FakeEyes(), mind=mind)
@@ -70,6 +70,12 @@ def test_the_page_does_what_it_offers(tmp_path: Path, monkeypatch: pytest.Monkey
     assert done.returncode == 0, done.stderr
     told = json.loads(done.stdout)
     assert told["first"]["title"] == "Ivy"
+    can, counts, prompts, is_hidden = told["overview"]
+    assert "✓ Talk on this page" in can
+    assert "✗ Talk with other plants. Not now: no other plant is set up." in can
+    assert "messages heard" in counts
+    assert "You are body and reasoning together." in prompts
+    assert not is_hidden
     assert told["longest"] == 4000
     assert FACT in told["first"]["opinions"]
     assert "called her loud. It said sorry." in told["first"]["opinions"]

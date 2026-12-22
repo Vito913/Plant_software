@@ -239,9 +239,19 @@ class Discord:
         text = HALF_LETTERS.sub("", str(data.get("content") or ""))
         if self._me:
             text = re.sub(rf"<@!?{self._me}>", "", text)
+        text = self._readable(text, data)
         has_file = bool(data.get("attachments") or data.get("sticker_items"))
         username = str(author.get("username") or "")
         return Message(str(data["channel_id"]), int(data["id"]), text.strip(), has_file, str(author["id"]), username)
+
+    def _readable(self, text: str, data: dict[str, Any]) -> str:
+        """Put words in place of the codes in which Discord sends names, channels and emoji of a server."""
+        names = {str(one.get("id")): str(one.get("username") or "somebody") for one in data.get("mentions") or ()}
+        text = re.sub(r"<@!?(\d+)>", lambda found: self._owner_name if found[1] == self._owner else names.get(found[1], "somebody"), text)
+        text = re.sub(r"<#(\d+)>", lambda found: "this channel" if found[1] == str(data["channel_id"]) else "another channel", text)
+        text = re.sub(r"<@&\d+>", "a group", text)
+        text = re.sub(r"<a?:(\w+):\d+>", r":\1:", text)
+        return re.sub(r"<t:-?\d+(?::\w)?>", "a certain time", text)
 
     def _is_between_others(self, data: dict[str, Any]) -> bool:
         """Tell whether a message calls or answers somebody else, so that people can also talk with each other."""
@@ -434,7 +444,9 @@ class Discord:
         is_there = channel == self._channel
         try:
             with self._typing(channel):
-                moment = self._service.talk(text, who, is_vouched=True, can_nod=is_there and self._is_only_there)
+                moment = self._service.talk(
+                    text, who, is_vouched=True, can_nod=is_there and self._is_only_there, is_overheard=is_there,
+                )
                 reply = moment.reply
         except BusyError:
             if self._stopping.is_set() or self._service.stopping.is_set():

@@ -119,4 +119,6 @@ await fetch(`${base}/test/be-quiet`, { method: "POST" });
 at("message").value = "And another thing.";
 await send();
 result.quiet = at("lines").text();
+await press("show-overview");
+result.overview = [at("can").text(), at("done").text(), at("prompts").text(), at("overview").hidden];
 console.log(JSON.stringify({ ...result, ...seen, stored }));

@@ -155,8 +155,7 @@ def take_turn(
             wakes_at, why = around.now + timedelta(minutes=minutes), wish.text or "You wanted to look again."
             acts.append(Act(thought=wish.thought, action="sleep", text=wish.text, result=f"You sleep for {_minutes(minutes)}."))
             break
-        if wish.action == "use" and any(one.action == "use" and one.is_done for one in acts):
-            used = next(one.to for one in acts if one.action == "use" and one.is_done)
+        if wish.action == "use" and (used := _used_now(acts)):
             is_done = False
             result = f"Nothing happened: the {wish.to} is as it was. You used the {used} just now. Sleep until you can feel what that did."
         else:
@@ -166,6 +165,11 @@ def take_turn(
         id=f"{around.now.isoformat()}-own-time", time=around.now, woke_because=woke, acts=tuple(acts), wakes_at=wakes_at, why=why,
     )
     return Result(turn, state.model_copy(update={"wakes_at": wakes_at, "wakes_because": why, "last_turn": around.now}))
+
+
+def _used_now(acts: Sequence[Act]) -> str | None:
+    """Return what it used in this turn; it can use only one thing in each."""
+    return next((one.to for one in acts if one.action == "use" and one.is_done), None)
 
 
 class _Wish(NamedTuple):
@@ -409,6 +413,7 @@ def _environment(
     ]
     if may:
         may, why_not = around.may_write(state, None if unanswered else _addressed(state, "", now, settings))
+    used = _used_now(acts)
     blocks = [
         f"It is {now:%A}, {now:%H:%M}. You are awake. You wanted to be, because: {woke}",
         _listed("Your body and what is around it:", around.look()),
@@ -425,7 +430,8 @@ def _environment(
         _listed("Noticed and said lately:", noticed),
         f"Speaking to people: {'you can now' if may else f'not now, because {why_not}'}.",
         f"Other plants you can talk with, also at night: {', '.join(around.plants)}." if around.plants else "",
-        _listed("What you can use:", [_thing(one) for one in world.things()])
+        _listed("What you can use:", [_thing(one) for one in world.things()] if used is None else [])
+        or (f"You used the {used} just now, so nothing else can be used until you have slept and felt what it did." if used else "")
         or "There is nothing here that you can use. You can ask a person.",
         _listed("What you saw when you used something:", what_it_learned(state)),
         _listed("What you wrote down before:", [f"{ago(line.time, now)}: {line.text}" for line in state.diary]),

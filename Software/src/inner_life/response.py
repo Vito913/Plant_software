@@ -120,6 +120,7 @@ def respond(
     language: str | None = None,
     manner: Sequence[str] = (),
     room: Sequence[str] = (),
+    is_overheard: bool = False,
 ) -> Reply:
     """Let the plant say something about this moment.
 
@@ -142,6 +143,7 @@ def respond(
         language: The language of their newest words, by its English name
         manner: How much it feels like talking, as directions for this answer
         room: How it pictures its room, only when the talk is about that
+        is_overheard: Others can read the answer too
 
     Returns:
         Reply: `text` is None, with the reason, when the model gave nothing that can be said
@@ -154,6 +156,7 @@ def respond(
         "as they leave": leaves,
         "may stay silent": may_be_silent,
         "asked how it has changed": changed is not None,
+        "where others read along": is_overheard,
         "about its room": bool(room),
     }
     called = [f"People call you {name}."] if name else []
@@ -295,11 +298,13 @@ def _moment_in_words(
     facts, on_mind, forgot, room = rest
     happened = [fact.text for fact in event.facts]
     noticed = [text for text in situation.fact_texts if text not in happened]
-    is_going_on = event.message is not None and any(line.speaker == "plant" for line in for_ears_of(event.who, state.talk))
     blocks = [
         f"It is {_time_in_words(now)}.",
         _listed("What just happened:", happened),
-        _listed(BACKGROUND if is_going_on else "What you notice now:", noticed or ([] if happened else ["nothing you can be sure of"])),
+        _listed(
+            BACKGROUND if event.message is not None else "What you notice now:",
+            noticed or ([] if happened else ["nothing you can be sure of"]),
+        ),
     ]
     blocks.append(_listed(PICTURED, room))
     if feeling is not None:
