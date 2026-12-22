@@ -93,6 +93,10 @@ at("photo").files = [];
 await send();
 result.empty = at("talk-note").textContent;
 
+if (!at("water").hidden) await press("water");
+result.watered = at("talk-note").textContent;
+result.happened = at("moments").text();
+
 await press("show-memories");
 const button = at("opinions").find("Forget"), looks = sent.filter(([path]) => path.startsWith("/api/memories")).length;
 await button?.on.click();

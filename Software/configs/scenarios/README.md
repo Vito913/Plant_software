@@ -23,7 +23,7 @@ Times are local: `day 4 09:30`, where day 1 is the date of `start`. A plan item 
 | `start`, `days`, `timezone`, `step_minutes` | local start, length, zone, minutes between messages (10) |
 | `place` | `latitude`, `longitude` |
 | `outdoor` | `year_mean`, `year_swing`, `day_swing` in C, `humidity` in %, `clouds` 0 to 1 |
-| `room` | `heating_day` (7 to 23 h), `heating_night`, `lamp: {on, off, lux, kelvin}` |
+| `room` | `heating_day` (7 to 23 h), `heating_night`, `lamp: {on, off, lux, kelvin}`, `window`: the side that it faces, such as `east`, for direct sun in the morning |
 | `plant` | state at the start: `soil_moisture`, `temperature`, `humidity`, `light_share` |
 | `caretaker` | `water: {at, ml}`, `mist: {at, ml}`, `move: {at, light_share}`, each a list |
 | `touches`, `chat` | lists of `{at, times}` and `{at, text}` |

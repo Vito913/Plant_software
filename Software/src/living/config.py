@@ -144,7 +144,7 @@ class LivingConfig(Shape):
         life_id: Name of the life; its files carry it
         name: What people and other plants call it
         folder: Holds the life, the counters, the text model and, unless told otherwise, the copies
-        backup_folder: Better on another device
+        backup_folder: A folder on another device that gets the daily copies too; it has to exist
         plant_id: Number of the plant; readings that name another plant are refused
         tick_seconds: Time between two looks at the body
         things: Devices that the plant may use by itself
@@ -209,8 +209,13 @@ class LivingConfig(Shape):
 
     @property
     def backups(self) -> Path:
-        """The folder of the copies."""
-        return self.backup_folder.expanduser().absolute() if self.backup_folder else self.home / "backups"
+        """The folder of the copies beside the life."""
+        return self.home / "backups"
+
+    @property
+    def other_backups(self) -> Path | None:
+        """The folder of the same copies on another device. It has to exist already."""
+        return self.backup_folder.expanduser().absolute() if self.backup_folder else None
 
 
 def load_secret(name: str) -> str | None:

@@ -1,4 +1,7 @@
-"""Starts the living service: `python -m src.living`, or `python -m src.living --dry` to try it without board or broker."""
+"""Starts the living service: `python -m src.living`.
+
+`--home` lives the same life in a simulated room while there is no board; `--dry` tries out a life that is thrown away.
+"""
 
 import argparse
 from collections.abc import Callable
@@ -35,10 +38,11 @@ from .world import Home, SimulatedRoom
 
 if TYPE_CHECKING:
     from .dry import FastClock
+    from .home import HomeRoom
 
 
-def run(config: LivingConfig, *, stop: threading.Event, dry: argparse.Namespace | None = None) -> None:
-    """Live until `stop` is set.
+def run(config: LivingConfig, *, stop: threading.Event, dry: argparse.Namespace | None = None, is_home: bool = False) -> None:
+    """Live until `stop` is set; `is_home` is for a real life in a simulated room.
 
     Raises:
         ConfigError: Something in the settings makes a start impossible
@@ -68,7 +72,13 @@ def run(config: LivingConfig, *, stop: threading.Event, dry: argparse.Namespace 
         if outside.model_reason is None:
             logger.warning("what people say to the plant is sent to Claude, at Anthropic (%s)", outside.model.name)
         recorder = Recorder(store, ledger, plant_id=config.plant_id, clock=clock)
-        source = source_for(recorder) if source_for else Board(recorder, config.mqtt, plant_id=config.plant_id, login=_mqtt_login())
+        house = _home_of(config, store, comfort) if is_home else None
+        if house:
+            from .home import HomeBoard  # noqa: PLC0415
+
+            source: Source = HomeBoard(house, recorder)
+        else:
+            source = source_for(recorder) if source_for else Board(recorder, config.mqtt, plant_id=config.plant_id, login=_mqtt_login())
         life = Life(
             store,
             judge=outside.judge,
@@ -79,12 +89,14 @@ def run(config: LivingConfig, *, stop: threading.Event, dry: argparse.Namespace 
             switches=Switches(judge="rules" if outside.judge_reason else "jev", talking=True),
             name=config.name,
             neighbours=tuple(one.name for one in config.neighbours),
+            has_caretaker=is_home,
+            gets_bored=True,
         )
-        pace = clock if dry else None
-        world = room or Home(config.things, ledger, clock, today)
+        world = house or room or Home(config.things, ledger, clock, today)
         service = Service(
-            life, store, recorder, source, outside, ledger, config=config, clock=clock, stopping=stopping, pace=pace, world=world,
-            neighbours=load_neighbours(config, ledger=ledger, today=today),
+            life, store, recorder, source, outside, ledger, config=config, clock=clock, stopping=stopping, world=world,
+            pace=clock if dry else None,
+            neighbours=load_neighbours(config, ledger=ledger, today=today), water=house,
         )
         website = Website(make_app(service, token), config.http.host, config.http.port)
         bot = Discord(service, ledger, load_secret("DISCORD_TOKEN")) if config.discord.on else None
@@ -101,6 +113,13 @@ def run(config: LivingConfig, *, stop: threading.Event, dry: argparse.Namespace 
         service.stop()
         if purse is not ledger:
             purse.close()
+
+
+def _home_of(config: LivingConfig, store: SqliteStore, comfort: Comfort) -> "HomeRoom":
+    from .home import HomeRoom  # noqa: PLC0415 - the real plant needs no simulator
+
+    path = config.home / f"{config.life_id}-room.json"
+    return HomeRoom(path, get_time, comfort=comfort, plant_id=config.plant_id, last=store.latest(get_time()))
 
 
 type SourceMaker = Callable[[Recorder], Source]
@@ -138,6 +157,7 @@ def _options(arguments: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--host", help="address to serve the page on, instead of the one in the settings")
     parser.add_argument("--port", type=int, help="port of the page, instead of the one in the settings")
     parser.add_argument("--dry", action="store_true", help="try it with a simulated plant, without board and broker")
+    parser.add_argument("--home", action="store_true", help="live the real life in a simulated room, without board and broker")
     dry = parser.add_argument_group("only with --dry")
     dry.add_argument("--scenario", default="bad_week", help="a file in configs/scenarios")
     dry.add_argument("--speed", type=float, default=600.0, help="simulated seconds in a real second")
@@ -151,6 +171,8 @@ def _options(arguments: list[str] | None) -> argparse.Namespace:
     options = parser.parse_args(arguments)
     if not options.dry and (options.name or options.neighbour or options.discord):
         parser.error("--name, --neighbour and --discord are for --dry; the real plant has them in its settings")
+    if options.dry and options.home:
+        parser.error("--home lives the real life and --dry throws one away; choose one")
     if options.dry and not (1 <= options.speed <= 10_000 and 10 <= options.step <= 3600):
         parser.error("--speed must be 1 to 10000, --step 10 to 3600")
     return options
@@ -180,7 +202,7 @@ def main(arguments: list[str] | None = None) -> int:
             elif options.folder:
                 changes["folder"] = options.folder
             config = LivingConfig.model_validate({**config.model_dump(), **changes})
-            run(config, stop=stop, dry=options if options.dry else None)
+            run(config, stop=stop, dry=options if options.dry else None, is_home=options.home)
         except (ConfigError, StoreError, ValueError, OSError, sqlite3.Error) as error:
             get_component_logger(component="living", name="main").error("cannot start: %s", error)
             return 1

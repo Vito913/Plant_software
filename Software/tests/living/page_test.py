@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess  # noqa: S404
+from types import SimpleNamespace
 
 import pytest
 
@@ -37,6 +38,8 @@ def test_the_page_does_what_it_offers(tmp_path: Path, monkeypatch: pytest.Monkey
     service = make_service(tmp_path, model=FakeModel("I am well."), name="Ivy")
     mind = FakeMind({"action": "say", "text": UNASKED}, {"action": "sleep", "minutes": 9, "text": "later"})
     service.outside = replace(service.outside, eyes=FakeEyes(), mind=mind)
+    given: list[bool] = []
+    service.water = SimpleNamespace(give=lambda: given.append(True))
     service.recorder.on_message(message())
     service.look()
     now = service.now()
@@ -79,6 +82,9 @@ def test_the_page_does_what_it_offers(tmp_path: Path, monkeypatch: pytest.Monkey
     assert f"The photo showed: {SHOWN}" in told["shown"][0]
     assert told["drawn"] == [[1280, 960]]
     assert told["empty"].startswith("Say something")
+    assert told["watered"].startswith("You gave it a little water.")
+    assert given == [True]
+    assert "Anna watered you." in told["happened"]
     assert not next(one for one in service.life.state.opinions if one.name == "Anna").known
     assert told["spoken"][0] == ["I am well.", "en-GB", True]  # a voice on the device, in the language of the words
     assert told["spoken"][-1][1] == "nl-NL"

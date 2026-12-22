@@ -423,7 +423,7 @@ def in_words(wish: Chances, state: LifeState, person: Opinion | None, pleasure: 
     if wish.rested < settings.short_below:
         return "It has talked quite a lot, so its answers get shorter."
     sore = soreness(person, now, settings)
-    if wish.carry_on >= settings.carry_on_chance - 0.15:
+    if wish.carry_on >= wish.rested * (settings.carry_on_chance - 0.15):  # the rest is no matter of being tired
         wants = company_wanted(state, now, settings) >= 0.5
         return "It feels like talking, and would like some company." if wants else "It feels like talking."
     if person and sore * settings.talk_hurt_weight > -pleasure * settings.talk_mood_weight:

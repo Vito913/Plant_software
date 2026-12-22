@@ -104,3 +104,28 @@ def test_it_does_not_start_open_to_others_without_a_token(tmp_path: Path) -> Non
     with program("--config", str(settings(tmp_path, 1)), "--host", "0.0.0.0") as (process, log):
         assert process.wait(20) == 1
         assert "LIVING_TOKEN" in log.read_text(encoding="utf-8")
+
+
+def test_a_life_at_home_goes_on_with_the_real_board(tmp_path: Path) -> None:
+    with broker() as hub:
+        config = settings(tmp_path, hub.port)
+        with program("--config", str(config), "--home") as (process, log):
+            url = address(log)
+            assert wait_for(lambda: requests.get(f"{url}/health", timeout=5).json()["readings"]["stored"] == 1)
+            health = requests.get(f"{url}/health", timeout=5).json()
+            assert (health["life"], health["pace"], health["can_water"], health["broker"]) == ("plant", None, True, "connected")
+            assert requests.post(f"{url}/api/water", json={"name": "Anna"}, timeout=10).json()["happened"] == ["Anna watered you."]
+            twin = subprocess.run(  # noqa: S603
+                [sys.executable, "-m", "src.living", "--config", str(config)], capture_output=True, text=True, timeout=20, check=False,
+            )
+            assert "already being lived" in twin.stdout
+            assert not hub.connections
+            process.terminate()
+            assert process.wait(15) == 0
+        assert (tmp_path / "plant-room.json").is_file()
+        assert (tmp_path / "plant-counts.db").is_file()
+        assert list((tmp_path / "backups").glob("plant-*.db"))
+        assert live_once(config, hub, "Two", signal.SIGTERM) == 0
+    with SqliteStore(tmp_path / "plant.db", "plant") as store:
+        told = [one.situation.event.message or one.situation.event.facts[0].text for one in store.moments()]
+    assert told.index("Anna watered you.") < told.index("Two")

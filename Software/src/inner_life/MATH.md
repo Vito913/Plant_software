@@ -130,10 +130,10 @@ below 1 (water 0.85, warmth 0.8, the others 0.4 to 0.6), so one need alone never
 it worse, and its end is felt. The gut's pleasure is
 
 $$
-P = 0.2 \max(0, 1 - 4d) - d + 0.8 \max(\Delta_{30\,min}, \Delta_{look}, 0.5 \Delta_{3h})
+P = p \max(0, 1 - 4d) - d + 0.8 \max(\Delta_{30\,min}, \Delta_{look}, 0.5 \Delta_{3h})
 $$
 
-with $\Delta$ the drop of $d$ since then. Light and rest are compared only with times since they were asked for today or
+with $\Delta$ the drop of $d$ since then, and $p = 0.2$ while there is something fresh, less when it is bored (9g). Light and rest are compared only with times since they were asked for today or
 tonight, so daybreak and dusk are no relief. The speed of a change raises arousal by up to 0.6. It is multiplied by
 $\max(0, 1 - k/2)$, where $k$ of the last 3 days had at least half as large a change within an hour of this time. At 0 it is
 no event either. A touch counts the same way, but stays an event. This is what is normal for the plant: it follows days,
@@ -220,6 +220,8 @@ Home: `opinions.py`. Per person, plant, thing and kind of event it adds up good 
 knows who gave it. Broken: 1.5 bad for honesty, 0.75 for care, and a hurt of 0.4. One watering keeps one promise of a person and
 settles what they promised for the next 36 hours. The same promise within 12 hours changes nothing. It can be put off once, to at
 most 24 hours after its first deadline; every try costs 0.3 honesty. Water that the plant gave itself in the last 3 hours is nobody's.
+In the home mode people can give water under their name: 0.5 good for care, and it keeps only their own promise. All other water there comes
+from a caretaker whom it does not know; it is credited to nobody, and settles open promises without credit or blame.
 
 | Probe with kind words every day | Company | Honesty | In words |
 |---|---|---|---|
@@ -283,9 +285,10 @@ more, and only if it may then speak. One thing to mend wakes it once; if it does
 
 | Want | Size | Eased by |
 |---|---|---|
-| company | `0.9 * (1 - 2^(-h/48))`, `h` hours since a talk; at most 0.5 while two messages are unanswered | a talk; one with a plant takes half of `h` |
+| company | `0.9 * (1 - 2^(-h/48))`, `h` lived hours (9h) since a talk; at most 0.5 while two messages are unanswered | a talk; one with a plant takes half of `h` |
 | curiosity | `0.6 * 2^(-n)` for a thing, `n` uses of which it saw what followed; 0.65 for how something went | seeing that; asking |
 | mending | `0.4 + 0.5 * regret`, `0.3 * regret` once it said sorry; for a hurt `hurt * (0.5 + care)`, half once told | sorry, forgiveness, time |
+| change | `0.6 b`, with the dullness `b` of 9g | anything new |
 | telling | `0.4 + 0.1` for each further thing `+ 0.2 * (1 - 2^(-days))` | having told it; gone after 5 days |
 
 Care is `r/(r+3)`, and from 0.2 there is something to mend. What followed a use is compared after 30 minutes, for water after 90, or
@@ -331,6 +334,29 @@ over, may come back to it once, and then lets it go.
 | asks for quiet at | | | 34 (35, 27) | quiet for 2.8 hours (2.9, 1.8) |
 
 Half a minute apart. "Asks back" has both dice in it. Friend: 5 good experiences, pleasure 0.3. Hurt: 1 good, 2 bad, a hurt of 0.5, pleasure -0.2.
+
+## 9g. Boredom
+
+Home: `boredom.py`. The living service has it on, the lab off (`gets_bored`), so its results do not depend on it. What happens leaves freshness $f$ from 0 to 1. A newborn has 1. It halves in 30 lived hours, and an event adds
+0.5 for a talk line and 0.15 for a touch, water, a sudden change, or a need that is unmet or met again. Night, morning and quiet add
+nothing, nor does a change that comes every day at this hour, because that is no event (8). Dullness is $b = 1 - f$.
+
+- **At ease, but bored.** The gut feeling of a body that is well goes from $(0.2, -0.1, 0.1)$ at $b = 0$ to $(-0.15, -0.25, 0)$ at $b = 1$, in a
+  straight line: comfort that never changes is felt less and less. Its strength stays 0.1, so it moves a feeling little. When a need is
+  unmet, ease and boredom both give way.
+- **Want.** For something new, $0.6b$: told from $b = 0.58$, and never enough to wake it (9e). From $b = 0.6$ dullness is also given as a reason, and
+  the words say that nobody has to bring anything.
+- **It ends** with the first new thing: two lines of a talk take $b$ from 0.9 to about 0.
+
+In two simulated quiet weeks with every need met, $b$ was 0.7 on average, and the mean pleasure of the second week -0.07.
+All numbers are choices, not measurements.
+
+## 9h. Gaps
+
+Home: `gaps.py`. A time in which the program or the computer was off, from one hour on, is a gap: it was not lived, and what happened in
+it is not known. Lived hours leave gaps out. They count for quiet, company, boredom, how long a need is unmet and how long a trouble
+lasted. A promise that ran out in a gap is let go, neither kept nor broken. Emotion, mood, hurts and memories fade over a gap as
+always. A silent board is no gap: the plant is then awake and measures nothing.
 
 ## 10. Worked examples
 

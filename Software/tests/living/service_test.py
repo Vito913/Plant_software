@@ -131,8 +131,9 @@ def test_a_silent_board_is_noticed_and_ticks_go_on(tmp_path: Path) -> None:
     health = service.health()
     assert health["last_reading_age_seconds"] == 2400
     assert "the last reading is 40 minutes old" in health["problems"]
-    clock.pass_(hours=4)
-    service.look()
+    for _ in range(6):  # it goes on looking; hours without a look would be a gap
+        clock.pass_(minutes=40)
+        service.look()
     assert service.store.moments()[-1].situation.event.kind == EventKind.QUIET
     assert not any(need.reliable for need in service.store.moments()[-1].situation.body.needs)
     service.stop()
@@ -197,6 +198,22 @@ def test_a_copy_a_day_and_a_few_kept(tmp_path: Path) -> None:
     names = sorted(path.name for path in folder.iterdir() if not path.name.endswith(("-wal", "-shm")))
     assert names == ["holiday.db", "plant-2025-06-03.db", "plant-2025-06-04.db", "plant-2025-06-05.db"]
     with SqliteStore(folder / names[-1], "plant") as copy:
+        assert copy.load_state() == service.life.state
+    service.stop()
+
+
+def test_copies_go_to_another_device_too(tmp_path: Path) -> None:
+    clock, stick = HandClock(), tmp_path / "stick" / "ian"
+    service = make_service(tmp_path / "life", clock, backup_folder=stick)
+    service.talk("Hello")
+    with pytest.raises(StoreError, match="plugged in"):
+        service.copy_if_due()
+    assert not stick.exists()  # or it would fill the disk of the life instead
+    assert (service.config.backups / "plant-2025-06-01.db").exists()
+    stick.mkdir(parents=True)
+    assert service.copy_if_due() == stick / "plant-2025-06-01.db"
+    assert service.copy_if_due() is None
+    with SqliteStore(stick / "plant-2025-06-01.db", "plant") as copy:
         assert copy.load_state() == service.life.state
     service.stop()
 
