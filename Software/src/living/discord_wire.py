@@ -5,6 +5,7 @@ because such a text can hold the token; only the kind of error is told.
 """
 
 from collections.abc import Callable
+from contextlib import suppress
 import json
 import logging
 import math
@@ -15,6 +16,7 @@ from typing import Any, Final
 from urllib.parse import urlsplit
 
 import requests
+from urllib3.exceptions import HTTPError
 from websockets.exceptions import ConnectionClosed, WebSocketException
 from websockets.sync.client import ClientConnection, connect
 
@@ -25,7 +27,7 @@ GATEWAY: Final = "wss://gateway.discord.gg"
 VERSION: Final = "/?v=10&encoding=json"
 AGENT: Final = "DiscordBot (https://discord.com, 1.0)"  # Discord asks for this form; it tells nothing of the owner
 
-DISPATCH, HEARTBEAT, IDENTIFY, RESUME, RECONNECT, INVALID, HELLO, HEARD = 0, 1, 2, 6, 7, 9, 10, 11
+DISPATCH, HEARTBEAT, IDENTIFY, PRESENCE, RESUME, RECONNECT, INVALID, HELLO, HEARD = 0, 1, 2, 3, 6, 7, 9, 10, 11
 FATAL: Final = {
     4004: "Discord does not accept the token: put a new one in .secrets/discord_token",
     4010: "Discord refuses the connection (4010, wrong shard)",
@@ -46,6 +48,7 @@ LOOK_EVERY: Final = 0.5  # seconds between two looks whether to stop
 HELLO_WAIT: Final = 15.0
 LARGEST_EVENT: Final = 4_000_000  # bytes
 
+PHOTO_HOSTS: Final = frozenset({"cdn.discordapp.com", "media.discordapp.net"})
 REQUEST_WAIT: Final = (5.0, 15.0)  # seconds to connect, and to answer
 LONGEST_HOLD: Final = 60.0  # seconds that a request waits when Discord says it is too fast; longer, and it fails for now
 NO_DIRECT_MESSAGES: Final = frozenset({50007, 50278})
@@ -137,6 +140,30 @@ def _refusal(status: int, given: Any) -> str:  # noqa: ANN401
     return f"Discord refused a request ({status}{f', code {code}' if isinstance(code, int) else ''})"
 
 
+def fetch_photo(url: str, largest: int) -> bytes:
+    """Return the bytes of a photo that somebody put in the channel, only from Discord itself and without the token.
+
+    Raises:
+        DiscordError: It could not be fetched, or is larger than this many bytes
+    """
+    parts = urlsplit(url)
+    if parts.scheme != "https" or parts.netloc not in PHOTO_HOSTS:
+        msg = "that photo is not at Discord"
+        raise DiscordError(msg, is_final=True)
+    try:
+        with requests.Session() as session:
+            session.trust_env = False
+            with session.get(url, timeout=REQUEST_WAIT, allow_redirects=False, stream=True, headers={"User-Agent": AGENT}) as answer:
+                data = b"" if answer.status_code != requests.codes.ok else answer.raw.read(largest + 1, decode_content=True)
+    except (requests.RequestException, HTTPError, OSError) as error:
+        msg = f"a photo could not be fetched ({type(error).__name__})"
+        raise DiscordError(msg) from None
+    if not 0 < len(data) <= largest:
+        msg = "a photo could not be fetched, or is too large"
+        raise DiscordError(msg)
+    return data
+
+
 def is_of_discord(url: object) -> bool:
     """Tell whether an address is a safe one of Discord's Gateway, because the token is sent there."""
     try:
@@ -180,6 +207,8 @@ class Gateway:
         self._session: str | None = None
         self._resume_url: str | None = None
         self._sequence: int | None = None
+        self._connection: ClientConnection | None = None
+        self._presence: dict[str, Any] | None = None
         self._logger = get_component_logger(component="living", name="discord", level=logging.INFO)
         self._wire_logger = logging.getLogger("living.discord.wire")
         self._wire_logger.disabled = True  # it would write down whole messages, the login among them
@@ -209,11 +238,25 @@ class Gateway:
             self._stopping.wait(wait * random.uniform(0.75, 1.0))  # noqa: S311 - not a secret
         self.state = "stopped"
 
+    def show(self, text: str, *, is_idle: bool) -> None:
+        """Show a line under the name of the bot. Any thread may call it; without a connection it is shown at the next login."""
+        shown = {
+            "since": None, "afk": False, "status": "idle" if is_idle else "online",
+            "activities": [{"name": "Custom Status", "type": 4, "state": text}],
+        }
+        if shown == self._presence:
+            return
+        self._presence, connection = shown, self._connection
+        if connection and self.state == "connected":
+            with suppress(WebSocketException, OSError):  # the next login shows it
+                self._send(connection, PRESENCE, shown)
+
     def _connect_once(self) -> None:
         connection = connect(
             (self._resume_url or self._url) + VERSION,
             open_timeout=10, close_timeout=1, ping_interval=None, max_size=LARGEST_EVENT, proxy=None, logger=self._wire_logger,
         )
+        self._connection = connection
         try:
             self._listen(connection)
         except ConnectionClosed as closed:
@@ -228,6 +271,7 @@ class Gateway:
             msg = f"an unknown message ({type(error).__name__})"
             raise _LostError(msg) from None
         finally:
+            self._connection = None
             connection.close(1000 if self._stopping.is_set() else STAYS_OPEN)
 
     def _listen(self, connection: ClientConnection) -> None:
@@ -274,8 +318,9 @@ class Gateway:
             self._send(connection, RESUME, {"token": self._token, "session_id": self._session, "seq": self._sequence})
             return
         self._sequence = None
+        shown = {"presence": self._presence} if self._presence else {}
         about = {"os": "linux", "browser": "plant", "device": "plant"}
-        self._send(connection, IDENTIFY, {"token": self._token, "intents": self._intents, "properties": about})
+        self._send(connection, IDENTIFY, {"token": self._token, "intents": self._intents, "properties": about} | shown)
 
     def _dispatch(self, event: dict[str, Any]) -> None:
         name, data = event["t"], event["d"]
@@ -285,6 +330,8 @@ class Gateway:
             self._session, self._resume_url = (data["session_id"], url.rstrip("/")) if is_safe else (None, None)
         if name in {"READY", "RESUMED"}:
             self._changed("connected")
+            if name == "RESUMED" and self._presence and self._connection:
+                self._send(self._connection, PRESENCE, self._presence)
         self._on_event(name, data)
         self._sequence = event["s"]  # after it was passed on, so that a failure lets Discord send it again
 

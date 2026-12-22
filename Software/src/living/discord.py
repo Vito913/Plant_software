@@ -4,6 +4,7 @@ Threads, so that the life never waits for Discord:
 
     gateway   hears events, and throws away at once whatever is not said by somebody whom the plant hears
     hearing   collects what somebody types, asks the plant, and hands on the answer
+    commands  answers commands, and shows under its name how the plant feels
     sending   sends answers and unasked words, one after the other
 
 Discord vouches for the account, so what it says counts as said by the owner, or by the person with that username: a name
@@ -28,14 +29,18 @@ from urllib.parse import quote
 
 from src.inner_life.listening import is_name
 from src.inner_life.opinions import brings_up, find, key_of
+from src.inner_life.ports import ServiceError
 from src.inner_life.talking import NOD_REASON
 from src.inner_life.types import Moment, Reply
 from src.utils import get_time
 from src.utils.logging_config import get_component_logger
 
-from .discord_wire import GATEWAY, DiscordError, Gateway, Rest
+from .discord_commands import Asked, Commands, read_command
+from .discord_wire import GATEWAY, DiscordError, Gateway, Rest, fetch_photo
 from .ledger import Ledger
+from .seeing import KINDS, LARGEST_PHOTO, read_photo
 from .service import BusyError, Service
+from .views import feeling_now
 
 GUILD_MESSAGES: Final = 1 << 9
 GUILD_REACTIONS: Final = 1 << 10
@@ -44,6 +49,7 @@ MESSAGE_CONTENT: Final = 1 << 15  # privileged; direct messages do not need it
 ORDINARY: Final = frozenset({0, 19})  # a message and a reply; every other type is written by Discord itself
 DIRECT: Final = 1  # type of a channel between two
 LONGEST_MESSAGE: Final = 2000  # characters
+LONGEST_LINE: Final = 128  # characters under its name
 NO_PREVIEWS: Final = 1 << 2  # of links
 
 TOKEN: Final = re.compile(r"[\w.-]+", re.ASCII)
@@ -63,6 +69,8 @@ FETCHED: Final = 100  # the most that Discord gives at once
 NOTICE_EVERY: Final = 3600.0  # seconds between two notices of the same kind
 STOP_WAIT: Final = 2.0  # seconds
 TOGETHER: Final = 600.0  # seconds in which others who spoke count as taking part, so that an answer shows whom it is for
+PHOTOS_A_DAY: Final = 5  # of one person; each costs one call more
+SHOW_EVERY: Final = 60.0  # seconds between two looks at how it feels, for the line under its name
 SIGNS_A_DAY: Final = 5  # of one person that count
 KIND: Final = frozenset("❤🧡💛💚💙💜🤍🤎🖤💗💖💕🥰😍😘😊🙂😄😂🤣👍👏🙌🤗🫶🌱🌿🌸🌻🌞✨🎉🔥💯🙏")
 UNKIND: Final = frozenset("👎😠😡🤬🖕🤮🤢💩😒🙄")
@@ -79,6 +87,7 @@ class Message(NamedTuple):
     has_file: bool
     account: str
     username: str
+    photo: str | None = None  # where Discord keeps it
 
 
 class Sign(NamedTuple):
@@ -120,6 +129,13 @@ class Discord:
         self._me: str | None = None
         self._inbox: queue.Queue[Message | Sign | None] = queue.Queue(WAITING)
         self._outbox: queue.Queue[Letter | None] = queue.Queue(UNSENT)
+        self._asked: queue.Queue[Asked | str | None] = queue.Queue(WAITING)  # commands, or the application at each new login
+        self._naming = threading.Lock()
+        self._show_at = 0.0
+        self._commands = Commands(
+            service, ledger, self._rest, name_of=self._name_of, tells_secret=self._tells_secret,
+            may_ask=lambda account: account == self._owner or self._hears_everyone,
+        )
         self._has_missed = threading.Event()  # messages may have come while it was away
         self._catch_up_after = 0.0
         self._held: deque[Message] = deque(maxlen=WAITING)  # they came before the missed ones could be read
@@ -132,6 +148,7 @@ class Discord:
         self._threads = [
             threading.Thread(target=self._gateway.run, name="discord gateway", daemon=True),
             threading.Thread(target=self._again_and_again, args=(self._hear_next,), name="discord hearing", daemon=True),
+            threading.Thread(target=self._again_and_again, args=(self._serve_next,), name="discord commands", daemon=True),
             threading.Thread(target=self._again_and_again, args=(self._send_next,), name="discord sending", daemon=True),
         ]
         service.discord = self
@@ -153,7 +170,7 @@ class Discord:
     def stop(self) -> None:
         """End within about two seconds. What the plant has not heard yet, it hears at the next start."""
         self._stopping.set()
-        for box in (self._inbox, self._outbox):
+        for box in (self._inbox, self._outbox, self._asked):
             with suppress(queue.Full):
                 box.put_nowait(None)  # wakes whoever waits
         end = time.monotonic() + STOP_WAIT
@@ -199,6 +216,10 @@ class Discord:
         if name == "READY":
             self._me = str(data["user"]["id"])
             self._has_missed.set()
+            if self._is_only_there:
+                self._ask(str((data.get("application") or {}).get("id") or self._me))
+        elif name == "INTERACTION_CREATE" and self._is_only_there and (asked := read_command(data, self._channel)):
+            self._ask(asked)
         elif name == "MESSAGE_CREATE" and self._is_for_plant(data) and (message := self._read(data)):
             try:
                 self._inbox.put_nowait(message)
@@ -208,6 +229,33 @@ class Discord:
         elif name == "MESSAGE_REACTION_ADD" and (sign := self._read_sign(data)):
             with suppress(queue.Full):
                 self._inbox.put_nowait(sign)
+
+    def _ask(self, what: Asked | str) -> None:
+        with suppress(queue.Full):
+            self._asked.put_nowait(what)
+
+    def _serve_next(self) -> None:
+        """Answer one command, and keep the line under its name up to date."""
+        try:
+            asked = self._asked.get(timeout=1)
+        except queue.Empty:
+            asked = None
+        if isinstance(asked, str) and self._channel:
+            self._commands.register(asked, self._channel)
+        elif isinstance(asked, Asked):
+            self._commands.answer(asked)
+        if self._is_only_there and time.monotonic() >= self._show_at and not self._stopping.is_set():
+            self._show_at = time.monotonic() + SHOW_EVERY
+            self._show_feeling()
+
+    def _show_feeling(self) -> None:
+        """Show how it feels, and nothing of why, because that can be about a person."""
+        life, now = self._service.life, self._service.now()
+        if life.state is None:
+            return
+        is_quiet = life.feels_like_talking(now)["quiet_until"] is not None
+        words = "wants some quiet for now" if is_quiet else f"feels {feeling_now(life, self._service.store, now)['words']}"
+        self._gateway.show(f"{RESTING if is_quiet else PLAIN} {words}"[:LONGEST_LINE], is_idle=is_quiet)
 
     def _read_sign(self, data: dict[str, Any]) -> Sign | None:
         """Return a plainly kind or unkind emoji that somebody put on words of the plant; None for any other."""
@@ -242,7 +290,7 @@ class Discord:
         text = self._readable(text, data)
         has_file = bool(data.get("attachments") or data.get("sticker_items"))
         username = str(author.get("username") or "")
-        return Message(str(data["channel_id"]), int(data["id"]), text.strip(), has_file, str(author["id"]), username)
+        return Message(str(data["channel_id"]), int(data["id"]), text.strip(), has_file, str(author["id"]), username, _photo_in(data))
 
     def _readable(self, text: str, data: dict[str, Any]) -> str:
         """Put words in place of the codes in which Discord sends names, channels and emoji of a server."""
@@ -303,6 +351,10 @@ class Discord:
         """Return under which name the plant remembers an account: the username that it had first, or for the owner that of the settings."""
         if account == self._owner:
             return self._owner_name
+        with self._naming:  # two threads can meet somebody at once
+            return self._name_kept(account, username)
+
+    def _name_kept(self, account: str, username: str) -> str:
         if name := self._ledger.name_of(account):
             return name
         wanted = re.sub(r"^[\W\d_]+", "", username, flags=re.ASCII)[:26]
@@ -408,9 +460,12 @@ class Discord:
         is_shared = any(other != account and now - at < TOGETHER for other, at in self._spoke.items())
         self._spoke[account] = now
         name, limit = self._service.config.name or "The plant", self._service.config.http.message_limit
-        if any(one.has_file for one in messages):
-            self._notice(channel, "photo", f"{name} cannot see photos or files here. The page can show it a photo.")
-        words = [one for one in messages if one.text]
+        can_see = channel == self._channel and self._is_only_there and self._service.outside.eyes is not None
+        messages = [one if can_see else one._replace(photo=None) for one in messages]
+        if any(one.has_file and not one.photo for one in messages):
+            what = "only photos (JPEG, PNG or WebP, at most 5 MB)" if can_see else "no photos or files here; the page can show it a photo"
+            self._notice(channel, "photo", f"{name} can see {what}.")
+        words = [one for one in messages if one.text or one.photo]
         if any(len(one.text) > limit for one in words):
             self._post(channel, f"*{name} did not hear that: a message can have at most {limit} characters.*")
             words = [one for one in words if len(one.text) <= limit]
@@ -440,13 +495,17 @@ class Discord:
 
     def _talk(self, group: Sequence[Message], who: str, name: str, *, is_shared: bool) -> bool:
         """Say something to the plant and hand on its answer. False when the service stops before the plant has heard it."""
-        channel, about, text = group[-1].channel, group[-1].number, "\n".join(one.text for one in group)
+        channel, about, text = group[-1].channel, group[-1].number, "\n".join(one.text for one in group if one.text)
+        photo = next((one.photo for one in reversed(group) if one.photo), None)
         is_there = channel == self._channel
         try:
             with self._typing(channel):
-                moment = self._service.talk(
-                    text, who, is_vouched=True, can_nod=is_there and self._is_only_there, is_overheard=is_there,
-                )
+                how = {"is_vouched": True, "can_nod": is_there and self._is_only_there, "is_overheard": is_there}
+                moment = self._show_photo(photo, group[-1].account, text, who, how) if photo else None
+                if moment is None and not text:
+                    self._notice(channel, "no photo", f"{name} could not look at that photo.")
+                    return True
+                moment = moment or self._service.talk(text, who, **how)
                 reply = moment.reply
         except BusyError:
             if self._stopping.is_set() or self._service.stopping.is_set():
@@ -467,6 +526,16 @@ class Discord:
         elif why := self._why_no_words(reply, name):
             self._notice(channel, "no words", why)
         return True
+
+    def _show_photo(self, address: str, account: str, text: str, who: str, how: dict[str, bool]) -> Moment | None:
+        """Hold up a photo from the channel, and return the moment; None when it could not be looked at, and nothing has happened."""
+        try:
+            if account != self._owner and not self._ledger.spend(f"discord photo {account}", get_time().date(), PHOTOS_A_DAY):
+                return None
+            return self._service.show(read_photo(fetch_photo(address, LARGEST_PHOTO)), text, who, **how)
+        except (DiscordError, ServiceError, ValueError, sqlite3.Error) as error:
+            self._logger.warning("discord: a photo was not looked at (%s)", type(error).__name__)
+            return None
 
     def _tells_secret(self, text: str, their_words: str = "") -> bool:
         """Tell whether words hold what somebody told in confidence, unless the one who is answered just brought it up here."""
@@ -603,6 +672,13 @@ def _sign_for(moment: Moment) -> str:
     if effect <= -0.3:
         return SORE
     return WARM if effect >= 0.3 else GLAD if moment.feeling.pleasure > 0.15 else PLAIN
+
+
+def _photo_in(data: dict[str, Any]) -> str | None:
+    """Return the address of the last photo of a message that the plant could look at."""
+    files = data.get("attachments") or ()
+    fit = [one for one in files if str(one.get("content_type")).split(";")[0] in KINDS and 0 < int(one.get("size") or 0) <= LARGEST_PHOTO]
+    return str(fit[-1].get("url")) if fit else None
 
 
 def split(text: str, longest: int = LONGEST_MESSAGE) -> list[str]:
