@@ -112,7 +112,7 @@ function turnItem(turn) {
   for (const act of turn.acts) {
     const words = act.text && act.action !== "sleep" ? `: “${act.text}”` : "";
     item.append(make("div", `${DID[act.action] || act.action}${act.to ? ` ${act.to}` : ""}${words}`));
-    if (act.action === "sleep" || act.action === "use" || isPlant(act.to) || !act.is_done) item.append(make("p", act.result, act.is_done ? "quiet" : "alarm"));
+    if (act.action === "sleep" || act.action === "use" || isPlant(act.to) || !act.is_done) item.append(make("p", act.result, "quiet"));
     if (act.thought) item.append(make("p", act.thought, "quiet"));
   }
   return item;
@@ -317,11 +317,19 @@ async function smaller(file) { // drawn anew, so that place, time and camera do 
   return photo;
 }
 
+const FORGOTTEN = "(forgotten, because they asked for it)";
+
+function withoutGaps(items) { // several forgotten lines after each other are one gap
+  const isGone = (item) => item.textContent.endsWith(`: ${FORGOTTEN}`);
+  return items.filter((item, index) => !isGone(item) || !index || !isGone(items[index - 1]))
+    .map((item) => (isGone(item) ? make("li", FORGOTTEN, "quiet") : item));
+}
+
 function showLines(moments) {
   const box = at("lines");
   const isAtEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   const said = moments.filter((moment) => moment.heard || moment.said).sort((a, b) => new Date(a.time) - new Date(b.time));
-  list("lines", said.flatMap((moment) => {
+  list("lines", withoutGaps(said.flatMap((moment) => {
     const items = [];
     if (moment.heard) items.push(make("li", `${moment.who || "You"}: ${moment.heard}`));
     if (moment.seen) items.push(make("li", `The photo showed: ${moment.seen}`, "quiet"));
@@ -332,7 +340,7 @@ function showLines(moments) {
       items.push(make("li", `No answer in words (${why}). Worked out by code, it felt: ${moment.felt}. ${moment.because.join(" ")}`, "quiet"));
     }
     return items;
-  }));
+  })));
   if (isAtEnd) box.scrollTop = box.scrollHeight;
 }
 
@@ -423,6 +431,11 @@ function tellTyping() {
   ask("/api/listen", {}).then(refresh, () => { toldTyping = 0; });
 }
 at("message").addEventListener("input", tellTyping);
+at("message").addEventListener("keydown", (event) => { // on a phone Enter stays a new line, because it has no Shift+Enter
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing || matchMedia("(pointer: coarse)").matches) return;
+  event.preventDefault();
+  if (!at("send").disabled) at("talk-form").requestSubmit();
+});
 
 at("name").value = kept.get("name");
 at("name").addEventListener("change", () => kept.set("name", at("name").value.trim()));
