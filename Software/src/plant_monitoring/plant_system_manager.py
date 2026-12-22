@@ -12,6 +12,8 @@ from .plant_monitoring_system import PlantMonitoringSystem
 type PlantSystems = dict[int, PlantMonitoringSystem]
 type Threads = dict[int, threading.Thread]
 
+STOP_TIMEOUT = 5.0  # seconds to wait for a system to finish what it is doing
+
 
 class PlantSystemManager:
     """Manages multiple PlantMonitoringSystem instances."""
@@ -109,14 +111,15 @@ class PlantSystemManager:
             self.logger.debug("Stopping thread %s", thread)
 
             plant_system.running = False
-            self.threads[agent_id].join(timeout=5.0)
+            self.threads[agent_id].join(timeout=STOP_TIMEOUT)
 
             # Check if thread stopped
             if self.threads[agent_id].is_alive():
+                # Kept, so that a second run cannot start beside this one
                 self.logger.warning("Thread did not stop within timeout period")
-            else:
-                self.logger.info("Thread stopped successfully")
+                return
 
+            self.logger.info("Thread stopped successfully")
             del self.threads[agent_id]
         else:
             self.logger.warning("System is not running")

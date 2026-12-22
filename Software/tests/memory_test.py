@@ -17,6 +17,7 @@ import pytest
 import yaml
 
 from src.database.chroma_manager import ChromaManager
+from src.helpers.emotion_helpers import pad_to_text
 from src.helpers.memory_helper import manage_chat_history, summarize_chat_history
 from src.helpers.tool_helper import (
     EmotionalSearchTool,
@@ -256,6 +257,16 @@ def test_clock_set_back_does_not_break_strength(manager: ChromaManager) -> None:
     assert manager.recall("dry soil", CALM)[0]["strength"] < 1.0
 
 
+def test_faded_memories_do_not_crowd_out_a_live_one(manager: ChromaManager, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("src.database.chroma_manager.TEXT_CANDIDATES", 2)
+    for _ in range(3):
+        manager.add_interaction(CALM, "dry soil")
+    later(days=200)
+    manager.add_interaction(CALM, "dry soil today")
+
+    assert summaries(manager.search_by_text("dry soil")) == ["dry soil today"]
+
+
 # --- old records
 
 
@@ -445,6 +456,27 @@ def test_manage_stores_both_parts_with_mood_and_conditions(emodel: Mock) -> None
         felt="Awful.",
         conditions={"temperature": 31.0, "humidity": 40.0},
     )
+
+
+def test_memory_feels_like_the_exchanges_that_leave_not_like_later_ones(emodel: Mock) -> None:
+    """The mood is happy by now, but the exchanges that leave the history were frightening."""
+    emodel.get_pad.return_value = HAPPY.copy()
+    emodel.get_highest_severity_event_pad.return_value = HAPPY.copy()
+    emodel.get_most_severe_episode_description.return_value = "watered at last"
+    llm = reply('{"summary": "Facts."}')
+    monitoring = system(Mock(), emodel, llm, 8)
+    for index, mood, weighs in ((0, AFRAID, "the soil was dry"), (2, CALM, None), (4, HAPPY, "watered at last")):
+        feeling = {"mood": mood, "strongest": mood, "weighs": weighs}
+        monitoring.chat_history[index].additional_kwargs["feeling"] = feeling
+
+    manage_chat_history(monitoring)
+
+    stored = monitoring.chroma_manager.add_interaction.call_args.kwargs
+    assert stored["emotionality"] == AFRAID
+    assert stored["felt"] == f"I felt {pad_to_text(CALM).lower()}."
+    prompt = str(llm.invoke.call_args.args[0][0].content)
+    assert "the soil was dry" in prompt
+    assert "watered at last" not in prompt
 
 
 def test_manage_without_known_conditions(emodel: Mock) -> None:

@@ -204,6 +204,19 @@ def test_a_failed_event_leaves_no_trace_in_the_history() -> None:
     assert [message.type for message in world.system.chat_history] == ["system", "ai"]
 
 
+def test_each_event_keeps_how_it_felt() -> None:
+    world = World(AgentType.COMPLEX)
+    world.event("wl")
+    feeling = world.system.chat_history[0].additional_kwargs["feeling"]
+    events = world.model.get_events()
+    assert feeling["mood"] == pytest.approx(world.model.get_pad(), abs=1e-3)
+    assert feeling["strongest"] == events[0].pad_values
+
+    world.event("wat")
+    assert world.system.chat_history[0].additional_kwargs["feeling"] == feeling
+    assert world.system.chat_history[2].additional_kwargs["feeling"]["strongest"] in [event.pad_values for event in events[2:]]
+
+
 def test_live_plant_survives_a_failed_event() -> None:
     world = World(AgentType.BASIC_AGENT)
     done = threading.Event()

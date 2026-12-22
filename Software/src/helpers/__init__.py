@@ -15,6 +15,7 @@ from .flagger_helper import (
     update_average_soil_moisture,
 )
 from .memory_helper import (
+    feeling_of_exchange,
     manage_chat_history,
     save_data_to_file,
     save_flags_to_file,
@@ -89,6 +90,7 @@ __all__ += [
 
 # Memory management
 __all__ += [
+    "feeling_of_exchange",
     "manage_chat_history",
     "summarize_chat_history",
 ]

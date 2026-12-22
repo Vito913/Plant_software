@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Final
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-from src.used_types import EmotionalResponseProtocol, FlagList, PadValues
+from src.used_types import EmotionalEvent, EmotionalResponseProtocol, ExchangeFeeling, FlagList, PadValues
 from src.used_types.tool_types import ChatSummary
 from src.utils.logging_config import get_component_logger
 
@@ -53,14 +53,53 @@ def _format_transcript(chat_history: list[BaseMessage]) -> str:
     return "\n".join(lines)
 
 
-def _describe_mood(emodel: EmotionalResponseProtocol) -> str:
-    """Describe the current mood and what weighs most on it."""
-    lines = [
-        f"Mood right now: {pad_to_text(emodel.get_pad())}",
-        f"Strongest feeling lately: {pad_to_text(emodel.get_highest_severity_event_pad())}",
+def _severity(pad: PadValues) -> float:
+    """Return how far a feeling is from neutral."""
+    return abs(pad["pleasure"]) + abs(pad["arousal"]) + abs(pad["dominance"])
+
+
+def feeling_of_exchange(emodel: EmotionalResponseProtocol, earlier: list[EmotionalEvent]) -> ExchangeFeeling:
+    """Return how the exchange that just ended felt.
+
+    Args:
+        emodel: Emotional model after the exchange
+        earlier: Copy of its events from before the exchange
+    """
+    mood = emodel.get_pad().copy()
+    felt = [event.pad_values for event in emodel.get_events() if not any(event is old for old in earlier)]
+    return ExchangeFeeling(
+        mood=mood,
+        strongest=max(felt, key=_severity, default=mood).copy(),
+        weighs=emodel.get_most_severe_episode_description(),
+    )
+
+
+def _feeling_during(chat_history: list[BaseMessage], emodel: EmotionalResponseProtocol) -> ExchangeFeeling:
+    """Join the feelings kept with the messages; the present state when none were kept."""
+    feelings: list[ExchangeFeeling] = [
+        message.additional_kwargs["feeling"] for message in chat_history if "feeling" in message.additional_kwargs
     ]
-    if episode := emodel.get_most_severe_episode_description():
-        lines.append(f"What weighs most: {episode}")
+    if not feelings:
+        return ExchangeFeeling(
+            mood=emodel.get_pad().copy(),
+            strongest=emodel.get_highest_severity_event_pad().copy(),
+            weighs=emodel.get_most_severe_episode_description(),
+        )
+    return ExchangeFeeling(
+        mood=feelings[-1]["mood"],
+        strongest=max((feeling["strongest"] for feeling in feelings), key=_severity),
+        weighs=next((feeling["weighs"] for feeling in reversed(feelings) if feeling["weighs"]), None),
+    )
+
+
+def _describe_mood(feeling: ExchangeFeeling) -> str:
+    """Describe the mood at the end of the experiences and what weighed most on it."""
+    lines = [
+        f"Mood right now: {pad_to_text(feeling['mood'])}",
+        f"Strongest feeling lately: {pad_to_text(feeling['strongest'])}",
+    ]
+    if feeling["weighs"]:
+        lines.append(f"What weighs most: {feeling['weighs']}")
     return "\n".join(lines)
 
 
@@ -92,7 +131,7 @@ def summarize_chat_history(
     Args:
         chat_history: The messages to summarise
         llm: Model that writes the summary, called once
-        emodel: Emotional model that colours the second part; without it `felt` is None
+        emodel: Emotional model, whose state counts when the messages carry no feelings; without it `felt` is None
 
     Returns:
         ChatSummary: Always usable, also when the model reply is not
@@ -105,8 +144,9 @@ said or asked, what I said or did. Keep what I sensed apart from what a person s
 feelings, no judgement, no comfort, and nothing that is not in the experiences.
 """
     answer_format = '{"summary": "..."}'
-    if emodel:
-        mood = _describe_mood(emodel)
+    feeling = _feeling_during(chat_history, emodel) if emodel else None
+    if feeling:
+        mood = _describe_mood(feeling)
         prompt += f"""
 "felt": one to three sentences, first person. How it felt to me, in my own words, and why, given this state:
 {mood}
@@ -124,9 +164,9 @@ Answer with JSON only: {answer_format}"""
     if not summary:
         logger.warning("No usable summary in the model reply, keeping the start of the transcript")
         summary = transcript[:MAX_FALLBACK_LENGTH]
-    if not emodel:
+    if not feeling:
         return ChatSummary(summary=summary, felt=None)
-    return ChatSummary(summary=summary, felt=felt or f"I felt {pad_to_text(emodel.get_pad()).lower()}.")
+    return ChatSummary(summary=summary, felt=felt or f"I felt {pad_to_text(feeling['mood']).lower()}.")
 
 
 def _mean_conditions(messages: list[BaseMessage]) -> dict[str, float] | None:
@@ -169,9 +209,9 @@ def manage_chat_history(
     profile = monitoring_system.agent.profile
     emodel = profile.emotional_model
     memory = summarize_chat_history(chat_history=chat_history[:leaving], llm=profile.llm, emodel=emodel)
-    emotionality = emodel.get_highest_severity_event_pad().copy() if emodel else PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
+    neutral = PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
     chroma_manager.add_interaction(
-        emotionality=emotionality,
+        emotionality=_feeling_during(chat_history[:leaving], emodel)["strongest"] if emodel else neutral,
         summary=memory["summary"],
         felt=memory["felt"],
         conditions=_mean_conditions(chat_history[:leaving]),

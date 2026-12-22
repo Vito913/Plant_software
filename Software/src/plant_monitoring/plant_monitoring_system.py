@@ -10,6 +10,7 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from src.agent import PlantAgent
 from src.database import Database, add_message_to_db
 from src.helpers import (
+    feeling_of_exchange,
     get_conditions,
     manage_chat_history,
     process_flags,
@@ -168,9 +169,11 @@ class PlantMonitoringSystem:
         Returns:
             The reply, or None when the system is not running
         """
-        if not self.running:
-            return None
-        return self.process_agent(flags=flags, save_to_file=save_to_file, run_id=run_id)
+        with self._processing_lock:
+            # The system may have stopped while an earlier message was being processed
+            if not self.running:
+                return None
+            return self._process_agent(flags=flags, save_to_file=save_to_file, run_id=run_id)
 
     def _recall(self, event: str, mood: PadValues | None) -> list[ProcessedInteraction]:
         """Return the memories that an event brings back by itself.
@@ -233,6 +236,7 @@ class PlantMonitoringSystem:
         if self.agent.emotional_model and self.agent.profile.emodel:
             initial_pad_values = self.agent.emotional_model.get_pad().copy()
             collection["initial_pad"] = initial_pad_values
+        earlier_events = list(self.agent.emotional_model.get_events()) if self.agent.emotional_model else []
 
         # Added to the history together with the reply, so a failed event leaves nothing behind
         full_chat_history = [*self.chat_history, new_message]
@@ -274,11 +278,7 @@ class PlantMonitoringSystem:
         collection["interaction_time"] = get_formatted_time()
 
         # Add robust tool output fields if present
-        if "tool_calls" in agent_output:
-            collection["tool_calls"] = agent_output["tool_calls"]
-
-        if "tool_responses" in agent_output:
-            collection["tool_responses"] = agent_output["tool_responses"]
+        collection |= {key: agent_output[key] for key in ("tool_calls", "tool_responses") if key in agent_output}
 
         # Add reasoning trace to collection (if you want to keep the trace for debugging)
         if "all_messages" in agent_output:
@@ -294,6 +294,9 @@ class PlantMonitoringSystem:
 
         # Update emotional model and get PAD values if applicable
         if self.agent.emotional_model:
+            # Kept with the message, so a later summary tells how it felt then, not how the plant feels by that time
+            new_message.additional_kwargs["feeling"] = feeling_of_exchange(self.agent.emotional_model, earlier_events)
+
             if self.agent.profile.emodel and "pad_after" in agent_output:
                 collection["pad_agent_response"] = agent_output.get("pad_after")
 
@@ -365,11 +368,16 @@ class PlantMonitoringSystem:
             return summarized_content
         return None
 
-    def check_flags(self) -> None:
-        """Monitors plant conditions by checking various sensor flags using Flagger.check_all()."""
-        self.logger.info("Starting flag checking thread")
+    def check_flags(self, stop: threading.Event | None = None) -> None:
+        """Monitors plant conditions by checking various sensor flags using Flagger.check_all().
 
-        while self.running:
+        Args:
+            stop: Set when the run that this worker belongs to ends; also cuts a pause short
+        """
+        self.logger.info("Starting flag checking thread")
+        stop = stop or threading.Event()
+
+        while self.running and not stop.is_set():
             pause = 0.1
             try:
                 flags = self.flagger.check_all() if self.flagger else FlagList(flags=[])
@@ -380,7 +388,7 @@ class PlantMonitoringSystem:
                 # The database may be back at the next check
                 self.logger.exception("Error while checking flags")
                 pause = FLAG_ERROR_PAUSE
-            time.sleep(pause)
+            stop.wait(pause)
 
         self.logger.info("Exiting flag checking thread.")
 
@@ -388,6 +396,8 @@ class PlantMonitoringSystem:
         """Starts the main loop and threads for message processing and flag checking."""
         self.logger.info("Starting plant monitoring system")
         process_thread = None
+        flag_thread = None
+        stop = threading.Event()
         self.running = True
 
         if started_event:
@@ -399,6 +409,7 @@ class PlantMonitoringSystem:
             self.logger.info("Starting flag checking thread")
             flag_thread = threading.Thread(
                 target=self.check_flags,
+                args=(stop,),
                 daemon=True,
                 name=f"FlagThread-{self.agent.profile.agent_id}",
             )
@@ -423,6 +434,10 @@ class PlantMonitoringSystem:
         except ValueError:
             self.logger.exception("Value error in main monitoring loop")
         finally:
+            stop.set()
+            if flag_thread is not None:
+                self.logger.info("Joining flag thread")
+                flag_thread.join()
             if process_thread is not None and process_thread.is_alive():
                 self.logger.info("Joining process thread")
                 process_thread.join()

@@ -381,7 +381,12 @@ class ChromaManager:
         query: Embedding = self.embeddings.embed_query(query_text)
         by_id = {memory.entry["id"]: memory for memory in memories}
         for collection in {memory.collection.name: memory.collection for memory in memories}.values():
-            results = collection.query(query_embeddings=[query], n_results=TEXT_CANDIDATES, include=["distances"])
+            results = collection.query(
+                query_embeddings=[query],
+                n_results=TEXT_CANDIDATES,
+                ids=[memory.entry["id"] for memory in memories if memory.collection.name == collection.name],
+                include=["distances"],
+            )
             for record_id, distance in zip(results["ids"][0], (results["distances"] or [[]])[0], strict=True):
                 if record_id in by_id:
                     by_id[record_id].entry["distance"] = float(distance)

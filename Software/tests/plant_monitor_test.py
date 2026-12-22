@@ -312,6 +312,59 @@ def test_run_ends_when_stopped(monitor: PlantMonitoringSystem) -> None:
     assert monitor.running is False
 
 
+def test_chat_that_waited_while_the_system_stopped_gets_no_answer(monitor: PlantMonitoringSystem, agent: Mock) -> None:
+    """The system stops while another message holds the lock."""
+    lock = MagicMock()
+    lock.__enter__.side_effect = stop_after(monitor)
+    monitor._processing_lock = lock
+    monitor.running = True
+
+    assert monitor.answer(FlagList(["hi"], message="hello"), save_to_file=False, run_id=RUN_ID) is None
+
+    agent.run.assert_not_called()
+    assert monitor.chat_history == []
+
+
+def test_stopping_also_ends_a_flag_worker_that_pauses_after_an_error(monitor: PlantMonitoringSystem) -> None:
+    checked = threading.Event()
+
+    def fail() -> FlagList:
+        checked.set()
+        raise DatabaseError(message="down")
+
+    monitor.flagger = Mock(spec=Flagger)
+    monitor.flagger.check_all.side_effect = fail
+    monitor.simulation_mode = False
+    thread = threading.Thread(target=monitor.run, daemon=True)
+    thread.start()
+    assert checked.wait(5)
+
+    monitor.running = False
+    thread.join(5)
+
+    assert not thread.is_alive()
+    assert not [worker for worker in threading.enumerate() if worker.name == "FlagThread-7"]
+
+
+def test_system_that_is_still_stopping_is_not_started_twice(monitor: PlantMonitoringSystem) -> None:
+    release, runs = threading.Event(), []
+
+    def run() -> None:
+        runs.append(1)
+        release.wait(10)
+
+    manager = PlantSystemManager(verbose=False)
+    manager.add_plant_system(monitor)
+    with patch.object(monitor, "run", run), patch("src.plant_monitoring.plant_system_manager.STOP_TIMEOUT", 0.05):
+        manager.start_system(7)
+        manager.stop_system(7)
+        manager.start_system(7)
+        release.set()
+        manager.threads[7].join(5)
+
+    assert len(runs) == 1
+
+
 def test_manager_starts_and_stops_system(monitor: PlantMonitoringSystem) -> None:
     manager = PlantSystemManager(verbose=False)
     manager.add_plant_system(monitor)

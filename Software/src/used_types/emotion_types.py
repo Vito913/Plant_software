@@ -24,6 +24,20 @@ class PadValues(TypedDict):
     dominance: float
 
 
+class ExchangeFeeling(TypedDict):
+    """How one event and its reply felt, kept with the exchange.
+
+    Attributes:
+        mood: The mood after the reply
+        strongest: The strongest feeling during the exchange
+        weighs: What weighed most at the time
+    """
+
+    mood: PadValues
+    strongest: PadValues
+    weighs: str | None
+
+
 @dataclass
 class EmotionalEvent:
     """Represents an emotional event with associated stimulus, PAD values, timestamp, intensity, and importance."""

@@ -4,6 +4,7 @@ from .emotion_types import (
     EmotionalEpisode,
     EmotionalEvent,
     EmotionalResponseProtocol,
+    ExchangeFeeling,
     PadValues,
 )
 from .tool_types import (
@@ -71,6 +72,7 @@ __all__ += [
     "EmotionalEpisode",
     "EmotionalEvent",
     "EmotionalResponseProtocol",
+    "ExchangeFeeling",
     "PadValues",
 ]
 __all__ += [
