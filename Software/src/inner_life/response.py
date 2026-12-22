@@ -62,6 +62,7 @@ NOT_CLEAR: Final = (
     "The page has a Forget button beside each thing too."
 )
 type Forgot = Literal["gone", "unknown", "unclear"]
+BACKGROUND: Final = "What you notice now. It is background, so leave it out unless they ask about it or it just changed:"
 UNCHANGED: Final = "Nothing has clearly changed yet. That takes weeks or months."
 SILENCE: Final = re.compile(r"^\W*silence\W*$", re.IGNORECASE)  # how the model says that it does not answer
 LINE_KEPT: Final = 400  # characters of an earlier line of a talk
@@ -290,10 +291,11 @@ def _moment_in_words(
     facts, on_mind, forgot = rest
     happened = [fact.text for fact in event.facts]
     noticed = [text for text in situation.fact_texts if text not in happened]
+    is_going_on = event.message is not None and any(line.speaker == "plant" for line in for_ears_of(event.who, state.talk))
     blocks = [
         f"It is {_time_in_words(now)}.",
         _listed("What just happened:", happened),
-        _listed("What you notice now:", noticed or ([] if happened else ["nothing you can be sure of"])),
+        _listed(BACKGROUND if is_going_on else "What you notice now:", noticed or ([] if happened else ["nothing you can be sure of"])),
     ]
     if feeling is not None:
         blocks += [

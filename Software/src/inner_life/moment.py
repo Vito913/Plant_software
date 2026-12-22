@@ -1007,7 +1007,7 @@ class Life:
             forgot=forgot,
             manner=manner.told if manner else (),
         )
-        reply = shaped(reply, manner, heard.language if heard else None)
+        reply = shaped(reply, manner, heard.language if heard else None, who=state.talks_with, talk=state.talk)
         if not reply.text or heard is None:
             is_unasked, is_need = situation.event.message is None, situation.event.kind == EventKind.NEED_UNMET
             why = why_unsaid(state, "", reply.text, now, self._opened(), is_need=is_need) if reply.text and is_unasked else None

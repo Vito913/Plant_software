@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from src.inner_life import talking
 from src.inner_life.config import Comfort, Settings, Switches
 from src.inner_life.judges import RulesJudge
 from src.inner_life.listening import RulesListener
@@ -37,6 +38,7 @@ from src.inner_life.types import (
     Moment,
     Opinion,
     OwnTurn,
+    Reply,
     Talked,
     Told,
 )
@@ -490,3 +492,28 @@ def test_switched_off_it_always_feels_like_talking() -> None:
     assert home.life.state.talked == Talked()
     assert not Switches().talking
     assert not home.life.feels_like_talking(home.now)["words"]
+
+
+@pytest.mark.parametrize(("said", "left"), [
+    ("Yes, Sam, I am.", "Yes, I am."),
+    ("Sam, not yet.", "Not yet."),
+    ("It is mild in here, Sam. Sam, listen.", "It is mild in here. Listen."),
+    ("I like Sam.", "I like Sam."),
+    ("I told Sam about it.", "I told Sam about it."),
+])
+def test_a_name_that_only_addresses_can_be_left_out(said: str, left: str) -> None:
+    assert talking.without_name(said, "Sam") == left
+
+
+def test_a_name_is_not_said_in_every_answer() -> None:
+    def answer(*before: str) -> str | None:
+        talk = [Exchange(time=NOON, speaker="plant", text=text) for text in before]
+        return talking.shaped(Reply(text="Not yet, Sam."), talking.Manner(), "English", who="Sam", talk=talk).text
+
+    assert answer() == "Not yet, Sam."
+    assert answer("Hi Sam.", "Good.") == "Not yet."
+    assert answer("Hi Sam.", *["Good."] * talking.NAME_RESTS) == "Not yet, Sam."
+
+
+def test_a_short_answer_is_not_only_an_echo() -> None:
+    assert talking.shortened("Funny? A cactus walked in, nobody hugged it.", 7) == "A cactus walked in, nobody hugged it."

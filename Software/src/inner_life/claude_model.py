@@ -20,7 +20,7 @@ from .types import ModelReply
 SONNET: Final = "claude-sonnet-5-6"
 HAIKU: Final = "claude-haiku-5-5"
 KEY_FILE: Path = Path(__file__).resolve().parents[2] / ".secrets" / "claude_key"
-TIMEOUT: Final = 60.0  # seconds
+TIMEOUT: Final = 20.0  # seconds; answers take two to six, and somebody waits. One that hangs is asked again
 ROOM_TO_THINK: Final = 2000  # tokens on top of the answer; these models think first, and that counts too
 EFFORT: Final = "low"  # a few sentences of talk need little thought, and somebody is waiting
 

@@ -14,7 +14,7 @@ import re
 from typing import Final, Literal, NamedTuple
 
 from .config import Settings
-from .knowing import FAULT, NOT_YET, is_due
+from .knowing import FAULT, NOT_YET, is_due, is_named
 from .listening import RulesListener
 from .opinions import FRESH, SOMEONE, key_of, soreness, trust_in
 from .reasons import quoted, straight
@@ -31,6 +31,8 @@ OPEN_KEPT: Final = 3
 FEWEST_WORDS: Final = 6
 WORDS_AT_THE_END: Final = 18  # of an answer that lets a talk end
 WORDS_OF_NOTICE: Final = 24
+NAME_RESTS: Final = 4  # answers after which it may call somebody by their name again
+ECHO: Final = 4  # words
 QUIET_REASON: Final = "it has talked a lot and wants quiet for a while"
 NOTICE_REASON: Final = "it has talked a lot, so it says that it wants quiet for a while"
 WANTS_QUIET: Final = "you talked a lot and want some quiet yourself for now"
@@ -255,11 +257,16 @@ def manner_of(
     return Manner(may_ask=may_ask, words=words, told=(*told, MAY_ASK if may_ask else ASK_NOTHING))
 
 
-def shaped(reply: Reply, manner: Manner | None, language: str | None) -> Reply:
-    """Hold an answer to how it was to be given, because a model does not always keep to what it is told."""
+def shaped(reply: Reply, manner: Manner | None, language: str | None, *, who: str | None = None, talk: Sequence[Exchange] = ()) -> Reply:
+    """Hold an answer to how it was to be given, because a model does not always keep to what it is told.
+
+    `who` is the name of whoever it answers, and `talk` what was said before.
+    """
     if manner is None or manner.is_free or not reply.text:
         return reply
     text = reply.text if manner.may_ask else without_question(reply.text)
+    if who and any(is_named(line.text, {who}) for line in [one for one in talk if one.speaker == "plant"][-NAME_RESTS:]):
+        text = without_name(text, who)
     if manner.words is not None:
         text = _without_guilt(text)
         text = shortened(text, manner.words) if text else NOTICES.get(language or "English", NOTICES["English"])
@@ -390,9 +397,22 @@ def _without_question_at_end(sentence: str) -> str:
     return sentence
 
 
+def without_name(text: str, name: str) -> str:
+    """Take away a name with which somebody is only addressed, as in "Yes, Sam." It stays where the sentence needs it."""
+    called = re.escape(name)
+    text = re.sub(rf"(?:(?<=^)|(?<=[.!?…] )){called}, (\w)", lambda found: found[1].upper(), text, flags=re.IGNORECASE)
+    return re.sub(rf", {called}(?=[.!?…,]|$)", "", text, flags=re.IGNORECASE)
+
+
 def shortened(text: str, words: int) -> str:
-    """Keep the whole sentences that fit in so many words. A first one that is too long ends at a comma, or else is cut."""
+    """Keep the whole sentences that fit in so many words. A first one that is too long ends at a comma, or else is cut.
+
+    A first one that only repeats their words as a question, such as "Funny?", makes room for the rest.
+    """
     kept: list[str] = []
+    parts = _sentences(text)
+    if len(parts) > 1 and len(text.split()) > words and ASKS.search(parts[0]) and len(parts[0].split()) <= ECHO:
+        text = " ".join(parts[1:])
     for part in _sentences(text):
         if len(" ".join([*kept, part]).split()) > words:
             break

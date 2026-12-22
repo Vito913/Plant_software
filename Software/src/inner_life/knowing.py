@@ -90,7 +90,8 @@ STILL_REGRETS: Final = 0.1
 NOT_YET: Final = "You have not said sorry yet."
 SAYS_SORRY: Final = re.compile(
     r"\b(?:(?:i'?m|i am|so|very|really|truly) sorry|^sorry|i apologi[sz]e|my apologies|forgive me|i was wrong|(?:het )?spijt me|"
-    r"mijn excuses|vergeef me|sorry (?:for|that|about|voor|dat))\b",
+    r"mijn excuses|vergeef me|sorry (?:for|that|about|voor|dat|i (?!can|do|don|have|haven|need|must)\w+|ik (?!kan|moet|heb geen)\w+)|"
+    r"owe (?:you|them) (?:a sorry|an apology))\b",
     re.IGNORECASE,
 )
 
