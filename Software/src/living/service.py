@@ -6,6 +6,7 @@ Threads, and what each may wait for:
     life           looks at the body, may wait long for a judge or model
     web, one each  reads without waiting; talking waits for its turn
     care           the daily copy
+    discord, three if it is on; talking waits for its turn, as on the web
 
 Only one thread at a time lives a moment: the one that holds `_turn`.
 """
@@ -20,13 +21,13 @@ import re
 import shutil
 import threading
 import time
-from typing import IO, Any, Final, Protocol, Self
+from typing import IO, TYPE_CHECKING, Any, Final, Protocol, Self
 from zoneinfo import ZoneInfo
 
 from src.inner_life.moment import Life
 from src.inner_life.ports import ServiceError, World
 from src.inner_life.store import SqliteStore, StoreError
-from src.inner_life.types import Moment, OwnTurn
+from src.inner_life.types import LifeState, Moment, OwnTurn
 from src.utils.logging_config import get_component_logger
 
 from .board import Source
@@ -36,7 +37,11 @@ from .neighbours import Neighbours
 from .outside import KEPT_FOR_TALKS, Outside
 from .recorder import Recorder
 from .seeing import Photo, describe
+from .unasked import said_unasked
 from .world import EmptyWorld
+
+if TYPE_CHECKING:
+    from .discord import Discord
 
 LONGEST_PAUSE: Final = 600.0  # seconds between two tries when moments fail, because each try can cost money
 MOST_TALKING: Final = 4  # people answered or waiting at once
@@ -160,6 +165,8 @@ class Service:
         self.stopping = stopping
         self.last_error: tuple[datetime, str] | None = None
         self.last_copy: str | None = None
+        self.on_said: Callable[[str, str | None], None] | None = None  # gets unasked words and for whom; must return at once
+        self.discord: Discord | None = None
         self._clock = clock
         self._world = world or EmptyWorld()
         self._is_called = threading.Event()  # a person waits to talk
@@ -243,9 +250,10 @@ class Service:
         with self._turn:
             if self.stopping.is_set():
                 return True
-            began = time.monotonic()
+            began, before = time.monotonic(), self.life.state
             try:
                 self._remember_answers(self.life.tick(self.now()))
+                self._pass_on(before)
             except Exception as error:  # noqa: BLE001 - whatever failed, the plant tries again later
                 self.note_error("a moment failed", error)
                 return False
@@ -275,9 +283,11 @@ class Service:
             if self.stopping.is_set():
                 return None
             self._slow_for_own_time()
+            before = self.life.state
             try:
                 messenger = self.neighbours if self.neighbours.names() else None
                 turn = self.life.own_turn(self.now(), mind=mind, world=self._world, messenger=messenger, may_go_on=may_go_on)
+                self._pass_on(before)
             except Exception as error:  # noqa: BLE001 - whatever failed, the plant tries again later
                 self._own_failures += 1
                 self._own_problem = f"{type(error).__name__}: {str(error)[:300]}"
@@ -291,6 +301,12 @@ class Service:
         if any(act.action == "say" and act.is_done and not self.neighbours.called(act.to) for act in turn.acts):
             self.listen()  # so that somebody can read it and answer
         return turn
+
+    def _pass_on(self, before: LifeState | None) -> None:
+        """Hand on what was just said unasked, now that it is saved."""
+        if self.on_said:
+            for text, to in said_unasked(before, self.life.state, self.now(), self.life.settings):
+                self.on_said(text, to)
 
     def _slow_for_own_time(self) -> None:
         if self.pace:
@@ -516,6 +532,7 @@ class Service:
             f"model: {self.outside.model_reason or words}" if self.outside.model_reason or words else "",
             f"judge: {judge[1]}" if judge[1] else "",
             f"its own time: {self._own_problem}" if self._own_problem else "",
+            f"discord: {self.discord.problem}" if self.discord and self.discord.problem else "",
             "the clock is behind the last moment" if state and state.mood.updated - clock > timedelta(minutes=1) else "",
             f"last error: {self.last_error[1]}" if self.last_error else "",
         ]
@@ -559,6 +576,7 @@ class Service:
             "neighbours": {
                 "names": self.neighbours.names(), "messages_sent_today": self.neighbours.sent_today, "limit": self.neighbours.limit,
             },
+            "discord": self.discord.health() if self.discord else None,
             "can_see": self.outside.eyes is not None,
             "last_look_ms": round(self._look_ms, 1),
             "memory_mb": memory_mb(),

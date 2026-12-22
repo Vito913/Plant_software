@@ -23,6 +23,7 @@ out by code.
 | `--step 10` | a message every 10 simulated seconds, as the board; needs a lower speed |
 | `--folder PATH` | keeps the dry life after the end; a next run with it needs a later scenario date, so use a new folder |
 | `--name Ivy`, `--neighbour NAME=URL` | see [other plants](#other-plants); the ones in the settings are left alone |
+| `--discord` | also talks with you on [Discord](#on-discord), also when that is off in the settings |
 | `--port 8081` | another port, also for the real plant |
 
 ## Its voice
@@ -109,12 +110,50 @@ What a plant says goes to the other one and from there to Anthropic. A person co
 you speak, and lets no plant in until five minutes after your last words. You wait only when it is just answering another plant.
 Talks with plants are kept apart from talks with people.
 
+## On Discord
+
+A bot lets you, and nobody else, talk with it on Discord, and sends you what it says by itself. **What you say to each other then
+passes through Discord as well as Anthropic, and Discord keeps it, also after you let the plant forget something.** It is off until you do this:
+
+1. In Discord, make a server for you alone: the plus on the left, "Create My Own", "For me and my friends". A bot can only write to
+   somebody with whom it shares a server.
+2. In the [Developer Portal](https://discord.com/developers/applications) choose "New Application" and give it the name of the plant.
+3. On "Installation", set "Install Link" to "None" and save. Then on "Bot" switch "Public Bot" off, so that nobody else can add it. Leave
+   "Requires OAuth2 Code Grant" and all three "Privileged Gateway Intents" off.
+4. On "Bot", choose "Reset Token" and put the token, and nothing else, in `.secrets/discord_token`; then `chmod 600 .secrets/discord_token`.
+   Who has this token is the bot, so show it to nobody. With Docker, pass it as `DISCORD_TOKEN` instead.
+5. Copy the "Application ID" from "General Information", open
+   `https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&scope=bot&permissions=0` with it, and add the bot to your server. It needs
+   no permission at all for direct messages.
+6. In Discord, under User Settings, Advanced, switch on "Developer Mode". Right-click your own name, "Copy User ID".
+7. Fill in `configs/living.json`, with the number in quotes, and start again. Use the name that you use on the page:
+
+```
+"discord": {"on": true, "owner_id": "123456789012345678", "owner_name": "Vito", "channel_id": null}
+```
+
+Then click the bot in the member list of your server and send it a message. If nothing comes, `discord` in the health report says why.
+
+- **Only you:** Discord vouches for your account, so unlike on the page nobody can give your name. Messages of others, of bots and in
+  other places are dropped unread. Edits are not heard, photos are not seen.
+- **A channel too:** put the id of a channel ("Copy Channel ID") in `channel_id`. In a server Discord hides what you write from a bot, so this also needs
+  "Message Content Intent" on the "Bot" page, and `permissions=68608` in the invite: see the channel, write, and read back. Without
+  that intent Discord refuses the bot altogether. Everybody in that channel can read the answers, so only use one in which you are alone.
+- **By itself** it writes to you directly what is for you or for nobody in particular; what is for others stays on the page. The limits are those of
+  [its own time](#its-own-time). What Discord does not take within an hour is dropped, and can be read on the page.
+- **Order:** it waits until you have not sent anything for two seconds, and answers everything together.
+- **While it was off:** it hears what you wrote in the last day as one message, or only the last part when that is longer than
+  `http.message_limit`. Older messages are not answered, nor what stood there before its very first start.
+- *Words in italics* come from the program, not from the plant: no voice, busy, too long. Most kinds come at most once an hour. When it
+  chooses not to answer, nothing comes.
+- Do not run `--dry --discord` beside the real plant: both would answer.
+
 ## What it thinks of people
 
 Give a name on the page, or say it, and it keeps an opinion of you. A name that you say is put in the empty name field, because
 the plant itself carries no name over to the next message. The opinion is belief, disbelief and uncertainty, what hurt, and what you
 promised. It trusts you apart as company, with its care and to keep your word. It also keeps up to 25 facts that you tell about yourself, and asks once how it went when something was due. An insult offends; after half a day that is a grudge, which fades over weeks and faster after an apology,
-kindness or a kept promise. When hurt it may choose not to answer, but never when you apologise or need help. A name is
+kindness or a kept promise. When hurt it may choose not to answer, but never when you apologise or need help. On the page a name is
 not checked: anybody can give yours. How it works: [MATH.md](../src/inner_life/MATH.md).
 
 ## The real plant
@@ -208,6 +247,8 @@ Send `Authorization: Bearer <token>` when there is a token. Errors are `{"error"
 | broker away | tried again within a minute, for ever; the board keeps nothing, so readings of that time are lost |
 | board silent | needs become old after 5 minutes and unknown after 30 |
 | broken message | refused, counted, shown in the health report; taps wait for the next good one |
+| Discord away | tried again within five minutes, for ever; the rest goes on as usual |
+| Discord refuses the bot | not tried again before the next start; the health report says what to change |
 | disk full or failing | readings of up to a day wait in memory; failing moments are tried less and less often |
 | SIGTERM or Ctrl+C | a moment in progress gets 8 seconds, else it never happened |
 | crash | the life goes on from the last complete moment; taps not stored yet are kept |

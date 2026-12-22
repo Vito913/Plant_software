@@ -28,4 +28,5 @@ services:
       LIVING_TOKEN: ${LIVING_TOKEN:?set a long random token}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+      DISCORD_TOKEN: ${DISCORD_TOKEN:-}
     mem_limit: 1g

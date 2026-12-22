@@ -8,6 +8,7 @@ from typing import Annotated, Literal, Self
 from pydantic import ConfigDict, Field, StringConstraints, ValidationError, model_validator
 
 from src.inner_life.claude_model import HAIKU
+from src.inner_life.listening import is_name
 from src.inner_life.opinions import key_of
 from src.inner_life.types import Shape
 
@@ -15,6 +16,7 @@ type Port = Annotated[int, Field(ge=0, le=65_535)]  # 0 takes any free port, for
 type Seconds = Annotated[float, Field(gt=0)]
 type Name = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9_-]{0,40}$")]  # it becomes part of file names
 type PlantName = Annotated[str, StringConstraints(pattern=r"^\p{L}[\p{L}'-]*(?: \p{L}[\p{L}'-]*){0,2}$", max_length=30)]
+type DiscordId = Annotated[str, StringConstraints(pattern=r"^[1-9][0-9]{15,19}$")]  # in quotes: JSON rounds such a long number
 
 SECRETS: Path = Path(".secrets")
 SHORTEST_TOKEN = 16
@@ -110,6 +112,31 @@ class Neighbour(Shape):
     url: Annotated[str, StringConstraints(pattern=r"^https?://[^/?#@]+/?$")]
 
 
+class DiscordBot(Shape):
+    """A bot on Discord through which the owner, and nobody else, can talk with the plant.
+
+    Attributes:
+        owner_id: The number of the owner's account
+        owner_name: What the plant calls the owner
+        channel_id: A channel in which it listens too, besides direct messages
+    """
+
+    on: bool = False
+    owner_id: DiscordId | None = None
+    owner_name: PlantName | None = None
+    channel_id: DiscordId | None = None
+
+    @model_validator(mode="after")
+    def _knows_the_owner(self) -> Self:
+        if self.on and not (self.owner_id and self.owner_name):
+            msg = "discord needs `owner_id` and `owner_name` before it can be on"
+            raise ValueError(msg)
+        if self.owner_name and not is_name(self.owner_name):
+            msg = "discord: `owner_name` has to be a name"
+            raise ValueError(msg)
+        return self
+
+
 class LivingConfig(Shape):
     """Everything that can be set.
 
@@ -123,6 +150,7 @@ class LivingConfig(Shape):
         things: Devices that the plant may use by itself
         neighbours: Other plants that it may talk with
         neighbour_messages_per_day: How many messages it may send them, and how many each of them may send it
+        discord: Lets the owner talk with it on Discord
         text_model: Compare memories with the local text model, which is downloaded once (80 MB, free)
     """
 
@@ -142,6 +170,7 @@ class LivingConfig(Shape):
     things: tuple[Device, ...] = ()
     neighbours: tuple[Neighbour, ...] = ()
     neighbour_messages_per_day: Annotated[int, Field(ge=0, le=200)] = 10
+    discord: DiscordBot = DiscordBot()
     text_model: bool = True
 
     @model_validator(mode="after")
@@ -149,6 +178,9 @@ class LivingConfig(Shape):
         names = [key_of(one.name) for one in self.neighbours]
         if names and (not self.name or len({*names, key_of(self.name), key_of(None)}) < len(names) + 2):
             msg = "with neighbours, the plant needs a `name`, and all names have to differ"
+            raise ValueError(msg)
+        if self.discord.on and key_of(self.discord.owner_name) in {*names, key_of(self.name)}:
+            msg = "discord: `owner_name` is the name of a plant"
             raise ValueError(msg)
         return self
 
