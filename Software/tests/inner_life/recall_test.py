@@ -11,7 +11,7 @@ import pytest
 
 from src.inner_life.config import Settings, Switches
 from src.inner_life.ports import ServiceError
-from src.inner_life.recall import recall, search
+from src.inner_life.recall import Relation, recall, search
 from src.inner_life.types import EventKind, Need, Pad
 
 from .fakes import AFRAID, HAPPY, NOON, WordEmbedder, make_body, make_memory, make_situation
@@ -288,6 +288,25 @@ def test_looking_back_works_in_the_middle_of_trouble_and_keeps_to_the_need_that_
 
 
 # ---------- searching ----------
+
+
+@pytest.mark.parametrize("switches", [Switches(), SHUFFLED])
+def test_a_time_without_memories_brings_up_no_other_time(switches: Switches) -> None:
+    drought = make_memory("drought", time=NOW - timedelta(days=20))
+    assert ids(surfaced(asked("Hello!", water=0.1), [drought], switches=switches)) == ["drought"]
+    assert surfaced(asked("How was yesterday?", water=0.1), [drought], switches=switches) == ()
+
+
+def test_the_day_on_which_something_happened_is_not_today() -> None:
+    drought = make_memory("drought", time=NOW - timedelta(days=20))
+    assert ids(surfaced(asked("Do you remember the day your soil was so dry?", water=0.1), [drought])) == ["drought"]
+
+
+@pytest.mark.parametrize("limit", [0.9, 1.0])
+def test_whoever_was_there_never_makes_the_whole_score(limit: float) -> None:
+    memory = make_memory("dry", who=("Anna",))
+    (found,) = surfaced(DRY, [memory], relation=Relation("Anna"), settings=Settings(relation_bonus_limit=limit))
+    assert 0 < found.relation_bonus <= 0.9 * found.score
 
 
 def test_search_finds_by_words_and_returns_the_best_first() -> None:

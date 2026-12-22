@@ -144,6 +144,11 @@ def trust_from(good: float, bad: float, openness: float) -> Trust:
     return Trust(belief, disbelief, 1 - sure, belief + openness * (1 - sure))
 
 
+def beside_stranger(expected: float, openness: float) -> float:
+    """Return trust as a share of what a stranger gets. Whoever gives strangers none trusts nobody less than them."""
+    return expected / openness if openness else 1.0
+
+
 def _left(size: float, since: datetime, now: datetime, half_life_days: float) -> float:
     return size * 0.5 ** (max(0.0, (now - since) / timedelta(days=1)) / half_life_days)
 
@@ -222,11 +227,13 @@ def _met(opinions: Opinions, name: str | None, kind: OpinionKind, now: datetime)
     return known.model_copy(update={"last": now}) if known else Opinion(name=name or SOMEONE, kind=kind, first=now, last=now)
 
 
-def introduced(opinions: Opinions, name: str, since: datetime | None, now: datetime) -> Opinions:
+def introduced(
+    opinions: Opinions, name: str, since: datetime | None, now: datetime, settings: Settings | None = None,
+) -> Opinions:
     """Move what somebody without a name did in this talk to the name that they now give.
 
     Otherwise an insult or a promise would stay with nobody as soon as they say who they are. A secret is never moved,
-    because it is only likely, not sure, that both are the same person.
+    because it is only likely, not sure, that both are the same person. Evidence fades, so all of it is brought to `now` first.
     """
     nameless = find(opinions, None)
     if nameless is None or since is None or key_of(name) == key_of(None):
@@ -237,11 +244,11 @@ def introduced(opinions: Opinions, name: str, since: datetime | None, now: datet
     if not known and not any(parts.values()):
         return opinions
     new = _met(opinions, name, "person", now)
-    evidence = dict(new.evidence)
-    rest = dict(nameless.evidence)
+    days = (settings or Settings()).evidence_half_life_days
+    evidence, rest = _until_now(new.evidence, now, days), _until_now(nameless.evidence, now, days)
     for one in parts["experiences"]:
-        good, bad = max(0.0, one.good), max(0.0, -one.good)
-        old, left = evidence.get(one.aspect) or Evidence(updated=one.time), rest[one.aspect]
+        good, bad = (_left(max(0.0, size), one.time, now, days) for size in (one.good, -one.good))
+        old, left = evidence.get(one.aspect) or Evidence(updated=now), rest[one.aspect]
         evidence[one.aspect] = old.model_copy(update={"good": old.good + good, "bad": old.bad + bad})
         rest[one.aspect] = left.model_copy(update={"good": max(0.0, left.good - good), "bad": max(0.0, left.bad - bad)})
     moved = {field: (*getattr(new, field), *found) for field, found in parts.items()}
@@ -249,6 +256,16 @@ def introduced(opinions: Opinions, name: str, since: datetime | None, now: datet
     opinions = _put(opinions, new.model_copy(update={**moved, "known": (*new.known, *known), "evidence": evidence}))
     kept["known"] = tuple(one for one in nameless.known if one not in known)
     return _put(opinions, nameless.model_copy(update={**kept, "evidence": rest}))
+
+
+def _until_now(evidence: dict[Aspect, Evidence], now: datetime, days: float) -> dict[Aspect, Evidence]:
+    """Let evidence fade up to now, so that sums of different age can be added."""
+    return {
+        aspect: one.model_copy(update={
+            "good": _left(one.good, one.updated, now, days), "bad": _left(one.bad, one.updated, now, days), "updated": now,
+        })
+        for aspect, one in evidence.items()
+    }
 
 
 def spoke_nameless(opinions: Opinions, name: str, since: datetime, now: datetime) -> Opinions:
@@ -563,7 +580,7 @@ def coloured(heard: Heard, opinion: Opinion | None, now: datetime, settings: Set
         before = sum(FRESH < now - time < HELP_COUNTS for time in opinion.helped)
         sore *= before / (1 + before)
     if heard.effect > 0:
-        belief = trust.expected / settings.openness if topic == "honesty" else 1 + trust.expected - settings.openness
+        belief = beside_stranger(trust.expected, settings.openness) if topic == "honesty" else 1 + trust.expected - settings.openness
         effect = heard.effect * min(1.2, belief) * (1 - 0.7 * sore)
     else:
         effect = heard.effect * (1 + 0.3 * trust.belief)
