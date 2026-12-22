@@ -1,0 +1,1483 @@
+"""One life: readings and words go in, moments come out. Joins every part and holds no rules of its own feeling.
+
+A moment runs in this order, and is saved as a whole or not at all:
+
+    end an old talk -> body -> listen -> recall -> judge -> appraise -> feel -> speak -> hear itself -> close episodes -> remember
+
+At the first moment of a night the day that ended also shapes the character a little, see `character.py`; that holds from
+the next moment on. When the judge or the language model cannot answer, the moment goes on with what is left and says so
+in its notes.
+"""
+
+from collections.abc import Callable, Iterable, Sequence
+from datetime import UTC, date, datetime, timedelta
+import logging
+from random import Random
+import re
+import threading
+from typing import Any, Final
+from zoneinfo import ZoneInfo
+
+from src.utils.logging_config import get_component_logger
+
+from .appraisal import appraise
+from .body import NEWS, event_keys, look, notice
+from .boredom import after_event as freshness_after, dullness, reason as boredom_in_words
+from .character import after_night, changes, is_asked, is_well, rest_in_words, settled, traits_of, trusting
+from .config import Comfort, Settings, Switches
+from .emotions import closest_emotion
+from .fading import refreshed, softened
+from .forgetting import REQUEST, Forgetting, in_quotes
+from .gaps import after_gap, lived
+from .judges import judge_input
+from .knowing import JUST_SAID, about_words, facts_in_words, shares, without, words_of_names
+from .listening import RulesListener, is_name
+from .mood import close_episodes, current, faded, felt, reflected
+from .opinions import (
+    OFFENCE,
+    SOMEONE,
+    after_event,
+    after_gift,
+    after_talk,
+    after_words,
+    coloured,
+    find,
+    in_words,
+    introduced,
+    is_hurt_by,
+    key_of,
+    lean,
+    soreness,
+    spoke_nameless,
+    with_promises_settled,
+)
+from .own_time import Surroundings, about, after_own_words, after_unasked, take_turn, unasked, why_unsaid, with_side_talk
+from .ports import Embedder, FormFiller, Judge, LanguageModel, LifeStore, Listener, Messenger, ServiceError, World
+from .reasons import LINGERS_HOURS, ago, pull_of_words, quoted, reasons
+from .recall import Relation, recall
+from .reflection import reflect
+from .response import Forgot, feeling_in_words, may_reach_out, may_speak, respond, urge
+from .room import (
+    after_words as after_words_on_room,
+    for_listener,
+    in_words as room_in_words,
+    is_about_room,
+    to_ask,
+    with_day_that_ended,
+    without_day,
+)
+from .storytelling import tell
+from .talk import for_ears_of, importance, in_facts, is_moving, is_over, memory_for, said, without_talk, worth_keeping
+from .talking import (
+    QUIET_REASON,
+    RESTED_AGAIN,
+    Dice,
+    Manner,
+    after_answer,
+    answers_at,
+    chances,
+    dice_of,
+    in_words as talking_in_words,
+    is_quiet,
+    is_urgent,
+    let_go,
+    manner_of,
+    may_write,
+    must_say_sorry,
+    shaped,
+    tired_by,
+)
+from .trying import has_watered_itself, looked_at
+from .types import (
+    NEUTRAL,
+    Appraisal,
+    BodyState,
+    Character,
+    CharacterStep,
+    Episode,
+    Event,
+    EventKind,
+    Exchange,
+    Fact,
+    Freshness,
+    Heard,
+    Judgement,
+    Known,
+    LifeState,
+    Memory,
+    Moment,
+    MoodState,
+    Need,
+    Opinion,
+    OpinionKind,
+    OwnTurn,
+    Pad,
+    Privacy,
+    Reading,
+    RecalledMemory,
+    Reflection,
+    Regret,
+    Reply,
+    Sensor,
+    Situation,
+    Span,
+    Story,
+    Traits,
+)
+from .wants import calls, with_untold, woken_by
+
+NO_PICTURE: Final = "Nothing yet: you have not felt enough days here to tell. Say that you do not know how it looks."
+RECENT_DAYS: Final = 2  # what a judge hears about when asked how unexpected something is
+RECENT_FACTS: Final = 12
+CLOCK_SLACK: Final = timedelta(minutes=5)  # less is a message that waited for the moment before it, not a wrong clock
+NIGHT_FACTS: Final = 5  # most that a nightly memory tells of its day
+NIGHT_WORDS: Final = ("The night began", "The night ended")  # these happen every day, so a day is not told by them
+NUMBER: Final = re.compile(r"\d+(?:\.\d+)?")
+ABOUT_NEEDS: Final = "The need for "  # start of the facts that tell of a need instead of a measurement
+A_PHOTO: Final = "A photo was held up. What could be seen in it:"
+SEEN_KEPT: Final = 600  # characters of what a photo showed
+ONLY_A_PHOTO: Final = "(shows you a photo and says nothing)"
+IN_CONFIDENCE: Final = "(something that was said in confidence)"
+NEWS_OF_WATER: Final = "as after watering"  # in the fact that `body` writes
+WATERED_BY_SOMEBODY: Final = "Somebody watered you. Who it was is unknown."
+SPOKE_LATELY: Final = timedelta(days=1)  # own words that somebody can still call wrong
+
+
+class Life:
+    """A being that senses, feels, speaks and remembers. One object per life; safe to call from several threads."""
+
+    def __init__(
+        self,
+        store: LifeStore,
+        *,
+        judge: Judge,
+        model: LanguageModel,
+        embedder: Embedder,
+        comfort: Comfort,
+        settings: Settings | None = None,
+        switches: Switches | None = None,
+        seed: int = 0,
+        always_speaks: bool = False,
+        listener: Listener | None = None,
+        name: str | None = None,
+        neighbours: tuple[str, ...] = (),
+        dice: Dice | None = None,
+        has_caretaker: bool = False,
+        gets_bored: bool = False,
+    ) -> None:
+        """Wake up where the stored life stopped, or be born at the first call.
+
+        Args:
+            store: This life on disk
+            judge: Answers the questions of reasoning, reflection and tone
+            model: Writes replies and stories
+            embedder: Compares texts
+            comfort: Ranges in which the plant is well
+            settings: Weights and limits, with the temperament that it is born with
+            switches: Which parts are on
+            seed: Decides what shuffled recall draws
+            always_speaks: Say something in every moment, for the lab; otherwise the urge to speak decides
+            listener: Finds out what a person's words mean; without one a few word rules do
+            name: What people call this plant
+            neighbours: Names of other plants that may talk to it; whoever gives such a name is a plant to it
+            dice: Decide what is left to chance in talking, see `talking`; by default they follow from the seed and the occasion
+            has_caretaker: Somebody it never talks with looks after it, so water without a known giver is credited to nobody
+            gets_bored: Quiet days make it a little bored. Off in the lab, whose lives are compared without it
+        """
+        self.store = store
+        self._born = settings or Settings()
+        self.switches = switches or Switches()
+        self.comfort = comfort
+        self.state: LifeState | None = store.load_state()
+        self._judge = judge
+        self._model = model
+        self._embedder = embedder
+        self._seed = seed
+        self._always_speaks = always_speaks
+        self._listener = listener or RulesListener()
+        self.name = " ".join(name.split()) if name else None
+        self.neighbours = neighbours
+        self._has_caretaker = has_caretaker
+        self._gets_bored = gets_bored
+        self._plants = {key_of(one) for one in neighbours}
+        self._dice = dice or dice_of(f"{seed} {self.name}")
+        self._body: BodyState | None = self.state.body if self.state else None
+        self._clock_is_back = False  # so that it is logged once
+        self._zone = ZoneInfo(comfort.timezone)
+        self._lock = threading.RLock()
+        self._logger = get_component_logger(component="inner_life", name="life", level=logging.INFO)
+
+    # ---------- character ----------
+
+    @property
+    def character(self) -> Character:
+        """What life has made of it so far. As born when the switch is off, whatever was saved before."""
+        return self.state.character if self.state and self.switches.character else Character()
+
+    @property
+    def settings(self) -> Settings:
+        """Weights and limits as they hold now: the temperament is its present resting mood."""
+        return settled(self._born, self.character)
+
+    @property
+    def traits(self) -> Traits:
+        """What its character comes down to now."""
+        return traits_of(self.character, self._born)
+
+    def how_it_changed(self) -> tuple[str, ...]:
+        """Say in neutral sentences how it differs from how it was born, and through what. Empty when it hardly does."""
+        return changes(self.character, self._born)
+
+    def _after_night(self, day: Sequence[Moment], state: LifeState, local: datetime) -> tuple[Character, tuple[CharacterStep, ...]]:
+        """Let the day that ended shape the character. Nights that were missed get their own step."""
+        last = state.last_night_memory
+        nights = (self._night_of(local) - self._night_of(last.astimezone(self._zone))).days if last else 1
+        return after_night(state.character, day, local.astimezone(UTC), self._born, nights=max(1, nights))
+
+    def _night_of(self, local: datetime) -> date:
+        """Return the date on which the night of a time began, or the last night before it."""
+        return (local - timedelta(hours=self.comfort.night_hours[0])).date()
+
+    # ---------- what comes in ----------
+
+    def sense(self, reading: Reading) -> bool:
+        """Store a reading. Call `tick` afterwards to notice what it means."""
+        return self.store.add_reading(reading)
+
+    def tick(self, now: datetime) -> Moment | None:
+        """Look at the body, and live a moment if something happened. Also call it when no readings arrive."""
+        with self._lock:
+            now = now.astimezone(UTC)  # in one timezone, because of summer time
+            state = self._awake(now)
+            if self.switches.memory:
+                state = self._with_room(state, now)
+            self._body = self._look(now)
+            event = notice(now, self._body, state, self.store, comfort=self.comfort, settings=self.settings)
+            if event is None and state is self.state and not self._is_night(now.astimezone(self._zone)):
+                want = calls(state, now, self.settings)
+                if want and (want.kind == "curiosity" or (
+                    may_reach_out(state, now, is_night=False, settings=self.settings)[0] and self._may_write(state, None, now)[0]
+                )):
+                    # Not saved before the next moment, like `sleep_until`
+                    self.state = woken_by(state, want, now)
+            return self._live(self._with_giver(event, state, now), state, now) if event else None
+
+    def _with_giver(self, event: Event, state: LifeState, now: datetime) -> Event:
+        """Say of water from the caretaker that somebody gave it, so that nobody it talks with is taken for them."""
+        if not self._has_caretaker or EventKind.WATERED not in event_keys(event) or has_watered_itself(state, now):
+            return event
+
+        def told(fact: Fact) -> Fact:
+            is_it = NEWS_OF_WATER in fact.text
+            return fact.model_copy(update={"text": f"{fact.text} {WATERED_BY_SOMEBODY}"}) if is_it else fact
+
+        return event.model_copy(update={"facts": tuple(map(told, event.facts))})
+
+    def receive_water(self, now: datetime, who: str | None = None) -> Moment:
+        """Live the moment in which somebody is seen to water it. Without a name they are credited with nothing."""
+        with self._lock:
+            now = now.astimezone(UTC)
+            state = self._awake(now)
+            self._body = self._look(now)
+            who = " ".join(who.split()) if who else None
+            who = who if who and is_name(who) and key_of(who) != key_of(self.name) and not self._is_plant(who) else None
+            text = f"{who} watered you." if who else WATERED_BY_SOMEBODY
+            fact = Fact(text=text, sensors=(Sensor.SOIL_MOISTURE,))
+            return self._live(Event(kind=EventKind.WATERED, time=now, who=who, facts=(fact,)), state, now)
+
+    def sleep_through(self, start: datetime, end: datetime) -> None:
+        """Keep that it did not live between two times, because the program was off, so that nothing is felt about them.
+
+        Raises:
+            StoreError: It could not be saved
+        """
+        with self._lock:
+            if self.state is None or end <= start:
+                return
+            gap = Span(start=start.astimezone(UTC), end=end.astimezone(UTC))
+            state = after_gap(self.state, gap, exchanges_kept=self.settings.exchanges_kept)
+            self.store.save_state(state)
+            self.state, self._body = state, state.body
+
+    def _with_room(self, state: LifeState, now: datetime) -> LifeState:
+        """Take in the day that ended, once. Not saved before the next moment; after a crash it is worked out again."""
+        try:
+            room = with_day_that_ended(state.room, now, self.store, self._zone)
+        except (ArithmeticError, LookupError, TypeError, ValueError):  # one odd day may not stop the plant from living
+            self._logger.exception("A day told nothing of the room")
+            room = without_day(state.room, now, self._zone)
+        if room is state.room or self.state is None:
+            return state
+        is_same = state is self.state
+        self.state = self.state.model_copy(update={"room": room})
+        return self.state if is_same else state.model_copy(update={"room": room})
+
+    def hear(self, message: str, now: datetime, who: str | None = None, *, seen: str | None = None) -> Moment:
+        """Live the moment in which a person or another plant says something, and try to answer.
+
+        Args:
+            message: Their words; may be blank only with a photo
+            now: The present time
+            who: The name that they give. Without one they are unknown, whoever spoke before; a name that they say in the
+                message counts for it, see `situation.event.who` of the moment
+            seen: What a photo showed that they held up, in neutral sentences
+
+        Raises:
+            ValueError: If the message is blank
+        """
+        seen = " ".join(seen.split()) if seen else None
+        message = message.strip() or (ONLY_A_PHOTO if seen else "")
+        if not message:
+            msg = "a message needs words"
+            raise ValueError(msg)
+        with self._lock:
+            now = now.astimezone(UTC)
+            state = self._awake(now)
+            self._body = self._look(now)
+            who = " ".join(who.split()) if who else None
+            if who and not self._is_plant(who) and (not is_name(who) or key_of(who) == key_of(self.name)):
+                who = None  # it could pass for the plant itself or for an instruction
+            facts = (Fact(text=f"{A_PHOTO} {quoted(seen, SEEN_KEPT)}"),) if seen else ()
+            event = Event(kind=EventKind.CHAT, time=now, message=message, who=who, seen=seen, facts=facts)
+            return self._live(event, state, now)
+
+    def forget(self, name: str, text: str) -> bool:
+        """Forget something that somebody told about their own life, with the words in which they told it.
+
+        Returns:
+            Whether it was known
+
+        Raises:
+            StoreError: It could not be saved; it is then still known
+        """
+        with self._lock:
+            known = find(self.state.opinions, name) if self.state else None
+            if self.state is None or known is None:
+                return False
+            _, gone = without(known, text)
+            if not gone:
+                return False
+            self._forget(self._forgetting(known.name, gone, self.state))
+            return True
+
+    def _forgetting(self, name: str | None, gone: Sequence[Known], state: LifeState) -> Forgetting:
+        return Forgetting.of(name, gone, state.opinions, self.store.moments)
+
+    def _forget(self, gone: Forgetting) -> None:
+        """Take it out of everything that was kept, and save that at once."""
+        if self.state:
+            after = gone.state(self.state)
+            self.store.forget(gone, after)
+            self.state = after
+
+    def _is_plant(self, name: str | None) -> bool:
+        return name is not None and key_of(name) in self._plants
+
+    def own_turn(
+        self,
+        now: datetime,
+        *,
+        mind: FormFiller,
+        world: World,
+        messenger: Messenger | None = None,
+        may_go_on: Callable[[], bool] = lambda: True,
+    ) -> OwnTurn:
+        """Let it do what it wants by itself, until it wants to sleep.
+
+        Raises:
+            ServiceError: The model could not answer; nothing has happened then
+        """
+        with self._lock:
+            now = now.astimezone(UTC)
+            state = self._awake(now)
+            self._body = self._look(now)
+            local = now.astimezone(self._zone)
+            settled_opinions = with_promises_settled(state.opinions, now, self._opened(), was_watered=False)
+            state = state.model_copy(update={"opinions": settled_opinions})
+            state = looked_at(state, world.things(), now, lambda sensor, time: self.store.value_at(sensor, time, within_minutes=10))
+            last = next(iter(self.store.moments(now - timedelta(hours=LINGERS_HOURS), now)[-1:]), None)
+            has_feelings = self.switches.body or self.switches.reasoning
+
+            def look_around() -> tuple[str, ...]:
+                body = self._look(now)
+                return tuple(fact.text for fact in body.facts) if body else ()
+
+            around = Surroundings(
+                now=local,
+                look=look_around,
+                feeling=feeling_in_words(current(self._mood_before(state.mood, local))) if has_feelings else None,
+                reasons=last.reasons if last else (),
+                recall=lambda text: self._about(text, now),
+                is_night=self._is_night(local),
+                name=self.name,
+                plants=messenger.names() if messenger else (),
+                ask_plant=messenger.say if messenger else None,
+                learn_from=lambda state, name, text, answer: self._after_side_talk(state, name, text, answer, now),
+                measure=lambda: self._measured(now),
+                may_write=lambda state, name: self._may_write(state, name, now),
+            )
+            earlier = self.store.turns(3)
+            turn, after = take_turn(
+                state, around, mind=mind, world=world, settings=self._opened(), earlier=earlier, may_go_on=may_go_on,
+            )
+            if self.switches.talking:
+                turn, after = self._after_talking(turn, after, now)
+            self.store.save_turn(turn, after)
+            self.state = after
+            return turn
+
+    # ---------- how much it feels like talking ----------
+
+    def _pleasure(self, state: LifeState, now: datetime) -> float:
+        return current(self._mood_before(state.mood, now.astimezone(self._zone))).pleasure
+
+    def _may_write(self, state: LifeState, name: str | None, now: datetime) -> tuple[bool, str]:
+        """Tell whether it feels like writing first, and why not."""
+        if not self.switches.talking:
+            return True, ""
+        person = find(state.opinions, name) if name else None
+        return may_write(state, person, self._pleasure(state, now), now, dice=self._dice, settings=self._opened())
+
+    def _after_talking(self, turn: OwnTurn, state: LifeState, now: datetime) -> tuple[OwnTurn, LifeState]:
+        """Let what it said in a turn of its own tire it, and see to it that it wakes up when it can answer what is still open."""
+        for act in turn.acts:
+            if act.action == "say" and act.is_done:
+                state = tired_by(state, now, self.settings.talk_plant_tires if self._is_plant(act.to) else 1.0, self.settings)
+        can_answer = self._answers_at(state, now)
+        if can_answer is None:
+            return turn, state
+        if can_answer > now:
+            if can_answer < turn.wakes_at:
+                turn = turn.model_copy(update={"wakes_at": can_answer, "why": RESTED_AGAIN})
+                state = state.model_copy(update={"wakes_at": can_answer, "wakes_because": RESTED_AGAIN})
+        elif turn.acts[-1].action == "sleep":
+            is_night = self._is_night(now.astimezone(self._zone))
+            if may_reach_out(state, now, is_night=is_night, settings=self.settings)[0]:
+                state = let_go(state)  # it saw what was open, could answer, and chose to sleep
+        return turn, state
+
+    def _answers_at(self, state: LifeState, now: datetime) -> datetime | None:
+        return answers_at(state, now, self.settings, self._after_the_night)
+
+    def _after_the_night(self, time: datetime) -> datetime:
+        """Return a time itself, or the end of the night in which it falls."""
+        local = time.astimezone(self._zone)
+        if not self._is_night(local):
+            return time
+        end = local.replace(hour=self.comfort.night_hours[1], minute=0, second=0, microsecond=0)
+        return (end if end > local else end + timedelta(days=1)).astimezone(UTC)
+
+    def feels_like_talking(self, now: datetime) -> dict[str, Any]:
+        """Tell how much it feels like talking, in words and as chances, to whoever talks with it now or else to anybody."""
+        state, settings = self.state, self._opened()
+        if state is None or not self.switches.talking:
+            return {"words": "", "chances": None, "quiet_until": None}
+        person = find(state.opinions, state.talks_with) if state.talk and not is_over(state, now, settings) else None
+        pleasure, local = self._pleasure(state, now), now.astimezone(self._zone)
+        wish = chances(state, person, pleasure, now, settings)
+        return {
+            "words": talking_in_words(wish, state, person, pleasure, local, settings),
+            "chances": {name: round(value, 2) for name, value in wish._asdict().items()},
+            "quiet_until": state.talked.quiet.end if state.talked.quiet and is_quiet(state, now) else None,
+        }
+
+    def _manner(
+        self, event: Event, heard: Heard | None, person: Opinion | None, state: LifeState, pleasure: float, told: Sequence[str],
+    ) -> Manner | None:
+        """Decide how a person's words are answered; None is as ever, and so are the words of another plant."""
+        if not self.switches.talking or event.message is None or self._is_plant(event.who):
+            return None
+        return manner_of(
+            event, heard, person, state, pleasure, dice=self._dice, settings=self._opened(), must_say_sorry=must_say_sorry(told),
+        )
+
+    def _after_reply(self, state: LifeState, manner: Manner | None, reply: Reply | None, event: Event, heard: Heard | None) -> LifeState:
+        """Keep what this moment did to how much it feels like talking."""
+        if not self.switches.talking:
+            return state
+        if event.message is not None and not self._is_plant(event.who):
+            return after_answer(state, manner, reply, event, heard, self.settings)
+        tires = self.settings.talk_plant_tires if event.message is not None else 1.0
+        return tired_by(state, event.time, tires, self.settings) if reply and reply.text else state
+
+    def _measured(self, now: datetime) -> dict[Sensor, float]:
+        found = {sensor: self.store.value_at(sensor, now, within_minutes=10) for sensor in Sensor}
+        return {sensor: value for sensor, value in found.items() if value is not None}
+
+    def _after_side_talk(self, state: LifeState, name: str, text: str, answer: str, now: datetime) -> LifeState:
+        """Learn from what another plant answered, as from words, and keep both lines apart from the talk with people."""
+        lines = (*self._side_talk(state, name, now), Exchange(time=now, speaker="plant", text=text, who=name))
+        if self.switches.opinions:
+            heard = self._listener.listen(answer, lines, name, now=now.astimezone(self._zone))
+            opinions = after_words(
+                state.opinions, name, answer, heard, now, self._opened(), kind="plant", own_name=self.name, has_spoken=True,
+            )
+            state = state.model_copy(update={"opinions": opinions})
+        state = with_side_talk(state, name, (*lines, Exchange(time=now, speaker="person", text=answer, who=name)))
+        noticed = Exchange(
+            time=now, speaker="surroundings", text=f"You talked with {name}, another plant. It said {quoted(answer, 200)}",
+        )
+        return state.model_copy(update={
+            "exchanges": (*state.exchanges, noticed),
+            "last_company": self._company_after(state, now),
+            "fresh": self._fresh(state, Event(kind=EventKind.CHAT, time=now), now),
+        })
+
+    def _side_talk(self, state: LifeState, name: str | None, now: datetime) -> tuple[Exchange, ...]:
+        """Return the talk that goes on with another plant."""
+        lines = state.side_talks.get(key_of(name), ())
+        is_old = not lines or now - lines[-1].time > timedelta(minutes=self.settings.talk_pause_minutes)
+        return () if is_old else lines
+
+    @staticmethod
+    def _company_after(state: LifeState, now: datetime) -> datetime:
+        """Another plant is company too, but it eases only half of the want for people."""
+        return now if state.last_company is None else state.last_company + (now - state.last_company) / 2
+
+    def sleep_until(self, time: datetime, why: str) -> None:
+        """Set when it wakes up by itself, when it could not decide that. Not saved before the next moment."""
+        with self._lock:
+            if self.state:
+                self.state = self.state.model_copy(update={"wakes_at": time, "wakes_because": why})
+
+    def _about(self, text: str, now: datetime) -> list[Memory]:
+        memories = self.store.memories() if self.switches.memory else []
+        # Alone it can think of what anybody told, but of a memory that several share only as of one of them
+        memories = [
+            view for one in memories if one.privacy != "secret"
+            for name in (one.confided_by or (None,)) if (view := memory_for(name if one.privacy != "open" else None, one))
+        ]
+        if not memories:
+            return []
+        told = [" ".join(memory.facts) for memory in memories]
+        try:
+            wanted, *vectors = self._embedder.embed([text, *told])
+            likeness = [sum(a * b for a, b in zip(wanted, vector, strict=True)) for vector in vectors]
+        except ServiceError:
+            likeness = [0.0] * len(memories)
+        return about(text, memories, likeness, now, self.settings)
+
+    def _fresh(self, state: LifeState, event: Event, now: datetime) -> Freshness | None:
+        return freshness_after(state, event, now) if self._gets_bored else None
+
+    def _is_night(self, local: datetime) -> bool:
+        start, end = self.comfort.night_hours
+        return start <= local.hour < end or (start > end and (local.hour >= start or local.hour < end))
+
+    def _look(self, now: datetime) -> BodyState | None:
+        dull = dullness(self.state, now)
+        return look(
+            now, self.store, self._body, comfort=self.comfort, settings=self.settings, sensitivity=self.traits.sensitivity, dullness=dull,
+        )
+
+    def _awake(self, now: datetime) -> LifeState:
+        if self.state is None:
+            self.state = LifeState.newborn(now, self._born.temperament)
+        latest = max([self.state.mood.updated, *self.state.event_times.values()])
+        is_back = latest - now > CLOCK_SLACK
+        if is_back and not self._clock_is_back:
+            self._logger.warning("The clock went back from %s to %s", latest, now)
+        self._clock_is_back = is_back
+        # Not kept before the next moment, because the clock may be right again at the next look
+        return _not_ahead(self.state, now) if latest > now else self.state
+
+    # ---------- one moment ----------
+
+    def _live(self, event: Event, state: LifeState, now: datetime) -> Moment:  # noqa: PLR0914 - one value for each step
+        settings, switches, notes = self.settings, self.switches, []
+        local = now.astimezone(self._zone)
+        situation = self._situation(event, local)
+        before = self._mood_before(state.mood, local)
+        moment_id = self._new_id(event, now)
+        new: list[Memory] = []
+        if is_over(state, now, settings):
+            new = self._of_talk(state, moment_id, notes) if switches.memory else []
+            state = without_talk(state).model_copy(update={"opinions": after_talk(state.opinions)})
+        if self._is_plant(event.who):
+            side = self._side_talk(state, event.who, now)
+            state = state.model_copy(update={"talk": side, "talk_began": side[0].time if side else None, "talks_with": event.who})
+
+        opinions = state.opinions  # from before these words
+        heard, person, state = self._heard(event, state, now, notes)
+        if event.message is not None and event.who != state.talks_with:
+            event = event.model_copy(update={"who": state.talks_with})
+            situation = self._situation(event, local)
+        recalled = self._recalled(situation, before, moment_id, now, state.model_copy(update={"opinions": opinions}), new)
+        colour = self._colour(event, heard, person, state, now)
+        judgement = None
+        if switches.reasoning and self._judge.reads == "situation":
+            judgement = self._judged(situation, recalled, None, now, notes, colour)
+        appraisal, mood = self._felt(situation, judgement, recalled, before)
+
+        feeling = current(mood)
+        wish = urge(state.model_copy(update={"mood": before}), appraisal, situation, now, settings)
+        causes = self._reasons(situation, feeling, appraisal, judgement, before, recalled, state, person, heard)
+        state = self._learned(event, appraisal, state, now)
+        told = self._opinion_told(event, state, now)
+        is_hurt = heard is not None and not heard.leaves and self._may_ignore(heard, find(state.opinions, state.talks_with), now)
+        felt_state = state.model_copy(update={"mood": mood})
+        manner = self._manner(event, heard, person, felt_state, feeling.pleasure, told)
+        reply = self._reply(
+            situation, feeling, recalled, felt_state, wish, now, causes, told, heard, person, may_be_silent=is_hurt, manner=manner,
+        )
+        if reply and reply.text:
+            is_answer = event.message is not None
+            is_need = event.kind == EventKind.NEED_UNMET
+            state = (after_own_words(state, {state.talks_with: True}, reply.text, now, self._opened()) if is_answer
+                     else after_unasked(state, "", reply.text, now, self._opened(), is_need=is_need))
+        state = self._after_reply(state, manner, reply, event, heard)
+        if switches.reasoning and self._judge.reads == "reply" and reply and reply.text:
+            # Such a judge hears the feeling in the words, so the moment is felt again, now with reasoning
+            judgement = self._judged(situation, recalled, reply.text, now, notes, colour)
+            appraisal, mood = self._felt(situation, judgement, recalled, before)
+        reflection = self._heard_itself(situation, appraisal, reply, notes)
+        if reflection:
+            mood = reflected(mood, reflection, settings)
+        mood, closed = close_episodes(mood, situation.body, local, settings)
+
+        moment = Moment(
+            id=moment_id,
+            time=now,
+            situation=situation,
+            recalled=recalled,
+            judgement=judgement,
+            appraisal=appraisal,
+            mood_before=before,
+            mood_after=mood,
+            feeling=feeling,
+            reasons=causes,
+            reply=reply,
+            reflection=reflection,
+            traits=self.traits if self.character.influences else None,
+            switches=switches.model_dump(),
+            heard=heard,
+            opinion=told,
+        )
+        if heard and heard.asks_to_forget:
+            gone = self._let_go(heard, person, event, state)
+            state, new = gone.state(state), [gone.memory(memory) for memory in new]
+            event = event.model_copy(update={"message": REQUEST, "seen": None, "facts": ()})
+            asked = heard.model_copy(update={"gist": "asked you to forget something", "forget": (), "facts": (), "own_fault_what": ""})
+            situation = situation.model_copy(update={"event": event})
+            moment = gone.moment(moment.model_copy(update={"situation": situation, "heard": asked}))
+        return self._kept(moment, event, state, wish, closed, new, notes)
+
+    def _let_go(self, heard: Heard, person: Opinion | None, event: Event, state: LifeState) -> Forgetting:
+        """Forget what somebody wants forgotten; return what has to go, the words of the asking among it."""
+        facts = [one for text in heard.forget for one in (without(person, text)[1] if person else ())]
+        gone = self._forgetting(event.who, facts, state)  # as it is now, because they can have given their name in these words
+        if facts:
+            self._forget(gone)
+        return gone._replace(times=gone.times | {event.time}, messages=(*gone.messages, in_quotes(event.message or "")))
+
+    # ---------- opinions ----------
+
+    def _opened(self) -> Settings:
+        """Return the settings with the trust in strangers that life has made of it."""
+        return settled(self.settings, self.character)
+
+    def _heard(
+        self, event: Event, state: LifeState, now: datetime, notes: list[str],
+    ) -> tuple[Heard | None, Opinion | None, LifeState]:
+        """Find out what words mean; return that, the opinion of the speaker from before them, and the state after them."""
+        if event.message is None:
+            return None, None, state
+        if not self.switches.opinions:
+            return None, None, state.model_copy(update={"talks_with": event.who})
+        known = find(state.opinions, event.who)
+        guesses = {} if self._is_plant(event.who) else for_listener(state.room, event.message, now)
+        heard = self._listener.listen(
+            event.message,
+            for_ears_of(event.who, state.talk),
+            event.who,
+            known=[one.text for one in known.known] if known else (),
+            now=now.astimezone(self._zone),
+            **({"room": guesses} if guesses else {}),
+        )
+        if heard.problem:
+            notes.append(f"heard by {heard.listener}, because {heard.problem}")
+        if heard.name and (self._is_plant(heard.name) or key_of(heard.name) == key_of(self.name)):
+            heard = heard.model_copy(update={"name": None})  # nobody becomes a plant, or this one, by saying so
+        is_known = self._is_plant(event.who) or (event.who and heard.name and key_of(event.who) == key_of(heard.name))
+        who = event.who if is_known else heard.name or event.who  # a name given in these words counts for them
+        # Before these words count, or a promise that ran out could still be put off
+        opinions = with_promises_settled(state.opinions, now, self._opened(), was_watered=False)
+        if event.who is None and who and all(line.who is None for line in state.talk):  # else it can have been anybody
+            opinions = introduced(opinions, who, state.talk_began, now)
+            if state.talk and state.talk_began:
+                opinions = spoke_nameless(opinions, who, state.talk_began, now)
+            state = state.model_copy(update={
+                "talk": tuple(line if line.is_private else line.model_copy(update={"who": who}) for line in state.talk),
+            })
+        before = find(opinions, who)
+        names, facts = words_of_names(opinions), [about_words(one.text) for one in (before.known if before else ())]
+        # That a name says nothing holds unless the fact has nothing else: "they love Carl"
+        wanted = {word for words in facts for word in words - names or words}
+        gist = "" if heard.offence >= OFFENCE else heard.gist  # an insult is no part of somebody's life
+        is_personal = bool(heard.facts) or shares(wanted, f"{event.message} {gist} {event.seen or ''}")
+        heard = heard.model_copy(update={"is_personal": is_personal})
+        kind: OpinionKind = "plant" if self._is_plant(who) else "person"
+        spoke = any(
+            line.speaker == "plant" and now - line.time < SPOKE_LATELY and key_of(line.who) == key_of(who)
+            for line in (*state.talk, *(line for line in state.exchanges if line.who))
+        )
+        opinions = after_words(
+            opinions, who, event.message, heard, now, self._opened(), kind=kind, own_name=self.name, has_spoken=spoke,
+        )
+        left = {key: time for key, time in state.left.items() if key != key_of(who)}
+        if heard.leaves and kind == "person":
+            left[key_of(who)] = now
+
+        def kept(lines: Iterable[Exchange]) -> tuple[Exchange, ...]:
+            return tuple(
+                line.model_copy(update={"is_private": True})
+                if heard.is_secret and now - line.time <= JUST_SAID and key_of(line.who) == key_of(who) and (line.who or line in state.talk)
+                else line
+                for line in lines
+            )
+
+        room = state.room
+        if kind == "person" and self.switches.memory:
+            room = after_words_on_room(room, heard, before, who, now, self._opened())
+        after = {
+            "room": room,
+            "opinions": opinions,
+            "talks_with": who,
+            "left": left,
+            "talk": kept(state.talk),
+            "exchanges": kept(state.exchanges),
+        }
+        if state.talked.to_answer:
+            after["talked"] = state.talked.model_copy(update={"to_answer": kept(state.talked.to_answer)})
+        return heard, before, state.model_copy(update=after)
+
+    @staticmethod
+    def _new_regret(state: LifeState, now: datetime) -> Regret | None:
+        """Return what the plant has just come to regret."""
+        speaker = find(state.opinions, state.talks_with)
+        return next((one for one in speaker.regrets if one.time == now), None) if speaker else None
+
+    def _colour(
+        self, event: Event, heard: Heard | None, person: Opinion | None, state: LifeState, now: datetime,
+    ) -> tuple[float | None, float]:
+        """Return what the words do, None without words, and what an old hurt, a regret or earlier events like this add."""
+        if heard:
+            words, older = coloured(heard, person, now, self._opened())
+            regret = self._new_regret(state, now)
+            return words, max(-1.0, older - (self.settings.regret_weight * regret.size if regret else 0.0))
+        return None, lean(state.opinions, event, now, self._opened()) if self.switches.opinions else 0.0
+
+    def _learned(self, event: Event, appraisal: Appraisal | None, state: LifeState, now: datetime) -> LifeState:
+        """Let an event itself leave an opinion, and see which promises came true."""
+        if not self.switches.opinions:
+            return state
+        opinions = state.opinions
+        if appraisal and event.message is None:
+            opinions = after_event(opinions, event, appraisal.feeling.pleasure, now, self._opened())
+        was_watered = event.kind == EventKind.WATERED
+        by_itself = not event.who and (self._has_caretaker or has_watered_itself(state, now))  # or of somebody it does not know
+        opinions = with_promises_settled(
+            opinions, now, self._opened(), was_watered=was_watered and not by_itself, by_itself=was_watered and by_itself, by=event.who,
+        )
+        if was_watered and event.who:
+            opinions = after_gift(opinions, event.who, now, self._opened())
+        return state.model_copy(update={"opinions": opinions})
+
+    def _opinion_told(self, event: Event, state: LifeState, now: datetime) -> tuple[str, ...]:
+        """Say what it thinks of whoever speaks, and of whom they talk about."""
+        if event.message is None or not self.switches.opinions:
+            return ()
+        words = event.message.casefold()
+        others = [
+            one for one in state.opinions
+            if one.kind != "event"
+            and key_of(one.name) not in {key_of(state.talks_with), key_of(None)}
+            and re.search(rf"\b{re.escape(key_of(one.name))}\b", words)
+        ]
+        speaker = find(state.opinions, state.talks_with)
+        told = [in_words(speaker, now, self._opened())] if speaker else []
+        told += [in_words(one, now, self._opened(), to_others=True) for one in others[:2]]
+        return tuple(text for texts in told for text in texts)
+
+    def _between_them(self, person: Opinion | None, heard: Heard | None, state: LifeState, now: datetime) -> list[tuple[str, float]]:
+        """Say what still hurts about whoever speaks, and what the plant just came to regret, each with how it pulls."""
+        found: list[tuple[str, float]] = []
+        if heard and person and person.hurts and (pull := coloured(heard, person, now, self._opened())[1]):
+            worst = max(person.hurts, key=lambda one: one.left)
+            name = "this person" if key_of(person.name) == key_of(None) else person.name
+            found.append((f"It still hurts what {name} did, {ago(worst.time, now)}: {quoted(worst.what)}.", pull))
+        if heard and (regret := self._new_regret(state, now)):
+            found.append((f"It regrets its own words: it {quoted(regret.what)}.", -self.settings.regret_weight * regret.size))
+        return found
+
+    def _may_ignore(self, heard: Heard, person: Opinion | None, now: datetime) -> bool:
+        return is_hurt_by(person, now, self._opened()) and not heard.needs_help and not heard.apology
+
+    def _kept(
+        self,
+        moment: Moment,
+        event: Event,
+        state: LifeState,
+        wish: float,
+        closed: Sequence[Episode],
+        new: Sequence[Memory],
+        notes: list[str],
+    ) -> Moment:
+        """Save a moment with the memories that it leaves, `new` ones among them, and go on from there."""
+        now, switches = moment.time, self.switches
+        is_night_due = self._is_night_due(state, moment.situation.time)
+        memories = [*new, *self._remembered(moment, event, state, closed, new, notes, with_night=is_night_due)] if switches.memory else []
+        character, steps = state.character, ()
+        if is_night_due and switches.character:
+            character, steps = self._after_night([*self._last_day(state, now), moment], state, moment.situation.time)
+        left = {"remembered": tuple(memory.id for memory in memories), "notes": tuple(notes), "character_steps": steps}
+        moment = moment.model_copy(update=left)
+        after = self._state_after(state, moment, event, wish, is_night_due=is_night_due)
+        after = after.model_copy(update={"character": character, "last_night_step": moment.id if steps else state.last_night_step})
+        # As they are kept, because a memory that several people share came up without the part of the others
+        again = {item.memory.id for item in moment.recalled} - {memory.id for memory in new}
+        whole = {memory.id: memory for memory in self.store.memories() if memory.id in again} if again else {}
+        self.store.save_moment(
+            moment,
+            after,
+            new_memories=memories,
+            refreshed=[self._recalled_again(whole[item.memory.id], moment) for item in moment.recalled if item.memory.id in whole],
+        )
+        self.state = after  # only now, so that a failed save changes nothing
+        return moment
+
+    def _recalled_again(self, memory: Memory, moment: Moment) -> Memory:
+        """Return a memory after it surfaced: stronger, and softer if it was painful and all is well now."""
+        memory = refreshed(memory, moment.time, self.settings)
+        if self.switches.character and is_well(moment.situation.body):
+            return softened(memory, moment.time, self.settings)
+        return memory
+
+    def _last_day(self, state: LifeState, now: datetime) -> list[Moment]:
+        """Return the moments since the last night, at most a day back."""
+        yesterday = now - timedelta(days=1)
+        return _with_names(self.store.moments(max(state.last_night_memory or yesterday, yesterday), now), state)
+
+    def _situation(self, event: Event, local: datetime) -> Situation:
+        """Collect what the plant faces. With body feeling off, measurements stay but nothing tells of needs."""
+        body = self._body
+        if self.switches.body:
+            return Situation(time=local, event=event, body=body)
+
+        def measured(facts: Iterable[Fact]) -> tuple[Fact, ...]:
+            return tuple(fact for fact in facts if not fact.text.startswith(ABOUT_NEEDS))
+
+        if body:
+            body = body.model_copy(update={"needs": (), "facts": measured(body.facts), "gut": NEUTRAL, "gut_strength": 0.0})
+        return Situation(time=local, event=event.model_copy(update={"facts": measured(event.facts), "needs": ()}), body=body)
+
+    def _mood_before(self, mood: MoodState, local: datetime) -> MoodState:
+        if self.switches.mood:
+            return faded(mood, local, self.settings)
+        return MoodState(updated=local, mood=self.settings.temperament)
+
+    def _new_id(self, event: Event, now: datetime) -> str:
+        first = f"{now.isoformat()}-{event.kind}"
+        taken = sum(moment.id.startswith(first) for moment in self.store.moments(now, now))
+        return f"{first}-{taken + 1}" if taken else first
+
+    def _recalled(
+        self,
+        situation: Situation,
+        mood: MoodState,
+        moment_id: str,
+        now: datetime,
+        state: LifeState,
+        new: Sequence[Memory],
+    ) -> tuple[RecalledMemory, ...]:
+        if not self.switches.recall:
+            return ()  # without even reading them, which the lab checks
+        who = situation.event.who if situation.event.message is not None else None
+        memories = [view for one in (*self.store.memories(), *new) if (view := memory_for(who, one))]
+        speaker = find(state.opinions, situation.event.who) if situation.event.message is not None else None
+        relation = Relation(speaker.name, self._soreness(speaker, now)) if speaker and situation.event.who else None
+        if situation.event.message is None:
+            # Needs tell `recall` which trouble still goes on. Without body feeling only an open episode does
+            open_since = [one.started for one in mood.episodes if one.need is None and one.event_kind == EventKind.NEED_UNMET]
+            memories = [memory for memory in memories if not open_since or memory.time < min(open_since)]
+        return recall(
+            situation,
+            current(mood),
+            memories,
+            now=now,
+            embedder=self._embedder,
+            settings=self.settings,
+            switches=self.switches,
+            rng=Random(f"{self._seed} {moment_id}"),  # noqa: S311 - equal draws after a restart
+            talk=for_ears_of(situation.event.who, state.talk),
+            relation=relation,
+        )
+
+    def _soreness(self, person: Opinion, now: datetime) -> float:
+        return soreness(person, now, self._opened()) if is_hurt_by(person, now, self._opened()) else 0.0
+
+    def _judged(
+        self,
+        situation: Situation,
+        recalled: Sequence[RecalledMemory],
+        reply: str | None,
+        now: datetime,
+        notes: list[str],
+        colour: tuple[float | None, float],
+    ) -> Judgement | None:
+        given = judge_input(situation, recalled, self._recent(now))
+        given = given.model_copy(update={"reply": reply, "words": colour[0], "lean": colour[1]})
+        try:
+            judgement = self._judge.judge_situation(given)
+        except ServiceError as error:
+            notes.append(f"no judgement: {error}")
+            return None
+        if problem := getattr(self._judge, "last_problem", None):
+            notes.append(f"judged by {judgement.judge}, because {problem}")
+        return judgement
+
+    def _recent(self, now: datetime) -> tuple[str, ...]:
+        """Return what happened in the last days, newest first, without measurements. What differs only in numbers is given once."""
+        moments = self.store.moments(now - timedelta(days=RECENT_DAYS), now)
+        facts = [fact.text for moment in reversed(moments) for fact in moment.situation.event.facts if fact.text.startswith(tuple(NEWS))]
+        return _each_once(facts)[:RECENT_FACTS]
+
+    def _felt(
+        self,
+        situation: Situation,
+        judgement: Judgement | None,
+        recalled: Sequence[RecalledMemory],
+        before: MoodState,
+    ) -> tuple[Appraisal | None, MoodState]:
+        counted_on = trusting(judgement, situation.body, self.traits, self._born) if judgement else None
+        appraisal = appraise(situation, counted_on, recalled, settings=self.settings, switches=self.switches)
+        if appraisal is None:
+            return None, before
+        if judgement and counted_on and counted_on.relief != judgement.relief:
+            appraisal = appraisal.model_copy(update={"expected_relief": counted_on.relief})
+        is_small_talk = situation.event.message is not None and not is_moving(pull_of_words(judgement, appraisal))
+        return appraisal, felt(before, appraisal, situation, self.settings, is_small_talk=is_small_talk)
+
+    def _reasons(
+        self,
+        situation: Situation,
+        feeling: Pad,
+        appraisal: Appraisal | None,
+        judgement: Judgement | None,
+        before: MoodState,
+        recalled: Sequence[RecalledMemory],
+        state: LifeState,
+        person: Opinion | None,
+        heard: Heard | None,
+    ) -> tuple[str, ...]:
+        if not (self.switches.body or self.switches.reasoning):
+            return ()
+        earlier = self.store.moments(situation.time - timedelta(hours=LINGERS_HOURS), situation.time) if self.switches.mood else []
+        earlier = _for_ears_of(situation.event.who, _with_names(earlier, state))
+        return reasons(
+            situation,
+            feeling,
+            appraisal,
+            judgement=judgement,
+            before=before,
+            recalled=recalled,
+            earlier=earlier,
+            settings=self.settings,
+            resting=rest_in_words(self.character, self._born),
+            between_them=self._between_them(person, heard, state, situation.event.time),
+            dull=boredom_in_words(state, situation.event.time) if self.switches.body else None,
+        )
+
+    def _reply(
+        self,
+        situation: Situation,
+        feeling: Pad,
+        recalled: Sequence[RecalledMemory],
+        state: LifeState,
+        wish: float,
+        now: datetime,
+        causes: Sequence[str],
+        opinion: Sequence[str],
+        heard: Heard | None,
+        person: Opinion | None,
+        *,
+        may_be_silent: bool,
+        manner: Manner | None = None,
+    ) -> Reply | None:
+        if not self.switches.response:
+            return None
+        may, why = may_speak(state, wish, situation, now, comfort=self.comfort, settings=self.settings)
+        if may and situation.event.message is None and not is_urgent(situation, self.settings):
+            may, why = self._may_write(state, None, now)
+        if not may and not self._always_speaks:
+            return Reply(text=None, reason=why)
+        if manner and manner.does == "quiet":
+            return Reply(text=None, reason=QUIET_REASON, kind="wants_quiet")
+        has_feelings = self.switches.body or self.switches.reasoning
+        shown = feeling if has_feelings else None
+        is_about_character = self.switches.character and has_feelings and is_asked(situation, state.talk)
+        changed = self.how_it_changed() if is_about_character else None
+        speaker = find(state.opinions, state.talks_with) if heard else None
+        has_name = situation.event.who is not None  # nobody can be told apart without one
+        facts = facts_in_words(speaker, now, message=situation.event.message or "") if speaker and has_name else ()
+        is_calm = heard is not None and not (heard.leaves or heard.needs_help or heard.offence or heard.own_fault)
+        forgot: Forgot | None = None
+        if heard and heard.asks_to_forget:
+            has_gone = person is not None and any(without(person, text)[1] for text in heard.forget)
+            forgot = "gone" if has_gone else "unclear" if person and person.known else "unknown"
+        reply = respond(
+            situation,
+            shown,
+            recalled,
+            state,
+            model=self._model,
+            settings=self.settings,
+            reasons=causes,
+            changed=changed,
+            opinion=opinion,
+            may_be_silent=may_be_silent,
+            name=self.name,
+            facts=facts,
+            on_mind=state.untold[-1].text if state.untold and is_calm and not self._is_plant(state.talks_with) else None,
+            leaves=heard is not None and heard.leaves,
+            language=heard.language if heard else None,
+            forgot=forgot,
+            manner=manner.told if manner else (),
+            room=self._room_told(state, situation.event, heard, now, may_ask=manner is None or manner.may_ask),
+        )
+        reply = shaped(reply, manner, heard.language if heard else None, who=state.talks_with, talk=state.talk)
+        if not reply.text or heard is None:
+            is_unasked, is_need = situation.event.message is None, situation.event.kind == EventKind.NEED_UNMET
+            why = why_unsaid(state, "", reply.text, now, self._opened(), is_need=is_need) if reply.text and is_unasked else None
+            return Reply(text=None, reason=f"not said: {why}", model=reply.model) if why else reply
+        return reply.model_copy(update={"is_personal": heard.is_personal or bool(facts)})
+
+    @staticmethod
+    def _room_told(state: LifeState, event: Event, heard: Heard | None, now: datetime, *, may_ask: bool) -> tuple[str, ...]:
+        """Tell how it pictures its room, only when the words are about that, with a guess that it may ask about."""
+        is_answer = heard is not None and bool(heard.room_right or heard.room_wrong or heard.room_told)
+        if event.message is None or not (is_answer or is_about_room(event.message)):
+            return ()
+        ask = None if is_answer or not may_ask or (heard and heard.leaves) else to_ask(state.room, now)
+        question = [f"You may ask, if it fits, whether it is right that {ask.text}."] if ask else []
+        return (*(room_in_words(state.room, now, with_reasons=True) or (NO_PICTURE,)), *question)
+
+    def _heard_itself(
+        self,
+        situation: Situation,
+        appraisal: Appraisal | None,
+        reply: Reply | None,
+        notes: list[str],
+    ) -> Reflection | None:
+        if not self.switches.reflection or appraisal is None or reply is None or not reply.text:
+            return None
+        try:
+            return reflect(situation, reply, judge=self._judge, settings=self.settings)
+        except ServiceError as error:
+            notes.append(f"no reflection: {error}")
+            return None
+
+    # ---------- memory ----------
+
+    def _is_night_due(self, state: LifeState, local: datetime) -> bool:
+        """Tell whether this is the first moment of a night."""
+        start, end = self.comfort.night_hours
+        is_night = start <= local.hour < end or (start > end and (local.hour >= start or local.hour < end))
+        if not is_night:
+            return False
+        began = local.replace(hour=start, minute=0, second=0, microsecond=0)
+        if began > local:
+            began -= timedelta(days=1)
+        return state.last_night_memory is None or state.last_night_memory < began
+
+    def _remembered(
+        self,
+        moment: Moment,
+        event: Event,
+        state: LifeState,
+        closed: Sequence[Episode],
+        new: Sequence[Memory],
+        notes: list[str],
+        *,
+        with_night: bool,
+    ) -> list[Memory]:
+        """Write what is worth keeping: episodes that ended, the moment in which things became grave, and each day.
+
+        What a person says is left to the memory of the whole talk, see `_of_talk`.
+        """
+        memories = [self._of_episode(episode, moment, state, notes) for episode in closed if not self._is_told_by_talk(episode, state, new)]
+        appraisal, is_chat = moment.appraisal, event.kind == EventKind.CHAT
+        is_grave = appraisal is not None and appraisal.importance >= self.settings.memory_importance
+        if appraisal and is_grave and not is_chat and not self._is_already_grave(moment, state):
+            felt_before, felt_then = current(moment.mood_before), moment.feeling
+            memories.append(
+                self._memory(
+                    f"{moment.id}/moment",
+                    "moment",
+                    moment,
+                    facts=moment.situation.fact_texts,
+                    needs=_comfort_in([moment]),
+                    feelings=(felt_before, felt_then, current(moment.mood_after)),
+                    importance=appraisal.importance,
+                    notes=notes,
+                ),
+            )
+        if with_night and (memory := self._of_day(moment, state, notes)):
+            memories.append(memory)
+        return memories
+
+    def _of_talk(self, state: LifeState, moment_id: str, notes: list[str]) -> list[Memory]:
+        """Make one memory of a talk that is over, if something in it mattered. It is as old as its last line."""
+        began, ended = state.talk_began or state.talk[0].time, state.talk[-1].time
+        moments = [
+            one for one in _with_names(self.store.moments(began, ended), state)
+            if one.situation.event.message is not None and not self._is_plant(one.situation.event.who)
+        ]
+        kept = worth_keeping(moments, began)
+        if not kept:
+            return []
+        personal = {one.id for one, privacy in zip(moments, _privacies(moments), strict=True) if privacy != "open"}
+        facts, owners = in_facts(kept, began, ended, is_open=not personal, personal=personal)
+        rest = self.settings.temperament
+        return [
+            self._memory(
+                f"{moment_id}/talk/{began.isoformat()}",
+                "talk",
+                moments[-1],
+                facts=facts,
+                owners=owners,
+                needs={},  # or the talk would pass for a memory of the thirst that happened to go on
+                feelings=(
+                    current(moments[0].mood_before),
+                    max((one.feeling for one in moments), key=rest.distance),
+                    current(moments[-1].mood_after),
+                ),
+                importance=importance(kept),
+                notes=notes,
+                who=_who_was_there(moments),
+                talk=moments,
+            ),
+        ]
+
+    def _is_told_by_talk(self, episode: Episode, state: LifeState, new: Sequence[Memory]) -> bool:
+        """Tell whether an episode began with a person's words in a talk that has its own memory, or will have it."""
+        if episode.event_kind != EventKind.CHAT or episode.need is not None:
+            return False
+        if state.talk_began and state.talk_began <= episode.started:
+            return True
+        talks = [memory for memory in (*self.store.memories(), *new) if memory.kind == "talk"]
+        return any(datetime.fromisoformat(talk.id.rpartition("/")[2]) <= episode.started <= talk.time for talk in talks)
+
+    def _is_already_grave(self, moment: Moment, state: LifeState) -> bool:
+        """Tell whether a trouble this grave goes on already. In a long trouble everything is important, and it is one memory."""
+        if any(episode.importance >= self.settings.memory_importance for episode in moment.mood_before.episodes):
+            return True
+        earlier = self.store.moments(moment.time - timedelta(days=1), moment.time)
+        last = next((one for one in reversed(earlier) if one.id == state.last_moment), None)
+        return bool(last and last.appraisal and last.appraisal.importance >= self.settings.memory_importance)
+
+    def _of_episode(self, episode: Episode, moment: Moment, state: LifeState, notes: list[str]) -> Memory:
+        during = [*_with_names(self.store.moments(episode.started, moment.time), state), moment]
+        talks = during[:1] if episode.event_kind == EventKind.CHAT and episode.need is None else []
+        need, ended = episode.need, ""
+        spoken = (said for one in during if episode.event_kind == EventKind.CHAT and need is None and (said := _said(one.situation.event)))
+        words = next(spoken, ())  # what began it
+        if need is not None:
+            during = [min(during, key=lambda one: _comfort_in([one]).get(need, 1.0))]
+            is_met = _comfort_in([moment]).get(need) is not None
+            ended = f", when the need for {need.replace('_', ' ')} was met" if is_met else ""
+        return self._memory(
+            f"{moment.id}/episode/{episode.id}",
+            "episode",
+            moment,
+            facts=(*words, *episode.facts, f"It ended after {_lasted(lived(episode.started, moment.time, state.gaps))}{ended}."),
+            needs=_comfort_in(during),
+            feelings=(episode.before, episode.peak, episode.end),
+            importance=episode.importance,
+            notes=notes,
+            event_kind=episode.event_kind,
+            who=_who_was_there(talks),
+            talk=talks,
+        )
+
+    def _of_day(self, moment: Moment, state: LifeState, notes: list[str]) -> Memory | None:
+        """Look back on the time since the last nightly memory, at most a day. Nothing felt, nothing written."""
+        day = [one for one in (*self._last_day(state, moment.time), moment) if one.appraisal]
+        if not day:
+            return None
+        weight = {one.id: one.appraisal.importance if one.appraisal else 0.0 for one in day}
+        rest = self.settings.temperament
+        strongest = max(day, key=lambda one: one.feeling.distance(rest))
+        news = {one.id: [fact for fact in _news(_in_company(one, day)) if not fact.startswith(NIGHT_WORDS)] for one in day}
+        chats = [one for one in day if one.situation.event.message is not None]
+        fullest = max(chats, key=lambda one: len(one.situation.event.message or ""), default=None)
+        eventful = [one for one in day if news[one.id] and (one not in chats or one is fullest)]  # a talk is one thing in a day
+        told = sorted(sorted(eventful, key=lambda one: weight[one.id], reverse=True)[:NIGHT_FACTS], key=lambda one: one.time)
+        facts = _each_once([news[one.id][0] for one in told])
+        return self._memory(
+            f"{moment.id}/night",
+            "night",
+            moment,
+            facts=facts or ("Nothing in particular happened that day.",),
+            needs=_comfort_in(day),
+            feelings=(current(day[0].mood_before), strongest.feeling, current(moment.mood_after)),
+            importance=max(weight.values()),
+            notes=notes,
+            event_kind=EventKind.NIGHT_BEGAN,
+            who=_who_was_there(chats),
+        )
+
+    def _memory(
+        self,
+        memory_id: str,
+        kind: str,
+        moment: Moment,
+        *,
+        facts: tuple[str, ...],
+        needs: dict[Need, float],
+        feelings: tuple[Pad, Pad, Pad],
+        importance: float,
+        notes: list[str],
+        event_kind: EventKind | None = None,
+        who: tuple[str, ...] = (),
+        talk: Sequence[Moment] = (),
+        owners: tuple[str, ...] = (),
+    ) -> Memory:
+        """Make a memory. Without a language model it is kept without a story, because the facts and feelings count."""
+        try:
+            story = tell(facts, *feelings, model=self._model, judge=self._judge, settings=self.settings)
+        except ServiceError as error:
+            story = Story(text="")
+            notes.append(f"a memory without a story: {error}")
+        before, peak, end = feelings
+        return Memory.model_validate({
+            "id": memory_id,
+            "time": moment.time,
+            "kind": kind,
+            "event_kind": event_kind or moment.situation.event.kind,
+            "facts": facts,
+            "needs": needs,
+            "before": before,
+            "peak": peak,
+            "end": end,
+            "emotion": closest_emotion(peak),
+            "importance": importance,
+            "story": story.text,
+            "story_warning": story.warning,
+            "last_recalled": moment.time,
+            "who": who,
+            "privacy": max(_privacies(talk), key=PRIVACY.index, default="open"),
+            "confided_by": tuple(dict.fromkeys(
+                one.situation.event.who or SOMEONE for one, privacy in zip(talk, _privacies(talk), strict=True) if privacy != "open"
+            )),
+            "owners": owners,
+        })
+
+    # ---------- what is kept ----------
+
+    def _state_after(self, state: LifeState, moment: Moment, event: Event, wish: float, *, is_night_due: bool) -> LifeState:
+        now, answer = moment.time, moment.reply.text if moment.reply else None
+        talk, noticed = list(state.talk), list(state.exchanges)
+        is_plant, who = event.message is not None and self._is_plant(event.who), state.talks_with
+        heard = moment.heard
+        kept = {"time": now, "who": who, "is_private": heard is not None and heard.is_secret}
+        if event.message is not None:
+            kept["is_personal"] = heard is not None and heard.is_personal
+            talk.append(Exchange(speaker="person", text=event.message, **kept))
+            talk += [Exchange(speaker="surroundings", text=fact.text, **kept) for fact in event.facts]
+        elif event.facts and event.kind != EventKind.QUIET and (answer or talk):
+            noticed.append(Exchange(time=now, speaker="surroundings", text=" ".join(fact.text for fact in moment.situation.event.facts)))
+        if answer:
+            is_personal = moment.reply is not None and moment.reply.is_personal
+            if event.message is None:
+                noticed.append(unasked(state, "", answer, now, self._opened()))
+            else:
+                talk.append(Exchange(speaker="plant", text=answer, **(kept | {"is_personal": is_personal})))
+        spoken = [time for time in state.spoken_times if time > now - timedelta(days=1)]
+        if answer and event.message is None:
+            spoken.append(now)
+        if is_plant:
+            state = with_side_talk(state, event.who or "", talk)
+            before = self.state  # the talk with people goes on as if this had been said elsewhere
+            talk = list(before.talk) if before and not is_over(before, now, self.settings) else []
+            state = state.model_copy(update={
+                "talk_began": before.talk_began if before and talk else None, "talks_with": before.talks_with if before and talk else None,
+            })
+        is_person = event.message is not None and not is_plant
+        if event.message is None and not answer and self._is_worth_telling(moment, state):
+            state = with_untold(state, event.facts[0].text, now)
+        return state.model_copy(update={
+            "mood": moment.mood_after,
+            "body": self._body,
+            "event_times": {**state.event_times, **dict.fromkeys(event_keys(event), event.time)},
+            "exchanges": tuple(noticed[max(0, len(noticed) - self.settings.exchanges_kept) :]),
+            "talk": tuple(talk[max(0, len(talk) - self.settings.talk_lines_kept) :]),
+            "talk_began": state.talk_began or (now if talk else None),
+            "spoken_times": tuple(spoken),
+            "urge": wish,
+            "last_night_memory": now if is_night_due else state.last_night_memory,
+            "last_moment": moment.id,
+            "fresh": self._fresh(state, event, now),
+            **self._waking(state, moment),
+            "unanswered": 0 if is_person else state.unanswered + bool(answer and not is_plant),
+            "last_company": now if is_person else self._company_after(state, now) if is_plant else state.last_company,
+        })
+
+    def _is_worth_telling(self, moment: Moment, state: LifeState) -> bool:
+        is_grave = moment.appraisal is not None and moment.appraisal.importance >= self.settings.memory_importance
+        return is_grave and bool(moment.situation.event.facts) and not self._is_already_grave(moment, state)
+
+    def _waking(self, state: LifeState, moment: Moment) -> dict[str, Any]:
+        """Return when it wants to wake up and why: soon after words or something grave, else as it had decided."""
+        now = moment.time
+        soon = now + timedelta(minutes=self.settings.wake_after_talk_minutes)
+        is_grave = moment.appraisal is not None and moment.appraisal.importance >= self.settings.memory_importance
+        event = moment.situation.event
+        if event.message is not None and not self._is_plant(event.who):  # or two plants would keep each other awake
+            has_left = moment.heard is not None and moment.heard.leaves
+            if self.switches.talking and is_quiet(state, now) and moment.reply and moment.reply.kind == "wants_quiet":
+                can_answer, kept = self._answers_at(state, now), state.wakes_at
+                if can_answer and (kept is None or can_answer < kept):
+                    return {"wakes_at": can_answer, "wakes_because": RESTED_AGAIN}
+                if kept is not None:
+                    return {"wakes_at": kept, "wakes_because": state.wakes_because}
+            why = "Somebody said goodbye to you just before." if has_left else "Somebody spoke with you just before."
+            return {"wakes_at": soon, "wakes_because": why}
+        if state.wakes_at is None or (is_grave and state.wakes_at > soon and not self._is_already_grave(moment, state)):
+            why = "Something happened that matters to you." if is_grave else "You are awake for the first time."
+            return {"wakes_at": soon, "wakes_because": why}
+        return {"wakes_at": state.wakes_at, "wakes_because": state.wakes_because}
+
+
+PRIVACY: Final[tuple[Privacy, ...]] = ("open", "personal", "secret")
+
+
+def _privacy(moment: Moment) -> Privacy:
+    """Tell for whom the words of a moment are."""
+    if moment.heard is None:
+        return "open"
+    return "secret" if moment.heard.is_secret else "personal" if moment.heard.facts or moment.heard.is_personal else "open"
+
+
+def _privacies(moments: Sequence[Moment]) -> list[Privacy]:
+    """Tell the same of moments that follow each other: "tell nobody" is also about what that person said just before."""
+
+    def is_kept(moment: Moment) -> bool:
+        who = key_of(moment.situation.event.who)
+        return moment.heard is not None and any(
+            _privacy(one) == "secret" and key_of(one.situation.event.who) == who and timedelta(0) <= one.time - moment.time <= JUST_SAID
+            for one in moments
+        )
+
+    return ["secret" if is_kept(one) else _privacy(one) for one in moments]
+
+
+def _with_names(moments: Sequence[Moment], state: LifeState) -> list[Moment]:
+    """Give the moments of a talk before somebody gave their name to them, except secrets: it is likely, not sure, that it was they."""
+    spans = [(span, one.name) for one in state.opinions for span in one.nameless]
+    if not spans:
+        return list(moments)
+
+    def named(moment: Moment, privacy: Privacy) -> Moment:
+        event = moment.situation.event
+        name = next((name for span, name in spans if span.start <= moment.time <= span.end), None)
+        if name is None or event.message is None or event.who or privacy == "secret":
+            return moment
+        return moment.model_copy(update={
+            "situation": moment.situation.model_copy(update={"event": event.model_copy(update={"who": name})}),
+        })
+
+    return list(map(named, moments, _privacies(moments)))
+
+
+def _who_was_there(moments: Iterable[Moment]) -> tuple[str, ...]:
+    """Return the names of the people who spoke, each once."""
+    names = {key_of(one.situation.event.who): one.situation.event.who for one in moments if one.situation.event.who}
+    return tuple(names.values())
+
+
+def _for_ears_of(who: str | None, moments: Sequence[Moment]) -> list[Moment]:
+    """Hide what somebody else told about themselves, because reasons are told to whoever speaks now."""
+
+    def heard(moment: Moment, privacy: Privacy) -> Moment:
+        event = moment.situation.event
+        if privacy == "open" or (event.who and key_of(event.who) == key_of(who)):
+            return moment
+        hidden = moment.situation.model_copy(update={"event": event.model_copy(update={"message": IN_CONFIDENCE, "facts": ()})})
+        return moment.model_copy(update={"situation": hidden})
+
+    return list(map(heard, moments, _privacies(moments)))
+
+
+def _in_company(moment: Moment, day: Iterable[Moment]) -> Event:
+    """Return the event as a memory of the day may tell it, which anybody can bring back: without what is personal."""
+    event, who = moment.situation.event, moment.situation.event.who
+    has_secret = any(_privacy(one) == "secret" and one.situation.event.who == who for one in day)
+    if event.message is None or (_privacy(moment) == "open" and not has_secret):
+        return event
+    return event.model_copy(update={"message": None, "facts": (Fact(text=f"{who or 'A person'} and the plant talked."),)})
+
+
+def _said(event: Event) -> tuple[str, ...]:
+    return () if event.message is None else (said(event.message, event.who),)
+
+
+def _news(event: Event) -> tuple[str, ...]:
+    """Return what happened, in words. That nothing did is no news."""
+    return () if event.kind == EventKind.QUIET else (*_said(event), *(fact.text for fact in event.facts))
+
+
+def _each_once(facts: Iterable[str]) -> tuple[str, ...]:
+    """Keep the first of the facts that differ only in their numbers."""
+    first: dict[str, str] = {}
+    for fact in facts:
+        first.setdefault(NUMBER.sub("", fact), fact)
+    return tuple(first.values())
+
+
+def _not_ahead(state: LifeState, now: datetime) -> LifeState:
+    """Return the state with every time that lies ahead set to now, in the same order.
+
+    After a clock was set back, feelings would otherwise not fade, and a need that was told as met in the future would
+    be told as unmet again at every look.
+    """
+    kept = [state.mood.updated, *state.event_times.values(), *state.spoken_times, *(line.time for line in (*state.exchanges, *state.talk))]
+    kept += [episode.started for episode in state.mood.episodes]
+    kept += [time for time in (state.last_night_memory, state.talk_began, state.talked.as_of) if time]
+    ahead = sorted({time.astimezone(UTC) for time in kept if time > now}, reverse=True)
+    moved = {time: now - place * timedelta(microseconds=1) for place, time in enumerate(ahead)}
+
+    def at(time: datetime) -> datetime:
+        return moved.get(time.astimezone(UTC), time)
+
+    episodes = tuple(episode.model_copy(update={"started": at(episode.started)}) for episode in state.mood.episodes)
+    return state.model_copy(
+        update={
+            "mood": state.mood.model_copy(update={"updated": at(state.mood.updated), "episodes": episodes}),
+            "event_times": {key: at(time) for key, time in state.event_times.items()},
+            "spoken_times": tuple(map(at, state.spoken_times)),
+            "exchanges": tuple(line.model_copy(update={"time": at(line.time)}) for line in state.exchanges),
+            "talk": tuple(line.model_copy(update={"time": at(line.time)}) for line in state.talk),
+            "talk_began": at(state.talk_began) if state.talk_began else None,
+            "last_night_memory": at(state.last_night_memory) if state.last_night_memory else None,
+            "talked": state.talked.model_copy(update={"as_of": at(state.talked.as_of) if state.talked.as_of else None}),
+        },
+    )
+
+
+def _comfort_in(moments: Iterable[Moment]) -> dict[Need, float]:
+    """Return the lowest known comfort of each need."""
+    lowest: dict[Need, float] = {}
+    for moment in moments:
+        for need in moment.situation.body.needs if moment.situation.body else ():
+            if need.reliable and need.comfort is not None:
+                lowest[need.need] = min(need.comfort, lowest.get(need.need, 1.0))
+    return lowest
+
+
+def _lasted(time: timedelta) -> str:
+    hours = max(0, round(time / timedelta(hours=1)))
+    if hours < 1:
+        return "less than an hour"
+    count, unit = (round(hours / 24), "day") if hours >= 48 else (hours, "hour")
+    return f"about {count} {unit}{'' if count == 1 else 's'}"
