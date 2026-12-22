@@ -1,6 +1,7 @@
 """The dry mode: a simulated plant and room instead of the board, faster than real time.
 
-Nothing is paid or connected, unless the owner turned the language model on: then it answers people here too.
+Nothing is paid or connected, unless the owner turned the language model on: then it answers people here too, and chooses what
+the plant does in its own time, both from the calls of the real plant.
 """
 
 from collections.abc import Callable
@@ -116,7 +117,10 @@ class SimulatedBoard:
 
 
 class KeptForTalks:
-    """Lets the paid model answer people only. A simulated week would otherwise use up the calls of the day by itself."""
+    """Lets the paid model write for people only. A simulated week would otherwise use up the calls of the day by itself.
+
+    What the plant does in its own time is chosen by another model, which this does not hold back.
+    """
 
     def __init__(self, model: LanguageModel, clock: FastClock) -> None:
         self.name = model.name

@@ -8,14 +8,16 @@ import pytest
 import requests
 
 from src.inner_life.boredom import dullness
+from src.inner_life.config import Comfort
 from src.inner_life.mood import current, faded
 from src.inner_life.opinions import find
-from src.inner_life.types import EventKind, Need, OpinionKind, Promise
+from src.inner_life.senses import POSSIBLE
+from src.inner_life.types import EventKind, Need, OpinionKind, Promise, Reading, Sensor, SensorStatus
 from src.inner_life.wants import strongest
 from src.lab.simulator import HOUR, Place, Room, sun_in_front, wellbeing
 from src.living import __main__ as program
 from src.living.config import LivingConfig
-from src.living.home import GIFTS_PER_DAY, HomeBoard, HomeRoom, Kept
+from src.living.home import GIFTS_PER_DAY, HomeBoard, HomeRoom, HomeSimulator, Kept
 from src.living.web import make_app
 from src.living.world import WaterError
 
@@ -134,6 +136,40 @@ def test_a_damaged_room_is_kept_aside_and_begins_as_it_was_measured(tmp_path: Pa
     assert (tmp_path / "plant-room.json.damaged").read_bytes() == damage
     again.step()
     again.stop()
+
+
+@pytest.mark.parametrize("end", [0, 1])
+@pytest.mark.parametrize("sensor", [Sensor.SOIL_MOISTURE, Sensor.TEMPERATURE, Sensor.HUMIDITY])
+def test_a_new_room_begins_with_whatever_was_measured(tmp_path: Path, sensor: Sensor, end: int) -> None:
+    clock, value = HandClock(START), POSSIBLE[sensor][end]
+    last = Reading(time=START, received_at=START, values={sensor: value}, status={sensor: SensorStatus.OK})
+    room = HomeRoom(tmp_path / "room.json", clock, comfort=Comfort.from_plant_config(), seed=1, last=last)
+    begun = {Sensor.SOIL_MOISTURE: room._pot.soil, Sensor.TEMPERATURE: room._pot.temperature, Sensor.HUMIDITY: room._pot.humidity}
+    assert begun[sensor] == pytest.approx(min(value, 60) if sensor == Sensor.TEMPERATURE else value)
+
+
+@pytest.mark.parametrize("does", ["use", "give", "restart"])
+def test_a_touch_is_felt_whoever_moved_the_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, does: str) -> None:
+    home = HomeLife(tmp_path, HandClock(START))
+    home.step()
+    home.room._pot.soil = 30
+    home.room.save()
+    touch = (START + timedelta(seconds=20)).timestamp()
+    monkeypatch.setattr(HomeSimulator, "doings", lambda _, since, until: [(touch, "touch")] if since < touch <= until else [])
+    home.clock.pass_(seconds=30)
+    if does == "use":
+        home.room.use("lamp", "on")
+    elif does == "give":
+        home.room.give()
+    else:
+        home.room = HomeRoom(home.room._path, home.clock, comfort=home.service.life.comfort)
+        home.board = HomeBoard(home.room, home.service.recorder)
+    for _ in range(2):
+        home.clock.pass_(seconds=30)
+        home.board.send()
+    readings = home.service.store.between(START, home.clock())
+    assert [one.values[Sensor.SHOCKS] for one in readings] == [0, 1, 0]
+    home.stop()
 
 
 @pytest.mark.parametrize("days", [0.4, 5])

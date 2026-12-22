@@ -259,6 +259,8 @@ def test_a_shared_secret_opens_only_the_talk_and_only_for_that_plant(tmp_path: P
         settings("Fern", "fern"),
         settings("Ivy", "someone"),
         settings("Ivy", "../key"),
+        settings("Plant", "Fern"),  # Fern would let nobody in who is called this
+        settings("Ivy", "Rule"),
         {"name": "Ivy", "neighbours": [{"name": "Fern", "url": "ftp://a"}]},
         {"name": "Ivy", "neighbours": [{"name": "Fern", "url": "http://user@a"}]},
     ],

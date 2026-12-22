@@ -97,6 +97,7 @@ class Discord:
         self._outbox: queue.Queue[Letter | None] = queue.Queue(UNSENT)
         self._has_missed = threading.Event()  # messages may have come while it was away
         self._catch_up_after = 0.0
+        self._held: deque[Message] = deque(maxlen=WAITING)  # they came before the missed ones could be read
         self._newest: dict[str, int] = {}
         self._noticed: dict[str, float] = {}
         self._problems: dict[str, str] = {}
@@ -194,11 +195,15 @@ class Discord:
 
     def _hear_next(self) -> None:
         """Wait for messages, and answer them once the owner stops typing."""
-        messages = self._collected()
+        self._held.extend(self._collected())
         if self._stopping.is_set():
             return
         if self._has_missed.is_set() and time.monotonic() >= self._catch_up_after:
-            self._catch_up(messages)
+            self._held.extend(self._catch_up(tuple(self._held)))
+        if self._has_missed.is_set():
+            return  # a newer message that counts as heard would hide the missed ones for good
+        messages = tuple(self._held)
+        self._held.clear()
         fresh = self._not_heard_yet(messages)
         for channel, those in groupby(sorted(fresh, key=lambda one: (one.channel, one.number)), key=lambda one: one.channel):
             self._answer(channel, list(those))
@@ -243,9 +248,14 @@ class Discord:
         except sqlite3.Error as error:
             self._logger.warning("discord: the last message could not be noted (%s)", type(error).__name__)
 
-    def _catch_up(self, live: Sequence[Message]) -> None:
-        """Hear what the owner wrote while the program was off or had lost the connection, before the messages in `live`."""
+    def _catch_up(self, live: Sequence[Message]) -> list[Message]:
+        """Hear what the owner wrote while the program was off or had lost the connection, before the messages in `live`.
+
+        Returns:
+            What was missed after the first of those, to be heard together with them
+        """
         self._has_missed.clear()
+        later: list[Message] = []
         for place in (None, *([self._channel] if self._channel else [])):
             try:
                 channel = place or self._channel_with_owner()
@@ -257,20 +267,22 @@ class Discord:
                     self._catch_up_after = time.monotonic() + CATCH_UP_AGAIN
                 continue
             self._problems.pop("reading", None)
-            self._hear_missed(channel, given, {one.number for one in live})
+            later += self._hear_missed(channel, given, {one.number for one in live if one.channel == channel})
+        return later
 
-    def _hear_missed(self, channel: str, given: Sequence[dict[str, Any]], live: set[int]) -> None:
+    def _hear_missed(self, channel: str, given: Sequence[dict[str, Any]], live: set[int]) -> list[Message]:
         last, newest = self._last_heard(channel), max({int(one["id"]) for one in given} - live, default=0)
-        if last is None:  # its first time here: what stands there was not meant for it
-            self._keep_heard(channel, newest)
-            return
+        if last is None:  # its first time here: what stands there from before was not meant for it
+            self._keep_heard(channel, max((int(one["id"]) for one in given if not live or int(one["id"]) < min(live)), default=0))
+            return [one for data in given if live and (one := self._read(data)) and one.number > min(live) and one.number not in live]
         since = max(last, number_at((get_time() - LATE).timestamp()))
         missed = [one for data in given if (one := self._read(data)) and one.number > since and one.number not in live]
-        if missed:
-            missed = self._not_heard_yet(missed)
-            self._answer(channel, missed, only_once=True)
+        later = [one for one in missed if live and one.number > min(live)]
+        if earlier := self._not_heard_yet([one for one in missed if one not in later]):
+            self._answer(channel, earlier, only_once=True)
         elif newest > last and not live:
             self._keep_heard(channel, newest)
+        return later
 
     # ---------- answering ----------
 
@@ -301,11 +313,11 @@ class Discord:
         except BusyError:
             if self._stopping.is_set() or self._service.stopping.is_set():
                 return False
-            self._notice(channel, "busy", f"{name} was busy and did not hear that. Say it again in a while.")
+            self._post(channel, f"*{name} was busy and did not hear that. Say it again in a while.*")  # each time, because each is lost
             return True
         except Exception as error:  # noqa: BLE001 - as on the page: it is told, and the bot goes on
             self._service.note_error("a message from Discord failed", error)
-            self._notice(channel, "failed", f"Something went wrong, so {name} did not hear that.")
+            self._post(channel, f"*Something went wrong, so {name} did not hear that.*")
             return True
         if reply and reply.text:
             self._post(channel, reply.text)

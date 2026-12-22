@@ -4,7 +4,6 @@ from collections.abc import Iterator
 from contextlib import closing
 from datetime import timedelta
 from pathlib import Path
-import sqlite3
 import threading
 
 import pytest
@@ -106,20 +105,16 @@ def test_dying_while_a_reading_is_stored_counts_no_tap_twice(bench: Bench, was_s
     assert bench.recorder.waiting_taps == (1 if was_stored else 3)
 
 
-def test_a_failing_disk_loses_nothing(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
-    real = bench.store.add_reading
-
-    def broken(_: Reading) -> bool:
-        msg = "disk I/O error"
-        raise sqlite3.OperationalError(msg)
-
-    monkeypatch.setattr(bench.store, "add_reading", broken)
+def test_a_failing_disk_loses_nothing(bench: Bench) -> None:
+    bench.store._writer.execute("PRAGMA query_only = ON")  # the real store, so that it fails with its own error
     bench.tap()
     assert not bench.send()
     bench.tap(2)
     assert not bench.send()
     assert (bench.recorder.unsaved, bench.recorder.waiting_taps, bench.ledger.taps().waiting) == (2, 3, 3)
-    monkeypatch.setattr(bench.store, "add_reading", real)
+    assert "2 readings wait" in bench.recorder.last_problem[1]
+    assert not bench.recorder.flush()
+    bench.store._writer.execute("PRAGMA query_only = OFF")
     assert bench.recorder.flush()
     assert bench.shocks == [1, 2]
     assert (bench.recorder.stored, bench.recorder.waiting_taps, bench.ledger.taps().waiting) == (2, 0, 0)

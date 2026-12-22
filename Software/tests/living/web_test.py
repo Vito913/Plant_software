@@ -72,6 +72,7 @@ def test_talking_feeling_and_why(site: Site) -> None:
     why = site.get("/api/why", params={"moment": moment["id"]}).json()
     assert [step["title"] for step in why["steps"]][:3] == ["What happened", "What the body told", "Gut feeling"]
     assert site.get("/health").json()["readings"]["stored"] == 1
+    assert site.get("/health").json()["message_limit"] == 1000
 
 
 def test_a_plant_without_a_voice_says_so_and_shows_its_reasons(site: Site) -> None:

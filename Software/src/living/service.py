@@ -593,6 +593,7 @@ class Service:
             "problems": [problem for problem in problems if problem],
             "life": self.config.life_id,
             "name": self.config.name,
+            "message_limit": self.config.http.message_limit,
             "time": clock.astimezone(self._zone),
             "running_seconds": round(time.monotonic() - self._began),
             "last_reading_age_seconds": None if age is None else round(age, 1),

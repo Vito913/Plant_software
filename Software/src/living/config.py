@@ -179,6 +179,10 @@ class LivingConfig(Shape):
         if names and (not self.name or len({*names, key_of(self.name), key_of(None)}) < len(names) + 2):
             msg = "with neighbours, the plant needs a `name`, and all names have to differ"
             raise ValueError(msg)
+        for name in (self.name, *(one.name for one in self.neighbours)) if self.neighbours else ():
+            if not is_name(name or ""):
+                msg = f"with neighbours, a plant cannot be called {name!r}: the other plant would not take that for a name"
+                raise ValueError(msg)
         if self.discord.on and key_of(self.discord.owner_name) in {*names, key_of(self.name)}:
             msg = "discord: `owner_name` is the name of a plant"
             raise ValueError(msg)
