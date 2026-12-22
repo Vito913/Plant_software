@@ -76,7 +76,7 @@ def run(config: LivingConfig, *, stop: threading.Event, dry: argparse.Namespace 
             embedder=outside.embedder,
             listener=outside.listener,
             comfort=comfort,
-            switches=Switches(judge="rules" if outside.judge_reason else "jev"),
+            switches=Switches(judge="rules" if outside.judge_reason else "jev", talking=True),
             name=config.name,
             neighbours=tuple(one.name for one in config.neighbours),
         )

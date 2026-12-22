@@ -291,6 +291,47 @@ more, and only if it may then speak. One thing to mend wakes it once; if it does
 Care is `r/(r+3)`, and from 0.2 there is something to mend. What followed a use is compared after 30 minutes, for water after 90, or
 at the next use if that is at least 10 minutes later: light by 50 lux and half as much again, soil by 2, warmth by 1, air by 5.
 
+## 9f. How much it feels like talking
+
+Home: `talking.py`; settings in `config.py`. On for the living plant, off in the lab (`Switches.talking`).
+
+**Tired.** What is kept is a load `L` with its time, and nothing else. An answer to a person or something said unasked adds 1, a line with
+another plant 0.3, up to 45. Words that get no answer add nothing. `L` halves in 3 hours, so it is the same however often it is worked
+out. Rested `R = 1/(1 + (L/25)^3)`: a dozen exchanges hardly show, 25 in a row leave half, and a night of 9 hours gives back 7/8 of `L`.
+
+**Three chances.** To write first (0.35), to ask something back (0.25), to carry on (0.9). Each is
+`R * logistic(logit(base) + push)`, with `push = 1.5 * pleasure + 2 * (trust - a) - 3 * hurt + 1 * company`: trust and hurt of whoever
+it is about, `a` from 9b, company from 9e. For asking, 1.5 is added while it is time to ask how something went. Nothing in it
+goes up because somebody leaves or does not answer.
+
+**Dice.** One number per occasion, from a hash of the life's seed and the occasion, so a restart or another look gives the same. A
+message is an occasion. For writing first it is a stretch of 4 hours, until a person speaks or it has written. That decision
+comes on top of the older limits, also for what it says at events. Three things pass it: a need of the event that is met less than
+0.4, somebody who was in trouble in the last 12 hours, and what is still to be answered.
+
+**An answer.** It asks only when both dice, for carrying on and for asking, say yes. Otherwise code takes a question off the end
+if anything else is left. When it does not carry on, the answer has at most 18 words. With `R` below 0.8 it has at most `30 R`.
+Whole sentences are kept; a first one that is too long ends at a comma.
+
+**Quiet.** With carry on below 0.3 and `R` below 0.5 it says once that it wants quiet; code adds that when the model did not. The quiet
+lasts until `R` is 0.75 again, at least an hour, and what is said meanwhile does not change that. Always answered: need of help, an
+apology, a wish to forget, words of its own that hurt, a goodbye, a question about how it is, the first words of somebody after 12
+hours, and everything when no model could tell what the words mean. A need of help and the like have no limit on length or questions.
+A question or news that got no answer waits at most 24 hours. It wakes for that when the quiet, the night and the hour after a goodbye are
+over, may come back to it once, and then lets it go.
+
+| Fast exchange | Rested | Asks back | Carries on | Most words |
+|---|---|---|---|---|
+| 1 | 1.00 | 0.23 (friend 0.40, hurt 0.03) | 0.90 (0.95, 0.58) | free |
+| 10 | 0.96 | 0.21 (0.37, 0.03) | 0.86 (0.91, 0.55) | free |
+| 15 | 0.86 | 0.17 (0.29, 0.02) | 0.77 (0.81, 0.49) | free |
+| 20 | 0.71 | 0.11 (0.20, 0.01) | 0.64 (0.67, 0.41) | 21 |
+| 25 | 0.55 | 0.07 (0.12, 0.01) | 0.49 (0.52, 0.32) | 16 |
+| 30 | 0.41 | 0.04 (0.07, quiet) | 0.37 (0.39, quiet) | 12 |
+| asks for quiet at | | | 34 (35, 27) | quiet for 2.8 hours (2.9, 1.8) |
+
+Half a minute apart. "Asks back" has both dice in it. Friend: 5 good experiences, pleasure 0.3. Hurt: 1 good, 2 bad, a hurt of 0.5, pleasure -0.2.
+
 ## 10. Worked examples
 
 Both are checked in `tests/inner_life/`.

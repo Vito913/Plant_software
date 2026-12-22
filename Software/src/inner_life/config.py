@@ -9,6 +9,8 @@ from pydantic import Field, model_validator
 from .types import NEUTRAL, Pad, Shape, Unit
 
 type Positive = Annotated[float, Field(gt=0)]
+type NotNegative = Annotated[float, Field(ge=0)]
+type Chance = Annotated[float, Field(gt=0, lt=1)]
 type JudgeName = Literal["jev", "rules", "wording", "recorded"]
 
 
@@ -26,6 +28,7 @@ class Switches(Shape):
     shuffled_recall: bool = False  # control condition: random memories
     character: bool = True  # off: as born, every day
     opinions: bool = True  # off: everybody is met as for the first time
+    talking: bool = False  # on for the living plant: it does not always feel like talking; off, as in the lab, it always does
     judge: JudgeName = "jev"
 
     @model_validator(mode="after")
@@ -38,6 +41,7 @@ class Switches(Shape):
             "reflection needs response": self.reflection and not self.response,
             "the wording judge reads the reply, so it needs response": self.reasoning and self.judge == "wording" and not self.response,
             "opinions need reasoning": self.opinions and not self.reasoning,
+            "talking needs response": self.talking and not self.response,
             "without body and reasoning there is no feeling for mood, reflection, memory or character": (
                 not (self.body or self.reasoning) and (self.mood or self.reflection or self.memory or self.character)
             ),
@@ -154,3 +158,26 @@ class Settings(Shape):
     unprompted_per_hour: Annotated[int, Field(ge=0)] = 1
     unprompted_per_day: Annotated[int, Field(ge=0)] = 4
     speak_threshold: Unit = 0.5
+
+    # how much it feels like talking: chances of a rested, calm plant with a stranger, just after it had company
+    write_first_chance: Chance = 0.35  # to write unasked when it wants to say something; the limits above stay on top
+    ask_back_chance: Chance = 0.25  # to ask something back in an answer
+    carry_on_chance: Chance = 0.9  # to keep a talk going instead of letting it end
+    talk_mood_weight: NotNegative = 1.5  # how strongly a pleasant mood raises these chances and an unpleasant one lowers them
+    talk_trust_weight: NotNegative = 2.0  # the same for more or less trust than a stranger gets
+    talk_hurt_weight: NotNegative = 3.0  # how strongly what still hurts lowers them
+    talk_company_weight: NotNegative = 1.0  # how strongly a want for company raises them
+    talk_due_weight: NotNegative = 1.5  # raises only asking, when it is time to ask how something went
+    write_first_every_hours: Positive = 4.0  # one decision to write first holds this long, unless somebody speaks
+    talk_tires_after: Positive = 25.0  # exchanges in a row after which it is half as rested
+    talk_load_most: Positive = 45.0  # more exchanges than this do not make it more tired
+    talk_plant_tires: Unit = 0.3  # how much an exchange with another plant counts
+    talk_rest_half_life_hours: Positive = 3.0  # quiet time in which half of the tiredness goes
+    short_below: Unit = 0.8  # less rested than this, its answers get shorter
+    words_when_tired: Annotated[int, Field(ge=6)] = 30  # most words of an answer, times how rested it is
+    enough_below: Unit = 0.5  # only when it is less rested than this can it ask for quiet
+    quiet_below: Unit = 0.3  # and only when the chance to carry on is smaller than this
+    rested_again: Annotated[float, Field(gt=0, lt=1)] = 0.75  # its quiet lasts until it is this rested
+    quiet_least_hours: Positive = 1.0
+    long_silence_hours: Positive = 12.0  # the first words of somebody after this long are always answered
+    urgent_comfort: Unit = 0.4  # a need met less than this is told, whether it feels like talking or not

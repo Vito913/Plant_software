@@ -457,12 +457,14 @@ class Reply(Shape):
     Attributes:
         text: None when it stayed silent; `reason` says why
         is_personal: It was said with facts about the person's own life at hand, so it can tell something of them
+        kind: Why it stayed silent, for code to read: "hurt" or "wants_quiet"; "says_wants_quiet" is the notice before that
     """
 
     text: str | None
     reason: str = ""
     model: str | None = None
     is_personal: bool = False
+    kind: Literal["hurt", "wants_quiet", "says_wants_quiet"] | None = None
 
 
 class Reflection(Shape):
@@ -536,6 +538,7 @@ class Heard(Shape):
         own_fault: How much the plant's own last words hurt them or were mistaken
         own_fault_what: What was wrong with them: "said that they never come"
         forgives: They forgive the plant
+        asks_how_it_is: They ask how the plant is, or whether it is all right
         problem: Why a simpler listener had to answer
     """
 
@@ -558,6 +561,7 @@ class Heard(Shape):
     own_fault: Unit = 0.0
     own_fault_what: str = ""
     forgives: bool = False
+    asks_how_it_is: bool = False
     about_others: tuple[Hearsay, ...] = ()
     listener: str
     problem: str | None = None
@@ -772,6 +776,24 @@ class Tried(Shape):
     learned: dict[str, str] = {}
 
 
+# ---------- talking ----------
+
+
+class Talked(Shape):
+    """How much the plant talked lately. How it feels about talking is worked out from this in `talking`.
+
+    Attributes:
+        load: Exchanges that weighed on it as of `as_of`
+        quiet: From when to when it wants to be left alone, since it last said so
+        to_answer: What was said to it in that time and is still to be answered
+    """
+
+    load: Annotated[float, Field(ge=0)] = 0.0
+    as_of: AwareDatetime | None = None
+    quiet: Span | None = None
+    to_answer: tuple[Exchange, ...] = ()
+
+
 # ---------- a whole moment ----------
 
 
@@ -835,6 +857,7 @@ class LifeState(Shape):
         trials: Uses of things of which it does not know yet what follows
         tried: What it knows of each thing around it
         untold: What it lived through or found out and has told nobody
+        talked: How much it talked lately, and whether it wants quiet
     """
 
     mood: MoodState
@@ -865,6 +888,7 @@ class LifeState(Shape):
     trials: tuple[Trial, ...] = ()
     tried: dict[str, Tried] = {}
     untold: tuple[Exchange, ...] = ()
+    talked: Talked = Talked()
 
     @classmethod
     def newborn(cls, now: datetime, temperament: Pad = NEUTRAL) -> Self:

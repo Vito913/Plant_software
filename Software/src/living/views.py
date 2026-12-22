@@ -17,6 +17,7 @@ from src.inner_life.types import BodyState, CharacterStep, Heard, Judgement, Mom
 from src.inner_life.wants import in_words as wants_in_words
 
 WINDOWS: Final = (1, 7, 60)  # days to look back for recent moments, so that not all of them are read each time
+WANTS_QUIET: Final = "{} heard you and wants quiet now. It may answer later."  # page.js says it in the same words
 NAMELESS: Final = "somebody without a name"  # how the page calls them
 MOMENT_TIME: Final = re.compile(r"(\S+?[+-]\d\d:\d\d)-[a-z_]+(?:-\d+)?")  # a moment's id begins with its time
 
@@ -118,6 +119,7 @@ def own_time_now(life: Life, store: SqliteStore, now: datetime, limit: int) -> d
         "why_then": state.wakes_because if state else "",
         "wants": list(wants_in_words(state, now, settled(life.settings, life.character))) if state else [],
         "turns": [turn.model_dump(mode="json") for turn in reversed(store.turns(limit))],
+        "talking": life.feels_like_talking(now),
         "diary": [{"time": line.time, "text": line.text} for line in reversed(state.diary)] if state else [],
     }
 
@@ -155,6 +157,7 @@ def short(moment: Moment) -> dict[str, Any]:
         "who": event.who or (moment.heard.name if moment.heard else None),  # a name in the words themselves counts too
         "said": reply.text if reply else None,
         "why_silent": reply.reason if reply and not reply.text else None,
+        "silent": reply.kind if reply and not reply.text else None,  # the same for code: "wants_quiet" or "hurt"
         "felt": describe(moment.feeling),
         "because": moment.reasons,
     }

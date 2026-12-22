@@ -73,6 +73,7 @@ FORM: Final[dict[str, Any]] = {
         "own_fault": _NUMBER,
         "own_fault_what": _TEXT,
         "forgives": _YES,
+        "asks_how_it_is": _YES,
         "facts": {
             "type": "array",
             "items": {
@@ -204,6 +205,7 @@ class ModelListener:
             own_fault=_within(given["own_fault"], 0),
             own_fault_what=_line(given["own_fault_what"]),
             forgives=bool(given["forgives"]),
+            asks_how_it_is=bool(given.get("asks_how_it_is")),  # else code looks for the plainest words
             about_others=tuple(others),
             listener=self.name,
         )
