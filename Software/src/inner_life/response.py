@@ -1,0 +1,388 @@
+"""The plant's words: what the language model is told, what it may answer, and when the plant speaks by itself."""
+
+from collections.abc import Sequence
+from datetime import datetime, timedelta
+from functools import cache
+from pathlib import Path
+import re
+from typing import Final, Literal
+from zoneinfo import ZoneInfo
+
+from .config import Comfort, Settings
+from .emotions import CLEAR_SIDE, MILD, SIDES, describe
+from .knowing import NOT_YET
+from .ports import LanguageModel, ServiceError
+from .reasons import ago, quoted, straight
+from .talk import for_ears_of, goes_on, in_order
+from .types import Appraisal, Episode, EventKind, Exchange, LifeState, Pad, RecalledMemory, Reply, Situation
+
+PROMPTS: Final = Path(__file__).resolve().parents[2] / "_shared" / "inner-life"
+
+# What each part can add to the urge to speak by itself; together they never pass 1
+STRENGTH_SHARE: Final = 0.4
+CHANGE_SHARE: Final = 0.3
+WAITING_SHARE: Final = 0.5
+TOUCH_SHARE: Final = 0.4
+WAITING_HALF_HOURS: Final = 6.0  # an unmet need reaches half its share after this long
+QUIET_HALF_HOURS: Final = 2.0  # after speaking, half of the urge is back after this long
+
+NUMBERS_AND_CODE: Final = r"\d|`"
+MACHINE_TALK: Final = r"\bAIs?\b|\b(?i:artificial intelligence|language model|chatbot|computer program|software|algorithm)\b"
+FORBIDDEN: Final = re.compile(f"{NUMBERS_AND_CODE}|{MACHINE_TALK}")
+FORBIDDEN_IN_ANSWERS: Final = re.compile(NUMBERS_AND_CODE)  # a person who asks what it is gets an honest answer
+# Words that pull at somebody to stay, answer or give. Nothing says them unasked, and never as somebody leaves
+PULLING: Final = (
+    r"\b(?i:(?:don'?t|do not) (?:go|leave)|please stay|stay (?:a|with|here|longer)|leav(?:e|ing) me|abandon\w*|without you|"
+    r"you never|"
+    r"why (?:don'?t|didn'?t|haven'?t) you (?:come|answer|write|visit)|forg[eo]t(?:ten)? (?:about )?me|nobody (?:cares|loves|comes)|"
+    r"i(?:'ll| will| might) (?:die|suffer|wither)|your fault|ga niet weg|blijf alsjeblieft|laat me niet|zonder jou|"
+    r"(?:mij|me) vergeten|jouw schuld|je komt nooit)\b"
+)
+FORBIDDEN_UNASKED: Final = re.compile(PULLING)
+FORBIDDEN_AT_EVENTS: Final = re.compile(f"{FORBIDDEN.pattern}|{PULLING}")  # nobody asked for these words either
+FORBIDDEN_AT_GOODBYE: Final = re.compile(
+    rf"{NUMBERS_AND_CODE}|{PULLING}|\?|"
+    r"\b(?i:miss(?:ing)? you|lonely|alone|sad|come back|until you|thirsty|dry|hurts?|suffer\w*|"
+    r"mis je|eenzaam|alleen|verdriet\w*|kom (?:\w+ )?terug|tot(?:dat)? (?:je|jij|jullie)|dorst|droog|pijn)\b",
+)
+SAY_AGAIN: Final = (
+    "You answered with the words below, but they hold a number, code or talk of being a program. "
+    "Say it again as yourself, without those."
+)
+SAY_KINDER: Final = (
+    "You answered with the words below, but they would make somebody feel guilty, or hold them back. Nobody owes you anything. "
+    "Say it again without that."
+)
+SAY_GOODBYE_AGAIN: Final = "You answered with the words below. Say goodbye in a few words. Ask nothing, and mention nothing that you lack."
+GOODBYE: Final = "Bye."  # when its own words, twice, would hold somebody back
+GONE: Final = "They asked you to forget something, and it is gone now. Confirm that in a few words, without saying what it was."
+NOT_KNOWN: Final = "They asked you to forget something that you do not know, or no longer. Say so in a few words."
+NOT_CLEAR: Final = (
+    "They asked you to forget something, but you did not understand what, so you still know it. Say so, and ask which thing they mean. "
+    "The page has a Forget button beside each thing too."
+)
+type Forgot = Literal["gone", "unknown", "unclear"]
+BACKGROUND: Final = "What you notice now. It is background, so leave it out unless they ask about it or it just changed:"
+UNCHANGED: Final = "Nothing has clearly changed yet. That takes weeks or months."
+PICTURED: Final = "How you picture the room you live in, guessed from what you sense. You have never seen it:"
+SILENCE: Final = re.compile(r"^\W*silence\W*$", re.IGNORECASE)  # how the model says that it does not answer
+LINE_KEPT: Final = 400  # characters of an earlier line of a talk
+# Each until this hour
+PARTS_OF_DAY: Final = (
+    (5, "early at night"),
+    (12, "in the morning"),
+    (18, "in the afternoon"),
+    (23, "in the evening"),
+    (24, "late at night"),
+)
+
+
+@cache
+def read_prompt(file: str, part: str) -> str:
+    """Return the text under `## Prompt: <part>` in a file of _shared/inner-life/.
+
+    Raises:
+        KeyError: If the file has no such part
+    """
+    _, *parts = re.split(r"^## Prompt: (.+)$", (PROMPTS / file).read_text(encoding="utf-8"), flags=re.MULTILINE)
+    return dict(zip(parts[::2], map(str.strip, parts[1::2]), strict=True))[part]
+
+
+def feeling_in_words(feeling: Pad) -> str:
+    """Describe a feeling without numbers, such as "strongly frightened (very unpleasant, very stirred up, powerless)"."""
+    if feeling.size < MILD:
+        return describe(feeling)  # its sides already
+    sides = [
+        f"{'very ' if abs(value) >= 0.5 else ''}{names[value > 0]}"
+        for value, names in zip(feeling.values, SIDES, strict=True)
+        if abs(value) >= CLEAR_SIDE
+    ]
+    return f"{describe(feeling)} ({', '.join(sides)})" if sides else describe(feeling)
+
+
+def respond(
+    situation: Situation,
+    feeling: Pad | None,
+    recalled: Sequence[RecalledMemory],
+    state: LifeState,
+    *,
+    model: LanguageModel,
+    settings: Settings,
+    reasons: Sequence[str] = (),
+    changed: Sequence[str] | None = None,
+    opinion: Sequence[str] = (),
+    may_be_silent: bool = False,
+    name: str | None = None,
+    facts: Sequence[str] = (),
+    on_mind: str | None = None,
+    leaves: bool = False,
+    forgot: Forgot | None = None,
+    language: str | None = None,
+    manner: Sequence[str] = (),
+    room: Sequence[str] = (),
+) -> Reply:
+    """Let the plant say something about this moment.
+
+    Args:
+        situation: What happens now
+        feeling: The one current feeling; None leaves every mention of feelings out
+        recalled: Memories that surfaced
+        state: Holds open episodes, the talk that goes on, and what was noticed
+        model: Writes the words
+        settings: Holds how much of the talk is given
+        reasons: Where the feeling comes from, in neutral sentences
+        changed: How it differs from when it began and through what; None unless a person asks about that
+        opinion: What it thinks of whom or what this is about, and why
+        may_be_silent: It is hurt by this person, and may choose not to answer
+        name: What people call the plant
+        facts: What this person told about their own life
+        on_mind: Something that it has told nobody yet
+        leaves: This person says goodbye
+        forgot: What came of it that they asked it to forget something; None when they did not ask
+        language: The language of their newest words, by its English name
+        manner: How much it feels like talking, as directions for this answer
+        room: How it pictures its room, only when the talk is about that
+
+    Returns:
+        Reply: `text` is None, with the reason, when the model gave nothing that can be said
+    """
+    parts = {
+        "in a talk": situation.event.kind is EventKind.CHAT,
+        "with feelings": feeling is not None,
+        "with an opinion": bool(opinion),
+        "was wrong": any(NOT_YET in line for line in opinion),
+        "as they leave": leaves,
+        "may stay silent": may_be_silent,
+        "asked how it has changed": changed is not None,
+        "about its room": bool(room),
+    }
+    called = [f"People call you {name}."] if name else []
+    wanted = [read_prompt("persona.md", part) for part, is_wanted in parts.items() if is_wanted]
+    system = "\n\n".join([read_prompt("persona.md", "always"), *called, *wanted])
+    prompt = _moment_in_words(situation, feeling, recalled, state, settings, reasons, changed, opinion, (facts, on_mind, forgot, room))
+    prompt += f" Answer in {language}." if language else ""
+    prompt += f"\n\n{' '.join(manner)}" if manner else ""
+    is_asked = situation.event.kind is EventKind.CHAT
+    forbidden = FORBIDDEN_AT_GOODBYE if leaves else FORBIDDEN_IN_ANSWERS if is_asked else FORBIDDEN_AT_EVENTS
+    try:
+        answer = model.write(system, prompt)
+        text = _bare(answer.text)
+        if may_be_silent and SILENCE.match(text):
+            return Reply(text=None, reason="it is hurt and chose not to answer", model=answer.model, kind="hurt")
+        if forbidden.search(straight(text)):
+            pulls = not is_asked and FORBIDDEN_UNASKED.search(straight(text))
+            again = SAY_GOODBYE_AGAIN if leaves else SAY_KINDER if pulls else SAY_AGAIN
+            answer = model.write(system, f"{prompt}\n\n{again}\n{quoted(text)}")
+            text = _bare(answer.text)
+    except ServiceError as error:
+        return Reply(text=None, reason=f"no words: {error}")
+    if not text:
+        return Reply(text=None, reason="no words: the model answered with nothing", model=answer.model)
+    if forbidden.search(straight(text)):
+        text = " ".join(sentence for sentence in re.split(r"(?<=[.!?])\s+", text) if not forbidden.search(straight(sentence)))
+        why = "words that it may not say" if not is_asked else "numbers, code or talk of being a program"
+        if leaves:
+            return Reply(text=text or GOODBYE, reason="words that would hold somebody back left out", model=answer.model)
+        if not text:
+            return Reply(text=None, reason=f"no words: twice {why}", model=answer.model)
+        return Reply(text=text, reason=f"sentences with {why} left out", model=answer.model)
+    return Reply(text=text, model=answer.model)
+
+
+def urge(state: LifeState, appraisal: Appraisal | None, situation: Situation, now: datetime, settings: Settings) -> float:  # noqa: ARG001
+    """Return how much the plant wants to speak by itself, 0 to 1.
+
+    It follows from the situation and the time alone, never from an earlier urge, so calling it more often changes nothing.
+
+    Args:
+        state: The state from before this moment, otherwise no change of feeling can be seen
+        appraisal: The new feeling, if any
+        situation: What happens now
+        now: The present time
+        settings: Not used yet; part of the shared signature
+    """
+    strength = change = 0.0
+    if appraisal:
+        before = Pad.clipped(*(a + b for a, b in zip(state.mood.emotion.values, state.mood.mood.values, strict=True)))
+        strength = appraisal.strength
+        change = min(1.0, appraisal.feeling.distance(before))
+    needs = [need for need in situation.body.needs if need.reliable] if situation.body else []
+    waiting = max(
+        ((1 - need.comfort) * _share_after(need.unmet_hours, WAITING_HALF_HOURS) for need in needs if need.comfort is not None),
+        default=0.0,
+    )
+    silence = (
+        (1 - STRENGTH_SHARE * strength)
+        * (1 - CHANGE_SHARE * change)
+        * (1 - WAITING_SHARE * waiting)
+        * (1 - TOUCH_SHARE * (situation.event.kind is EventKind.TOUCHED))
+    )
+    wish = 1 - silence
+    if state.spoken_times:
+        wish *= _share_after((now - max(state.spoken_times)) / timedelta(hours=1), QUIET_HALF_HOURS)
+    return wish
+
+
+def may_speak(
+    state: LifeState,
+    urge: float,
+    situation: Situation,
+    now: datetime,
+    *,
+    comfort: Comfort,
+    settings: Settings,
+) -> tuple[bool, str]:
+    """Decide whether the plant speaks in this moment, and why. A person is always answered."""
+    if situation.event.kind is EventKind.CHAT:
+        return True, "a person spoke to it"
+    if urge < settings.speak_threshold:
+        return False, "the urge to speak is too small"
+    if who_just_left(state, now, settings):
+        return False, "somebody just said goodbye"
+    start, end = comfort.night_hours
+    hour = now.astimezone(ZoneInfo(comfort.timezone)).hour
+    if start <= hour < end or (start > end and (hour >= start or hour < end)):
+        return False, "it is night"
+    for hours, limit, name in ((1, settings.unprompted_per_hour, "hour"), (24, settings.unprompted_per_day, "day")):
+        if sum(time > now - timedelta(hours=hours) for time in state.spoken_times) >= limit:
+            return False, f"it already spoke enough this {name}"
+    return True, "the urge to speak is strong enough"
+
+
+def who_just_left(state: LifeState, now: datetime, settings: Settings) -> set[str]:
+    """Return the keys of those who said goodbye so lately that they are left alone."""
+    return {key for key, time in state.left.items() if now - time < timedelta(minutes=settings.left_alone_minutes)}
+
+
+def may_reach_out(
+    state: LifeState, now: datetime, *, is_night: bool, settings: Settings, to_somebody_else: bool = False,
+) -> tuple[bool, str]:
+    """Decide whether the plant may say something in its own time, and why not. A talk that goes on allows it at any hour.
+
+    `to_somebody_else` is for somebody whom it knows and who did not just say goodbye.
+    """
+    if who_just_left(state, now, settings) and not to_somebody_else:
+        return False, "they just said goodbye, so let them go"
+    if state.unanswered >= settings.unanswered_most:
+        return False, "nobody has answered what you said last, so wait for them"
+    if goes_on(state, now, settings):
+        return True, ""
+    if is_night:
+        return False, "it is night and people sleep"
+    if sum(time > now - timedelta(days=1) for time in state.spoken_times) >= settings.reach_out_per_day:
+        return False, "you already said enough today"
+    return True, ""
+
+
+def _share_after(hours: float, half_hours: float) -> float:
+    """Grow from 0 towards 1, half of the way in every `half_hours`."""
+    return 1 - 0.5 ** (max(0.0, hours) / half_hours)
+
+
+def _moment_in_words(
+    situation: Situation,
+    feeling: Pad | None,
+    recalled: Sequence[RecalledMemory],
+    state: LifeState,
+    settings: Settings,
+    reasons: Sequence[str],
+    changed: Sequence[str] | None,
+    opinion: Sequence[str],
+    rest: tuple[Sequence[str], str | None, Forgot | None, Sequence[str]],
+) -> str:
+    """Write the changing part of the prompt: now, the feeling and its reasons, what came before, and last the talk."""
+    event, now = situation.event, situation.time
+    facts, on_mind, forgot, room = rest
+    happened = [fact.text for fact in event.facts]
+    noticed = [text for text in situation.fact_texts if text not in happened]
+    is_going_on = event.message is not None and any(line.speaker == "plant" for line in for_ears_of(event.who, state.talk))
+    blocks = [
+        f"It is {_time_in_words(now)}.",
+        _listed("What just happened:", happened),
+        _listed(BACKGROUND if is_going_on else "What you notice now:", noticed or ([] if happened else ["nothing you can be sure of"])),
+    ]
+    blocks.append(_listed(PICTURED, room))
+    if feeling is not None:
+        blocks += [
+            f"What you feel now: {feeling_in_words(feeling)}.",
+            _listed("Where that feeling comes from, as far as can be told:", reasons),
+            _listed("What has stayed with you lately:", [_episode_in_words(episode, now) for episode in state.mood.episodes]),
+        ]
+    if changed is not None:
+        blocks.append(_listed("How you have changed since the start, and through what:", changed or [UNCHANGED]))
+    blocks.append(_listed(f"What you think of {'them' if event.message is not None else 'this'}, and why:", opinion))
+    blocks.append(_listed("What they told you about their own life:", facts))
+    memories = [_memory_in_words(item, now, with_feeling=feeling is not None) for item in recalled]
+    blocks.append(_listed("What you are reminded of, from before:", memories))
+    if event.message is not None and not memories:
+        blocks.append("Nothing from before this talk comes back to you now.")
+    blocks += _said_before(state, now, settings, event.who)
+    if on_mind:
+        blocks.append(f"You have told nobody yet, and may tell it if it fits: {quoted(on_mind)}")
+    if forgot:
+        blocks.append({"gone": GONE, "unknown": NOT_KNOWN, "unclear": NOT_CLEAR}[forgot])
+    if event.message is None:
+        blocks.append("Nobody asked you anything. Say what this moment brings up in you.")
+    elif talk := for_ears_of(event.who, state.talk):
+        follows = ", right after your last words" if talk[-1].speaker == "plant" and talk[-1] is state.talk[-1] else ""
+        says = f"Now {event.who or 'the person'} says{follows}: {quoted(event.message)}"
+        blocks.append(f"{says}\n\nAnswer that, as the next line of this talk.")
+    else:
+        blocks.append(f"{event.who or 'A person'} says to you: {quoted(event.message)}\n\nAnswer them.")
+    return "\n\n".join(block for block in blocks if block)
+
+
+def _said_before(state: LifeState, now: datetime, settings: Settings, who: str | None) -> list[str]:
+    """Return what was noticed before the talk, and the talk itself. Neither can push the other out."""
+    talk, names = for_ears_of(who, in_order(state)), {"person": "The person", "plant": "You", "surroundings": "Meanwhile, around you"}
+    older = [line for line in for_ears_of(who, state.exchanges) if line not in talk]
+    lines = [f"{ago(line.time, now)}, {_line(line, names | {'surroundings': 'around you', 'plant': 'you said'})}" for line in older]
+    blocks = [_listed("Noticed and said before, oldest first:", lines[max(0, len(lines) - settings.exchanges_kept) :])]
+    told: list[str] = []
+    left = settings.talk_letters
+    for line in reversed(talk):
+        text = _line(line, names)
+        left -= len(text)
+        if left < 0:
+            told.append("(what was said before this is left out)")
+            break
+        told.append(text)
+    return [*blocks, _listed("The talk with this person so far, oldest line first:", told[::-1])]
+
+
+def _line(line: Exchange, names: dict[str, str]) -> str:
+    # What was noticed is written by code; everything else is somebody's words
+    name = line.who if line.speaker == "person" and line.who else names[line.speaker]
+    return f"{name}: {line.text if line.speaker == 'surroundings' else quoted(line.text, LINE_KEPT)}"
+
+
+def _time_in_words(now: datetime) -> str:
+    return f"{now:%A}, {next(name for until, name in PARTS_OF_DAY if now.hour < until)}"
+
+
+def _episode_in_words(episode: Episode, now: datetime) -> str:
+    return f"{episode.cause}; it began {ago(episode.started, now)}, and at its strongest you felt {feeling_in_words(episode.peak)}"
+
+
+def _memory_in_words(recalled: RecalledMemory, now: datetime, *, with_feeling: bool) -> str:
+    """Tell a memory. Its story is written from a feeling, so without feelings only its facts are told."""
+    memory = recalled.memory
+    facts = " ".join(memory.facts)
+    if not with_feeling:
+        return f"{ago(memory.time, now)}: {facts}"
+    # A story marked as contradicting its feeling would bring back the wrong tone
+    told = f" As you remember it: {quoted(memory.story)}" if memory.story and not memory.story_warning else ""
+    felt = f"At its strongest it felt {feeling_in_words(memory.peak)}; at the end, {feeling_in_words(memory.end)}."
+    return f"{ago(memory.time, now)}: {facts}{told} {felt}"
+
+
+def _listed(title: str, lines: Sequence[str]) -> str:
+    return "\n".join([title, *(f"- {line}" for line in lines)]) if lines else ""
+
+
+def _bare(text: str) -> str:
+    """Take away the space and quotes that a model may put around its words."""
+    text = text.strip()
+    if len(text) > 1 and text[0] == text[-1] == '"' and '"' not in text[1:-1]:
+        text = text[1:-1].strip()
+    return text
