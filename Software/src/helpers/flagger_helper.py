@@ -3,12 +3,51 @@
 from datetime import datetime
 import logging
 import math
+from typing import Final
 
 from langchain.schema.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
+from src.database import Database, get_average_sensor_reading, get_current_readings
 from src.used_types import EmotionalResponseProtocol, FlagList
 from src.utils.time_utils import get_time, get_time_of_day
+
+from .tool_helper import combine_flags, generate_flag_based_sensor_data
+
+# Values of get_time_of_day that count as night
+NIGHT_PERIODS: Final[frozenset[str]] = frozenset({"midnight", "pre-dawn", "late evening"})
+
+# How each condition is written in an event message
+CONDITION_FORMATS: Final[dict[str, str]] = {
+    "temperature": "{:g} C",
+    "humidity": "humidity {:g}%",
+    "soil_moisture": "soil moisture {:g}%",
+    "light_level": "light {:g} lux",
+}
+
+# The conditions each flag makes a statement about. Other flags get no reading.
+FLAG_CONDITIONS: Final[dict[str, tuple[str, ...]]] = {
+    "wl": ("soil_moisture",),
+    "wh": ("soil_moisture",),
+    "wat": ("soil_moisture",),
+    "nwat": ("soil_moisture",),
+    "ll": ("light_level",),
+    "lmh": ("light_level",),
+    "vhl": ("light_level",),
+    "nlh": ("light_level",),
+    "th": ("temperature",),
+    "tl": ("temperature",),
+    "tu": ("temperature",),
+    "hl": ("humidity",),
+    "hh": ("humidity",),
+    "hs": ("humidity",),
+    "hd": ("humidity",),
+    "dr": ("temperature", "humidity"),
+    "fr": ("temperature", "humidity"),
+    "lvpd": ("temperature", "humidity"),
+    "hvpd": ("temperature", "humidity"),
+    "or": ("soil_moisture", "humidity"),
+}
 
 
 def check_temperature(temp: float, optimal_stats: dict[str, int], logger: logging.Logger) -> FlagList:
@@ -211,7 +250,7 @@ def check_light_levels(light: float) -> FlagList:
     Returns:
         FlagList: Contains appropriate light level flags
     """
-    if get_time_of_day() in {"midnight", "pre-dawn", "late evening"}:
+    if get_time_of_day() in NIGHT_PERIODS:
         if light > 150:
             return FlagList(["nlh"])
     else:
@@ -271,109 +310,144 @@ def check_compound_conditions(temp: float, humidity: float, soil_moisture: float
     return all_flags
 
 
-def process_flags(
-    flags: FlagList,
-    llm: ChatOpenAI,
-    logger: logging.Logger,
-    emo_response: EmotionalResponseProtocol | None = None,
-) -> BaseMessage:
-    """Process environmental flags into natural language responses.
+def get_conditions(
+    flags: FlagList | list[str],
+    *,
+    simulation: bool,
+    db: Database | None = None,
+    plant_id: int | None = None,
+) -> dict[str, float]:
+    """Get the readings that hold during an event, from the same source as the sense_environment tool.
 
     Args:
-        flags (FlagList): The flags generated from the environmental conditions.
-        llm (ChatOpenAI): The language model to generate responses.
-        logger (logging.Logger): Logger object for logging messages.
-        emo_response (EmotionalResponseProtocol): Emotional response from the plant.
+        flags: The flags of the event. Only used in simulation.
+        simulation: Whether the readings are derived from the flags instead of the database.
+        db: Database connection, required when not in simulation.
+        plant_id: Plant to read, required when not in simulation.
 
     Returns:
-        BaseMessage: The generated message based on the flags.
+        dict[str, float]: temperature, humidity, soil_moisture and light_level, without missing readings.
+
+    Raises:
+        ValueError: If a live reading is asked for without a database or plant.
+    """
+    if simulation:
+        data = generate_flag_based_sensor_data(flags.flags if isinstance(flags, FlagList) else flags)
+        return {name: float(data[name]) for name in CONDITION_FORMATS}
+
+    if db is None or plant_id is None:
+        msg = "Live conditions need db and plant_id"
+        raise ValueError(msg)
+
+    readings = get_current_readings(db, plant_id)
+    # The tool reports the average soil moisture when there is one
+    average_soil = get_average_sensor_reading(db, "soil_moisture", plant_id)
+    values = {
+        "temperature": readings.get("temperature"),
+        "humidity": readings.get("humidity"),
+        "soil_moisture": readings.get("soil_moisture") if average_soil is None else average_soil,
+        "light_level": readings.get("light"),
+    }
+    return {name: float(value) for name, value in values.items() if value is not None}
+
+
+def add_readings(flags: list[str], messages: list[str], conditions: dict[str, float]) -> list[str]:
+    """Add the measured values to the sentences they belong to.
+
+    A value is given once, at the first flag about it. Flags that cannot be true together with the others get
+    no value, because the simulated readings do not follow them, see combine_flags.
+
+    Args:
+        flags: The flags of the event.
+        messages: One sentence per flag, in the same order.
+        conditions: The readings, see get_conditions.
+
+    Returns:
+        list[str]: The sentences, with values where they are known.
+    """
+    _, kept = combine_flags(flags)
+    # Later entries overwrite earlier ones, so reversed order leaves the first flag
+    owners = {name: flag for flag in reversed(flags) if flag in kept for name in FLAG_CONDITIONS.get(flag, ())}
+    sentences = []
+    for flag, message in zip(flags, messages, strict=True):
+        readings = [
+            CONDITION_FORMATS[name].format(round(conditions[name], 1))
+            for name in FLAG_CONDITIONS.get(flag, ())
+            if owners.get(name) == flag and name in conditions
+        ]
+        sentences.append(f"{message.removesuffix('.')} ({', '.join(readings)})." if readings else message)
+    return sentences
+
+
+def process_flags(
+    flags: FlagList,
+    llm: ChatOpenAI,  # noqa: ARG001 - kept for callers; events are built without a model call
+    logger: logging.Logger,
+    emo_response: EmotionalResponseProtocol | None = None,  # noqa: ARG001 - mood must not colour the event
+    *,
+    conditions: dict[str, float] | None = None,
+) -> BaseMessage:
+    """Turn flags into the message the agent receives.
+
+    A person's words are passed on unchanged. Everything else becomes neutral facts, so that any
+    feeling comes from the emotional model and not from the wording.
+
+    Args:
+        flags: The flags generated from the environmental conditions.
+        llm: Not used.
+        logger: Logger object for logging messages.
+        emo_response: Not used.
+        conditions: Readings to add to the facts, see get_conditions.
+
+    Returns:
+        BaseMessage: HumanMessage for chat, SystemMessage for events.
+
+    Raises:
+        ValueError: If a flag has no text.
     """
     flag_mappings = {
         # Soil moisture
-        "wl": "soil's getting a bit dry. Should probably get some water.",
-        "wh": "soil's pretty soggy. Might need to ease up on watering.",
-        "wat": "someone just watered me. Nice and refreshing.",
+        "wl": "The soil is dry.",
+        "wh": "The soil is very wet.",
+        "wat": "Water was added to the soil.",
         # Light levels
-        "ll": "it's pretty dark in here.",
-        "lmh": "i can feel the light. Just what I need for a productive day.",
-        "vhl": "ah, all this sunlight! Excellent for photosynthesis. Soaking it all up!",
+        "ll": "The light level is low.",
+        "lmh": "The light level is moderately high.",
+        "vhl": "The light level is very high.",
         # Temperature
-        "th": "getting a bit too warm for comfort here.",
-        "tl": "it's chilly. Everything's slowing down.",
-        "tu": "temperature's shifting a bit. Nothing major though.",
+        "th": "The temperature is high.",
+        "tl": "The temperature is low.",
+        "tu": "The temperature has varied over the last hour.",
         # Humidity
-        "hl": "air's feeling pretty dry.",
-        "hh": "it feels so humid I can almost swim through the air.",
-        "hs": "sudden humidity spike.",
-        "hd": "humidity just dropped.",
+        "hl": "The humidity is low.",
+        "hh": "The humidity is high.",
+        "hs": "The humidity rose quickly.",
+        "hd": "The humidity dropped quickly.",
         # Movement sensor
-        "mv": "i am being moved or at least i sense someone directly interacting with me.",
+        "mv": "Movement or touch was detected at the plant.",
         # Compound conditions
-        "dr": "is that a draft? I can feel the air moving.",
-        "drs": "the draft stopped. The air is still again.",
-        "fr": "warm and damp... not ideal. This could lead to fungus issues.",
-        "lvpd": "air's pretty saturated. Transpiration's going to be slow today.",
-        "hvpd": "dry air's making me lose water faster.",
-        "or": "there seems to be a conflict between soil moisture and air humidity levels.",
+        "dr": "A draft was detected.",
+        "drs": "The draft has stopped.",
+        "fr": "The air is warm and humid.",
+        "lvpd": "Water evaporates slowly from the leaves in this air.",
+        "hvpd": "Water evaporates quickly from the leaves in this air.",
+        "or": "The soil moisture and the humidity are both above 70%.",
         # Nothing happened
-        "huh": "nothing much happening. Just another quiet moment.",
+        "huh": "No notable change was detected.",
         # Sleep/Wake transitions
-        "sleep": "im feeling tired. Time to slow down for the night.",
-        "wake": "i feel the morning light. Time to wake up from those strange plant dreams. i think i remember that i drempt about ... ",
+        "sleep": "The night rest period has begun.",
+        "wake": "The night rest period has ended.",
         # Nighttime events
-        "nwat": "water? At this hour? Unusual timing.",
-        "nmv": "someone's moving around at night. Not the usual schedule.",
-        "nlh": "why is it so bright? It should be dark now.",
+        "nwat": "Water was added to the soil during the night.",
+        "nmv": "Movement or touch was detected at the plant during the night.",
+        "nlh": "The light level is higher than usual for the night.",
     }
-    time_of_day = get_time_of_day()
 
-    if flags.has_flag("hi"):
-        message = flags.message
-        if message:
-            return HumanMessage(content=message)
+    if flags.has_flag("hi") and flags.message:
+        return HumanMessage(content=flags.message)
 
     messages = flags.check_if_in_mapping(flag_mappings)
-    if flags.has_flag("wake"):
-        dream_prompt = """Generate a brief, whimsical plant dream sequence that could have occurred during the night.
-                Utilize recent interactions with the environment, to generate a dream sequence.
-                Keep it under 3 sentences and make it feel like a hazy memory."""
-        if emo_response:
-            dream_prompt += f" you are plant is currently feeling: {emo_response.get_pad_text()}."
-        prompt = SystemMessage(
-            content=(dream_prompt),
-        )
-        dream_response = llm.invoke([prompt])
-        wake_message = f"{flag_mappings['wake']}{dream_response.content}"
-        return SystemMessage(content=wake_message)
-
-    # Add emotional context if available
-    emotional_context = ""
-    context_info = ""
-    if emo_response:
-        try:
-            pad_text = emo_response.get_pad_text()
-            if pad_text:
-                emotional_context = f"Currently feeling: {pad_text}."
-                logger.debug("Added emotional context: %s", pad_text)
-                context_info = f"Time of day: {time_of_day}. Currently feeling: {emotional_context}"
-
-        except Exception:
-            logger.exception("Failed to get emotional context")
-    else:
-        context_info = f"Time of day: {time_of_day}."
-
-    # For single flag cases
-    if flags.length() == 1:
-        enhanced_message = f" It's currently {time_of_day} and {messages[0]}"
-        return SystemMessage(content=enhanced_message)
-
-    tool_message = SystemMessage(
-        content=(
-            f"Given these observations: '{messages}', combine them into a natural, concise message. "
-            f"Context: {context_info} use this to dictate length, tone, and style."
-            "This will be used as an input for the agent to understand what is happening in the environment."
-            "The message should reflect the observations as if experienced directly, like an internal monologue."
-        ),
-    )
-
-    return llm.invoke([tool_message])
+    sentences = add_readings(flags=flags.flags, messages=messages, conditions=conditions or {})
+    content = " ".join([f"It is {get_time_of_day()}.", *sentences])
+    logger.debug("Built event message: %s", content)
+    return SystemMessage(content=content)

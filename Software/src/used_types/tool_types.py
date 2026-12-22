@@ -11,13 +11,36 @@ type ProcessedResults = list[ProcessedInteraction]
 
 
 class ProcessedInteraction(TypedDict):
-    """Type definition for a processed interaction from the database."""
+    """Type definition for a processed interaction from the database.
+
+    Attributes:
+        id: Identifier of the record
+        summary: Factual account of what happened
+        time: When it happened; old records hold a time of day without a date
+        emotionality: Mood that belongs to it
+        distance: Cosine distance to the text searched for
+        felt: How it felt, in the agent's own words
+        conditions: Sensor readings at the time
+        strength: What was left of the memory when it was found, from 0 to 1
+        relevance: How well it fits the present; only set by recall
+    """
 
     id: str
     summary: str | None
     time: str | None
     emotionality: NotRequired[PadValues]
     distance: NotRequired[float]
+    felt: NotRequired[str]
+    conditions: NotRequired[dict[str, float]]
+    strength: NotRequired[float]
+    relevance: NotRequired[float]
+
+
+class ChatSummary(TypedDict):
+    """Summary of a stretch of chat history: what happened, and how it felt."""
+
+    summary: str
+    felt: str | None
 
 
 class FlagBasedSensorData(TypedDict):

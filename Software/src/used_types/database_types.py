@@ -6,6 +6,8 @@ from typing import Any, Final, NotRequired, Protocol, Self, TypedDict
 
 from mysql.connector.pooling import PooledMySQLConnection
 
+from .emotion_types import PadValues
+
 type QueryResult = list[dict[str, Any]] | None
 type FormattedSensorData = dict[str, dict[str, str | float]]
 type Embedding = list[float]
@@ -20,10 +22,10 @@ class ChatMessage(TypedDict):
     message_type: str
     content: str
     timestamp: datetime
-    emotionality: float | None
+    emotionality: PadValues | float | None
     summary: NotRequired[str | None]
-    interaction_time: NotRequired[float | None]
-    pre_emotionality: NotRequired[float | None]
+    interaction_time: NotRequired[PadValues | float | None]
+    pre_emotionality: NotRequired[PadValues | float | None]
     tools_used: NotRequired[str | None]
 
 

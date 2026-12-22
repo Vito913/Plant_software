@@ -3,6 +3,7 @@ services:
     image: mysql:latest
     volumes:
       - ./configs/server.sql:/docker-entrypoint-initdb.d/server.sql
+      - db_data:/var/lib/mysql
     env_file:
       - ./.secrets/credentials.env
     networks:
@@ -54,19 +55,24 @@ services:
       - RUN_MODE=flags-concurrent
       - PYTHONPATH=/app
       - VERBOSE=false
-      - RUN_SIMULATION=false
+      # true: the sensors follow the flags file, instead of reading the real plant
+      - RUN_SIMULATION=true
       - HF_HUB_DOWNLOAD_TIMEOUT=500
       - HF_HUB_DOWNLOAD_RETRY_COUNT=5
     depends_on:
       - db
       - mqtt
+      - chroma
     networks:
       - app-network
     profiles:
       - rerun
 
   chroma:
-    image: ghcr.io/chroma-core/chroma:latest
+    # Same version as chromadb in requirements.txt; it stores its data in /data
+    image: ghcr.io/chroma-core/chroma:1.0.15
+    volumes:
+      - chroma_data:/data
     ports:
       - "8000:8000"
     networks:
@@ -86,6 +92,10 @@ services:
     working_dir: /app
     profiles:
       - production
+
+volumes:
+  chroma_data:
+  db_data:
 
 networks:
   app-network:

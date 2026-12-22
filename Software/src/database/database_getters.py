@@ -13,6 +13,13 @@ from src.used_types import (
 
 from .database_instance import Database
 
+
+class TimedSensorInfo(SensorInfo):
+    """The latest reading of a sensor and when it was taken, in ISO format."""
+
+    timestamp: str
+
+
 # ---------- ONLY ONE SENSOR ----------
 
 
@@ -324,8 +331,8 @@ def get_full_average_reading(db: Database, plant_id: int) -> dict[str, float]:
         return readings
 
 
-def get_all_sensor_information(db: Database, plant_id: int) -> list[SensorInfo]:
-    """Get all sensor information for a given plant.
+def get_all_sensor_information(db: Database, plant_id: int) -> list[TimedSensorInfo]:
+    """Get the latest reading of every sensor of a given plant, with the time it was taken.
 
     Args:
         db: Database connection instance
@@ -339,7 +346,7 @@ def get_all_sensor_information(db: Database, plant_id: int) -> list[SensorInfo]:
     """
     db.logger.debug("Getting all sensor information for plant_id=%s", plant_id)
     query = """
-        SELECT s.sensor_id, s.sensor_type, r.value
+        SELECT s.sensor_id, s.sensor_type, r.value, r.timestamp
         FROM sensor s
         LEFT JOIN (
             SELECT r1.*
@@ -354,7 +361,7 @@ def get_all_sensor_information(db: Database, plant_id: int) -> list[SensorInfo]:
     """
     try:
         result = db.execute_query(query, (plant_id,))
-        sensor_info_list: list[SensorInfo] = []
+        sensor_info_list: list[TimedSensorInfo] = []
 
         if not result:
             db.logger.warning("No sensor information found for plant_id %s", plant_id)
@@ -363,10 +370,11 @@ def get_all_sensor_information(db: Database, plant_id: int) -> list[SensorInfo]:
         for row in result:
             # Only add sensors with actual readings
             if row["value"] is not None:
-                sensor_info: SensorInfo = {
+                sensor_info: TimedSensorInfo = {
                     "sensor_id": int(row["sensor_id"]),
                     "sensor_type": row["sensor_type"],
                     "value": float(row["value"]),
+                    "timestamp": row["timestamp"].isoformat() if hasattr(row["timestamp"], "isoformat") else row["timestamp"],
                 }
                 sensor_info_list.append(sensor_info)
 
@@ -437,6 +445,26 @@ def get_trend_data(db: Database, plant_id: int, hours: int) -> list[SensorTrend]
 # CHAT HISTORY #########
 
 
+def _parse_emotionality(db: Database, value: object) -> dict | list | float | str | None:
+    """Decode a stored emotionality value: a JSON object, or a plain number in older rows.
+
+    Args:
+        db: Database connection instance, used for logging
+        value: The value of an emotionality column
+
+    Returns:
+        The decoded value, or its text if it cannot be decoded
+    """
+    if value is None or isinstance(value, dict | list):
+        return value
+    text = str(value)
+    try:
+        return json.loads(text) if text.startswith(("{", "[")) else float(text)
+    except ValueError:
+        db.logger.warning("Could not parse emotionality value: %s", text)
+        return text
+
+
 def get_specific_agent_chat(db: Database, plant_id: int, agent_id: int) -> list[ChatMessage]:
     """Get chat history for a specific agent.
 
@@ -474,7 +502,7 @@ def get_specific_agent_chat(db: Database, plant_id: int, agent_id: int) -> list[
                 "message_type": row["message_type"],
                 "content": row["content"],
                 "timestamp": row["timestamp"],
-                "emotionality": float(row["emotionality"]) if row["emotionality"] is not None else None,
+                "emotionality": _parse_emotionality(db, row["emotionality"]),
             }
 
             # Add optional fields if they exist
@@ -483,7 +511,7 @@ def get_specific_agent_chat(db: Database, plant_id: int, agent_id: int) -> list[
             if "interaction_time" in row and row["interaction_time"] is not None:
                 chat_message["interaction_time"] = float(row["interaction_time"])
             if "pre_emotionality" in row and row["pre_emotionality"] is not None:
-                chat_message["pre_emotionality"] = float(row["pre_emotionality"])
+                chat_message["pre_emotionality"] = _parse_emotionality(db, row["pre_emotionality"])
             if "tools_used" in row and row["tools_used"] is not None:
                 chat_message["tools_used"] = row["tools_used"]
 
@@ -538,23 +566,8 @@ def get_all_chat_history(db: Database, agent_id: int) -> list[dict]:
             "message_type": row["message_type"],
             "content": row["content"],
             "timestamp": row["timestamp"].isoformat() if hasattr(row["timestamp"], "isoformat") else row["timestamp"],
+            "emotionality": _parse_emotionality(db, row["emotionality"]),
         }
-
-        # Process emotionality which might be a JSON string
-        if row["emotionality"] is not None:
-            try:
-                # Try to handle as JSON first
-                if isinstance(row["emotionality"], str) and (row["emotionality"].startswith("{") or row["emotionality"].startswith("[")):
-                    chat_message["emotionality"] = json.loads(row["emotionality"])
-                else:
-                    # If not JSON, treat as float
-                    chat_message["emotionality"] = float(row["emotionality"])
-            except (json.JSONDecodeError, ValueError):
-                # If all parsing fails, keep as string
-                chat_message["emotionality"] = str(row["emotionality"])
-                db.logger.warning("Could not parse emotionality value: %s", row["emotionality"])
-        else:
-            chat_message["emotionality"] = None
 
         # Add other optional fields
         if "summary" in row and row["summary"] is not None:
@@ -564,17 +577,7 @@ def get_all_chat_history(db: Database, agent_id: int) -> list[dict]:
             chat_message["interaction_time"] = float(row["interaction_time"])
 
         if "pre_emotionality" in row and row["pre_emotionality"] is not None:
-            try:
-                # Handle pre_emotionality similar to emotionality
-                if isinstance(row["pre_emotionality"], str) and (
-                    row["pre_emotionality"].startswith("{") or row["pre_emotionality"].startswith("[")
-                ):
-                    chat_message["pre_emotionality"] = json.loads(row["pre_emotionality"])
-                else:
-                    chat_message["pre_emotionality"] = float(row["pre_emotionality"])
-            except (json.JSONDecodeError, ValueError):
-                chat_message["pre_emotionality"] = str(row["pre_emotionality"])
-                db.logger.warning("Could not parse pre_emotionality value: %s", row["pre_emotionality"])
+            chat_message["pre_emotionality"] = _parse_emotionality(db, row["pre_emotionality"])
 
         if "tools_used" in row and row["tools_used"] is not None:
             chat_message["tools_used"] = row["tools_used"]
@@ -586,7 +589,9 @@ def get_all_chat_history(db: Database, agent_id: int) -> list[dict]:
 
 
 def get_formatted_sensor_data(db: Database, plant_id: int) -> FormattedSensorData:
-    """Get formatted sensor data for a given plant with unit annotations and average soil moisture.
+    """Get the current sensor data of a given plant with unit annotations and average soil moisture.
+
+    Uses the same recent readings as the events do, so a sensor that went silent is left out.
 
     Args:
         db: Database connection instance
@@ -596,25 +601,15 @@ def get_formatted_sensor_data(db: Database, plant_id: int) -> FormattedSensorDat
         Dictionary mapping sensor types to a dictionary containing:
             - value: The current sensor reading
             - unit: Unit of measurement (e.g., lux, %, °C)
-            - average: Average soil moisture value (only for soil_moisture), if available
+        For soil_moisture the value is the recent average, if available. Empty without recent readings.
 
     Raises:
         DatabaseError: If a database-related error occurs.
     """
     db.logger.debug("Getting formatted sensor data for plant_id=%s", plant_id)
     try:
-        sensor_data = get_all_sensor_information(db, plant_id)
+        readings = get_current_readings(db, plant_id)
         formatted_data: dict[str, dict] = {}
-
-        # If no sensor data found, return default minimal data structure
-        if not sensor_data:
-            db.logger.warning("No sensor data found for plant_id=%s, returning empty dataset", plant_id)
-            return {
-                "temperature": {"value": 0, "unit": "°C"},
-                "humidity": {"value": 0, "unit": "%"},
-                "light": {"value": 0, "unit": "lux"},
-                "soil_moisture": {"value": 0, "unit": "%"},
-            }
 
         units = {
             "shock": "g",
@@ -624,9 +619,7 @@ def get_formatted_sensor_data(db: Database, plant_id: int) -> FormattedSensorDat
             "soil_moisture": "%",
         }
 
-        for sensor in sensor_data:
-            sensor_type = sensor["sensor_type"]
-            value = sensor["value"]
+        for sensor_type, value in readings.items():
             unit = units.get(sensor_type, "")
             formatted_sensor = {"value": value, "unit": unit}
 

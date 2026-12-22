@@ -2,7 +2,12 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Protocol, TypedDict, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, TypedDict, runtime_checkable
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from .tool_types import ProcessedInteraction
 
 
 class PadValues(TypedDict):
@@ -55,8 +60,15 @@ class EmotionalResponseProtocol(Protocol):
 
     last_update: datetime
 
-    def appraise(self, input_text: str, recent_occurrence: str | None) -> None:
-        """Appraises emotional content of input text and updates emotional state."""
+    def appraise(
+        self,
+        input_text: str,
+        recent_occurrence: str | None,
+        *,
+        conditions: "Mapping[str, float | None] | None" = None,
+        recalled: "list[ProcessedInteraction] | None" = None,
+    ) -> None:
+        """Feels an event through the body, judgement and recalled moods, and updates the mood."""
         ...
 
     def get_most_severe_episode_description(self) -> str | None:
@@ -64,11 +76,7 @@ class EmotionalResponseProtocol(Protocol):
         ...
 
     def get_pad(self) -> PadValues:
-        """Returns current PAD values, using additive decaying events and sigmoid smoothing if active.
-
-        Returns:
-            PadValues: The current PAD values after decay and smoothing.
-        """
+        """Returns the mood now, after decay."""
         ...
 
     def get_focused_emotional_state(self) -> dict[str, Any]:

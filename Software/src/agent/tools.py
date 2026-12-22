@@ -2,7 +2,6 @@
 
 from collections.abc import Sequence
 from datetime import datetime
-from functools import partial
 import json
 import logging
 from operator import itemgetter
@@ -28,10 +27,28 @@ from src.helpers.tool_helper import (
     TimeNowTool,
 )
 from src.used_types import AgentProfile, EmotionalResponseProtocol, FlagEntry
+from src.utils import ensure_timezone_aware
 from src.utils.logging_config import get_component_logger
 
 if TYPE_CHECKING:
     from langchain_openai import ChatOpenAI
+
+
+def pin_simulated_flags(tools: Sequence[BaseTool], *, flag_time: datetime, flags: list[str]) -> None:
+    """Make the simulated sensor tool report one event, however long the agent takes to answer.
+
+    The simulated clock keeps ticking during an event and entries can be 15 seconds apart, so choosing
+    the entry by the clock could give the next one.
+
+    Args:
+        tools: The tools of the agent. Other tools, live sensors included, are left alone.
+        flag_time: Timezone-aware time of the event.
+        flags: The flags of the event.
+    """
+    for tool in tools:
+        if isinstance(tool, FlagBasedSensorDataTool):
+            tool.flag_timeline = [{"flag_time": flag_time, "flags": list(flags)}]
+            tool.flag_cache.clear()
 
 
 class ToolManager:
@@ -53,7 +70,7 @@ class ToolManager:
             database: Database connection
             verbose: Whether to enable verbose logging
             simulation_mode: Whether the agent is running in simulation mode
-            flags_path: Path to flags file (default: ./configs/finalized_flags.json)
+            flags_path: Path to the flags file of the run, required in simulation mode
         """
         self.logger = get_component_logger(
             component="agent",
@@ -71,50 +88,39 @@ class ToolManager:
         self._initialize_api_keys()
 
         # Load flags data if in simulation mode
-        if self.simulation_mode:
-            self._load_flags_data(flags_path)
-            self.flags_data: list[FlagEntry] = []
+        self.flags_data: list[FlagEntry] = self._load_flags_data(flags_path) if self.simulation_mode else []
 
-    def _load_flags_data(self, flags_path: Path | None = None) -> None:
-        """Load flags data from the specified file and convert timestamps to datetime objects.
+    def _load_flags_data(self, flags_path: Path | None) -> list[FlagEntry]:
+        """Load the event timeline of a simulated run, oldest entry first.
 
         Args:
-            flags_path: Path to the flags file. If None, uses default path.
+            flags_path: Path to the flags file of the run.
+
+        Returns:
+            list[FlagEntry]: The entries with timezone-aware times.
+
+        Raises:
+            InitializationError: If no file is given or it cannot be used. Another file is never tried,
+                because the agent would then sense a different environment from the one it is told about.
         """
-        # Use default path if not specified
         if flags_path is None:
-            flags_path = Path("./configs/finalized_flags.json")
+            raise InitializationError(component="FlagsFile", message="A simulated run needs flags_path")
 
         self.logger.info("Loading flags data from %s", flags_path)
-
-        processed_entries: list[FlagEntry] = []
         try:
             with Path.open(flags_path, encoding="utf-8") as f:
-                raw_data = json.load(f)
+                entries: list[FlagEntry] = [
+                    {"flag_time": ensure_timezone_aware(datetime.fromisoformat(entry["flag_time"])), "flags": list(entry["flags"])}
+                    for entry in json.load(f)
+                ]
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            raise InitializationError(component="FlagsFile", message=f"Cannot use {flags_path}: {e!r}") from e
 
-            # Process entries and add valid ones to flags_data
-            for entry in raw_data:
-                if "flag_time" not in entry:
-                    continue
-                # Convert timestamp string to datetime object
-                timestamp = datetime.fromisoformat(str(entry["flag_time"]))
-                flags_list = entry.get("flags")
-                processed_entries.append({"flag_time": timestamp, "flags": flags_list})
-        except FileNotFoundError:
-            self.logger.warning("Flags file not found: %s", flags_path)
-        except json.JSONDecodeError:
-            self.logger.exception("Invalid JSON format in flags file: %s", flags_path)
+        if not entries:
+            raise InitializationError(component="FlagsFile", message=f"No entries in {flags_path}")
 
-        if processed_entries:
-            self.flags_data = sorted(processed_entries, key=itemgetter("flag_time"))
-            log_info = partial(self.logger.info, "Loaded and processed %d flag entries from %s")
-            log_info(len(self.flags_data), flags_path)
-        else:
-            self.logger.warning("No valid flag entries found in %s", flags_path)
-
-        if not self.flags_data:
-            self.logger.error("Could not load any valid flag data from available paths")
-            self.flags_data = []
+        self.logger.info("Loaded %d flag entries from %s", len(entries), flags_path)
+        return sorted(entries, key=itemgetter("flag_time"))
 
     def get_flag_timeline(self) -> list[FlagEntry]:
         """Get a copy of the current flag timeline data.
@@ -157,19 +163,9 @@ class ToolManager:
         # Add appropriate sensor data tool based on simulation mode
         if self.simulation_mode:
             self.logger.info("Using flag-based sensor data tool with time-based flag determination")
-            self.logger.debug("Current flags_data has %d entries before creating tool", len(self.flags_data))
-            flag_timeline = self.flags_data.copy() if self.flags_data else []
-
-            # Validate we actually have data to pass
-            if not flag_timeline:
-                self.logger.error("Flags data is empty despite being loaded earlier - this is likely a bug")
-                self.logger.info("Attempting to reload flags data")
-                self._load_flags_data()
-                flag_timeline = self.flags_data.copy()
-
-            sensor_tool = FlagBasedSensorDataTool(flag_timeline=flag_timeline, logger=self.logger)
+            sensor_tool = FlagBasedSensorDataTool(flag_timeline=self.flags_data.copy(), logger=self.logger)
             self._tools.append(sensor_tool)
-            self.logger.debug("Flag-based sensor data tool created with %d flag entries", len(flag_timeline))
+            self.logger.debug("Flag-based sensor data tool created with %d flag entries", len(self.flags_data))
         else:
             # Use the standard sensor data tool if not in simulation mode
             self.logger.info("Using standard sensor data tool")

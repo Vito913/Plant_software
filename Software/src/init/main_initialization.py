@@ -11,6 +11,7 @@ The initialization process follows a modular pattern where each component
 is initialized independently with proper error handling and validation.
 """
 
+import hashlib
 import json
 from logging import Logger
 import os
@@ -48,6 +49,22 @@ CONFIG_DIR: Final[Path] = Path("./configs")
 def get_collection_name() -> str:
     """Get the collection name from environment variables or use a default value."""
     return os.getenv("CHROMA_COLLECTION_NAME", "agent_interactions_")
+
+
+def get_agent_collection_name(agent_id: int | str, run_label: str | None) -> str:
+    """Get the memory collection of an agent.
+
+    Args:
+        agent_id: ID of the agent
+        run_label: Label of a simulated run, which gets its own empty collection. None for the live plant.
+
+    Returns:
+        str: The collection name. The label is hashed because Chroma allows at most 63 characters.
+    """
+    if run_label is None:
+        return f"{get_collection_name()}{agent_id}"
+    digest = hashlib.sha256(run_label.encode("utf-8")).hexdigest()[:12]
+    return f"{get_collection_name()}{digest}_{agent_id}"
 
 
 def initialize_main(logger: Logger, *, dry_run: bool = False) -> InitializedServices:
@@ -237,23 +254,18 @@ def check_database(
         try:
             verbose = bool(logger.level == 10)
             db = Database.get_instance(db_credentials, verbose=verbose)
-            conn = db.get_connection()
+            tables = db.execute_query("SHOW TABLES", params=())
+            logger.info("Database connection established")
+            logger.debug("Retrieved database tables: %s", tables)
 
-            if conn.is_connected():
-                logger.info("Database connection established")
-
-                tables = db.execute_query("SHOW TABLES", params=())
-
-                logger.debug("Retrieved database tables: %s", tables)
-                conn.close()
-
-        except (DatabaseError, InitializationError):
+        except (DatabaseError, InitializationError) as e:
             logger.warning("Database connection attempt failed")
             if attempt < max_retries - 1:
                 logger.info("Retrying database connection")
                 time.sleep(delay)
             else:
-                logger.exception("Database connection failed permanently after maximum retries")
+                msg = f"No database connection after {max_retries} attempts: {e}"
+                raise DatabaseError(message=msg) from e
         else:
             break
 
@@ -279,15 +291,15 @@ def initialize_plant(db: Database, plant_name: str, logger: Logger) -> int:
         except DatabaseError as err:
             # Fall back to auto-increment if ID 1 is taken
             logger.info("Could not use ID 1, falling back to auto-increment")
-            db.execute_query("INSERT INTO plants (plant_name) VALUES (%s)", (plant_name,))
-            result = db.execute_query("SELECT LAST_INSERT_ID() as plant_id", params=())
+            # The ID must come from the inserting connection: another pooled one does not know it
+            new_id = db.insert_data(table="plants", data={"plant_name": plant_name}, return_id=True)
 
-            if not result or "plant_id" not in result[0]:
+            if not new_id:
                 msg = "No plant ID returned after insertion"
                 raise ValueError(msg) from err
 
-            plant_id = result[0]["plant_id"]
-            logger.info("Created new plant with auto-assigned ID %s", {plant_id})
+            plant_id = new_id
+            logger.info("Created new plant with auto-assigned ID %s", plant_id)
 
     except ValueError as e:
         raise DatabaseError(message=f"Failed to initialize plant: {e}") from e
@@ -409,6 +421,8 @@ def initialize_agent_from_config(
     logger: Logger,
     *,
     simulation_mode: bool = False,
+    flags_path: Path | None = None,
+    run_label: str | None = None,
 ) -> PlantAgent:
     """Initialize agent and related components from configuration.
 
@@ -419,6 +433,9 @@ def initialize_agent_from_config(
         plant_id: Plant ID for the agent
         logger: Logger instance
         simulation_mode: Whether to enable simulation mode
+        flags_path: Flags file of the run, required in simulation mode
+        run_label: Label of the simulated run, gives the agent an empty memory collection of its own
+
     Returns:
         - Initialized agent
 
@@ -475,8 +492,10 @@ def initialize_agent_from_config(
 
     # Initialize memory if needed
     if capabilities["memory_enabled"]:
+        collection_name = get_agent_collection_name(agent_id, run_label)
+        logger.info("Agent %s uses memory collection '%s' (run: %s)", agent_id, collection_name, run_label)
         agent_profile.chroma = ChromaManager(
-            collection_name=f"{get_collection_name()}{agent_id}",
+            collection_name=collection_name,
             verbose=verbose,
         )
     # Initialize tools
@@ -485,6 +504,7 @@ def initialize_agent_from_config(
         verbose=verbose,
         database=db,
         simulation_mode=simulation_mode,
+        flags_path=flags_path,
     )
     agent_profile.tools = tool_manager.get_tools()
     # Create the agent

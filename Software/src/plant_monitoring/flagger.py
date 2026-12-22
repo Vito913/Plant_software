@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 import json
 import logging
 from pathlib import Path
+from typing import Final
 
 from src.database import (
     Database,
@@ -23,6 +24,7 @@ from src.helpers import (
     check_temperature,
     update_average_soil_moisture,
 )
+from src.helpers.flagger_helper import NIGHT_PERIODS
 from src.used_types import FlagList
 from src.utils import (
     ensure_timezone_aware,
@@ -30,6 +32,8 @@ from src.utils import (
     get_time_of_day,
 )
 from src.utils.logging_config import get_component_logger
+
+QUIET_BEFORE_SLEEP: Final = timedelta(minutes=5)  # how long a night must be undisturbed before sleep returns
 
 
 class Flagger:
@@ -54,6 +58,8 @@ class Flagger:
         self.OPTIMAL_STATS: dict[str, int] = self._load_config()
         self.previous_moisture: float = 15.0
         self.sleeping: bool = False
+        self.last_disturbed: datetime | None = None  # Last time something kept the plant awake at night
+        self.night_light_reported: bool = False  # A light that stays on is one disturbance, not one a minute
         self.draft_active: bool = False  # Track if a draft is currently active
 
         # Store recent flags for checking - ensure all are timezone-aware
@@ -258,6 +264,7 @@ class Flagger:
     def check_night(self, current_time: datetime) -> FlagList:
         """Check for critical conditions during night."""
         flags = FlagList()
+        light_on = False
         try:
             # Get current sensor readings
             current_data = get_current_readings(self.db, self.plant_id)
@@ -295,8 +302,11 @@ class Flagger:
                 self.logger.debug("Previous soil moisture updated to: %.2f", self.previous_moisture)
             # Check for light disruptions at night
             if current_data and "light" in current_data and current_data["light"] > 100:
-                self.logger.info("Night light disruption detected")
-                flags.add_flag("nlh")
+                light_on = True
+                if not self.night_light_reported:
+                    self.logger.info("Night light disruption detected")
+                    flags.add_flag("nlh")
+                    self.night_light_reported = True
 
             # Check for movement/shock
             if current_data and "shock" in current_data and current_data["shock"] > 0:
@@ -310,8 +320,9 @@ class Flagger:
 
         else:
             self.logger.debug("Night monitoring complete")
-            if flags.has_flags():
+            if light_on or flags.has_flags():
                 self.sleeping = False
+                self.last_disturbed = current_time
             return flags
 
     def check_all(self) -> FlagList:
@@ -320,12 +331,14 @@ class Flagger:
         current_time = get_time()  # This is now timezone-aware
         time_of_day = get_time_of_day()
 
-        is_night = time_of_day == "night"
+        is_night = time_of_day in NIGHT_PERIODS
         was_asleep = self.sleeping
-        if is_night and not was_asleep:
+        is_quiet = self.last_disturbed is None or ensure_timezone_aware(current_time) - self.last_disturbed >= QUIET_BEFORE_SLEEP
+        if is_night and not was_asleep and is_quiet:
             self.logger.info("Falling to sleep.")
             combined.add_flag("sleep")
             self.sleeping = True
+            self.night_light_reported = False
 
         elif not is_night and was_asleep:
             self.logger.info("Waking up")

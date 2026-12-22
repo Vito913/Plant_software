@@ -7,6 +7,7 @@ from .emotion_types import (
     PadValues,
 )
 from .tool_types import (
+    ChatSummary,
     ProcessedInteraction,
     ProcessedResults,
     PlantInfoInput,
@@ -81,6 +82,7 @@ __all__ += [
 ]
 __all__ += [
     # Interaction and processing types
+    "ChatSummary",
     "Credentials",
     "FlagBasedSensorData",
     "FlagEntry",

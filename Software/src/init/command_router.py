@@ -70,6 +70,8 @@ def run_simulation(
     mode: Literal["sequential", "concurrent", "flags-concurrent"] = "flags-concurrent",
     *,
     dry_run: bool = False,
+    run_name: str | None = None,
+    repeat: int = 1,
 ) -> None:
     """Run the simulation with the specified parameters.
 
@@ -85,6 +87,8 @@ def run_simulation(
         mode: Execution mode - "sequential", "concurrent", or "flags-concurrent" (default: "sequential")
         duration: Duration in seconds for concurrent execution modes (default: 60)
         dry_run: Whether to spoof the sensors by not sending MQTT messages (default: False)
+        run_name: Name of the run in its result files (default: None, derived from the flags file)
+        repeat: How many times to run, each with a fresh agent (default: 1)
     """
     try:
         # Define default paths
@@ -109,6 +113,8 @@ def run_simulation(
             agent_id=agent_id,
             duration=duration,
             mode=mode,
+            run_name=run_name,
+            repeat=repeat,
         )
 
     except FileNotFoundError:
@@ -120,6 +126,15 @@ def run_simulation(
     except Exception:
         logger.exception("Error running simulation")
         sys.exit(1)
+
+
+def positive_int(text: str) -> int:
+    """Parse a command line value that must be at least 1."""
+    value = int(text)
+    if value < 1:
+        msg = "must be at least 1"
+        raise argparse.ArgumentTypeError(msg)
+    return value
 
 
 def main() -> NoReturn:
@@ -213,8 +228,22 @@ def main() -> NoReturn:
         help="Enable verbose logging",
     )
 
+    simulate_parser.add_argument(
+        "--run-name",
+        type=str,
+        help="Name of the run in its result files (default: derived from the flags file, such as good or bad)",
+    )
+    simulate_parser.add_argument(
+        "--repeat",
+        type=positive_int,
+        default=1,
+        help="How many times to run, each with a fresh mood, history and memory (default: 1)",
+    )
+
     # Parse arguments
     args = parser.parse_args()
+    if args.command == "simulate" and args.mode == "concurrent" and (args.run_name is not None or args.repeat > 1):
+        parser.error("--run-name and --repeat need a mode that replays the flags: sequential or flags-concurrent")
 
     # Initialize logger with the appropriate level based on verbose flag
     logger = get_component_logger(
@@ -238,6 +267,8 @@ def main() -> NoReturn:
             duration=args.duration,
             dry_run=args.dry_run,
             mode=args.mode,
+            run_name=args.run_name,
+            repeat=args.repeat,
         )
     else:
         parser.print_help()
