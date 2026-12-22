@@ -7,7 +7,7 @@ from src.inner_life.character import settled
 from src.inner_life.config import Settings
 from src.inner_life.forgetting import Forgetting
 from src.inner_life.ports import LifeStore
-from src.inner_life.types import LifeState, Memory, Moment, Reading, Sensor
+from src.inner_life.types import LifeState, Memory, Moment, OwnTurn, Reading, Sensor
 
 
 class SameDayStore:
@@ -71,6 +71,10 @@ class SameDayStore:
     def moments(self, start: datetime | None = None, end: datetime | None = None) -> list[Moment]:
         """Return the moments of this day."""
         return self._store.moments(max(start, self._since) if start else self._since, end)
+
+    def turns(self, limit: int) -> list[OwnTurn]:
+        """Return the last turns of its own on this day."""
+        return [turn for turn in self._store.turns(limit) if turn.time >= self._since]
 
     def memories(self) -> list[Memory]:
         """Return every memory, those of the past included."""

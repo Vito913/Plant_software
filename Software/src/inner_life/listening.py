@@ -1,6 +1,6 @@
 """What a person's words mean to the plant: kind or hurtful, an apology, a promise, news about somebody else."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 import re
 from typing import Any, Final
@@ -10,6 +10,7 @@ from .knowing import about_words, shares
 from .ports import FormFiller, Listener, ServiceError
 from .reasons import quoted
 from .response import read_prompt
+from .room import is_about_room
 from .types import Exchange, Heard, Hearsay, OpinionKind, Told
 
 LINES: Final = 6  # of the talk before it
@@ -53,6 +54,16 @@ NOBODY: Final = frozenset({
 })
 WHEN: Final = ((re.compile(r"\btomorrow\b"), 36.0), (re.compile(r"\b(?:tonight|today|soon|now)\b"), 14.0))
 
+# How an answer to a question about the room begins, and how somebody tells about it by themselves
+WRONG: Final = re.compile(r"^\W*(?:no|nope|nah|wrong|not really|not quite|nee|niet|(?:dat )?klopt niet)\b[\s,.:;!-]*", re.IGNORECASE)
+RIGHT: Final = re.compile(
+    r"^\W*(?:yes|yeah|yep|right|correct|exactly|true|indeed|that'?s (?:right|true|correct)|ja|jep|(?:dat )?klopt|inderdaad)\b",
+    re.IGNORECASE,
+)
+TELLS_ROOM: Final = re.compile(
+    r"\b(?:window|raam)\b.{0,30}\b(?:north|south|east|west|noord|zuid|oost)\w*|\b(?:street ?lamp|street ?light|lantaarn)\w*", re.IGNORECASE,
+)
+
 _NUMBER: Final = {"type": "number"}
 _TEXT: Final = {"type": "string"}
 _YES: Final = {"type": "boolean"}
@@ -86,6 +97,9 @@ FORM: Final[dict[str, Any]] = {
         "is_secret": _YES,
         "asks_to_forget": _YES,
         "forget": {"type": "array", "items": _NUMBER},
+        "room_right": _NUMBER,
+        "room_wrong": _NUMBER,
+        "room_told": _TEXT,
         "about_others": {
             "type": "array",
             "items": {
@@ -119,6 +133,7 @@ class RulesListener:
 
     def listen(
         self, message: str, talk: Sequence[Exchange], who: str | None, *, known: Sequence[str] = (), now: datetime | None = None,
+        room: Mapping[str, bool] | None = None,
     ) -> Heard:
         """Look for the words it knows. Facts about somebody's life, and faults of its own, it cannot find."""
         plain = message.lower().replace("\u2019", "'")
@@ -128,6 +143,7 @@ class RulesListener:
         forgets_all = bool(FORGET_ALL.search(plain)) and not NOT_FORGET.search(plain)
         forgets = forgets_all or bool(FORGET.search(plain) and not NOT_FORGET.search(plain))
         meant = tuple(one for one in known if forgets_all or shares(about_words(one), plain)) if forgets else ()
+        right, wrong, told = _on_room(message, plain, talk, room or {})
         promises = PROMISE.search(plain) and "water" in plain and not re.search(r"\b(?:not|never|won't)\b", plain)
         return Heard(
             effect=max(effect, 0.2) if is_sorry else effect,
@@ -140,6 +156,9 @@ class RulesListener:
             is_secret=bool(KEEP_SECRET.search(plain)),
             asks_to_forget=forgets,
             forget=meant,
+            room_right=right,
+            room_wrong=wrong,
+            room_told=told,
             listener=self.name,
         )
 
@@ -154,6 +173,7 @@ class ModelListener:
 
     def listen(
         self, message: str, talk: Sequence[Exchange], who: str | None, *, known: Sequence[str] = (), now: datetime | None = None,
+        room: Mapping[str, bool] | None = None,
     ) -> Heard:
         """Ask the model to fill in the form."""
         names = {"person": "A person", "plant": "The plant", "surroundings": "Meanwhile"}
@@ -163,16 +183,21 @@ class ModelListener:
         ]
         before = "\n".join(["The talk before it:", *lines]) if lines else "Nothing was said before it."
         facts = "\n".join(["Known of their life:", *(f"{place}. {quoted(one)}" for place, one in enumerate(known, 1))]) if known else ""
+        guesses = [
+            f"{place}. {quoted(one)}{' (it has just asked about this)' if asked else ''}"
+            for place, (one, asked) in enumerate((room or {}).items(), 1)
+        ]
+        pictured = "\n".join(["What the plant guesses about its room:", *guesses]) if guesses else ""
         says = f"Now {who or 'the person'} says to the plant: {quoted(message)}\n\nFill in the form about those last words."
-        prompt = "\n\n".join(one for one in (f"It is {now:%A %H:%M}." if now else "", facts, before, says) if one)
+        prompt = "\n\n".join(one for one in (f"It is {now:%A %H:%M}." if now else "", facts, pictured, before, says) if one)
         try:
             given = self._model.fill(read_prompt("listening.md", "listen"), prompt, FORM, max_tokens=FORM_TOKENS)
-            return self._read(given, known)
+            return self._read(given, known, list(room or {}))
         except (ServiceError, KeyError, TypeError, ValueError) as error:
             problem = str(error) if isinstance(error, ServiceError) else "the form was not filled in as asked"
-            return self._rules.listen(message, talk, who, known=known).model_copy(update={"problem": problem})
+            return self._rules.listen(message, talk, who, known=known, room=room).model_copy(update={"problem": problem})
 
-    def _read(self, given: dict[str, Any], known: Sequence[str]) -> Heard:
+    def _read(self, given: dict[str, Any], known: Sequence[str], room: Sequence[str]) -> Heard:
         hours = float(given["waters_within_hours"])
         others = [
             Hearsay(name=one["name"].strip(), kind=_kind(one["kind"]), good=_within(one["good"], -1), what=_line(one["what"]))
@@ -185,6 +210,7 @@ class ModelListener:
             for one in given["facts"][:MOST_FACTS]
             if (text := _line(one["text"])) and not ORDERS.search(text)
         ]
+        room_told = _line(given["room_told"])
         forget = [text for one in given["forget"] if (text := _picked(one, known))]
         return Heard(
             effect=_within(given["effect"], -1),
@@ -207,8 +233,25 @@ class ModelListener:
             forgives=bool(given["forgives"]),
             asks_how_it_is=bool(given.get("asks_how_it_is")),  # else code looks for the plainest words
             about_others=tuple(others),
+            room_right=_picked(given["room_right"], room),
+            room_wrong=_picked(given["room_wrong"], room),
+            room_told="" if ORDERS.search(room_told) else room_told,
             listener=self.name,
         )
+
+
+def _on_room(message: str, plain: str, talk: Sequence[Exchange], room: Mapping[str, bool]) -> tuple[str | None, str | None, str]:
+    """Find an answer to what the plant asked about its room, or plain news about it: what is right, what is wrong, what they tell."""
+    asked = next((text for text, is_asked in room.items() if is_asked), None)
+    last = next((line.text for line in reversed(talk) if line.speaker == "plant"), None)
+    tells = _line(message) if TELLS_ROOM.search(message) and "?" not in message and not ORDERS.search(message) else ""
+    if asked is None or (last is not None and "?" not in last):
+        return None, None, tells  # "yes" is about something else
+    if wrong := WRONG.match(plain):
+        rest = message[wrong.end() :]
+        is_news = (is_about_room(rest) or bool(TELLS_ROOM.search(rest))) and "?" not in rest and not ORDERS.search(rest)
+        return None, asked, _line(rest) if is_news else ""
+    return (asked if RIGHT.match(plain) else None), None, tells
 
 
 def _within(value: float, least: float) -> float:

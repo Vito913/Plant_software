@@ -14,6 +14,7 @@ from .gaps import lived
 from .knowing import is_due, regret_left, words_in, worst_regret
 from .opinions import SOMEONE, cares_about, is_hurt_by, key_of, soreness
 from .reasons import quoted
+from .room import to_ask
 from .types import Exchange, LifeState
 
 TOLD: Final = 2  # the strongest ones
@@ -23,6 +24,7 @@ COMPANY_HALF_HOURS: Final = 48.0
 COMPANY_UNKNOWN: Final = 0.4  # before it ever talked with anybody
 UNANSWERED_HOLDS: Final = 0.5  # most that company can be while nobody answers, so that it does not call and call
 NEW_THING: Final = 0.6
+WONDERS_ROOM: Final = 0.45  # whether a guess about its room is right; it can wait, so it never wakes the plant
 WONDERS: Final = 0.65  # how something went for somebody
 CARES_FROM: Final = 0.2
 UNTOLD_KEPT: Final = 3
@@ -107,6 +109,8 @@ def _curiosity(state: LifeState, now: datetime) -> list[Want]:
             for fact in one.known
             if is_due(fact, now) and not fact.is_secret
         ]
+    if guess := to_ask(state.room, now):
+        wants.append(Want("curiosity", WONDERS_ROOM, f"You wonder whether you guess right that {guess.text}. A person could tell you."))
     return wants
 
 

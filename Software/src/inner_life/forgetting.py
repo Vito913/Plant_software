@@ -13,6 +13,7 @@ from typing import Final, NamedTuple, Self
 from .knowing import FORGOTTEN, about_words, is_named, same, shares
 from .opinions import SOMEONE, key_of
 from .reasons import quoted
+from .room import without_told
 from .talk import PHOTO, in_records, owner_of
 from .types import Act, Episode, Exchange, Known, LifeState, Memory, Moment, MoodState, Opinion, OwnTurn, Span
 
@@ -142,7 +143,7 @@ class Forgetting(NamedTuple):
             update["situation"] = moment.situation.model_copy(update={"event": silent})
             if heard:
                 update["heard"] = heard.model_copy(
-                    update={"gist": "", "facts": (), "forget": (), "own_fault_what": "", "about_others": ()},
+                    update={"gist": "", "room_told": "", "facts": (), "forget": (), "own_fault_what": "", "about_others": ()},
                 )
             if reply and reply.text:
                 update["reply"] = reply.model_copy(update={"text": FORGOTTEN})
@@ -209,6 +210,7 @@ class Forgetting(NamedTuple):
             "wakes_because": "" if self._tells_unowned(state.wakes_because) else state.wakes_because,
             "mood": self._mood(state.mood),
             "opinions": tuple(map(self._opinion, state.opinions)),
+            "room": without_told(state.room, lambda one: key_of(one.by) == self.name and (one.time in self.times or self._tells(one.text))),
         })
 
     def _lines(self, lines: Sequence[Exchange]) -> tuple[Exchange, ...]:

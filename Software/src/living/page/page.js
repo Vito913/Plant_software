@@ -104,6 +104,32 @@ function showCharacter(character) {
   list("night-steps", lines(character.last_steps.length ? character.last_steps : ["Nothing yet."]));
 }
 
+function guessItem(guess) {
+  const item = make("li");
+  if (guess.source === "told") {
+    item.append(make("div", `${guess.by} said: ${guess.text}`), make("p", `Told on ${day(guess.time)}, not sensed.`, "quiet"));
+    return item;
+  }
+  item.append(make("div", guess.text));
+  item.append(make("p", `Sensed. ${guess.how_sure}${guess.confirmed_by ? `, because ${guess.confirmed_by} said that it is right` : ""}.`, "quiet"));
+  const why = make("details"), reasons = make("ul");
+  reasons.append(...lines(guess.reasons));
+  why.append(make("summary", "What it rests on"), reasons, make("p", `First thought ${day(guess.first)}, last noticed ${day(guess.last)}.`, "quiet"));
+  item.append(why);
+  return item;
+}
+
+let shownRoom = "";
+
+function showRoom({ is_on: isOn, guesses, told }) {
+  const newest = JSON.stringify([guesses, told]);
+  if (newest === shownRoom) return; // reasons that somebody opened stay open
+  shownRoom = newest;
+  const nothing = isOn ? "Nothing yet. It needs about a week of days that are alike." : "Switched off with its memory.";
+  const all = [...guesses, ...told];
+  list("room", all.length ? all.map(guessItem) : [make("li", nothing)]);
+}
+
 function momentItem(moment) {
   const item = make("li");
   item.append(make("p", `${clock(moment.time)}, felt ${moment.felt}`, "quiet"));
@@ -389,8 +415,8 @@ async function refresh() {
     showVoice(health);
     showName(health);
     showWater(health);
-    const paths = ["/api/feeling", "/api/character", "/api/body", "/api/moments?limit=30", "/api/own-time?limit=20", "/api/opinions"];
-    const [feeling, character, body, recent, own, others] = await Promise.all(paths.map((path) => ask(path)));
+    const paths = ["/api/feeling", "/api/character", "/api/body", "/api/moments?limit=30", "/api/own-time?limit=20", "/api/opinions", "/api/room"];
+    const [feeling, character, body, recent, own, others, room] = await Promise.all(paths.map((path) => ask(path)));
     at("token-form").hidden = true;
     at("feeling").textContent = feeling.words;
     list("because", lines(feeling.because));
@@ -398,6 +424,7 @@ async function refresh() {
     showBody(body);
     showOwnTime(own);
     showOpinions(others);
+    showRoom(room);
     const unasked = saidUnasked(own.turns);
     tellNew([...recent.moments, ...unasked]);
     const newest = JSON.stringify([recent.moments, unasked]); // whole, because forgetting changes words and no ids

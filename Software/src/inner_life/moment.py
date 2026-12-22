@@ -57,6 +57,15 @@ from .reasons import LINGERS_HOURS, ago, pull_of_words, quoted, reasons
 from .recall import Relation, recall
 from .reflection import reflect
 from .response import Forgot, feeling_in_words, may_reach_out, may_speak, respond, urge
+from .room import (
+    after_words as after_words_on_room,
+    for_listener,
+    in_words as room_in_words,
+    is_about_room,
+    to_ask,
+    with_day_that_ended,
+    without_day,
+)
 from .storytelling import tell
 from .talk import for_ears_of, importance, in_facts, is_moving, is_over, memory_for, said, without_talk, worth_keeping
 from .talking import (
@@ -239,6 +248,8 @@ class Life:
         with self._lock:
             now = now.astimezone(UTC)  # in one timezone, because of summer time
             state = self._awake(now)
+            if self.switches.memory:
+                state = self._with_room(state, now)
             self._body = self._look(now)
             event = notice(now, self._body, state, self.store, comfort=self.comfort, settings=self.settings)
             if event is None and state is self.state and not self._is_night(now.astimezone(self._zone)):
@@ -286,6 +297,19 @@ class Life:
             state = after_gap(self.state, gap, exchanges_kept=self.settings.exchanges_kept)
             self.store.save_state(state)
             self.state, self._body = state, state.body
+
+    def _with_room(self, state: LifeState, now: datetime) -> LifeState:
+        """Take in the day that ended, once. Not saved before the next moment; after a crash it is worked out again."""
+        try:
+            room = with_day_that_ended(state.room, now, self.store, self._zone)
+        except (ArithmeticError, LookupError, TypeError, ValueError):  # one odd day may not stop the plant from living
+            self._logger.exception("A day told nothing of the room")
+            room = without_day(state.room, now, self._zone)
+        if room is state.room or self.state is None:
+            return state
+        is_same = state is self.state
+        self.state = self.state.model_copy(update={"room": room})
+        return self.state if is_same else state.model_copy(update={"room": room})
 
     def hear(self, message: str, now: datetime, who: str | None = None, *, seen: str | None = None) -> Moment:
         """Live the moment in which a person or another plant says something, and try to answer.
@@ -660,12 +684,14 @@ class Life:
         if not self.switches.opinions:
             return None, None, state.model_copy(update={"talks_with": event.who})
         known = find(state.opinions, event.who)
+        guesses = {} if self._is_plant(event.who) else for_listener(state.room, event.message, now)
         heard = self._listener.listen(
             event.message,
             for_ears_of(event.who, state.talk),
             event.who,
             known=[one.text for one in known.known] if known else (),
             now=now.astimezone(self._zone),
+            **({"room": guesses} if guesses else {}),
         )
         if heard.problem:
             notes.append(f"heard by {heard.listener}, because {heard.problem}")
@@ -709,7 +735,17 @@ class Life:
                 for line in lines
             )
 
-        after = {"opinions": opinions, "talks_with": who, "left": left, "talk": kept(state.talk), "exchanges": kept(state.exchanges)}
+        room = state.room
+        if kind == "person" and self.switches.memory:
+            room = after_words_on_room(room, heard, before, who, now, self._opened())
+        after = {
+            "room": room,
+            "opinions": opinions,
+            "talks_with": who,
+            "left": left,
+            "talk": kept(state.talk),
+            "exchanges": kept(state.exchanges),
+        }
         if state.talked.to_answer:
             after["talked"] = state.talked.model_copy(update={"to_answer": kept(state.talked.to_answer)})
         return heard, before, state.model_copy(update=after)
@@ -1006,6 +1042,7 @@ class Life:
             language=heard.language if heard else None,
             forgot=forgot,
             manner=manner.told if manner else (),
+            room=self._room_told(state, situation.event, heard, now, may_ask=manner is None or manner.may_ask),
         )
         reply = shaped(reply, manner, heard.language if heard else None, who=state.talks_with, talk=state.talk)
         if not reply.text or heard is None:
@@ -1013,6 +1050,16 @@ class Life:
             why = why_unsaid(state, "", reply.text, now, self._opened(), is_need=is_need) if reply.text and is_unasked else None
             return Reply(text=None, reason=f"not said: {why}", model=reply.model) if why else reply
         return reply.model_copy(update={"is_personal": heard.is_personal or bool(facts)})
+
+    @staticmethod
+    def _room_told(state: LifeState, event: Event, heard: Heard | None, now: datetime, *, may_ask: bool) -> tuple[str, ...]:
+        """Tell how it pictures its room, only when the words are about that, with a guess that it may ask about."""
+        is_answer = heard is not None and bool(heard.room_right or heard.room_wrong or heard.room_told)
+        if event.message is None or not (is_answer or is_about_room(event.message)):
+            return ()
+        ask = None if is_answer or not may_ask or (heard and heard.leaves) else to_ask(state.room, now)
+        question = [f"You may ask, if it fits, whether it is right that {ask.text}."] if ask else []
+        return (*room_in_words(state.room, now, with_reasons=True), *question)
 
     def _heard_itself(
         self,

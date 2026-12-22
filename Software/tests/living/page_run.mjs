@@ -59,8 +59,8 @@ const press = (id) => at(id).on.click();
 const turnOn = (id) => { at(id).checked = true; return at(id).on.change(); };
 const result = {};
 
-await until(() => at("opinions").text(), "the first look");
-result.first = Object.fromEntries(["title", "talking", "wants", "opinions", "health"].map((id) => [id, at(id).text()]));
+await until(() => at("room").text(), "the first look");
+result.first = Object.fromEntries(["title", "talking", "wants", "opinions", "room", "health"].map((id) => [id, at(id).text()]));
 result.offered = ["speak-line", "notify-line", "dictate"].filter((id) => !at(id).hidden);
 result.off = ["speak", "notify"].filter((id) => !at(id).checked);
 at("message").value = "My name is Cleo.";
