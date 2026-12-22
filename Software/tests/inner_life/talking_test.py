@@ -17,12 +17,14 @@ from src.inner_life.talking import (
     ASK_NOTHING,
     NOTICES,
     Dice,
+    Manner,
     chances,
     dice_of,
     is_quiet,
     is_urgent,
     may_write,
     rested_at,
+    shaped,
     shortened,
     waiting,
     without_question,
@@ -31,6 +33,7 @@ from src.inner_life.types import (
     EventKind,
     Evidence,
     Exchange,
+    Fact,
     Heard,
     Hurt,
     Known,
@@ -213,6 +216,25 @@ def test_only_an_urgent_need_is_told_whatever_it_feels_like() -> None:
     assert not needs(water=0.6)
     assert not needs(water=1.0, light=0.1)  # another need than the one that this is about
     assert not is_urgent(make_situation(kind=EventKind.TOUCHED, body=make_body(water=0.1)), SETTINGS)
+
+
+def test_an_urgent_need_counts_also_when_a_touch_came_with_it() -> None:
+    touched = make_situation(kind=EventKind.TOUCHED, body=make_body(water=0.1, light=0.1))
+    facts = (*touched.event.facts, Fact(text="The need for water is not met: too little."))
+    event = touched.event.model_copy(update={"facts": facts, "needs": ("water",)})
+    assert is_urgent(touched.model_copy(update={"event": event}), SETTINGS)
+    assert not is_urgent(touched.model_copy(update={"event": event, "body": make_body(water=0.6, light=0.1)}), SETTINGS)
+
+
+@pytest.mark.parametrize(("text", "language", "is_told"), [
+    ("Merci, c'est gentil.", "French", False),
+    ("Merci. J'aimerais un peu de calme maintenant.", "French", True),
+    ("Danke. Ich brauche jetzt etwas Ruhe.", "German", True),
+    ("Tack, det var snällt.", "Swedish", False),
+])
+def test_it_never_falls_silent_without_saying_so_in_whatever_language(text: str, language: str, *, is_told: bool) -> None:
+    said = shaped(Reply(text=text, reason="answers"), Manner("says_quiet", may_ask=False), language).text
+    assert said == (text if is_told else f"{text} {NOTICES['English']}")
 
 
 # ---------- questions and length ----------
