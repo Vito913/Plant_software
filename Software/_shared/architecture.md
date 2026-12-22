@@ -1,0 +1,27 @@
+# Architecture - what each part owns and what a change hits
+
+Startup: `src/main.py` -> `src/init/command_router.py` (`live`, `record`, `simulate`) ->
+`src/init/plant_runner.py` -> `src/init/main_initialization.py` builds each agent.
+Event: queue -> `PlantMonitoringSystem.process_agent`: `get_conditions` (readings) -> `process_flags` (neutral
+facts) -> `ChromaManager.recall` (memories) -> `PlantAgent.run` (feel, answer, judge the answer) -> `manage_chat_history`.
+Chat skips the queue: `PlantMonitoringSystem.answer`.
+
+| Changing | Home | Also check |
+|---|---|---|
+| agent types | `src/used_types/agent_types.py` | `configs/agent_config.json`, workflow in `agent.py`, notebooks (type names are file names) |
+| persona, workflow | `src/agent/agent.py` | `_shared/persona.md` |
+| which tools an agent gets | `src/agent/tools.py` | persona text about memory |
+| a tool, simulated sensor values | `src/helpers/tool_helper.py` | `src/agent/tools.py` |
+| a flag | rule and message in `src/helpers/flagger_helper.py` | `src/plant_monitoring/flagger.py`, sensor values in `tool_helper.py`; an unmapped flag raises |
+| thresholds | `configs/plant.json` | `Flagger._load_config` |
+| mood over time, recalled feelings | `src/emotionality/emotional_model.py` | `src/emotionality/MATH.md` |
+| what the body feels | `src/emotionality/needs.py` | `configs/plant.json`, `MATH.md` |
+| judging an event: Jev, or classifier plus language model | `src/emotionality/appraiser.py` | `_shared/appraisal.md`; Jev needs `TYPESAFE_API_KEY` or `.secrets/jev_key` |
+| history, summaries, saved results | `src/helpers/memory_helper.py` | notebooks read the saved JSON |
+| long-term memory | `src/database/chroma_manager.py` | `recall` runs on every event; the memory tools are extra. Every simulated run has its own collection |
+| tables | `configs/server.sql` | `DatabaseSchemaValidator` in `src/used_types/database_types.py` |
+| sensor messages | `src/database/mqtt_manager.py` | firmware in `../Hardware/Plant_adapter/` |
+| HTTP API | `src/api/api.py` (port 5000) | `src/frontend/chatwindow.py` |
+| the clock | `src/utils/time_utils.py` | everything simulated |
+
+Data flow: ESP32 -> MQTT -> MySQL -> `Flagger` -> flags. In `simulate`, flags come from a JSON file.
