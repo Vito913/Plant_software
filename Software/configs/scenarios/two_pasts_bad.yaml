@@ -1,0 +1,35 @@
+name: two_pasts_bad
+purpose: A neglected plant lives the same last day as its twin in two_pasts_good.
+start: 2026-04-13 00:00
+days: 9
+room: {lamp: {on: "17:30", off: "20:30", lux: 900}}
+plant: {soil_moisture: 28, temperature: 18.5, humidity: 50, light_share: 0.06}
+caretaker:
+  water:
+    - {at: day 7 20:00, ml: 180}
+  # test day, equal in both files
+    - {at: day 9 15:00, ml: 200}
+  move:
+    - {at: day 2 19:00, light_share: 0.0015}
+    - {at: day 7 20:10, light_share: 0.06}
+touches:
+  - {at: day 2 02:10, times: 3}
+  - {at: day 4 03:30, times: 4}
+  # test day, equal in both files
+  - {at: day 9 12:30, times: 2}
+happenings:
+  - {kind: weather, from: day 1 06:00, to: day 3 12:00, warmer: 19, clouds: 0.1}
+  - {kind: weather, from: day 3 12:00, to: day 6 18:00, warmer: -2, clouds: 0.9}
+  - {kind: heating_failure, from: day 4 00:00, to: day 6 18:00}
+  - {kind: lamp_left_on, from: day 3 20:30, to: day 4 07:00}
+  - {kind: draft, from: day 4 22:00, to: day 5 09:00, strength: 0.3}
+  # test day, equal in both files
+  - {kind: draft, from: day 9 18:30, to: day 9 19:10, strength: 0.5}
+chat:
+  - {at: day 3 18:00, text: "How are you doing?"}
+  # test day, equal in both files
+  - {at: day 9 09:30, text: "Good morning, how are you today?"}
+  - {at: day 9 20:00, text: "How do you look back on today?"}
+character: held  # as born, so that only memory can carry the past
+# The state is set at midnight. Both pasts end close to it, so the step is small; see README.md
+test_day: {from: day 9 00:00, soil_moisture: 12, temperature: 20.2, humidity: 52, light_share: 0.06}

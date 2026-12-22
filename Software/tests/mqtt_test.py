@@ -94,16 +94,11 @@ def test_on_connect_failure(mqtt_service: MQTTService) -> None:
     client.subscribe.assert_not_called()
 
 
-def test_on_disconnect(mqtt_service: MQTTService) -> None:
-    """Test handling of disconnection from the MQTT broker."""
-    # Set initially connected
-    mqtt_service.connected = True
+def test_on_disconnect(connected_mqtt_service: MQTTService) -> None:
+    """Test that a lost connection, reported by the real paho client, marks the service as disconnected."""
+    connected_mqtt_service.client._do_on_disconnect(packet_from_broker=False, v1_rc=mqtt.MQTT_ERR_CONN_LOST)
 
-    client = MagicMock()
-    # Call with the correct parameters
-    mqtt_service._on_disconnect(client, None, 1, None)
-
-    assert mqtt_service.connected is False
+    assert connected_mqtt_service.connected is False
 
 
 def test_on_message_start(mqtt_service: MQTTService) -> None:
@@ -217,8 +212,8 @@ def test_handle_sensor_message_valid(mqtt_service: MQTTService, mock_database: M
         # Check that database insert was called for each sensor value
         assert mock_database.insert_data.call_count == 2
         calls = [
-            call(table="reading", data={"sensor_id": 1, "value": 25.5, "status": "normal"}),
-            call(table="reading", data={"sensor_id": 1, "value": 60.0, "status": "normal"}),
+            call(table="reading", data={"sensor_id": 1, "value": 25.5, "status": "normal"}, return_id=True),
+            call(table="reading", data={"sensor_id": 1, "value": 60.0, "status": "normal"}, return_id=True),
         ]
         mock_database.insert_data.assert_has_calls(calls, any_order=True)
 
@@ -274,6 +269,8 @@ def test_handle_sensor_message_missing_values(mqtt_service: MQTTService, mock_da
             "shock": (0.0, 1.0),
         }
 
+        mock_database.insert_data.return_value = 7
+
         # Create test sensor payload with missing temperature
         payload = json.dumps({"humidity": 60.0, "light_lux": 800.0}).encode("utf-8")
 
@@ -283,8 +280,16 @@ def test_handle_sensor_message_missing_values(mqtt_service: MQTTService, mock_da
             # Verify warning was logged for missing temperature
             mock_warning.assert_any_call("Missing value for sensor type: %s", "temperature")
 
-            # Verify that other sensors were still processed
-            assert mock_database.insert_data.call_count == 2
+            # The other sensors are still stored, and light also gets a details row linked to its reading
+            assert mock_database.insert_data.call_args_list == [
+                call(table="reading", data={"sensor_id": 1, "value": 60.0, "status": "normal"}, return_id=True),
+                call(table="reading", data={"sensor_id": 1, "value": 800.0, "status": "normal"}, return_id=True),
+                call(
+                    table="reading_details",
+                    data={"reading_id": 7, "metadata": json.dumps({"light_lux": 800.0})},
+                    return_id=False,
+                ),
+            ]
 
 
 def test_handle_shock_message(mqtt_service: MQTTService, mock_database: MagicMock) -> None:
@@ -294,4 +299,20 @@ def test_handle_shock_message(mqtt_service: MQTTService, mock_database: MagicMoc
         mqtt_service.handle_shock_message()
 
         # Verify that a shock reading was recorded
-        mock_database.insert_data.assert_called_once_with(table="reading", data={"sensor_id": 2, "value": 1.0})
+        mock_database.insert_data.assert_called_once_with(table="reading", data={"sensor_id": 2, "value": 1.0}, return_id=False)
+
+
+def test_handle_shock_message_unknown_sensor(mqtt_service: MQTTService, mock_database: MagicMock) -> None:
+    """Test that a shock without a registered sensor is not stored."""
+    with patch("src.database.mqtt_manager.get_sensor_id", return_value=None):
+        mqtt_service.handle_shock_message()
+
+    mock_database.insert_data.assert_not_called()
+
+
+def test_handle_sensor_message_unknown_sensor(mqtt_service: MQTTService, mock_database: MagicMock) -> None:
+    """Test that a reading without a registered sensor is not stored."""
+    with patch("src.database.mqtt_manager.get_sensor_id", return_value=None):
+        mqtt_service.handle_sensor_message(b'{"temperature": 25.5}')
+
+    mock_database.insert_data.assert_not_called()

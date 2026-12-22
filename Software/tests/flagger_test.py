@@ -1,7 +1,8 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import logging
 from unittest.mock import MagicMock, patch
 
+from langchain_core.messages import HumanMessage, SystemMessage
 import pytest
 
 from src.database import Database
@@ -13,9 +14,13 @@ from src.helpers import (
     check_humidity_spike,
     check_light_levels,
     check_soil_moisture,
+    process_flags,
 )
+from src.helpers.flagger_helper import get_conditions
+from src.helpers.tool_helper import FlagBasedSensorDataTool
 from src.plant_monitoring import Flagger
 from src.used_types import FlagList
+from src.utils import reset_time_override, set_current_time
 
 logger = logging.getLogger(__name__)
 
@@ -63,10 +68,11 @@ def test_check_light_levels(mock_time):
     assert check_light_levels(501) == FlagList(["lmh"])
     assert check_light_levels(1001) == FlagList(["vhl"])
 
-    # Test night conditions
-    mock_time.return_value = "night"
-    assert check_light_levels(151) == FlagList(["nlh"])
-    assert check_light_levels(50) == FlagList([])
+    # Test night conditions, with the names get_time_of_day returns
+    for period in ("late evening", "midnight", "pre-dawn"):
+        mock_time.return_value = period
+        assert check_light_levels(151) == FlagList(["nlh"])
+        assert check_light_levels(50) == FlagList([])
 
 
 def test_check_humidity_shock():
@@ -82,26 +88,21 @@ def test_check_humidity_shock():
 
 
 def test_check_draft():
-    # Test draft detected - both temperature and humidity changes exceed thresholds
-    assert check_draft(25.0, 22.0, 65.0, 55.0, logger=logger, draft_active=False) == FlagList(["dr"])
-    assert check_draft(22.0, 25.0, 65.0, 55.0, logger=logger, draft_active=False) == FlagList(["dr"])
+    # Both changes must exceed their threshold: temperature by more than 3.5, humidity by more than 12
+    assert check_draft(26.0, 22.0, 65.0, 50.0, logger=logger, draft_active=False) == FlagList(["dr"])
+    assert check_draft(22.0, 26.0, 50.0, 65.0, logger=logger, draft_active=False) == FlagList(["dr"])
 
-    # Test no draft - only temperature change exceeds threshold
-    assert check_draft(25.0, 22.0, 62.0, 60.0, logger=logger, draft_active=False) == FlagList()
+    # Only one of the two changes exceeds its threshold
+    assert check_draft(26.0, 22.0, 62.0, 60.0, logger=logger, draft_active=False) == FlagList()
+    assert check_draft(23.0, 22.0, 65.0, 50.0, logger=logger, draft_active=False) == FlagList()
 
-    # Test no draft - only humidity change exceeds threshold
-    assert check_draft(23.0, 22.0, 65.0, 55.0, logger=logger, draft_active=False) == FlagList()
+    # Exactly at the thresholds, then just above
+    assert check_draft(25.5, 22.0, 72.0, 60.0, logger=logger, draft_active=False) == FlagList()
+    assert check_draft(25.6, 22.0, 72.1, 60.0, logger=logger, draft_active=False) == FlagList(["dr"])
 
-    # Test no draft - both changes below thresholds
-    assert check_draft(23.0, 22.0, 62.0, 60.0, logger=logger, draft_active=False) == FlagList()
 
-    # Test edge cases - exactly at threshold
-    # temp change = 2, humidity change = 5
-    assert check_draft(24.0, 22.0, 65.0, 60.0, logger=logger, draft_active=False) == FlagList()
-    # just above thresholds
-    assert check_draft(24.1, 22.0, 65.1, 60.0, logger=logger, draft_active=False) == FlagList(["dr"])
-    # Test with negative changes (absolute value should be used)
-    assert check_draft(20.0, 23.0, 50.0, 60.0, logger=logger, draft_active=False) == FlagList(["dr"])
+def test_check_draft_stops():
+    assert check_draft(22.0, 22.0, 60.0, 60.0, logger=logger, draft_active=True) == FlagList(["drs"])
 
 
 def test_check_humidity(optimal_stats):
@@ -312,3 +313,164 @@ def test_soil_moisture_watering_detection(
             assert "wat" in result.flags
         else:
             assert "wat" not in result.flags
+
+
+@patch("src.plant_monitoring.flagger.update_shock", new=lambda *_: None)
+@patch("src.plant_monitoring.flagger.get_trend_data", new=lambda *_: None)
+@patch("src.plant_monitoring.flagger.get_full_average_reading", new=lambda *_: {})
+@patch("src.plant_monitoring.flagger.get_average_sensor_reading", new=lambda *_: 15.0)
+@patch("src.plant_monitoring.flagger.get_current_readings")
+def test_one_night_across_midnight(mock_readings, mock_db):
+    """Use the real clock names, so a renamed period of the day cannot switch the night off again."""
+    quiet = {"light": 0, "shock": 0}
+
+    def check_at(day, hour, minute, readings):
+        mock_readings.return_value = readings
+        set_current_time(datetime(2025, 4, day, hour, minute, tzinfo=UTC))
+        return flagger.check_all().flags
+
+    try:
+        set_current_time(datetime(2025, 4, 4, 20, 58, tzinfo=UTC))
+        flagger = Flagger(mock_db, plant_id=1, verbose=False)
+        assert "sleep" not in check_at(4, 20, 59, quiet)
+        assert check_at(4, 21, 1, quiet) == ["sleep"]
+        assert check_at(4, 23, 59, quiet) == []
+        assert check_at(5, 0, 5, quiet) == []
+        # A disturbance is reported and wakes the plant, which then falls asleep again
+        assert check_at(5, 2, 0, {"light": 500, "shock": 1}) == ["nlh", "nmv"]
+        assert check_at(5, 2, 5, quiet) == ["sleep"]
+        assert check_at(5, 5, 59, quiet) == []
+        assert "wake" in check_at(5, 6, 1, quiet)
+        assert "wake" not in check_at(5, 6, 10, quiet)
+    finally:
+        reset_time_override()
+
+
+@patch("src.plant_monitoring.flagger.update_shock", new=lambda *_: None)
+@patch("src.plant_monitoring.flagger.get_average_sensor_reading", new=lambda *_: 15.0)
+@patch("src.plant_monitoring.flagger.get_current_readings")
+def test_lamp_left_on_at_night_is_reported_once(mock_readings, mock_db):
+    start = datetime(2025, 4, 4, 23, 0, tzinfo=UTC)
+    events = []
+
+    def watch(first_second, last_second, readings):
+        mock_readings.return_value = readings
+        for second in range(first_second, last_second, 10):
+            set_current_time(start + timedelta(seconds=second))
+            events.extend(flagger.check_all().flags)
+
+    try:
+        set_current_time(start)
+        flagger = Flagger(mock_db, plant_id=1, verbose=False)
+        watch(0, 3600, {"light": 500, "shock": 0})
+        assert events == ["sleep", "nlh"]
+        # Sleep returns only after the light has been off for a while
+        watch(3600, 3780, {"light": 0, "shock": 0})
+        assert events == ["sleep", "nlh"]
+        watch(3780, 4200, {"light": 0, "shock": 0})
+        assert events == ["sleep", "nlh", "sleep"]
+        # A new disturbance after that is news again
+        watch(4200, 4500, {"light": 500, "shock": 0})
+        assert events == ["sleep", "nlh", "sleep", "nlh"]
+    finally:
+        reset_time_override()
+
+
+@pytest.fixture
+def morning():
+    with patch("src.helpers.flagger_helper.get_time_of_day", return_value="early morning"):
+        yield
+
+
+@pytest.fixture
+def simulated_clock():
+    set_current_time(datetime(2025, 4, 4, 9, 0, tzinfo=UTC))
+    yield
+    reset_time_override()
+
+
+@pytest.mark.usefixtures("morning")
+def test_events_are_facts_with_values():
+    llm = MagicMock()
+    mood = MagicMock()
+    message = process_flags(
+        FlagList(["wl", "th"]),
+        llm,
+        logger,
+        mood,
+        conditions={"soil_moisture": 20.0, "temperature": 28.5, "humidity": 50.0},
+    )
+    assert isinstance(message, SystemMessage)
+    assert message.content == "It is early morning. The soil is dry (soil moisture 20%). The temperature is high (28.5 C)."
+    assert llm.mock_calls == []
+    assert mood.mock_calls == []
+
+
+@pytest.mark.usefixtures("morning")
+def test_works_without_conditions():
+    message = process_flags(FlagList(["wl"]), MagicMock(), logger)
+    assert message.content == "It is early morning. The soil is dry."
+
+
+@pytest.mark.usefixtures("morning")
+def test_wake_does_not_ask_for_a_dream():
+    llm = MagicMock()
+    message = process_flags(FlagList(["wake"]), llm, logger, MagicMock())
+    assert isinstance(message, SystemMessage)
+    assert message.content == "It is early morning. The night rest period has ended."
+    assert llm.mock_calls == []
+
+
+@pytest.mark.usefixtures("morning")
+def test_chat_keeps_the_words():
+    message = process_flags(FlagList(["hi"], message="Hello, are you thirsty?"), MagicMock(), logger, conditions={"humidity": 1.0})
+    assert isinstance(message, HumanMessage)
+    assert message.content == "Hello, are you thirsty?"
+
+
+@pytest.mark.parametrize("flags", [["nope"], ["wl", "nope"], ["hi"]])
+@pytest.mark.usefixtures("morning")
+def test_unknown_flag_raises(flags):
+    with pytest.raises(ValueError, match="not found in mapping"):
+        process_flags(FlagList(flags), MagicMock(), logger)
+
+
+@pytest.mark.usefixtures("morning")
+def test_value_goes_to_the_flag_that_holds():
+    # The simulated readings follow hh when both are given, so 85% must not be shown as low
+    message = process_flags(FlagList(["hl", "hh"]), MagicMock(), logger, conditions={"humidity": 85.0})
+    assert message.content == "It is early morning. The humidity is low. The humidity is high (humidity 85%)."
+
+
+@pytest.mark.usefixtures("simulated_clock")
+@pytest.mark.parametrize("flags", [["wl", "th"], ["hl", "hh"], ["huh"], ["wake"]])
+def test_simulated_conditions_match_the_tool(flags):
+    tool = FlagBasedSensorDataTool(flag_timeline=[{"flag_time": datetime(2025, 4, 4, 9, 0, tzinfo=UTC), "flags": flags}], logger=logger)
+    sensed = tool._run()
+    conditions = get_conditions(FlagList(flags), simulation=True)
+    assert set(conditions) == {"temperature", "humidity", "soil_moisture", "light_level"}
+    assert sensed == {
+        "temperature": f"{conditions['temperature']:.1f}°C",
+        "humidity": f"{conditions['humidity']:.1f}%",
+        "soil_moisture": f"{conditions['soil_moisture']:.1f}%",
+        "light": f"{conditions['light_level']:.1f} lux",
+    }
+
+
+@patch("src.helpers.flagger_helper.get_average_sensor_reading")
+@patch("src.helpers.flagger_helper.get_current_readings")
+def test_live_conditions_skip_missing_values(mock_readings, mock_average, mock_db):
+    mock_readings.return_value = {"temperature": 21, "light": 0, "soil_moisture": 30, "shock": 1}
+    mock_average.return_value = 33.5
+    assert get_conditions(FlagList(["mv"]), simulation=False, db=mock_db, plant_id=1) == {
+        "temperature": 21.0,
+        "soil_moisture": 33.5,
+        "light_level": 0.0,
+    }
+    mock_average.return_value = None
+    assert get_conditions(FlagList(["mv"]), simulation=False, db=mock_db, plant_id=1)["soil_moisture"] == 30.0
+
+
+def test_live_conditions_need_a_database():
+    with pytest.raises(ValueError, match="db and plant_id"):
+        get_conditions(FlagList(["mv"]), simulation=False)

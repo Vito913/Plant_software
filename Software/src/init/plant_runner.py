@@ -8,13 +8,15 @@ from datetime import datetime, timedelta
 import json
 import logging
 from pathlib import Path
+import re
 import sys
 import threading
 import time
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from tqdm import tqdm
 
+from src.agent.tools import pin_simulated_flags
 from src.errors import MQTTError
 from src.init import (
     initialize_agent_from_config,
@@ -23,8 +25,24 @@ from src.init import (
 )
 from src.plant_monitoring import PlantMonitoringSystem, PlantSystemManager
 from src.used_types import FlagInitialList, FlagList
-from src.utils import get_time, reset_time_override, set_current_time
+from src.utils import ensure_timezone_aware, get_time, reset_time_override, set_current_time
 from src.utils.logging_config import get_component_logger
+
+if TYPE_CHECKING:
+    from src.database import MQTTService
+
+    from .main_initialization import InitializedServices
+
+type SimulationMode = Literal["sequential", "concurrent", "flags-concurrent"]
+
+RUN_NAME_PATTERN: Final[re.Pattern[str]] = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+SENSOR_WARMUP_SECONDS: Final[int] = 180
+
+
+def default_run_name(flags_path: Path) -> str:
+    """Name a run after its flags file: "good" and "bad" for the two standard files, else the file name."""
+    standard_names = {"finalized_flags": "good", "finalized_flags_bad": "bad"}
+    return standard_names.get(flags_path.stem) or re.sub(r"[^A-Za-z0-9-]+", "_", flags_path.stem).strip("_-")
 
 
 class PlantRunner:
@@ -258,10 +276,7 @@ class PlantRunner:
             raise
 
     def load_flags(self, flags_path: Path) -> list[FlagInitialList]:
-        """Load flag entries from the specified file.
-
-        If the primary flags path fails, tries alternative filenames
-        in the same directory.
+        """Load flag entries from the specified file, and only from that file.
 
         Args:
             flags_path: Path to the flags file
@@ -270,132 +285,38 @@ class PlantRunner:
             List of flag entries with timestamps and flags
 
         Raises:
-            FileNotFoundError: If no valid flags file can be found
+            FileNotFoundError: If the file does not exist
+            ValueError: If the file has no entries
         """
-        # Log the path we're trying to use
-        self.logger.debug("Attempting to load flags from: %s", flags_path)
-
+        self.logger.debug("Loading flags from: %s", flags_path)
         try:
-            # Try the primary path first
             with Path.open(flags_path, encoding="utf-8") as f:
-                return json.load(f)
+                flags_data: list[FlagInitialList] = json.load(f)
         except FileNotFoundError as err:
-            # If the original path failed, try alternative filenames
-            self.logger.warning("Could not find flags at: %s. Trying alternative filenames.", flags_path)
-
-            # Create a list of alternative paths to try
-            alt_paths = []
-            parent_dir = flags_path.parent
-
-            # Add alternative file names to try
-            if flags_path.name == "finalized_flags.json":
-                alt_paths.append(parent_dir / "flags.json")
-            elif flags_path.name == "flags.json":
-                alt_paths.append(parent_dir / "finalized_flags.json")
-
-            # Try each alternative path
-            for alt_path in alt_paths:
-                self.logger.debug("Trying alternative path: %s", alt_path)
-                try:
-                    with Path.open(alt_path, encoding="utf-8") as f:
-                        flags_data = json.load(f)
-                        self.logger.info("Successfully loaded flags from alternative path: %s", alt_path)
-                        return flags_data
-                except FileNotFoundError:
-                    continue
-
-            # If we got here, none of the paths worked
-            available_files = list(parent_dir.glob("*.json"))
-            msg = f"""Could not find flags file. Tried: {flags_path}, and {alt_paths}.
-            Available JSON files in directory:{[f.name for f in available_files]}"""
-            self.logger.exception(msg=msg)
+            available_files = [f.name for f in flags_path.parent.glob("*.json")]
+            msg = f"Could not find flags file {flags_path}. Available JSON files in that directory: {available_files}"
             raise FileNotFoundError(msg) from err
 
-    def run_agent(self, agent_config: dict[str, Any]) -> None:
-        """Uses the agent configuration to initialize and run a plant monitoring system.
-
-        Args:
-            agent_config: Agent configuration dictionary
-        """
-        # Initialize common components - skip MQTT for simulation
-        db, emotion_pipeline, _, _, plant_id = initialize_main(
-            logger=self.logger,
-            dry_run=self.dry_run,
-        )
-
-        if self.verbose:
-            self.logger.debug("Initialized main components for agent %s", agent_config["agent_id"])
-
-        # Initialize agent and related components
-        agent = initialize_agent_from_config(
-            config=agent_config,
-            db=db,
-            emotion_pipeline=emotion_pipeline,
-            plant_id=plant_id,
-            logger=self.logger,
-            simulation_mode=self.dry_run,
-        )
-
-        plant_system = PlantMonitoringSystem(
-            db=db,
-            agent=agent,
-            verbose=self.verbose,
-            simulation_mode=self.dry_run,
-            max_history=16,
-            max_keep=6,
-        )
-
-        self.plant_manager.add_plant_system(plant_system)
-
-        # Start the plant system
-        plant_system.running = True
-
-        try:
-            # Process flags from JSON file
-            flags_data = self.flags_data
-
-            if not flags_data:
-                self.logger.warning("No flags data available for processing")
-                return
-
-            for flag_entry in flags_data:
-                flag_list: list[str] = list(flag_entry["flags"])
-                # Update system time and process flags
-                set_current_time(new_time=datetime.fromisoformat(flag_entry["flag_time"]))
-                flags = FlagList(flag_list)
-                # Add flags to the queue
-                plant_system.shared_queue.put(flags)
-
-                # Log before processing to ensure time is still correct
-                self.logger.debug(
-                    "Before processing flags, time is: %s",
-                    get_time().isoformat(),
-                )
-
-                response = plant_system.process_messages(
-                    return_message=True,
-                    save_to_file=True,
-                    run_id=agent.profile.agent_type,
-                )
-
-                if response:
-                    self.logger.info("Response for flags %s: %s", flags, response)
-
-        finally:
-            self.plant_manager.stop_all()
-            reset_time_override()
+        if not flags_data:
+            msg = f"No flag entries in {flags_path}"
+            raise ValueError(msg)
+        return flags_data
 
     def run_simulation(
         self,
         config_path: Path,
         flags_path: Path,
         agent_id: int | None = None,
-        mode: Literal["sequential", "concurrent", "flags-concurrent"] = "sequential",
+        mode: SimulationMode = "sequential",
         duration: int = 60,
+        *,
+        run_name: str | None = None,
+        repeat: int = 1,
     ) -> None:
         """Run simulation with the provided parameters.
 
-        This replaces the functionality from run_with_files.py TestRunner.
+        Every repeat builds its agents again and gets its own label, which names its result files
+        and its memory collection, so runs never share mood, history, memory or results.
 
         Args:
             config_path: Path to agent configuration file
@@ -403,44 +324,55 @@ class PlantRunner:
             agent_id: Specific agent ID to run (default: None, runs all agents)
             mode: Execution mode (default: "sequential")
             duration: Duration for concurrent execution modes in seconds (default: 60)
+            run_name: Name of the run (default: None, derived from the flags file)
+            repeat: How many times to run (default: 1)
+
+        Raises:
+            ValueError: If the run name has characters other than letters, digits, - and _
         """
-        self.logger.info("Starting simulation with mode: %s", mode)
+        name = default_run_name(flags_path) if run_name is None else run_name
+        if not RUN_NAME_PATTERN.fullmatch(name):
+            msg = f"Invalid run name {name!r}: use letters, digits, - and _, starting with a letter or digit"
+            raise ValueError(msg)
+
+        self.logger.info("Starting simulation '%s' with mode: %s", name, mode)
 
         try:
-            # Load configurations
             configs = self.load_config(config_path)
-            self.flags_data = self.load_flags(flags_path)
+            flags_data = self.load_flags(flags_path)
 
-            if agent_id:
-                # If a specific agent ID is provided, run only that agent
-                self.logger.info("Running simulation for specific agent ID: %s", agent_id)
-                target_config = next((config for config in configs if config["agent_id"] == agent_id), None)
-
-                if target_config:
-                    self.run_agent(target_config)
-                else:
+            if agent_id is not None:
+                configs = [config for config in configs if config["agent_id"] == agent_id]
+                if not configs:
                     self.logger.error("Agent ID %s not found in config file", agent_id)
                     sys.exit(1)
-                return
+                # A single agent always replays the flags
+                mode = "sequential"
 
-            # Run according to the specified mode
-            if mode == "concurrent":
-                self.logger.info("Running all agents concurrently for %d seconds", duration)
-                self.setup_all_agents_for_concurrent_run(configs)
-                self.plant_manager.run_all_agents_concurrently(duration=duration)
-            elif mode == "flags-concurrent":
-                self.logger.info("Processing all flags concurrently for all agents")
-                self.setup_all_agents_for_concurrent_run(configs)
-                self.plant_manager.process_flags_concurrently(
-                    flags_data=self.flags_data,
-                    run_simulation=self.dry_run,
-                )
-            elif mode == "sequential":
-                self.logger.info("Running all agents sequentially")
-                for config in configs:
-                    self.logger.info("Processing agent %s", config["agent_id"])
-                    self.run_agent(config)
+            # Loaded once: the classifier is slow to load and holds no state of a run
+            services = initialize_main(logger=self.logger, dry_run=self.dry_run)
+            if mode != "sequential":
+                self._start_simulation_mqtt(services[2])
+            if mode == "flags-concurrent" and not self.dry_run:
+                self.logger.info("Waiting %d seconds for sensor information in the database", SENSOR_WARMUP_SECONDS)
+                time.sleep(SENSOR_WARMUP_SECONDS)
 
+            started = get_time().strftime("%Y%m%d-%H%M%S-%f")
+            for number in range(1, repeat + 1):
+                run_label = f"{name}_{started}_r{number}"
+                self.logger.info("Run %d/%d, results are saved as data_%s_<agent type>.json", number, repeat, run_label)
+
+                if mode == "concurrent":
+                    self._build_systems(configs, services, flags_path, run_label, max_history=15, max_keep=5)
+                    self.plant_manager.run_all_agents_concurrently(duration=duration)
+                elif mode == "flags-concurrent":
+                    self._run_replay(configs, services, flags_data, flags_path, run_label, max_history=15, max_keep=5)
+                else:
+                    for config in configs:
+                        self._run_replay([config], services, flags_data, flags_path, run_label, max_history=16, max_keep=6)
+
+        except KeyboardInterrupt:
+            self.logger.warning("Keyboard interrupt received. Simulation stopped.")
         except FileNotFoundError:
             self.logger.exception("File not found")
             sys.exit(1)
@@ -451,63 +383,108 @@ class PlantRunner:
             self.logger.exception("Error running simulation")
             sys.exit(1)
 
-    def setup_all_agents_for_concurrent_run(self, configs: list[dict[str, Any]]) -> None:
-        """Initialize all agents from configuration and prepare them for concurrent execution.
-
-        Args:
-            configs: List of agent configurations
-        """
-        self.logger.info("Setting up %d agents for concurrent execution", len(configs))
-
-        # Shared components can be initialized once
-        db, emotion_pipeline, mqtt_service, _, plant_id = initialize_main(logger=self.logger, dry_run=self.dry_run)
-
-        # Start the MQTT service in a separate thread
+    def _start_simulation_mqtt(self, mqtt_service: "MQTTService | None") -> None:
+        """Start the MQTT service in its own thread, which a run with real sensors needs."""
         if mqtt_service:
-            mqtt_thread = threading.Thread(target=mqtt_service.start, daemon=True)
-            mqtt_thread.start()
+            threading.Thread(target=mqtt_service.start, daemon=True).start()
             self.logger.info("MQTT service thread started")
-
-        elif not mqtt_service and not self.dry_run:
+        elif not self.dry_run:
             msg = "MQTT service is not available for normal run"
             raise MQTTError(msg, "happened during initialization of the MQTT service")
 
-        # Initialize all agents and add them to the manager
+    def _build_systems(
+        self,
+        configs: list[dict[str, Any]],
+        services: "InitializedServices",
+        flags_path: Path,
+        run_label: str,
+        *,
+        max_history: int,
+        max_keep: int,
+    ) -> list[PlantMonitoringSystem]:
+        """Create new agents for a run and register them with the plant manager.
+
+        Args:
+            configs: Agent configurations
+            services: Shared components from initialize_main
+            flags_path: Flags file of the run, which the simulated sensors follow
+            run_label: Label of the run
+            max_history: Number of messages that triggers a summary
+            max_keep: Number of messages kept after a summary
+
+        Returns:
+            list[PlantMonitoringSystem]: One system per configuration, with a fresh mood, history and memory
+        """
+        db, emotion_pipeline, _, _, plant_id = services
+        systems = []
         for config in configs:
-            agent_id = config["agent_id"]
-            self.logger.info("Initializing agent %s of type %s", agent_id, config["agent_type"])
+            agent = initialize_agent_from_config(
+                config=config,
+                db=db,
+                emotion_pipeline=emotion_pipeline,
+                plant_id=plant_id,
+                logger=self.logger,
+                simulation_mode=self.dry_run,
+                flags_path=flags_path,
+                run_label=run_label,
+            )
+            plant_system = PlantMonitoringSystem(
+                db=db,
+                agent=agent,
+                verbose=self.verbose,
+                simulation_mode=self.dry_run,
+                max_history=max_history,
+                max_keep=max_keep,
+            )
+            self.plant_manager.add_plant_system(plant_system)
+            systems.append(plant_system)
+        return systems
 
-            try:
-                # Initialize agent from config
-                agent = initialize_agent_from_config(
-                    config=config,
-                    db=db,
-                    emotion_pipeline=emotion_pipeline,
-                    plant_id=plant_id,
-                    logger=self.logger,
-                    simulation_mode=self.dry_run,
-                )
+    def _run_replay(
+        self,
+        configs: list[dict[str, Any]],
+        services: "InitializedServices",
+        flags_data: list[FlagInitialList],
+        flags_path: Path,
+        run_label: str,
+        *,
+        max_history: int,
+        max_keep: int,
+    ) -> None:
+        """Build the agents and give them every event of the flags file, in file order.
 
-                plant_system = PlantMonitoringSystem(
-                    db=db,
-                    agent=agent,
-                    verbose=self.verbose,
-                    simulation_mode=self.dry_run,
-                    max_history=15,
-                    max_keep=5,
-                )
+        Args:
+            configs: Agent configurations; each event goes to all of them before the next event
+            services: Shared components from initialize_main
+            flags_data: Entries of the flags file
+            flags_path: The flags file itself
+            run_label: Label of the run
+            max_history: Number of messages that triggers a summary
+            max_keep: Number of messages kept after a summary
+        """
+        events = [(ensure_timezone_aware(datetime.fromisoformat(entry["flag_time"])), list(entry["flags"])) for entry in flags_data]
+        try:
+            # The emotional model stores its start time, so the simulated time must be set before it is built
+            set_current_time(events[0][0])
+            systems = self._build_systems(configs, services, flags_path, run_label, max_history=max_history, max_keep=max_keep)
+            for plant_system in systems:
+                plant_system.running = True
 
-                # Add the plant system to the manager
-                self.plant_manager.add_plant_system(plant_system)
-                self.logger.debug("Agent %s added to plant manager", agent_id)
-
-            except Exception:
-                self.logger.exception("Failed to initialize agent %s", agent_id)
-
-        self.logger.info(
-            "Successfully set up %d agents for concurrent execution",
-            len(self.plant_manager.plant_systems),
-        )
+            for event_time, flags in events:
+                for plant_system in systems:
+                    # Set again for each agent: the clock ran on while the previous one answered
+                    set_current_time(event_time)
+                    pin_simulated_flags(plant_system.agent.profile.tools, flag_time=event_time, flags=flags)
+                    plant_system.shared_queue.put(FlagList(list(flags)))
+                    response = plant_system.process_messages(
+                        return_message=True,
+                        save_to_file=True,
+                        run_id=f"{run_label}_{plant_system.agent.profile.agent_type}",
+                    )
+                    self.logger.info("Response for flags %s: %s", flags, response)
+        finally:
+            self.plant_manager.stop_all()
+            reset_time_override()
 
     def _stop_service_thread(self, thread: threading.Thread, name: str) -> None:
         """Stop a service thread if it's alive.

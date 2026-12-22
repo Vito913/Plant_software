@@ -1,0 +1,71 @@
+"""The page's script, run by Node on a stand-in for a browser against a real server on fakes."""
+
+from dataclasses import replace
+from datetime import timedelta
+import json
+from pathlib import Path
+import shutil
+import subprocess  # noqa: S404
+
+import pytest
+
+from src.inner_life.types import Known, Opinion, Regret
+from src.living.web import Website, make_app
+from tests.inner_life.fakes import FakeMind, FakeModel
+
+from .parts import make_service, message
+from .seeing_test import SHOWN, FakeEyes
+
+NODE = shutil.which("node")
+FACT = "They have an exam <b>on Friday</b>."
+UNASKED = "Ik heb je niet gezien, en het is hier stil."
+
+
+@pytest.mark.skipif(NODE is None, reason="Node is not installed")
+def test_the_page_does_what_it_offers(tmp_path: Path) -> None:
+    service = make_service(tmp_path, model=FakeModel("I am well."), name="Ivy")
+    mind = FakeMind({"action": "say", "text": UNASKED}, {"action": "sleep", "minutes": 9, "text": "later"})
+    service.outside = replace(service.outside, eyes=FakeEyes(), mind=mind)
+    service.recorder.on_message(message())
+    service.look()
+    now = service.now()
+    anna = Opinion(
+        name="Anna",
+        kind="person",
+        first=now,
+        last=now,
+        known=(Known(text=FACT, learned=now, due=now + timedelta(days=3)),),
+        regrets=(Regret(time=now, what="called her loud", size=0.4, left=0.4, said_sorry=True),),
+    )
+    service.life.state = service.life.state.model_copy(update={"opinions": (anna,)})
+    app = make_app(service, None)
+    app.post("/test/speak-first")(lambda: {"done": service.take_own_turn() is not None})
+    site = Website(app, "127.0.0.1", 0)
+    site.start()
+    try:
+        url = f"http://127.0.0.1:{site.port}"
+        done = subprocess.run([NODE, "tests/living/page_run.mjs", url], capture_output=True, text=True, timeout=60, check=False)  # noqa: S603
+    finally:
+        site.stop()
+        service.stop()
+    assert done.returncode == 0, done.stderr
+    told = json.loads(done.stdout)
+    assert told["first"]["title"] == "Ivy"
+    assert FACT in told["first"]["opinions"]
+    assert "called her loud. It said sorry." in told["first"]["opinions"]
+    assert told["offered"] == ["speak-line", "notify-line", "dictate"]
+    assert told["off"] == ["speak", "notify"]
+    assert told["learned"] == ["Cleo", "Cleo"]
+    assert told["stays"] == "Cleo"  # what somebody filled in is theirs
+    assert told["dictated"] == ["are you well", 0]  # and nothing is sent by itself
+    assert "Anna: are you well / Ivy: I am well." in told["lines"]
+    assert "only a JPEG" in told["gif"]
+    assert f"The photo showed: {SHOWN}" in told["shown"][0]
+    assert told["drawn"] == [[1280, 960]]
+    assert told["empty"].startswith("Say something")
+    assert not next(one for one in service.life.state.opinions if one.name == "Anna").known
+    assert told["spoken"][0] == ["I am well.", "en-GB", True]  # a voice on the device, in the language of the words
+    assert told["spoken"][-1][1] == "nl-NL"
+    assert told["notes"] == [["Ivy", UNASKED]]
+    assert (told["away"], told["back"]) == ("(1) Ivy said something", "Ivy")
+    assert told["stored"]["name"] == "Anna"

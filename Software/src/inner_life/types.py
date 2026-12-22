@@ -1,0 +1,872 @@
+"""Data shapes shared by every part of the inner life. All are immutable and can be saved as JSON."""
+
+from datetime import datetime
+from enum import StrEnum
+import math
+from typing import Annotated, Any, Final, Literal, Self
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+
+type Unit = Annotated[float, Field(ge=0, le=1)]
+type Signed = Annotated[float, Field(ge=-1, le=1)]
+
+OLD_GOSSIP: Final = 3.0  # gossip was saved times half the trust in its teller; this turns it back, about
+
+
+class Shape(BaseModel):
+    """Base of all shapes: immutable, no unknown fields, no infinite numbers."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
+
+
+# ---------- feeling ----------
+
+
+class Pad(Shape):
+    """A feeling as pleasure, arousal and dominance, each from -1 to 1."""
+
+    pleasure: Signed = 0.0
+    arousal: Signed = 0.0
+    dominance: Signed = 0.0
+
+    @classmethod
+    def clipped(cls, pleasure: float, arousal: float, dominance: float) -> Self:
+        """Make a feeling from values that may lie outside -1 to 1."""
+        return cls(**{
+            name: max(-1.0, min(1.0, value))
+            for name, value in (("pleasure", pleasure), ("arousal", arousal), ("dominance", dominance))
+        })
+
+    @property
+    def size(self) -> float:
+        """Distance from neutral, 0 to about 1.73."""
+        return math.hypot(self.pleasure, self.arousal, self.dominance)
+
+    def distance(self, other: "Pad") -> float:
+        """Return how far apart two feelings are, 0 to about 3.46."""
+        return math.dist(self.values, other.values)
+
+    @property
+    def values(self) -> tuple[float, float, float]:
+        """Pleasure, arousal and dominance, in that order."""
+        return self.pleasure, self.arousal, self.dominance
+
+    def towards(self, other: "Pad", share: float) -> "Pad":
+        """Move part of the way to another feeling: share 0 stays here, 1 arrives there."""
+        return Pad.clipped(*(a + (b - a) * share for a, b in zip(self.values, other.values, strict=True)))
+
+
+NEUTRAL = Pad()
+
+
+# ---------- body ----------
+
+
+class Sensor(StrEnum):
+    """What the board measures. The names are the keys of its message; see _shared/sensor-message.md."""
+
+    TEMPERATURE = "temperature"
+    HUMIDITY = "humidity"
+    SOIL_MOISTURE = "soil_moisture"
+    LIGHT = "light_lux"
+    LIGHT_COLOR = "light_rgb"
+    COLOR_TEMPERATURE = "color_temperature"
+    SHOCKS = "shocks"
+
+
+class SensorStatus(StrEnum):
+    """Whether a value can be trusted."""
+
+    OK = "ok"
+    FAILED = "failed"
+    OUT_OF_RANGE = "out_of_range"
+    STUCK = "stuck"
+    MISSING = "missing"
+
+
+class LightColor(Shape):
+    """Raw counts of the colour sensor."""
+
+    red: float
+    green: float
+    blue: float
+    clear: float
+
+
+class Reading(Shape):
+    """One message of the board. A sensor without a usable value is absent from `values`."""
+
+    time: AwareDatetime
+    received_at: AwareDatetime
+    values: dict[Sensor, float]
+    status: dict[Sensor, SensorStatus]
+    color: LightColor | None = None
+    sequence: int | None = None
+    boot: int | None = None
+
+
+class Need(StrEnum):
+    """What the plant needs to be well."""
+
+    WATER = "water"
+    WARMTH = "warmth"
+    AIR_MOISTURE = "air_moisture"
+    LIGHT = "light"
+    REST = "rest"
+    CALM = "calm"
+
+
+class NeedState(Shape):
+    """How one need is met now.
+
+    Attributes:
+        need: Which need
+        comfort: 0 not met at all to 1 fully met; None when it is unknown or does not apply now
+        side: Whether there is too little or too much of it
+        trend: Direction of the comfort
+        unmet_hours: How long it has gone unmet
+        reliable: False when its sensors are failed, stuck or silent; it then has no part in the feeling
+    """
+
+    need: Need
+    comfort: Unit | None
+    side: Literal["too_little", "right", "too_much"] = "right"
+    trend: Literal["improving", "steady", "worsening"] = "steady"
+    unmet_hours: Annotated[float, Field(ge=0)] = 0.0
+    reliable: bool = True
+
+
+class Fact(Shape):
+    """A neutral sentence written by code, with the sensors it rests on."""
+
+    text: str
+    sensors: tuple[Sensor, ...] = ()
+
+
+class BodyState(Shape):
+    """The body at one time.
+
+    Attributes:
+        time: Time of the latest reading used
+        needs: Every need once
+        facts: Neutral sentences, most relevant first
+        gut: What the needs feel like, before any reasoning
+        gut_strength: How strong that is
+        readings_age_minutes: Age of the latest reading
+    """
+
+    time: AwareDatetime
+    needs: tuple[NeedState, ...]
+    facts: tuple[Fact, ...]
+    gut: Pad = NEUTRAL
+    gut_strength: Unit = 0.0
+    readings_age_minutes: float = 0.0
+
+    def need(self, need: Need) -> NeedState:
+        """Return the state of one need."""
+        return next(state for state in self.needs if state.need == need)
+
+
+class EventKind(StrEnum):
+    """What starts a moment."""
+
+    NEED_UNMET = "need_unmet"
+    NEED_MET = "need_met"
+    SUDDEN_CHANGE = "sudden_change"
+    WATERED = "watered"
+    TOUCHED = "touched"
+    NIGHT_BEGAN = "night_began"
+    NIGHT_ENDED = "night_ended"
+    QUIET = "quiet"
+    CHAT = "chat"
+    REFLECTION = "reflection"
+
+
+class Cause(Shape):
+    """A reading that made an event happen, so an event can never contradict the sensors."""
+
+    sensor: Sensor
+    value: float
+    previous: float | None = None
+
+
+class Event(Shape):
+    """Something that happened. Sensor events name their causes; chat, quiet, night and reflection need none."""
+
+    kind: EventKind
+    time: AwareDatetime
+    facts: tuple[Fact, ...] = ()
+    causes: tuple[Cause, ...] = ()
+    needs: tuple[Need, ...] = ()
+    message: str | None = None  # a person's words, chat only
+    who: str | None = None  # the name that this person goes by, if any
+    seen: str | None = None  # what a photo showed that came with the words, in neutral sentences
+
+
+class Situation(Shape):
+    """What the plant faces in this moment. `body` holds facts and needs even when body feeling is off."""
+
+    time: AwareDatetime
+    event: Event
+    body: BodyState | None = None
+
+    @property
+    def fact_texts(self) -> tuple[str, ...]:
+        """Facts of the event, then of the body, each once."""
+        facts = (*self.event.facts, *(self.body.facts if self.body else ()))
+        return tuple(dict.fromkeys(fact.text for fact in facts))
+
+
+# ---------- memory ----------
+
+type Privacy = Literal["open", "personal", "secret"]
+
+
+class Memory(Shape):
+    """Something remembered. Only strength, last_recalled, times_recalled, pull and softened ever change.
+
+    Attributes:
+        strength: Strength at `last_recalled`; use `fading.strength_now` for the present
+        pull: Share of its weight with which it still moves the present feeling; painful memories lose some of it
+        softened: When it last lost some
+        who: Names of the people who were there, if they gave one
+        privacy: "personal" holds what somebody told about their own life, "secret" what they asked to keep
+        confided_by: Who told that; "someone" for a person without a name
+        owners: Of whose life each of `facts` can tell, "" for nobody's. Empty when it was not kept, as in earlier versions
+        story_warning: The story's tone contradicts the saved feeling even after a rewrite
+    """
+
+    id: str
+    time: AwareDatetime
+    kind: Literal["episode", "moment", "night", "talk"]
+    event_kind: EventKind
+    facts: tuple[str, ...]
+    needs: dict[Need, Unit] = {}  # comfort at the time, reliable needs only
+    before: Pad
+    peak: Pad
+    end: Pad
+    emotion: str
+    importance: Unit
+    story: str
+    story_warning: bool = False
+    strength: Annotated[float, Field(ge=0)] = 1.0
+    last_recalled: AwareDatetime
+    times_recalled: int = 0
+    pull: Unit = 1.0
+    softened: AwareDatetime | None = None
+    who: tuple[str, ...] = ()
+    privacy: Privacy = "open"
+    confided_by: tuple[str, ...] = ()
+    owners: tuple[str, ...] = ()
+
+
+class RecalledMemory(Shape):
+    """A memory that surfaced, and why."""
+
+    memory: Memory
+    score: float
+    likeness: Unit
+    mood_bonus: float = 0.0
+    relation_bonus: float = 0.0  # because of whoever speaks now
+    strength: float
+    reasons: tuple[str, ...]
+
+
+# ---------- judgement and feeling ----------
+
+
+class Judgement(Shape):
+    """A judge's answers about a situation.
+
+    Attributes:
+        unexpected: 0 routine to 1 never seen before
+        helps: -1 seriously harms the needs to 1 strongly helps them
+        relief: 0 no relief in sight to 1 relief is certain or not needed
+        matters: 0 not at all to 1 more than almost anything
+        cause: What brought it about
+        emotion: Closest name in `emotions.EMOTIONS`; for logs only
+        judge: Exact name and version of the judge
+        raw: The judge's answer as received
+    """
+
+    unexpected: Unit
+    helps: Signed
+    relief: Unit
+    matters: Unit
+    cause: Literal["nature", "person", "unknown"]
+    emotion: str
+    judge: str
+    raw: dict = {}
+
+
+class ReplyJudgement(Shape):
+    """What a reply shows of how the plant deals with its situation, each 0 to 1."""
+
+    acceptance: Unit = 0.0
+    worry: Unit = 0.0
+    hope: Unit = 0.0
+    blame: Unit = 0.0
+    judge: str
+    raw: dict = {}
+
+
+class Tone(Shape):
+    """How pleasant a text sounds."""
+
+    pleasure: Signed
+    judge: str
+    raw: dict = {}
+
+
+class Appraisal(Shape):
+    """The feeling of one moment and where it came from. A part that is off or silent is None.
+
+    Attributes:
+        expected_relief: The relief that was counted on, when trust made it differ from what the judge answered
+    """
+
+    feeling: Pad
+    strength: Unit
+    importance: Unit
+    emotion: str
+    gut: Pad | None = None
+    reasoned: Pad | None = None
+    recalled: Pad | None = None
+    recalled_share: Unit = 0.0
+    expected_relief: Unit | None = None
+
+
+class Episode(Shape):
+    """A feeling with a cause that lasts, such as "dry soil since Tuesday"."""
+
+    id: str
+    cause: str
+    need: Need | None = None
+    event_kind: EventKind
+    facts: tuple[str, ...]
+    started: AwareDatetime
+    ended: AwareDatetime | None = None
+    before: Pad
+    peak: Pad
+    end: Pad
+    importance: Unit
+
+
+class MoodState(Shape):
+    """Emotion that passes in hours, on top of mood that passes in days, both as of `updated`."""
+
+    updated: AwareDatetime
+    emotion: Pad = NEUTRAL
+    mood: Pad = NEUTRAL
+    episodes: tuple[Episode, ...] = ()  # open ones only
+
+
+# ---------- character ----------
+
+type Part = Literal["pleasure", "arousal", "dominance", "trust", "sensitivity", "openness"]  # the first three are the resting mood
+
+
+class Influence(Shape):
+    """What one kind of day did to one part of character, as far as it still counts.
+
+    A part is what the plant was born with plus the shifts of all its influences, so these are the whole explanation.
+
+    Attributes:
+        reason: The kind of day in neutral words, such as "days in which every known need was met"
+        shift: How far it moves the part from what it was born with
+        nights: How many days of this kind there were
+    """
+
+    part: Part
+    need: Need | None = None
+    reason: str
+    shift: float
+    nights: Annotated[int, Field(ge=1)] = 1
+    first: AwareDatetime
+    last: AwareDatetime
+
+
+class Character(Shape):
+    """What months of life made of the plant. Empty is as it was born.
+
+    Attributes:
+        influences: What each kind of day did
+        unmet_days: Days in a row that ended with a need unmet, for the needs that are unmet now
+    """
+
+    influences: tuple[Influence, ...] = ()
+    unmet_days: dict[Need, Annotated[int, Field(ge=1)]] = {}
+
+
+class Traits(Shape):
+    """What character comes down to at one time. A need that is absent is as it was born."""
+
+    rest: Pad  # the mood in which it rests
+    trust: dict[Need, Unit] = {}
+    sensitivity: dict[Need, Annotated[float, Field(gt=0)]] = {}
+    openness: Unit | None = None  # trust that a stranger gets in advance
+
+
+class CharacterStep(Shape):
+    """One nightly change of one part of character.
+
+    Attributes:
+        nights: More than 1 when nights were missed; they are taken together
+    """
+
+    part: Part
+    need: Need | None = None
+    old: float
+    new: float
+    reason: str
+    nights: Annotated[int, Field(ge=1)] = 1
+
+
+# ---------- speaking ----------
+
+
+class Exchange(Shape):
+    """One line that was said, or something that was noticed.
+
+    Attributes:
+        who: The person who said it or to whom it was said, if known
+        is_private: It was said in confidence, so only `who` gets to hear of it
+        is_personal: It can tell something of `who`'s own life, so nobody else gets to hear of it; the plant in its own time does
+    """
+
+    time: AwareDatetime
+    speaker: Literal["person", "surroundings", "plant"]
+    text: str
+    who: str | None = None
+    is_private: bool = False
+    is_personal: bool = False
+
+
+class ModelReply(Shape):
+    """An answer of a language model, with what it cost."""
+
+    text: str
+    model: str
+    tokens_in: int = 0
+    tokens_out: int = 0
+
+
+class Reply(Shape):
+    """What the plant said.
+
+    Attributes:
+        text: None when it stayed silent; `reason` says why
+        is_personal: It was said with facts about the person's own life at hand, so it can tell something of them
+    """
+
+    text: str | None
+    reason: str = ""
+    model: str | None = None
+    is_personal: bool = False
+
+
+class Reflection(Shape):
+    """The small correction that the plant's own words give to its feeling."""
+
+    pleasure: float = 0.0
+    arousal: float = 0.0
+    dominance: float = 0.0
+    judgement: ReplyJudgement | None = None
+
+
+class Story(Shape):
+    """A memory in the plant's own words."""
+
+    text: str
+    warning: bool = False
+
+
+# ---------- opinions ----------
+
+type OpinionKind = Literal["person", "plant", "thing", "event"]
+# `words`: how they talk to it; `care`: what they do for it; `truth`: whether they keep their word; `telling`: whether what
+# they tell about others turns out so; `regard`: how they seem to see the plant; `scorn`: how much of that is contempt
+type Aspect = Literal["words", "care", "truth", "event", "telling", "regard", "scorn"]
+type Topic = Literal["company", "care", "honesty"]  # what somebody can be trusted with
+
+
+class Hearsay(Shape):
+    """What somebody told about somebody else."""
+
+    name: str
+    kind: OpinionKind
+    good: Signed
+    what: str
+
+
+class Told(Shape):
+    """Something that a person told about their own life.
+
+    Attributes:
+        text: One short neutral sentence that calls them "they"
+        replaces: The known fact that this one makes out of date, word for word
+        due_hours: In how many hours it happens, when it is still to come
+    """
+
+    text: str
+    replaces: str | None = None
+    due_hours: Annotated[float, Field(ge=0)] | None = None
+
+
+class Heard(Shape):
+    """What a person's words mean to the plant.
+
+    Attributes:
+        effect: -1 very hurtful to 1 very kind
+        offence: How insulting they were
+        apology: How sincerely they said sorry
+        regard: -1 looks down on the plant or doubts it to 1 trusts and values it
+        needs_help: The person is in trouble or very upset
+        name: The name that they gave themselves
+        gist: What they did, after their name: "called you useless"
+        waters_within_hours: Within how many hours they promised water
+        postpones: That promise only moves an earlier one
+        leaves: They say goodbye or go away
+        language: The language of their words in English, "Dutch"; None when too short to tell
+        facts: What they told about their own life
+        is_personal: The words touch on what they told about their own life, now or before
+        is_secret: They want what they said kept to itself
+        forget: Known facts that they want forgotten, word for word
+        asks_to_forget: They want something forgotten, known or not
+        own_fault: How much the plant's own last words hurt them or were mistaken
+        own_fault_what: What was wrong with them: "said that they never come"
+        forgives: They forgive the plant
+        problem: Why a simpler listener had to answer
+    """
+
+    effect: Signed = 0.0
+    offence: Unit = 0.0
+    apology: Unit = 0.0
+    regard: Signed = 0.0
+    needs_help: bool = False
+    name: str | None = None
+    gist: str = ""
+    waters_within_hours: Annotated[float, Field(gt=0)] | None = None
+    postpones: bool = False
+    leaves: bool = False
+    language: str | None = None
+    facts: tuple[Told, ...] = ()
+    is_personal: bool = False
+    is_secret: bool = False
+    forget: tuple[str, ...] = ()
+    asks_to_forget: bool = False
+    own_fault: Unit = 0.0
+    own_fault_what: str = ""
+    forgives: bool = False
+    about_others: tuple[Hearsay, ...] = ()
+    listener: str
+    problem: str | None = None
+
+
+class Evidence(Shape):
+    """Good and bad experiences of one kind, added up, as of `updated`.
+
+    Attributes:
+        good_today: How much good was added since `today_began`, so that one day cannot add without end
+        bad_today: The same for bad
+    """
+
+    good: Annotated[float, Field(ge=0)] = 0.0
+    bad: Annotated[float, Field(ge=0)] = 0.0
+    updated: AwareDatetime
+    good_today: Annotated[float, Field(ge=0)] = 0.0
+    bad_today: Annotated[float, Field(ge=0)] = 0.0
+    today_began: AwareDatetime | None = None
+
+
+class Experience(Shape):
+    """One thing that made an opinion. `good` is below 0 when it was bad."""
+
+    time: AwareDatetime
+    aspect: Aspect
+    good: float
+    what: str
+
+
+class Testimony(Shape):
+    """What one teller says about somebody. There is only one per teller.
+
+    Attributes:
+        weight: How far the teller is believed at present
+        is_known: The teller is no stranger
+        tested: How much own experience has already shown whether the teller was right
+    """
+
+    teller: str
+    time: AwareDatetime
+    good: Signed
+    what: str
+    weight: Unit = 0.3
+    is_known: bool = False
+    tested: Unit = 0.0
+
+
+class Hurt(Shape):
+    """Something that offended the plant.
+
+    Attributes:
+        left: What is left of it as of `updated`
+        apologies: How often they said sorry since
+        apologised: The share of it that these took away
+        eased: When an apology last took something away
+        eased_by: How large that apology was
+        eased_from: What `apologised` was before it, so that a larger one soon after adds only the difference
+        told: The plant has said that this hurt
+    """
+
+    time: AwareDatetime
+    what: str
+    size: Annotated[float, Field(gt=0, le=1)]
+    left: Unit
+    updated: AwareDatetime
+    apologies: Annotated[int, Field(ge=0)] = 0
+    apologised: Unit = 0.0
+    eased: AwareDatetime | None = None
+    eased_by: Unit = 0.0
+    eased_from: Unit = 0.0
+    told: bool = False
+
+
+class Regret(Shape):
+    """Something that the plant itself said wrong. `left` is what is left of it as of `updated`, else as of `time`."""
+
+    time: AwareDatetime
+    what: str
+    size: Annotated[float, Field(gt=0, le=1)]
+    left: Unit
+    said_sorry: bool = False
+    forgiven: bool = False
+    updated: AwareDatetime | None = None
+
+
+class Known(Shape):
+    """Something that somebody told about their own life.
+
+    Attributes:
+        told: Every time at which it, or what it replaced, was told before `learned`
+        earlier: What it replaced
+        asked: The plant has asked how it went, or let it go
+    """
+
+    text: str
+    learned: AwareDatetime
+    told: tuple[AwareDatetime, ...] = ()
+    earlier: tuple[str, ...] = ()
+    due: AwareDatetime | None = None
+    is_secret: bool = False
+    asked: bool = False
+
+
+class Promise(Shape):
+    """Something that somebody said they would do. `first_until` is the deadline from before it was postponed."""
+
+    time: AwareDatetime
+    until: AwareDatetime
+    what: str
+    first_until: AwareDatetime | None = None
+
+
+class Span(Shape):
+    """From when to when something lasted."""
+
+    start: AwareDatetime
+    end: AwareDatetime
+
+
+class Opinion(Shape):
+    """What the plant has lived through with somebody or something. Trust and grudges are worked out in `opinions`.
+
+    Attributes:
+        told: What others say about them
+        known: What they told about their own life
+        regrets: What the plant said wrong to them
+        helped: When they were in trouble, once for each talk about it
+        eased: When an apology of theirs last eased a hurt, in lives of an earlier version; now each hurt keeps that
+        nameless: When they spoke without a name in a talk in which they gave it later
+        view: What the plant itself thought about it, in its own words
+    """
+
+    name: str
+    kind: OpinionKind
+    first: AwareDatetime
+    last: AwareDatetime
+    evidence: dict[Aspect, Evidence] = {}
+    experiences: tuple[Experience, ...] = ()
+    told: tuple[Testimony, ...] = ()
+    hurts: tuple[Hurt, ...] = ()
+    regrets: tuple[Regret, ...] = ()
+    promises: tuple[Promise, ...] = ()
+    known: tuple[Known, ...] = ()
+    helped: tuple[AwareDatetime, ...] = ()
+    eased: AwareDatetime | None = None
+    nameless: tuple[Span, ...] = ()
+    view: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _from_earlier_version(cls, given: Any) -> Any:  # noqa: ANN401
+        """Read gossip as it was kept before: added up as evidence, however often one teller repeated it."""
+        lived = given.get("experiences", ()) if isinstance(given, dict) else ()
+        if not any(isinstance(one, dict) and "teller" in one for one in lived):
+            return given
+        latest = {one["teller"]: one for one in lived if one["aspect"] == "hearsay" and one.get("teller")}
+        told = [
+            {"teller": teller, "time": one["time"], "good": max(-1.0, min(1.0, OLD_GOSSIP * one["good"])), "what": one["what"]}
+            for teller, one in latest.items()
+        ]
+        kept = [{name: value for name, value in one.items() if name != "teller"} for one in lived if one["aspect"] != "hearsay"]
+        evidence = {aspect: one for aspect, one in given.get("evidence", {}).items() if aspect != "hearsay"}
+        return given | {"evidence": evidence, "experiences": kept, "told": told}
+
+
+# ---------- own time ----------
+
+
+class Act(Shape):
+    """One thing that the plant did in its own time, and what came of it."""
+
+    thought: str
+    action: str
+    to: str = ""
+    text: str = ""
+    result: str
+    is_done: bool = True
+
+
+class OwnTurn(Shape):
+    """A time in which the plant was awake by itself.
+
+    Attributes:
+        woke_because: Why it wanted to wake up, in its own words, or what woke it
+        wakes_at: When it wants to wake up again
+        why: Why then
+    """
+
+    id: str
+    time: AwareDatetime
+    woke_because: str
+    acts: tuple[Act, ...]
+    wakes_at: AwareDatetime
+    why: str
+
+
+class Trial(Shape):
+    """One use of a thing, of which it is still to be seen what follows. `before` is what was measured then."""
+
+    thing: str
+    state: str
+    time: AwareDatetime
+    before: dict[Sensor, float] = {}
+
+
+class Tried(Shape):
+    """What the plant knows of a thing by having used it. `learned` has what followed, by the state it was put in."""
+
+    first_seen: AwareDatetime
+    looked_at: Annotated[int, Field(ge=0)] = 0  # uses of which it saw what followed
+    learned: dict[str, str] = {}
+
+
+# ---------- a whole moment ----------
+
+
+class Moment(Shape):
+    """Everything that happened in one pass, enough to explain or replay it.
+
+    Attributes:
+        reasons: Where the feeling came from, in neutral sentences
+        traits: The character that took part; None when it was as born
+        character_steps: How the day that ended changed it, only at the first moment of a night
+        notes: Fallbacks and problems, such as "jev unreachable, rules judged"
+        switches: The resolved switches, from `Switches.model_dump()`
+    """
+
+    id: str
+    time: AwareDatetime
+    situation: Situation
+    recalled: tuple[RecalledMemory, ...] = ()
+    judgement: Judgement | None = None
+    appraisal: Appraisal | None = None
+    mood_before: MoodState
+    mood_after: MoodState
+    feeling: Pad  # the one current feeling that was used for the reply
+    reasons: tuple[str, ...] = ()
+    reply: Reply | None = None
+    reflection: Reflection | None = None
+    remembered: tuple[str, ...] = ()  # ids of memories written
+    traits: Traits | None = None
+    character_steps: tuple[CharacterStep, ...] = ()
+    switches: dict = {}
+    notes: tuple[str, ...] = ()
+    heard: Heard | None = None  # what the words of a person meant
+    opinion: tuple[str, ...] = ()  # what it thought of whom or what this moment was about
+
+
+class LifeState(Shape):
+    """What must survive between moments and restarts.
+
+    Attributes:
+        event_times: When each kind of event last happened, so that it is not repeated all the time
+        exchanges: What was noticed, and what the plant said unasked
+        talk: The talk that goes on: a person's words and the answers
+        talk_began: When that talk began, because `talk` keeps only its last lines
+        spoken_times: Unprompted messages of the last day
+        urge: Urge to speak, as of `mood.updated`
+        last_night_memory: When the nightly memory was last written
+        last_night_step: The moment in which character last took its nightly step
+        opinions: What it thinks of everybody and everything it has met
+        talks_with: The name of whoever talks now
+        wakes_at: When it wants to do something by itself again
+        wakes_because: Why then
+        diary: The last notes that it wrote for itself
+        unanswered: Things it said unasked since a person last spoke
+        left: Who said goodbye and when, until they speak again
+        side_talks: The last lines with each other plant, kept apart from the talk with people
+        last_company: When it last talked with somebody
+        last_turn: When it was last awake by itself
+        woken_by_want: When a strong want last woke it before its time
+        woken_for: What it woke to mend, because each thing wakes it only once
+        watered_itself: When it last gave itself water
+        trials: Uses of things of which it does not know yet what follows
+        tried: What it knows of each thing around it
+        untold: What it lived through or found out and has told nobody
+    """
+
+    mood: MoodState
+    body: BodyState | None = None
+    event_times: dict[str, AwareDatetime] = {}
+    exchanges: tuple[Exchange, ...] = ()
+    talk: tuple[Exchange, ...] = ()
+    talk_began: AwareDatetime | None = None
+    spoken_times: tuple[AwareDatetime, ...] = ()
+    urge: Unit = 0.0
+    last_night_memory: AwareDatetime | None = None
+    last_moment: str | None = None
+    character: Character = Character()
+    last_night_step: str | None = None
+    opinions: tuple[Opinion, ...] = ()
+    talks_with: str | None = None
+    wakes_at: AwareDatetime | None = None
+    wakes_because: str = ""
+    diary: tuple[Exchange, ...] = ()
+    unanswered: Annotated[int, Field(ge=0)] = 0
+    left: dict[str, AwareDatetime] = {}
+    side_talks: dict[str, tuple[Exchange, ...]] = {}
+    last_company: AwareDatetime | None = None
+    last_turn: AwareDatetime | None = None
+    woken_by_want: AwareDatetime | None = None
+    woken_for: tuple[str, ...] = ()
+    watered_itself: AwareDatetime | None = None
+    trials: tuple[Trial, ...] = ()
+    tried: dict[str, Tried] = {}
+    untold: tuple[Exchange, ...] = ()
+
+    @classmethod
+    def newborn(cls, now: datetime, temperament: Pad = NEUTRAL) -> Self:
+        """Return the state of a plant whose life starts now."""
+        return cls(mood=MoodState(updated=now, mood=temperament))

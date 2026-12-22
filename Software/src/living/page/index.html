@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The plant</title>
+  <link rel="stylesheet" href="/page/page.css">
+  <script src="/page/page.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1 id="title">The plant</h1>
+    <p id="health" role="status">Connecting…</p>
+  </header>
+
+  <form id="token-form" hidden>
+    <label for="token">Token</label>
+    <input id="token" type="password" autocomplete="current-password" required>
+    <button>Open</button>
+  </form>
+
+  <main>
+    <section aria-labelledby="talk-title">
+      <h2 id="talk-title">Talk</h2>
+      <p id="voice" class="note" hidden></p>
+      <p id="pace" class="quiet" hidden></p>
+      <ol id="lines" aria-live="polite"></ol>
+      <form id="talk-form">
+        <label for="name">Your name, if you want to be known</label>
+        <input id="name" maxlength="30" autocomplete="off">
+        <label for="message">Say something</label>
+        <textarea id="message" rows="2" maxlength="1000"></textarea>
+        <label for="photo">Show it a photo, if you like</label>
+        <input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+        <div class="row">
+          <button id="send">Send</button>
+          <button id="dictate" type="button" aria-pressed="false" hidden>Dictate</button>
+        </div>
+      </form>
+      <p id="talk-note" role="status"></p>
+      <p id="photo-note" class="quiet">A photo is made smaller here, which also drops where and when it was taken, and is then sent to Anthropic. It is not kept; what it showed is remembered in words.</p>
+      <label id="speak-line" class="switch" hidden><input id="speak" type="checkbox"> Speak aloud</label>
+      <label id="notify-line" class="switch" hidden><input id="notify" type="checkbox"> Tell me when it speaks first, while this page is open</label>
+      <p id="sound-note" class="quiet" hidden>Your browser may send what you dictate, and with some voices what it reads aloud, to its maker.</p>
+    </section>
+
+    <section aria-labelledby="feeling-title">
+      <h2 id="feeling-title">Feels now</h2>
+      <p id="feeling" class="large"></p>
+      <ul id="because"></ul>
+    </section>
+
+    <section aria-labelledby="own-title">
+      <h2 id="own-title">By itself</h2>
+      <h3>What it wants now</h3>
+      <ul id="wants"></ul>
+      <p id="wakes" class="quiet"></p>
+      <ol id="turns"></ol>
+      <details>
+        <summary>What it wrote down for itself</summary>
+        <ol id="diary"></ol>
+      </details>
+    </section>
+
+    <section aria-labelledby="opinions-title">
+      <h2 id="opinions-title">What it thinks of others</h2>
+      <ul id="opinions"></ul>
+    </section>
+
+    <section aria-labelledby="character-title">
+      <h2 id="character-title">What life has made of it</h2>
+      <ul id="changes"></ul>
+      <details>
+        <summary>What the last night changed</summary>
+        <ul id="night-steps"></ul>
+      </details>
+    </section>
+
+    <section aria-labelledby="body-title">
+      <h2 id="body-title">Body</h2>
+      <p id="body-time" class="quiet"></p>
+      <table><tbody id="needs"></tbody></table>
+      <ul id="facts"></ul>
+    </section>
+
+    <section aria-labelledby="moments-title">
+      <h2 id="moments-title">Recent moments</h2>
+      <ol id="moments"></ol>
+    </section>
+
+    <section aria-labelledby="memories-title">
+      <h2 id="memories-title">Memories</h2>
+      <button id="show-memories" type="button">Show the newest</button>
+      <ol id="memories"></ol>
+    </section>
+  </main>
+
+  <dialog id="why" aria-labelledby="why-title">
+    <h2 id="why-title">Why it felt like that</h2>
+    <div id="why-steps"></div>
+    <button id="why-close" type="button">Close</button>
+  </dialog>
+</body>
+</html>

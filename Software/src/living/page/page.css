@@ -1,0 +1,54 @@
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#f6f7f3, #171b17);
+  --card: light-dark(#ffffff, #212721);
+  --text: light-dark(#1f2a20, #e6ebe4);
+  --quiet: light-dark(#5a675b, #a3b0a2);
+  --line: light-dark(#d8ded4, #3a443a);
+  --green: light-dark(#2f6b3c, #8fcf9b);
+  --alarm: light-dark(#96400d, #f0a873);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 1rem; background: var(--back); color: var(--text); font: 1rem/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+header, main, #token-form { max-width: 64rem; margin: 0 auto 1rem; }
+h1 { margin: 0; font-size: 1.5rem; }
+h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
+h3 { margin: .5rem 0 0; font-size: 1rem; }
+main { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); align-items: start; }
+section { padding: 1rem; background: var(--card); border: 1px solid var(--line); border-radius: .5rem; }
+ol, ul { margin: .5rem 0; padding: 0; list-style: none; }
+li { padding: .4rem 0; border-top: 1px solid var(--line); }
+li:first-child { border-top: 0; }
+#moments, #lines, #memories, #turns, #opinions { max-height: 26rem; overflow-y: auto; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: .25rem 0; border-top: 1px solid var(--line); }
+td + td { text-align: right; }
+label { display: block; color: var(--quiet); font-size: .9rem; }
+textarea, input { width: 100%; padding: .5rem; font: inherit; color: inherit; background: var(--back); border: 1px solid var(--line); border-radius: .35rem; }
+button { margin-top: .5rem; padding: .4rem .9rem; font: inherit; color: var(--card); background: var(--green); border: 0; border-radius: .35rem; cursor: pointer; }
+.row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.switch { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; color: inherit; }
+.switch input { flex: none; width: 1.25rem; height: 1.25rem; }
+[aria-pressed="true"] { background: var(--alarm); }
+.known { display: flex; align-items: start; justify-content: space-between; gap: .5rem; }
+button:disabled { opacity: .6; cursor: wait; }
+li button { margin: 0; padding: .1rem .6rem; font-size: .85rem; color: var(--green); background: none; border: 1px solid var(--line); }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.large { margin: 0; font-size: 1.35rem; color: var(--green); }
+.trust { display: flex; height: .5rem; margin: .3rem 0; overflow: hidden; border: 1px solid var(--line); border-radius: .25rem; }
+.trust svg { width: 100%; height: 100%; }
+.belief { fill: var(--green); }
+.disbelief { fill: var(--alarm); }
+.quiet { margin: 0; color: var(--quiet); font-size: .9rem; }
+.note { margin: 0 0 .5rem; padding: .5rem .75rem; border-left: 3px solid var(--green); background: var(--back); }
+.alarm { color: var(--alarm); }
+dialog { width: min(44rem, 94vw); color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: .5rem; }
+dialog h3 { margin: 1rem 0 0; font-size: 1rem; }
+@media (max-width: 30rem) {
+  body { padding: .5rem; }
+  section { padding: .75rem; }
+  button, .switch { min-height: 2.75rem; }
+  li button { min-height: 2.25rem; padding: .25rem .75rem; }
+  #moments, #lines, #memories, #turns, #opinions { max-height: 60vh; }
+}

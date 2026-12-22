@@ -23,14 +23,9 @@ type ChatInputValidation = tuple[tuple[int, str, PlantMonitoringSystem] | None, 
 def validate_agent(plant_manager: PlantSystemManager, agent_id: int) -> AgentValidation:
     """Validates agent and returns plant system or error response."""
     try:
-        plant_system = plant_manager.get_plant_system(agent_id=agent_id)
-        if not plant_system:
-            return None, (jsonify({"error": "No plant system found for the given Agent ID"}), 404)
-
+        return plant_manager.get_plant_system(agent_id=agent_id), None
     except ValueError:
-        return None, (jsonify({"error": "Invalid agent ID format"}), 400)
-    else:
-        return plant_system, None
+        return None, (jsonify({"error": "No plant system found for the given Agent ID"}), 404)
 
 
 def chat_input_validation(data: dict, plant_manager: PlantSystemManager) -> ChatInputValidation:
@@ -71,41 +66,25 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: in
     @app.route("/chat", methods=["POST"])
     def chat() -> tuple[Response, int]:
         """Handles incoming chat messages."""
-        message = ""
-        agent_id = None
-        plant_system = None
+        chat_input, error = chat_input_validation(data=request.get_json(), plant_manager=plant_manager)
+        if chat_input is None:
+            return error or (jsonify({"error": "Invalid request format"}), 400)
+        agent_id, message, plant_system = chat_input
+
+        logger.info("Processing chat message for AgentID %s", agent_id)
         try:
-            data = request.get_json()
-            validator = chat_input_validation(data=data, plant_manager=plant_manager)
-            if error := validator[1]:
-                return error
-            if validator[0]:
-                agent_id, message, plant_system = validator[0]
+            response = plant_system.answer(
+                FlagList(["hi"], message=message),
+                save_to_file=True,
+                run_id=plant_system.agent.profile.agent_type,
+            )
+        except Exception:
+            logger.exception("Chat error for AgentID %s", agent_id)
+            return jsonify({"error": "The plant could not answer this message"}), 500
 
-            # Ensure message has the correct format
-            message_obj = FlagList(["hi"], message=message)
-
-            logger.info("Processing chat message for AgentID %s: %s", agent_id, message_obj)
-            if plant_system:
-                # Add to shared queue
-                plant_system.shared_queue.put(message_obj)
-                # Process and get response
-                response = plant_system.process_messages(
-                    return_message=True,
-                    save_to_file=True,
-                    run_id=plant_system.agent.profile.agent_type,
-                )
-                if response:
-                    return jsonify({"response": response}), 200
-                return jsonify({"status": "processing"}), 202
-            return jsonify({"error": "Plant system not found"}), 404
-
-        except ValueError as e:
-            logger.exception("Chat value error")
-            return jsonify({"error": f"Chat value error: {e}"}), 400
-        except KeyError as e:
-            logger.exception("Chat key error")
-            return jsonify({"error": f"Missing required field: {e}"}), 400
+        if response is None:
+            return jsonify({"error": "The plant system is not running"}), 503
+        return jsonify({"response": response}), 200
 
     @app.route("/health", methods=["GET"])
     def health_check() -> tuple[Response, int]:
@@ -158,8 +137,9 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: in
             if agent_id_param is None:
                 return jsonify({"error": "Agent ID is required"}), 400
             agent_id = int(agent_id_param)
-            plant_system = plant_manager.get_plant_system(agent_id=agent_id)
-            if not plant_system:
+            try:
+                plant_system = plant_manager.get_plant_system(agent_id=agent_id)
+            except ValueError:
                 return jsonify({"error": "No agent with provided agent_id"}), 404
 
             sensor_data = get_all_sensor_information(plant_system.db, agent_id)
@@ -178,25 +158,22 @@ def setup_routes(plant_manager: PlantSystemManager, app: Flask, logger_level: in
             agent_id_param = request.args.get("agent_id")
             if agent_id_param is not None:
                 try:
-                    plant_system = plant_manager.get_plant_system(agent_id=int(agent_id_param))
-                    if not plant_system:
-                        return jsonify({"error": "No plant system found for the given Agent ID"}), 404
-                    return jsonify({
-                        "plant_type": plant_system.agent.plant_type,
-                        "agent_type": plant_system.agent.profile.agent_type,
-                    }), 200
+                    agent_id = int(agent_id_param)
                 except ValueError:
                     return jsonify({"error": "Agent ID must be an integer"}), 400
-            else:
+                plant_system, error = validate_agent(plant_manager=plant_manager, agent_id=agent_id)
+                if error:
+                    return error
+                return jsonify({
+                    "plant_type": plant_system.agent.plant_type,
+                    "agent_type": plant_system.agent.profile.agent_type,
+                }), 200
+            try:
                 plant_systems = plant_manager.get_all_systems()
-            if not plant_systems:
+            except ValueError:
                 logger.warning("No plant systems available to display")
                 return jsonify({"error": "No plant systems available"}), 404
             return jsonify(plant_systems), 200
-
-        except ValueError as e:
-            logger.warning("Invalid data encountered when retrieving plant systems: %s", str(e))
-            return jsonify({"error": "Invalid plant system data", "details": str(e)}), 400
 
         except Exception as e:
             logger.exception("Unexpected error while retrieving plant information")

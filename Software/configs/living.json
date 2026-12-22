@@ -1,0 +1,20 @@
+{
+  "life_id": "plant",
+  "name": null,
+  "folder": "~/plant-life",
+  "backup_folder": null,
+  "backups_kept": 7,
+  "plant_id": 1,
+  "plant_config": "configs/plant.json",
+  "tick_seconds": 10,
+  "mqtt": {"host": "127.0.0.1", "port": 1883},
+  "http": {"host": "127.0.0.1", "port": 8080, "message_limit": 1000},
+  "paid": {
+    "jev": {"on": false, "calls_per_day": 100},
+    "claude": {"on": true, "calls_per_day": 700, "own_calls_per_day": 450, "model": "claude-haiku-5-5"}
+  },
+  "things": [],
+  "neighbours": [],
+  "neighbour_messages_per_day": 10,
+  "text_model": true
+}

@@ -1,0 +1,308 @@
+"""One state, two speeds: emotion that passes in hours, on top of mood that passes in days.
+
+What `MoodState` holds:
+- `mood` is a feeling in its own right. It rests at the temperament; a newborn has exactly that.
+- `emotion` is what the moment adds to the mood, a difference. It rests at zero; a newborn has zero.
+- The one current feeling is their sum.
+- `end` of an open episode is that episode's own feeling, which fades like an emotion.
+
+Formulas and reasons: MATH.md.
+"""
+
+from datetime import UTC, datetime, timedelta
+from typing import Final
+
+from .body import NEED_NAMES, SENSOR_OF
+from .config import Settings
+from .types import NEUTRAL, Appraisal, BodyState, Episode, EventKind, MoodState, Need, NeedState, Pad, Reflection, Situation
+
+FULL_GRIP: Final = 0.5  # a feeling this strong takes over at once; weaker ones in proportion
+SIZE_PER_STRENGTH: Final = 2.0  # largest feeling that a strength can back; 0.5 carries a full fear of size 0.97
+SAME_KIND: Final = 0.05  # own pleasure or displeasure from which an event is good or bad news
+WORDS_REACH: Final = 0.5  # the plant's own words alone make no feeling stronger than this
+NEED_MET: Final = 0.9  # comfort from which a need counts as met
+CLEARLY_UNMET: Final = 0.5  # comfort up to which a need can be what hurts in a moment about something else
+
+# What an unmet need is called: too little, too much
+_NEED_CAUSES: Final[dict[Need, tuple[str, str]]] = {
+    Need.WATER: ("dry soil", "wet soil"),
+    Need.WARMTH: ("cold", "heat"),
+    Need.AIR_MOISTURE: ("dry air", "humid air"),
+    Need.LIGHT: ("too little light", "too much light"),
+    Need.REST: ("light at night", "light at night"),
+    Need.CALM: ("being moved", "being moved"),
+}
+_EVENT_CAUSES: Final[dict[EventKind, str]] = {
+    EventKind.NEED_UNMET: "something outside its usual range",
+    EventKind.NEED_MET: "something back in its usual range",
+    EventKind.SUDDEN_CHANGE: "a sudden change",
+    EventKind.WATERED: "watering",
+    EventKind.TOUCHED: "a touch",
+    EventKind.NIGHT_BEGAN: "nightfall",
+    EventKind.NIGHT_ENDED: "daybreak",
+    EventKind.QUIET: "a quiet time",
+    EventKind.CHAT: "words of a person",
+    EventKind.REFLECTION: "looking back",
+}
+# Events of the body as a whole. When they name no need, the worst one is meant
+_BODILY: Final = frozenset({
+    EventKind.NEED_UNMET,
+    EventKind.SUDDEN_CHANGE,
+    EventKind.QUIET,
+    EventKind.NIGHT_BEGAN,
+    EventKind.NIGHT_ENDED,
+})
+# These only mark the time, so a trouble in them has another cause
+_NO_CAUSE: Final = frozenset({EventKind.QUIET, EventKind.NIGHT_BEGAN, EventKind.NIGHT_ENDED})
+_RELIEVING: Final = frozenset({EventKind.NEED_MET, EventKind.WATERED})
+_DAYS_BY_NAME: Final = 6  # further back a weekday would be ambiguous
+
+
+def _limited(value: float, limit: float) -> float:
+    return max(-limit, min(limit, value))
+
+
+# ---------- fading ----------
+
+
+def faded(state: MoodState, now: datetime, settings: Settings) -> MoodState:
+    """Let time pass: emotion fades to nothing, mood to the temperament. A clock that goes back changes nothing."""
+    # In UTC, because two times in the same zone are otherwise subtracted without summer time
+    hours = (now.astimezone(UTC) - state.updated.astimezone(UTC)).total_seconds() / 3600
+    if hours <= 0:
+        return state
+    emotion_gone = 1 - 0.5 ** (hours / settings.emotion_half_life_hours)
+    mood_gone = 1 - 0.5 ** (hours / settings.mood_half_life_hours)
+    rest = settings.temperament
+    return MoodState(
+        updated=now,
+        emotion=state.emotion.towards(NEUTRAL, emotion_gone),
+        mood=state.mood.towards(rest, mood_gone),
+        episodes=tuple(episode.model_copy(update={"end": episode.end.towards(rest, emotion_gone)}) for episode in state.episodes),
+    )
+
+
+def current(state: MoodState) -> Pad:
+    """Return the one current feeling: the mood plus what the moment adds to it."""
+    return Pad.clipped(*(mood + emotion for mood, emotion in zip(state.mood.values, state.emotion.values, strict=True)))
+
+
+# ---------- taking in a feeling ----------
+
+
+def _own_pleasure(appraisal: Appraisal) -> float:
+    """Return the pleasure of the event itself, without what memories added."""
+    share, pleasure = appraisal.recalled_share, appraisal.feeling.pleasure
+    if appraisal.recalled is None:
+        return pleasure
+    return (pleasure - share * appraisal.recalled.pleasure) / (1 - share) if share < 1 else 0.0
+
+
+def _take_in(state: MoodState, appraisal: Appraisal, settings: Settings, *, is_relief: bool) -> MoodState:
+    """Move the current feeling to the new one, and the mood by a share of that movement."""
+    rest, now = settings.temperament, current(state)
+    grip = min(1.0, appraisal.strength / FULL_GRIP)
+    distance = rest.distance(appraisal.feeling)
+    backed = min(1.0, SIZE_PER_STRENGTH * appraisal.strength / distance) if distance else 1.0
+    goal = rest.towards(appraisal.feeling, backed)
+
+    own, present = _own_pleasure(appraisal) - rest.pleasure, now.pleasure - rest.pleasure
+    is_same_kind = abs(own) >= SAME_KIND and own * present > 0
+    milder_of_the_same = is_same_kind and abs(goal.pleasure - rest.pleasure) < abs(present)
+    if is_relief and present < 0:
+        milder_of_the_same = False  # something got better, so what still hurts is no bad news
+
+    emotions, moods = [], []
+    for at, to, base, mood in zip(now.values, goal.values, rest.values, state.mood.values, strict=True):
+        same_side = (at - base) * (to - base) >= 0
+        if same_side and abs(to - base) >= abs(at - base):
+            new = to  # stronger: felt at once, so a repetition adds nothing
+        elif same_side and milder_of_the_same:
+            new = at  # mild bad news does not cheer up
+        else:
+            new = at + (to - at) * grip
+        new = mood + _limited(new - mood, 1.0)  # what an emotion can hold
+        moved = mood + _limited(to - mood, settings.mood_uptake * abs(new - at))
+        emotions.append(new - moved)
+        moods.append(moved)
+    return state.model_copy(update={"emotion": Pad.clipped(*emotions), "mood": Pad.clipped(*moods)})
+
+
+def felt(
+    state: MoodState,
+    appraisal: Appraisal,
+    situation: Situation,
+    settings: Settings,
+    *,
+    is_small_talk: bool = False,
+) -> MoodState:
+    """Take in the feeling of a moment, after fading to its time, and open or extend an episode.
+
+    `is_small_talk` says that a person's words did neither good nor harm, so that they are no cause of what is felt.
+    """
+    state = faded(state, situation.time, settings)
+    after = _take_in(state, appraisal, settings, is_relief=situation.event.kind in _RELIEVING)
+    episodes = _with_episode(state, current(after), appraisal, situation, settings, is_small_talk=is_small_talk)
+    return after.model_copy(update={"episodes": episodes})
+
+
+def reflected(state: MoodState, reflection: Reflection, settings: Settings) -> MoodState:
+    """Apply the correction of the plant's own words to the emotion, never to the mood.
+
+    Words may weaken any feeling. They strengthen one only up to WORDS_REACH, however often they are repeated.
+    """
+    limits = (settings.reflection_limit_pleasure, settings.reflection_limit_other, settings.reflection_limit_other)
+    shifts = (reflection.pleasure, reflection.arousal, reflection.dominance)
+    emotions = []
+    for at, emotion, shift, limit in zip(current(state).values, state.emotion.values, shifts, limits, strict=True):
+        new = _limited(at + _limited(shift, limit), max(abs(at), WORDS_REACH))
+        emotions.append(emotion + new - at)
+    return state.model_copy(update={"emotion": Pad.clipped(*emotions)})
+
+
+# ---------- episodes ----------
+
+
+def _known(body: BodyState | None, need: Need) -> NeedState | None:
+    """Return the state of a need, or None when nothing certain is known about it."""
+    found = next((state for state in body.needs if state.need == need), None) if body else None
+    return found if found and found.reliable and found.comfort is not None else None
+
+
+def _is_met(state: NeedState) -> bool:
+    return state.comfort is not None and state.comfort >= NEED_MET
+
+
+def _need_behind(situation: Situation, episodes: tuple[Episode, ...]) -> Need | None:
+    """Return the need that a moment is about: the worst unmet one, else one whose episode is still open."""
+    event, body = situation.event, situation.body
+    named = event.needs or (tuple(Need) if event.kind in _BODILY else ())
+    unmet = [state for need in named if (state := _known(body, need)) and not _is_met(state)]
+    if unmet:
+        worst = min(unmet, key=lambda state: state.comfort or 0.0)
+        is_mild = event.kind == EventKind.TOUCHED and (worst.comfort or 0.0) > CLEARLY_UNMET
+        return unmet[0].need if is_mild else worst.need  # a touch stays a touch when the soil is only a little dry
+    if body is None and event.kind == EventKind.NEED_UNMET and event.needs:
+        return event.needs[0]
+    open_needs = {episode.need for episode in episodes}
+    return next((need for need in event.needs if need in open_needs), None)
+
+
+def _need_that_hurts(situation: Situation, appraisal: Appraisal, settings: Settings, *, is_small_talk: bool) -> Need | None:
+    """Return the need that makes a moment about something else important, as when a touch or a word comes in a drought.
+
+    Without this, the pain of a drought would be told as "a need met again" or "words of a person".
+    """
+    body = situation.body
+    unmet = [state for need in Need if (state := _known(body, need)) and not _is_met(state)]
+    if not body or not unmet:
+        return None
+    worst = min(unmet, key=lambda state: state.comfort or 0.0)
+    is_grave = body.gut_strength >= settings.episode_importance or is_small_talk
+    explains_all = is_grave and (worst.comfort or 0.0) <= CLEARLY_UNMET
+    return worst.need if explains_all or _is_sad_relief(situation, appraisal, settings) else None
+
+
+def _is_sad_relief(situation: Situation, appraisal: Appraisal, settings: Settings) -> bool:
+    """Tell whether a need was met while the moment is unpleasant, which something else must be the cause of."""
+    return situation.event.kind == EventKind.NEED_MET and appraisal.feeling.pleasure < settings.temperament.pleasure
+
+
+def _day(time: datetime, now: datetime) -> str:
+    return f"{time:%A}" if (now.date() - time.date()).days <= _DAYS_BY_NAME else f"{time.day} {time:%B}"
+
+
+def _cause(situation: Situation, need: Need | None) -> str:
+    """Name what an episode is about in neutral words, such as "dry soil since Tuesday"."""
+    now = situation.time
+    if need is None and situation.event.kind == EventKind.NEED_MET and situation.event.needs:
+        return f"the need for {NEED_NAMES[situation.event.needs[0]]} met again on {_day(now, now)}"
+    if need is None:
+        return f"{_EVENT_CAUSES[situation.event.kind]} on {_day(now, now)}"
+    state = _known(situation.body, need)
+    too_little, too_much = _NEED_CAUSES[need]
+    since = now - timedelta(hours=state.unmet_hours if state else 0.0)
+    return f"{too_much if state and state.side == 'too_much' else too_little} since {_day(since, now)}"
+
+
+def _facts_about(situation: Situation, need: Need | None) -> tuple[str, ...]:
+    """Return the facts of a moment with those about the episode's own need first, so that a touch does not hide a drought."""
+    if need is None or need in situation.event.needs[:1]:
+        return situation.fact_texts
+    body = situation.body.facts if situation.body else ()
+    # What a photo showed is told by the memory of the talk, which knows for whom it was
+    facts = body if situation.event.message is not None else (*situation.event.facts, *body)
+    return tuple(dict.fromkeys(fact.text for fact in sorted(facts, key=lambda fact: SENSOR_OF[need] not in fact.sensors)))
+
+
+def _with_episode(
+    state: MoodState,
+    now_felt: Pad,
+    appraisal: Appraisal,
+    situation: Situation,
+    settings: Settings,
+    *,
+    is_small_talk: bool,
+) -> tuple[Episode, ...]:
+    """Return the open episodes after a moment: one extended, one opened, or no change."""
+    need, kind = _need_behind(situation, state.episodes), situation.event.kind
+    if need is None and appraisal.importance >= settings.episode_importance:
+        need = _need_that_hurts(situation, appraisal, settings, is_small_talk=is_small_talk)
+    for place, episode in enumerate(state.episodes):
+        if episode.need != need or (need is None and episode.event_kind != kind):
+            continue
+        rest = settings.temperament
+        changes: dict[str, object] = {"end": now_felt, "importance": max(episode.importance, appraisal.importance)}
+        if now_felt.distance(rest) > episode.peak.distance(rest):
+            changes |= {"peak": now_felt, "facts": _facts_about(situation, need)}
+        return (*state.episodes[:place], episode.model_copy(update=changes), *state.episodes[place + 1 :])
+    if appraisal.importance < settings.episode_importance:
+        return state.episodes
+    if need is None and (kind in _NO_CAUSE or _is_sad_relief(situation, appraisal, settings)):
+        return state.episodes  # nightfall or good news is not the cause of a bad feeling
+    if need is None and is_small_talk:
+        return state.episodes  # something else makes this moment grave, not what was said in it
+    opened = Episode(
+        id=f"{situation.time.isoformat()}-{need or kind}",
+        cause=_cause(situation, need),
+        need=need,
+        event_kind=kind if need is None or need in situation.event.needs[:1] else EventKind.NEED_UNMET,
+        facts=_facts_about(situation, need),
+        started=situation.time,
+        before=current(state),
+        peak=now_felt,
+        end=now_felt,
+        importance=appraisal.importance,
+    )
+    return (*state.episodes, opened)
+
+
+def close_episodes(
+    state: MoodState,
+    body: BodyState | None,
+    now: datetime,
+    settings: Settings,
+) -> tuple[MoodState, tuple[Episode, ...]]:
+    """Close the episodes that are over.
+
+    An episode of a need is over when that need is known to be met. When the need cannot be known any more, it is over
+    once its own feeling is weaker than `episode_floor`. Any other is over when its own feeling,
+    or everything the plant feels, is weaker than `episode_floor`.
+
+    Returns:
+        The state faded to `now` with the episodes still open, and the closed ones with `ended` and `end`
+    """
+    state = faded(state, now, settings)
+    feeling, rest = current(state), settings.temperament
+
+    def is_over(episode: Episode) -> bool:
+        if episode.need is not None:
+            state_now = next((one for one in body.needs if one.need == episode.need), None) if body else None
+            if state_now and state_now.reliable:
+                return _is_met(state_now)  # None by night for light: it does not apply, so nothing has ended
+            return episode.end.distance(rest) < settings.episode_floor  # not known any more, as with a dead sensor
+        return min(episode.end.distance(rest), feeling.distance(rest)) < settings.episode_floor
+
+    closed = tuple(episode.model_copy(update={"ended": now, "end": feeling}) for episode in state.episodes if is_over(episode))
+    still_open = tuple(episode for episode in state.episodes if not is_over(episode))
+    return state.model_copy(update={"episodes": still_open}), closed

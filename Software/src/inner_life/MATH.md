@@ -1,0 +1,305 @@
+# Mathematics of appraisal and mood
+
+A feeling is pleasure $P$, arousal $A$ and dominance $D$, each from -1 to 1. $T$ is the temperament.
+All weights are design choices, not measurements: `Settings` in `config.py`, else constants at the top
+of `appraisal.py` and `mood.py`.
+
+## 1. From the judge's scores to a feeling
+
+Unexpected $u$, helps $h$ (-1 to 1), relief $r$, matters $m$. With $w = 0.4 + 0.6m$, harm
+$b = w \max(0, -h)$ and good $g = w \max(0, h)$:
+
+$$
+P = 0.8g - 0.65b \qquad A = 0.7wu + (0.45r - 0.2)b + 0.15g \qquad D = (1.05r - 0.7)b + 0.3g
+$$
+
+Relief decides what harm feels like: without it dominance is negative (sad, or frightened when unexpected);
+with it dominance and arousal rise (worry, anger). A neutral judgement gives exactly zero. The strength is
+$s_J = w \max(|h|, 0.5u)$. When `raw["pad"]` holds a classifier's feeling, that is used, with its size
+(at most 1) as strength.
+
+## 2. Body and reasoning
+
+With gut feeling $G$ of strength $s_G$ and reasoned feeling $J$ of strength $s_J$:
+
+$$
+F = \frac{s_G G + s_J J}{s_G + s_J} \qquad s = \max(s_G, s_J) \qquad importance = \max(s_G, m)
+$$
+
+This is half and half when both are equally strong, or both have no strength. A plain mean would let a
+comfortable body halve cruel words, and a neutral judgement halve real thirst; here the half that has
+nothing to say has little or no weight. A missing half leaves the other whole. A body of which no need is
+known is missing, not calm.
+
+## 3. Memories
+
+Each memory counts with the mean of its peak and its end, as people remember past moments mostly by those
+two: a drought that ended with water recalls less fear. How it felt before says nothing about the moment
+itself. With weight $w_j$ = score x strength, each limited to 0 to 1, x pull (9c), and $R$ the weighted mean:
+
+$$
+F \leftarrow F + q(R - F) \qquad q = 0.25 \min(1, \sum_j w_j) \qquad s \leftarrow \max(s, q|R|)
+$$
+
+One trouble has one memory in this sum, although an episode, a moment and a night may all tell of it, and a
+trouble that still goes on has none: a need unmet ever since the memory was made is left out of the likeness.
+
+A memory can stir a quiet moment, but never makes it important, so it cannot breed new memories. With
+memory off this step is skipped and every other number is identical.
+
+## 4. What the mood state holds
+
+| Field | Holds | Rests at | A newborn has |
+|---|---|---|---|
+| `mood` $M$ | a feeling in its own right | $T$ | $T$ |
+| `emotion` $E$ | what the moment adds to the mood, a difference | 0 | 0 |
+| `end` of an open episode | that episode's own feeling | $T$ | - |
+
+The one current feeling is $C = M + E$, limited to -1 to 1. As $E$ is a difference, `current` needs no
+temperament. Time $t$ in hours passes as
+
+$$
+E(t) = E_0 \, 2^{-t/3} \qquad M(t) = T + (M_0 - T) \, 2^{-t/48}
+$$
+
+Powers multiply, so many steps equal one. An episode's `end` fades like an emotion.
+
+## 5. Taking in a feeling
+
+The goal $F'$ is $F$, moved towards $T$ if needed so that $|F' - T| \le 2s$: a weak event cannot
+carry a big feeling. The grip is $k = \min(1, 2s)$. Per axis, seen from $T$:
+
+| The goal is | New current feeling | Reason |
+|---|---|---|
+| on the same side and stronger | $F'$ | felt at once, so a repetition adds nothing |
+| weaker, and the event is milder news of the same kind | $C$ | mild bad news must not cheer up |
+| anything else | $C + k(F' - C)$ | a strong event takes over, a weak one soothes a little |
+
+"Same kind" compares the event's own pleasure, without its memories, with the current one; below 0.05 an
+event is neither good nor bad. In a bad mood, a need that is met and a watering are never bad news, although other
+trouble still hurts: they count as "anything else", so the relief is felt.
+
+Mood moves towards $F'$ by at most $0.15 |C_{new} - C|$, a share of the *change*, not of the feeling.
+Sixty equal events in an hour change the current feeling once, plus the little that faded in between, so
+mood gets hardly more than from one. Then $E = C_{new} - M$, limited to 1.
+
+## 6. Why the spiral dies out
+
+Current feeling and mood only ever move towards a goal or towards $T$, so neither can pass the strongest
+goal so far. (Measured from $T = 0$ below.)
+
+- **Nothing happens, but memories feel like now** ($F = 0$, $R = C$): the goal is at most $0.25C$, so each
+  round shrinks $C$ even when no time passes. Mood needs time: it halves in two days.
+- **The worst memory returns forever:** the goal is at most $0.25R$, so a quarter of it is the ceiling.
+- **A lasting event $F$ with memories of itself:** $0.75F + 0.25C$ is stronger than $C$ only while $C$ is
+  weaker than $F$. The event is the ceiling.
+
+After strong opposite feelings, mood can show again once the emotion has faded. That is the slower speed,
+not a spiral.
+
+## 7. Reflection and episodes
+
+- Reflection changes only $E$, per moment by at most 0.05 in pleasure and 0.15 in arousal and dominance.
+  Words may weaken any feeling, but strengthen an axis only up to 0.5. Without that ceiling, a talkative
+  hour would add 0.15 per reply.
+- An episode opens at importance 0.6. The same need, or without a need the same kind of event, extends it.
+  The peak is the current feeling furthest from $T$, with the facts of that moment.
+- What hurts names the episode. When an event is about something else (a touch, a word, another need met) while the
+  body feels strength 0.6 or more and its worst need has comfort 0.5 or less, that need is the cause. For small
+  talk (7b: words that did less harm than 0.3 and less good than 0.4) the second condition is enough. A need met in an unpleasant moment,
+  nightfall, daybreak, quiet and small talk are never a cause.
+- An episode of a need closes when that need is known, reliable and at least 0.9 met. Others close when
+  their own feeling, or the whole current feeling, is less than 0.1 from $T$.
+
+## 7b. Words for a feeling, and its reasons
+
+- A feeling smaller than 0.45 gets no emotion name, only its sides: pleasure from 0.1, arousal and dominance from 0.2.
+  Names go by direction, and near the middle a change of 0.1 turns "dignified" into "excited".
+- `reasons.py` names what moved the feeling: a person's words from 0.15, the event, each need below comfort 0.9, a body
+  at ease, the earlier moment whose change, halved every 3 hours, still counts most (from 0.08), memories from 0.04, and
+  mood from 0.08. What fits the present pleasure comes first. If nothing does, the last sentence says that it is unclear.
+  A stirred feeling without a reason is put down to a watering, touch or sudden change of the last 45 minutes, if there was one.
+- Words count as the rules judge's own share for words; from another judge only when it answers that a person is the cause.
+- A talk is over after 60 minutes of silence. It becomes one memory if a sentence told something, or words did harm from
+  0.3 or good from 0.4. Its importance is that harm or good, at least 0.3, never that of a drought going on meanwhile.
+
+## 8. The gut feeling and the rules judge
+
+With comfort $c_n$ and weight $g_n$ of each known need, discomfort is $d = 1 - \prod_n (1 - g_n (1 - c_n))$. Every weight is
+below 1 (water 0.85, warmth 0.8, the others 0.4 to 0.6), so one need alone never fills the scale: a second trouble makes
+it worse, and its end is felt. The gut's pleasure is
+
+$$
+P = 0.2 \max(0, 1 - 4d) - d + 0.8 \max(\Delta_{30\,min}, \Delta_{look}, 0.5 \Delta_{3h})
+$$
+
+with $\Delta$ the drop of $d$ since then. Light and rest are compared only with times since they were asked for today or
+tonight, so daybreak and dusk are no relief. The speed of a change raises arousal by up to 0.6. It is multiplied by
+$\max(0, 1 - k/2)$, where $k$ of the last 3 days had at least half as large a change within an hour of this time. At 0 it is
+no event either. A touch counts the same way, but stays an event. This is what is normal for the plant: it follows days,
+not months, and works also when `character` is off.
+
+The rules judge takes the harm $H$ of the worst need, of which 0.7 is left while it gets better, and ease $e = 0.5$ when
+any need gets better. Then $h = e(1 - H) - H$ plus what a person's words add: good news counts less, the worse the rest
+is. Without needs, as without body feeling, harm is how far each value lies outside the usual range in its fact.
+
+## 9. Character
+
+`character.py`. Emotion lasts hours, mood days, character months. All numbers are starting values.
+
+**9a. A part and its step.** Each part is $v = v_{born} + \sum_i x_i$, one shift $x_i$ for each kind of day, so the sum is the
+whole explanation of $v$. A night teaches a part at most one goal $g$ (seen from birth), with weight $\omega$ from 0 to 1 and a
+kind of day $j$:
+
+$$
+x_i \leftarrow (1 - q\omega) x_i \qquad x_j \leftarrow x_j + q \omega g
+$$
+
+which is $v \leftarrow v + q\omega(v_{born} + g - v)$. When nothing is taught, $x_i \leftarrow 2^{-1/180} x_i$. A missed night is such a
+night. As $|g|$ never passes the limit, neither does $v$.
+
+| Part | Born | Goal: birth plus or minus | $q$ | Taught by | $\omega$ |
+|---|---|---|---|---|---|
+| resting mood, each axis | temperament | the day's distance, at most 0.15 | 0.010 | a day in which something was known | share of the day that was lived |
+| trust, each need | 0.5 | +0.5 | 0.015 | the need was met again | $l\,(0.75 + 0.25 \cdot 2^{-h/24})$ |
+| | | -0.5 | 0.015 | the day ended with the need unmet | $l \min(1, n/21)$ |
+| sensitivity, each need | 1 | +0.3 | 0.015 | hardship $k \ge 0.25$ | $k$ |
+| | | -0.3 | 0.015 | the need was a little or shortly unmet, touched or changed suddenly, $k < 0.25$ | $1 - 4k$ |
+
+$l = \min(1, 2(1 - c))$ for the lowest comfort $c$ of the day, $h$ the hours it was unmet, $n$ the days in a row that ended
+unmet, $k = l \min(1, h/12)$.
+
+- **Why the resting mood is slower.** With 0.015, one terrible day moved it by 2% of the distance between its limits. Every
+  part stays within 1.5% now, days after included.
+- **Why neglect counts slowly at first.** From birth, hardship of up to 5 days that ends with help leaves more trust than
+  before. After more days the help no longer makes up for them.
+
+**9b. The distance of a day.** The mean over 24 equal parts of the time since last night of $C(t) - T$, with $T$ the present
+resting mood. $C$ would have been $C_0(t)$ if nothing had happened since last night. Where the means of $C - T$ and $C - C_0$
+have different signs, the second counts: the mood after a terrible day is no second terrible day.
+
+**No loop.** A goal depends on $T$ only through $C - T$. Feelings go to goals that events set, or fade to $T$, so $C$ moves less
+than $T$ does: a lower $T$ gives the same or a higher goal. Only recall can work against that a little, by the memories that a
+low feeling prefers, and those are limited (3). Trust and sensitivity learn from needs, not from
+feelings. A test starts the same week from resting pleasure -0.15, 0 and 0.15, with steps 30 times too large, and all end alike.
+
+**9c. What it changes.**
+
+- The resting mood takes the place of $T$ everywhere above: emotion and mood fade to it.
+- Trust $\tau$ of the worst unmet need moves the judge's relief: $r \leftarrow r + 0.2\,(\tau - 0.5)/0.5$. The judgement is saved as given,
+  what was counted on beside it (`expected_relief`). It has no part in an exact feeling of the wording judge.
+- Sensitivity $\sigma_n$ changes the weight in the gut feeling: $1 - (1 - g_n)^{\sigma_n}$ takes the place of $g_n$, always below 1.
+- A painful memory, of which peak and end have a mean pleasure of -0.1 or less, loses 5% of its pull when it surfaces while all
+  known needs are met, at most once a day and never below 0.4.
+
+Facts, comfort, events and the story and feelings of a memory never change with character.
+
+**9d. In words.** A part is told from 10% of its limit on: "a little", from 35% "clearly", from 70% "much", with the one or two
+kinds of day that did most. The prompt has it only when a person asks how the plant has changed or what it is like. A resting
+mood that moved 0.08 or more in pleasure is also given as a reason for a feeling.
+
+## 9b. Opinions
+
+Home: `opinions.py`. Per person, plant, thing and kind of event it adds up good experience `r` and bad experience `s`.
+
+- Certainty, after Wang and Singh, as used by [Kokciyan and Yolum, IJCAI 2022](https://www.ijcai.org/proceedings/2022/0099.pdf):
+  `c(r,s) = 1/2 * integral over x of |x^r (1-x)^s / B(r+1, s+1) - 1|`. It falls when good and bad contradict each other.
+- With openness `a` (0.6 at birth), `share = (r + 2a)/(r + s + 2)`, belief `b = share * c`, disbelief `d = (1-share) * c`,
+  uncertainty `u = 1 - c`. They add up to 1. Trust that it acts on: `b + a * u`.
+- **Two things differ from the paper.** It uses `|0.6 - d|` instead of `a` in the last formula: there one kept promise gives
+  0.57, less than the 0.60 of a stranger. And it counts the share from a half instead of from `a`, with which half a good
+  experience gives a stranger no more trust, and a smaller one less. Both choices are those of Josang's subjective logic.
+  Openness is a part of character: days with kind or unkind words move it by 0.25 at most.
+- **Three kinds of trust.** `company` rests on words, `care` on help and on promises kept or broken, `honesty` on promises alone.
+  A promise pleases by `honesty / a` (at most 1.2), other kind words by `1 + company - a`. "Kind, but not to keep a promise" is
+  said when one kind is 0.63 or more and another 0.47 or less.
+- **A day has a limit:** 1 for kind words, 4 for bad ones (which count 2.5 times), 1 for a kept promise, and 1 for how
+  somebody seems to see the plant. Small kindnesses count towards it too. Evidence halves in 60 days.
+
+**Promises.** Kept: 1 good for care and 1 for honesty, divided by the number of people who promised that water, because nobody
+knows who gave it. Broken: 1.5 bad for honesty, 0.75 for care, and a hurt of 0.4. One watering keeps one promise of a person and
+settles what they promised for the next 36 hours. The same promise within 12 hours changes nothing. It can be put off once, to at
+most 24 hours after its first deadline; every try costs 0.3 honesty. Water that the plant gave itself in the last 3 hours is nobody's.
+
+| Probe with kind words every day | Company | Honesty | In words |
+|---|---|---|---|
+| breaks a promise each week, 2 weeks | 0.83 | 0.45 | kind, not to keep a promise |
+| the same, 6 weeks | 0.90 | 0.30 | the same, with a grudge |
+| keeps it each week, 6 weeks | 0.90 | 0.76 | trusts them |
+
+**Gossip.** Each teller has one standing testimony of size `g` about somebody. It counts `0.5 * t * |g|`, with `t` the trust in the
+teller *as a teller*. That is evidence of its own: whenever the plant itself lives through something with that somebody, all who had
+spoken gain or lose by it, together at most 1 for each testimony. Tellers with less than 2 good or bad experiences count together as
+at most 0.5, all gossip as at most 1.5, and all of it is divided by 1 + own experience. It never hurts. This follows the referrals
+in [Yolum and Singh 2005](https://www.csc2.ncsu.edu/faculty/mpsingh/papers/mas/tsmc-05-yolum-singh.pdf).
+
+**Hurts.** An offence from 0.25 also leaves a hurt of that size. It halves in `21 * size` days. An apology takes `0.5 * sincerity` of
+what is left, for each hurt once in 12 hours: until then a larger one adds only the difference, as if it had come instead of the
+smaller one. All together take at most 0.7 of a hurt, and an apology inside an insult takes nothing. A kindness takes 0.08 of what it added that
+day, a kept promise 0.3. With 0.2 or more left it is offended, after 12 hours it holds a grudge. Such words as "grudge" are
+conclusions from what happened, never stored, as the abstractions in
+[Erdogan, Dignum, Verbrugge and Yolum, JAIR 2025](https://webspace.science.uu.nl/~yolum001/papers/toma-2025.pdf).
+
+In a moment, kind words count for less from somebody it is hurt by; harsh words hurt up to 1.3 times as much from somebody it
+believes in. What still hurts adds `-0.5 * hurt`. When the person needs help, that is left out the first time; after `n` other times
+within 14 days, `n/(n+1)` of it stays. The weights are choices of this project, not measured values.
+
+**Regrets** (`knowing.py`). Own words that hurt or were wrong, from 0.25, leave a regret of that size divided by 1 + the regrets of
+the last 7 days with this person; at most one in 12 hours, and none just after an insult of theirs. It adds `-0.5 * size` to the
+words of that moment, halves in `14 * size` days, keeps 0.6 once it has said sorry and 0.2 once it is forgiven.
+
+**Memories with somebody.** While they speak, a memory in which they were there gets a bonus of at most a tenth of its score:
+half of that at rest, `(1 + hurt)/2` of it for painful and `(1 - hurt)/2` for other ones while a hurt is sore. Like the mood
+bonus it decides which memories surface, never how many.
+
+**Who hears what.** A line, answer or unasked word that can tell something of a person's own life is shown only when that person
+speaks, and in the plant's own time. A message can when the listener found a fact in it, or when it or its photo shares a word with
+a known fact that says what that is about; an answer also when facts were in its prompt. Whoever gives no name is told apart from
+nobody, so they get none of it, but what was said in a talk before its speaker gave a name counts as theirs. "Tell nobody" also
+covers the 10 minutes before. Insults and other ordinary lines stay visible to others.
+
+**Telling somebody's fact.** One rule (`gives_away`) holds for unasked words to people and plants, at events, and for whose a line
+is. Words tell a fact when they name the person, are for that person, or speak of "somebody" or "a person", and share one word with
+it that says what it is about; without that, two such words. Names of those it knows are no such words. Words such as "tired",
+"night" or "house" count only in a part of a sentence that is about a person, so the plant can always speak of itself and the room.
+
+**Telling a hurt.** The plant tells a hurt once. Unasked words repeat it when they hold half of the words that say what it was about.
+A bare "it hurts" counts only when it names that person or is for them, and never at an event about an unmet need.
+
+**A shared memory.** When several people told of their own life in one talk, its memory comes up for each of them with their own
+records and the open ones, and without its story if a part was left out. In its own time the plant gets it as of one of them.
+What is kept does not change.
+
+**Forgetting** (`forgetting.py`). A message with its photo and answer goes as a whole when it is of that person and from a time at
+which the fact or an earlier version was told, or shares such a word. Words are alike when one is the other with s or es, from 4 equal letters when one is the
+beginning of the other, or from 5 that make up 0.6 of the longer one. Other people's own records stay as they are. What the plant
+said or tried to say to somebody else goes when it names whoever asks and tells the fact.
+
+## 9e. Wants
+
+Home: `wants.py`. A want is worked out from what happened, so it cannot be talked up or down. It is told from 0.35, the two strongest
+at a time. From 0.7 it can wake the plant before the time that it chose: once in 24 hours, by day, 3 hours after its last turn or
+more, and only if it may then speak. One thing to mend wakes it once; if it does nothing about it then, it has let it go.
+
+| Want | Size | Eased by |
+|---|---|---|
+| company | `0.9 * (1 - 2^(-h/48))`, `h` hours since a talk; at most 0.5 while two messages are unanswered | a talk; one with a plant takes half of `h` |
+| curiosity | `0.6 * 2^(-n)` for a thing, `n` uses of which it saw what followed; 0.65 for how something went | seeing that; asking |
+| mending | `0.4 + 0.5 * regret`, `0.3 * regret` once it said sorry; for a hurt `hurt * (0.5 + care)`, half once told | sorry, forgiveness, time |
+| telling | `0.4 + 0.1` for each further thing `+ 0.2 * (1 - 2^(-days))` | having told it; gone after 5 days |
+
+Care is `r/(r+3)`, and from 0.2 there is something to mend. What followed a use is compared after 30 minutes, for water after 90, or
+at the next use if that is at least 10 minutes later: light by 50 lux and half as much again, soil by 2, warmth by 1, air by 5.
+
+## 10. Worked examples
+
+Both are checked in `tests/inner_life/`.
+
+**1. Thirst, judged, with one memory.** $u = 0.5$, $h = -0.8$, $r = 0.25$, $m = 0.8$ give $w = 0.88$,
+$b = 0.704$, $J = (-0.4576, 0.2464, -0.308)$ and $s_J = 0.704$. The body feels $(-0.8, 0.4, -0.3)$ with
+strength 0.8, so reasoning weighs $0.704 / 1.504 = 0.468$ and $F = (-0.6397, 0.3281, -0.3037)$. One memory of
+fear $(-0.64, 0.6, -0.42)$, score 0.6 and strength 1, moves it by $q = 0.15$ to $(-0.6398, 0.3689, -0.3212)$.
+
+**2. Pleasure over time.** A newborn with $T = 0$ takes in $P = -0.6$ with strength 0.8: $C = -0.6$, $M = -0.09$,
+$E = -0.51$. Three hours later $E = -0.255$, $M = -0.0862$, $C = -0.3412$. A kind word, $P = 0.4$ with strength
+0.25, has grip 0.5: $C = 0.0294$ and $M = -0.0862 + 0.15 \cdot 0.3706 = -0.0306$.

@@ -1,0 +1,75 @@
+"""Small counts that must survive a restart but are not part of the life: taps not stored yet, and paid calls."""
+
+from datetime import date
+from pathlib import Path
+import sqlite3
+import threading
+from typing import Final, NamedTuple
+
+BUSY_SECONDS: Final = 5
+SCHEMA: Final = (
+    """CREATE TABLE IF NOT EXISTS taps (
+        one INTEGER PRIMARY KEY CHECK (one = 1), waiting INTEGER NOT NULL, given INTEGER NOT NULL, given_at INTEGER
+    )""",
+    "CREATE TABLE IF NOT EXISTS calls (service TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (service, day))",
+)
+
+
+class Taps(NamedTuple):
+    """Taps that are in no stored reading yet.
+
+    Attributes:
+        waiting: All of them
+        given: How many of those were being stored with the reading of `given_at`. If that reading exists, they are done
+        given_at: Time of that reading in microseconds
+    """
+
+    waiting: int = 0
+    given: int = 0
+    given_at: int | None = None
+
+
+class Ledger:
+    """The counts on disk. Any thread may use it; every call can raise sqlite3.Error."""
+
+    def __init__(self, path: Path) -> None:
+        """Open the file, or make it."""
+        self._lock = threading.Lock()
+        self._file = sqlite3.connect(path, timeout=BUSY_SECONDS, isolation_level=None, check_same_thread=False)
+        self._file.execute("PRAGMA journal_mode = WAL")
+        for statement in SCHEMA:
+            self._file.execute(statement)
+
+    def close(self) -> None:
+        """Close the file."""
+        with self._lock:
+            self._file.close()
+
+    def taps(self) -> Taps:
+        """Return the taps as last kept."""
+        with self._lock:
+            row = self._file.execute("SELECT waiting, given, given_at FROM taps").fetchone()
+        return Taps(*row) if row else Taps()
+
+    def keep_taps(self, taps: Taps) -> None:
+        """Replace the taps. A power cut may undo the last change, a crash of this program does not."""
+        with self._lock:
+            self._file.execute("PRAGMA synchronous = NORMAL")
+            self._file.execute("INSERT OR REPLACE INTO taps VALUES (1, ?, ?, ?)", taps)
+
+    def spend(self, service: str, day: date, limit: int) -> bool:
+        """Count one paid call before it is made; False, and nothing counted, when the limit of the day is reached."""
+        with self._lock:
+            self._file.execute("PRAGMA synchronous = FULL")
+            added = self._file.execute(
+                """INSERT INTO calls SELECT ?1, ?2, 1 WHERE ?3 > 0
+                   ON CONFLICT (service, day) DO UPDATE SET count = count + 1 WHERE count < ?3""",
+                (service, day.isoformat(), limit),
+            )
+            return added.rowcount == 1
+
+    def spent(self, service: str, day: date) -> int:
+        """Return how many calls were made on a day."""
+        with self._lock:
+            row = self._file.execute("SELECT count FROM calls WHERE service = ? AND day = ?", (service, day.isoformat())).fetchone()
+        return row[0] if row else 0

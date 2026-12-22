@@ -1,0 +1,7 @@
+{
+  "mqtt": {"host": "mqtt"},
+  "paid": {
+    "jev": {"on": false, "calls_per_day": 100},
+    "claude": {"on": false, "calls_per_day": 700, "own_calls_per_day": 450, "model": "claude-haiku-5-5"}
+  }
+}
