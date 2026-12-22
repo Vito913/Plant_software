@@ -25,7 +25,7 @@ from src.inner_life.opinions import (
     trust_in,
     with_promises_settled,
 )
-from src.inner_life.types import Event, EventKind, Fact, Heard, Hearsay, Opinion
+from src.inner_life.types import Event, EventKind, Evidence, Experience, Fact, Heard, Hearsay, Opinion
 from tests.inner_life.fakes import NOON
 
 SETTINGS = Settings()
@@ -249,6 +249,36 @@ def test_an_insult_said_without_a_name_goes_with_the_name_given_after_it() -> No
     assert (len(anna.hurts), len(anna.promises), anna.evidence["words"].bad > 0) == (1, 1, True)
     assert (nobody.hurts, nobody.promises) == ((), ())
     assert introduced(told((0, INSULT), who=None), "Anna", later(hours=1), later(hours=2)) == told((0, INSULT), who=None)
+
+
+def test_what_moves_to_a_name_keeps_its_age_and_leaves_the_rest_as_it_was() -> None:
+    old, talk = NOON - timedelta(days=60), later(hours=1)
+    anna = Opinion(name="Anna", kind="person", first=old, last=old, evidence={"words": Evidence(good=4, updated=old)})
+    lived = (Experience(time=NOON, aspect="words", good=1, what="was kind"),)
+    # Eight good from sixty days ago are four at noon, and one came with this talk
+    nameless = Opinion(
+        name="someone", kind="person", first=old, last=NOON, evidence={"words": Evidence(good=5, updated=NOON)}, experiences=lived,
+    )
+    after = introduced((anna, nameless), "Anna", NOON, talk, SETTINGS)
+    left = 0.5 ** (1 / 24 / SETTINGS.evidence_half_life_days)
+    assert find(after, "Anna").evidence["words"].good == pytest.approx((2 + 1) * left)
+    assert find(after, "Anna").evidence["words"].updated == talk
+    assert find(after, None).evidence["words"].good == pytest.approx(4 * left)
+
+
+def test_an_old_experience_takes_only_what_is_left_of_it_away() -> None:
+    lived = (Experience(time=NOON, aspect="words", good=1, what="was kind"),)
+    now = later(days=60)
+    nameless = Opinion(
+        name="someone", kind="person", first=NOON, last=now, evidence={"words": Evidence(good=1, updated=now)}, experiences=lived,
+    )
+    after = introduced((nameless,), "Anna", NOON, now, SETTINGS)
+    assert [find(after, who).evidence["words"].good for who in ("Anna", None)] == pytest.approx([0.5, 0.5])
+
+
+def test_a_plant_that_trusts_no_stranger_can_be_promised_water() -> None:
+    promise = Heard(effect=0.5, waters_within_hours=2, listener="test")
+    assert coloured(promise, None, NOON, Settings(openness=0))[0] == pytest.approx(0.5)
 
 
 def test_how_they_see_the_plant_is_a_stance() -> None:
