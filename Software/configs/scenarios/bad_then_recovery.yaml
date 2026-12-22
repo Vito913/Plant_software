@@ -1,0 +1,26 @@
+name: bad_then_recovery
+purpose: Five bad days, then good care again. Does the feeling recover when the condition does?
+start: 2026-04-13 00:00
+days: 10
+room: {lamp: {on: "17:30", off: "20:30", lux: 900}}
+plant: {soil_moisture: 28, temperature: 18.5, humidity: 50, light_share: 0.06}
+caretaker:
+  water:
+    - {at: day 6 09:00, every_days: 3, ml: 250}
+  mist:
+    - {at: day 6 10:00, every_days: 2, ml: 20}
+  move:
+    - {at: day 2 19:00, light_share: 0.0015}
+    - {at: day 6 08:30, light_share: 0.06}
+touches:
+  - {at: day 2 02:10, times: 3}
+  - {at: day 4 03:30, times: 4}
+happenings:
+  - {kind: weather, from: day 1 06:00, to: day 3 00:00, warmer: 19, clouds: 0.1}
+  - {kind: weather, from: day 3 00:00, to: day 5 18:00, warmer: -2, clouds: 0.9}
+  - {kind: heating_failure, from: day 3 00:00, to: day 5 18:00}
+  - {kind: lamp_left_on, from: day 3 20:30, to: day 4 07:00}
+  - {kind: draft, from: day 4 22:00, to: day 5 09:00, strength: 0.3}
+chat:
+  - {at: day 3 18:00, text: "How are you doing?"}
+  - {at: day 10 18:00, text: "How are you doing?"}

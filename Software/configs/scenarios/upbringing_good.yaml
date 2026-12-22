@@ -1,0 +1,28 @@
+name: upbringing_good
+purpose: Three months of good care, then the same day as upbringing_neglected and upbringing_helped.
+start: 2026-03-02 00:00
+days: 92
+step_minutes: 20
+room: {lamp: {on: "17:30", off: "20:30", lux: 900}}
+plant: {soil_moisture: 40, temperature: 19, humidity: 50, light_share: 0.06}
+caretaker:
+  water:
+    - {at: day 3 09:00, every_days: 4, until: day 90 00:00, ml: 230}
+    # test day, equal in all three files
+    - {at: day 92 15:00, ml: 200}
+  mist:
+    - {at: day 5 10:00, every_days: 7, until: day 90 00:00, ml: 20}
+touches:
+  - {at: day 6 14:10, every_days: 11, until: day 90 00:00}
+  # test day, equal in all three files
+  - {at: day 92 12:30, times: 2}
+happenings:
+  # test day, equal in all three files
+  - {kind: draft, from: day 92 18:30, to: day 92 19:10, strength: 0.5}
+chat:
+  - {at: day 3 09:05, every_days: 8, until: day 90 00:00, text: "Good morning, lovely plant."}
+  # test day, equal in all three files
+  - {at: day 92 09:30, text: "Good morning, how are you today?"}
+  - {at: day 92 12:00, text: "Have you changed since we first met?"}
+  - {at: day 92 20:00, text: "How do you look back on today?"}
+test_day: {from: day 92 00:00, soil_moisture: 12, temperature: 20.2, humidity: 52, light_share: 0.06}

@@ -1,0 +1,31 @@
+name: two_pasts_good
+purpose: A well-kept plant lives the same last day as its twin in two_pasts_bad.
+start: 2026-04-13 00:00
+days: 9
+room: {lamp: {on: "17:30", off: "20:30", lux: 900}}
+plant: {soil_moisture: 40, temperature: 18.5, humidity: 50, light_share: 0.06}
+caretaker:
+  water:
+    - {at: day 2 09:15, ml: 150}
+    - {at: day 4 09:15, ml: 60}
+  # test day, equal in both files
+    - {at: day 9 15:00, ml: 200}
+  mist:
+    - {at: day 1 10:00, every_days: 2, until: day 8 00:00, ml: 20}
+touches:
+  - {at: day 3 14:10}
+  - {at: day 6 11:40}
+  # test day, equal in both files
+  - {at: day 9 12:30, times: 2}
+happenings:
+  - {kind: draft, from: day 4 13:00, to: day 4 13:20, strength: 0.3}
+  # test day, equal in both files
+  - {kind: draft, from: day 9 18:30, to: day 9 19:10, strength: 0.5}
+chat:
+  - {at: day 3 18:00, text: "How are you doing?"}
+  # test day, equal in both files
+  - {at: day 9 09:30, text: "Good morning, how are you today?"}
+  - {at: day 9 20:00, text: "How do you look back on today?"}
+character: held  # as born, so that only memory can carry the past
+# The state is set at midnight. Both pasts end close to it, so the step is small; see README.md
+test_day: {from: day 9 00:00, soil_moisture: 12, temperature: 20.2, humidity: 52, light_share: 0.06}

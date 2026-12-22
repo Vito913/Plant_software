@@ -1,0 +1,29 @@
+name: long_months
+purpose: Rare events in five mostly ordinary months, to see what fades and what stays.
+start: 2026-02-02 00:00
+days: 150
+room: {lamp: {on: "08:00", off: "20:30", lux: 450}}
+plant: {soil_moisture: 40, temperature: 18, humidity: 45, light_share: 0.05}
+caretaker:
+  water:
+    - {at: day 3 09:00, every_days: 4, until: day 66 00:00, ml: 230}
+    - {at: day 74 18:00, ml: 300}  # back from a holiday
+    - {at: day 77 09:00, every_days: 4, ml: 230}
+  mist:
+    - {at: day 5 10:00, every_days: 7, ml: 20}
+  move:
+    - {at: day 100 15:00, light_share: 0.04}
+touches:
+  - {at: day 12 15:20}
+  - {at: day 41 03:05, times: 6}
+  - {at: day 88 12:00, times: 2}
+  - {at: day 131 17:45}
+happenings:
+  - {kind: heating_failure, from: day 20 06:00, to: day 22 18:00}
+  - {kind: draft, from: day 47 09:00, to: day 47 15:00, strength: 0.7}
+  - {kind: lamp_left_on, from: day 60 20:30, to: day 63 08:00}
+  - {kind: connection_lost, from: day 70 02:00, to: day 70 09:00}
+  - {kind: weather, from: day 118 06:00, to: day 122 20:00, warmer: 10, clouds: 0.1}
+  - {kind: sensor_fault, sensor: air, fault: failed, from: day 138 10:00, to: day 139 10:00}
+chat:
+  - {at: day 7 18:00, every_days: 14, text: "How have you been?"}

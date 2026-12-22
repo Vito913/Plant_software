@@ -1,0 +1,23 @@
+name: neglect_then_care
+purpose: Three months of neglect, then nine months of good care, to see how long recovery takes.
+start: 2026-03-02 00:00
+days: 360
+step_minutes: 20
+room: {lamp: {on: "08:00", off: "20:30", lux: 900}}  # long hours, so that the winter is no second neglect
+plant: {soil_moisture: 40, temperature: 19, humidity: 50, light_share: 0.06}
+caretaker:
+  water:
+    - {at: day 24 19:00, every_days: 21, until: day 90 00:00, ml: 60}
+    - {at: day 91 09:00, every_days: 4, ml: 230}
+  mist:
+    - {at: day 95 10:00, every_days: 7, ml: 20}
+  move:
+    - {at: day 6 19:00, light_share: 0.0015}
+    - {at: day 91 09:05, light_share: 0.06}
+touches:
+  - {at: day 9 02:10, every_days: 11, until: day 90 00:00, times: 4}
+  - {at: day 97 14:10, every_days: 11}
+happenings:
+  - {kind: heating_failure, from: day 8 00:00, to: day 40 12:00}
+chat:
+  - {at: day 91 09:10, every_days: 8, text: "Good morning, lovely plant."}

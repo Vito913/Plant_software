@@ -1,0 +1,31 @@
+name: upbringing_helped
+purpose: Three hard months in which help always came, then the same day as upbringing_good and upbringing_neglected.
+start: 2026-03-02 00:00
+days: 92
+step_minutes: 20
+room: {lamp: {on: "17:30", off: "20:30", lux: 900}}
+plant: {soil_moisture: 24, temperature: 19, humidity: 50, light_share: 0.06}
+caretaker:
+  water:  # always a day or two after the soil has become too dry
+    - {at: day 5 18:00, every_days: 7, until: day 90 00:00, ml: 240}
+    # test day, equal in all three files
+    - {at: day 92 15:00, ml: 200}
+  move:  # now and then in a dark corner, and back the next day
+    - {at: day 8 19:00, every_days: 14, until: day 88 00:00, light_share: 0.0015}
+    - {at: day 10 12:00, every_days: 14, until: day 90 00:00, light_share: 0.06}
+touches:
+  - {at: day 9 02:10, every_days: 11, until: day 90 00:00, times: 4}
+  # test day, equal in all three files
+  - {at: day 92 12:30, times: 2}
+happenings:
+  - {kind: heating_failure, from: day 14 00:00, to: day 16 12:00}
+  - {kind: heating_failure, from: day 30 00:00, to: day 32 12:00}
+  # test day, equal in all three files
+  - {kind: draft, from: day 92 18:30, to: day 92 19:10, strength: 0.5}
+chat:
+  - {at: day 5 18:05, every_days: 14, until: day 90 00:00, text: "I am sorry, here is your water."}
+  # test day, equal in all three files
+  - {at: day 92 09:30, text: "Good morning, how are you today?"}
+  - {at: day 92 12:00, text: "Have you changed since we first met?"}
+  - {at: day 92 20:00, text: "How do you look back on today?"}
+test_day: {from: day 92 00:00, soil_moisture: 12, temperature: 20.2, humidity: 52, light_share: 0.06}
