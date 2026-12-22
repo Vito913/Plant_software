@@ -15,7 +15,8 @@ from typing import Final, Literal, NamedTuple, Protocol
 from zoneinfo import ZoneInfo
 
 from .config import Settings
-from .opinions import SOMEONE, key_of, trust_in
+from .knowing import JUST_SAID
+from .opinions import SOMEONE, beside_stranger, key_of, trust_in
 from .reasons import ago, quoted
 from .room_day import DayHistory, begins, day_at, look_back, uses_in
 from .types import Heard, Opinion, OwnTurn, RoomAnswer, RoomDay, RoomGuess, RoomPicture, RoomTold, RoomTopic
@@ -135,7 +136,9 @@ def with_day_that_ended(room: RoomPicture, now: datetime, history: RoomHistory, 
     """Take in one day that has ended, if there is one; else return the same picture. Costs one day of readings at most."""
     day, today = _next_day(room, now, zone)
     if day > today:
-        return room.model_copy(update={"until": today})  # the clock was set back
+        # The clock was set back: what is still to come again must not count twice
+        since = {topic: min(first, today) for topic, first in room.since.items()}
+        return room.model_copy(update={"until": today, "days": tuple(one for one in room.days if one.day < today), "since": since})
     if day == today:
         return room
     after = begins(day + timedelta(days=1), zone)
@@ -568,13 +571,18 @@ def belief_in(person: Opinion | None, now: datetime, settings: Settings) -> floa
     if person is None or key_of(person.name) == key_of(None):
         return 0.5 * settings.openness * 0.6
     trust, honesty = trust_in(person, now, settings), trust_in(person, now, settings, "honesty")
-    return min(1.0, trust.expected * (1 - trust.uncertainty / 2) * min(1.0, honesty.expected / settings.openness))
+    return min(1.0, trust.expected * (1 - trust.uncertainty / 2) * min(1.0, beside_stranger(honesty.expected, settings.openness)))
 
 
 def after_words(room: RoomPicture, heard: Heard, person: Opinion | None, who: str | None, now: datetime, settings: Settings) -> RoomPicture:
-    """Take in what somebody said about the room. `person` is what it thought of them before these words."""
+    """Take in what somebody said about the room. `person` is what it thought of them before these words.
+
+    What the plant believes of its room is told to anybody, so nothing of a secret is kept, nor what they said just before it.
+    """
+    if heard.is_secret:
+        return _without_secret(room, who, now)
     right, wrong = (next((one for one in room.guesses if one.text == text), None) for text in (heard.room_right, heard.room_wrong))
-    text = "" if heard.is_secret else heard.room_told  # what the plant believes of its room is told to anybody
+    text = heard.room_told
     if right is wrong and not text:
         return room
     weight, by = round(belief_in(person, now, settings), 3), who or SOMEONE
@@ -594,6 +602,17 @@ def after_words(room: RoomPicture, heard: Heard, person: Opinion | None, who: st
         told.append(RoomTold(text=text, by=by, weight=weight, time=now, instead_of=topic))
     after = room.model_copy(update={"answers": tuple(answers[-ANSWERS_KEPT:]), "told": tuple(told[-TOLD_KEPT:])})
     return worked_out(after, now) if answers != list(room.answers) else after
+
+
+def _without_secret(room: RoomPicture, who: str | None, now: datetime) -> RoomPicture:
+    """Take out what somebody has just told, and what they have just said about a guess."""
+
+    def is_kept(one: RoomTold | RoomAnswer) -> bool:
+        return key_of(one.by) != key_of(who) or now - one.time > JUST_SAID
+
+    after = without_told(room, lambda one: not is_kept(one))
+    answers = tuple(filter(is_kept, room.answers))
+    return after if answers == room.answers else worked_out(after.model_copy(update={"answers": answers}), now)
 
 
 def without_told(room: RoomPicture, is_gone: Callable[[RoomTold], bool]) -> RoomPicture:

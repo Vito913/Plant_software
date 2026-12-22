@@ -29,6 +29,8 @@ if TYPE_CHECKING:
     from .forgetting import Forgetting
     from .types import Sensor, Shape
 
+logger = logging.getLogger("living.store")
+
 SCHEMA_VERSION: Final = 3
 BUSY_SECONDS: Final = 30
 EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
@@ -100,6 +102,8 @@ class SqliteStore:
         self.memory_writes = 0
         self._write_lock = threading.Lock()
         self._read_lock = threading.Lock()
+        self._copy_lock = threading.Lock()  # a copy reads for as long as it takes, and what it reads stays in the log
+        self._has_leftovers = False  # forgotten texts are still in the log beside the file
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._writer = _connect(self.path)
         self._writer.execute("PRAGMA secure_delete = ON")  # so that what is forgotten is not left in unused parts of the file
@@ -167,7 +171,7 @@ class SqliteStore:
         partial = target.with_name(f"{target.name}.partial")
         partial.unlink(missing_ok=True)
         try:
-            with closing(_connect(self.path)) as source, closing(_connect(partial)) as copy:
+            with self._copy_lock, closing(_connect(self.path)) as source, closing(_connect(partial)) as copy:
                 source.backup(copy)
             partial.replace(target)
         except (sqlite3.Error, OSError) as error:
@@ -282,6 +286,7 @@ class SqliteStore:
             msg = f"moment {moment.id!r} not saved: {error}"
             raise StoreError(msg) from error
         self.memory_writes += written
+        self._clear_leftovers()
 
     def save_turn(self, turn: OwnTurn, state: LifeState) -> None:
         """Save what the plant did in its own time with its new state: both, or nothing.
@@ -296,6 +301,7 @@ class SqliteStore:
         except sqlite3.Error as error:
             msg = f"turn {turn.id!r} not saved: {error}"
             raise StoreError(msg) from error
+        self._clear_leftovers()
 
     def save_state(self, state: LifeState) -> None:
         """Save a state that changed between moments.
@@ -309,11 +315,13 @@ class SqliteStore:
         except sqlite3.Error as error:
             msg = f"state not saved: {error}"
             raise StoreError(msg) from error
+        self._clear_leftovers()
 
     def forget(self, gone: Forgetting, state: LifeState) -> None:
         """Take what somebody wants forgotten out of all memories, moments and turns, and save the new state.
 
-        This is the only way in which what was kept is ever written again. Copies made before still hold the texts.
+        This is the only way in which what was kept is ever written again. Copies made before still hold the texts. So does the
+        log beside the file while another program reads it: it is emptied after a later save then, and a warning is logged.
 
         Raises:
             StoreError: The disk failed; nothing is forgotten then
@@ -328,11 +336,32 @@ class SqliteStore:
                     changed = [(_as_json(new), row) for row, old in found if (new := cleaned(old)) is not old]
                     self._writer.executemany(f"UPDATE {table} SET data = ? WHERE rowid = ?", changed)
                 self._writer.execute("INSERT OR REPLACE INTO state VALUES (1, ?)", (_as_json(state),))
-            with self._write_lock:
-                self._writer.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # nor in the file beside it
         except sqlite3.Error as error:
             msg = f"nothing forgotten: {error}"
             raise StoreError(msg) from error
+        with self._copy_lock:
+            self._has_leftovers = not self._empty_log()
+        if self._has_leftovers:
+            logger.warning("What was forgotten is still in the log beside %s, because something reads it; tried again later", self.path)
+
+    def _clear_leftovers(self) -> None:
+        """Try again to empty the log after something was forgotten, without waiting for whoever reads."""
+        if self._has_leftovers:
+            self._has_leftovers = not self._empty_log(wait_seconds=0)
+
+    def _empty_log(self, *, wait_seconds: float | None = None) -> bool:
+        """Move the log into the file and cut it off. False when somebody still reads from it: SQLite returns that, it raises nothing."""
+        with self._write_lock:
+            try:
+                if wait_seconds is not None:
+                    self._writer.execute(f"PRAGMA busy_timeout = {round(wait_seconds * 1000)}")
+                is_busy = self._writer.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+            except sqlite3.Error:
+                logger.exception("The log beside %s could not be emptied", self.path)
+                return False
+            finally:
+                self._writer.execute(f"PRAGMA busy_timeout = {round(BUSY_SECONDS * 1000)}")
+        return not is_busy
 
     def turns(self, limit: int) -> list[OwnTurn]:
         """Return the last turns of its own, oldest first."""

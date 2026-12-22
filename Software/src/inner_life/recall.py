@@ -78,6 +78,11 @@ PERIODS: Final[tuple[tuple[re.Pattern[str], str], ...]] = tuple(
     )
 )
 
+# "The day you were repotted" is some day, not today
+SOME_DAY: Final = re.compile(
+    r"\b(?:the|de) (?:day|morning|afternoon|evening|night|week|month|dag|week)\b(?=\W+\w)", re.IGNORECASE,
+)
+
 TALKED: Final = re.compile(
     r"\b(?:talk\w*|sa(?:y|id)|t(?:ell|old)|discuss\w*|praat\w*|gepraat|zei\w*|gezegd|verteld\w*|hadden we het)\b",
     re.IGNORECASE,
@@ -149,6 +154,8 @@ def recall(
         return ()
     known = _until(memories, now, settings)
     looked_up = _from_asked_period(situation, known, settings, _asked(situation, talk), use_needs=switches.body)
+    if not looked_up and _names_a_period(situation):
+        return ()  # nothing is known of that time, and another time would be no answer
     if looked_up and not switches.shuffled_recall:
         return looked_up
     alive = [(memory, strength) for memory, strength in known if strength >= settings.strength_floor]
@@ -173,7 +180,8 @@ def _with_relation(match: _Match, relation: Relation, settings: Settings) -> _Ma
     if relation.who.casefold() not in {name.casefold() for name in memory.who}:
         return match
     is_painful = (memory.peak.pleasure + memory.end.pleasure) / 2 <= PAINFUL
-    share = settings.relation_bonus_limit / (1 - settings.relation_bonus_limit)
+    limit = min(settings.relation_bonus_limit, LARGEST_BONUS_LIMIT)
+    share = limit / (1 - limit)
     share *= (1 + relation.soreness if is_painful else 1 - relation.soreness) / 2
     why = f"it is about what {relation.who} did, which still hurts" if is_painful and relation.soreness else f"{relation.who} was there"
     return match._replace(relation=match.base * share, reasons=(*match.reasons, why))
@@ -258,6 +266,14 @@ def _asked_period(situation: Situation, asked: Sequence[str]) -> tuple[str, date
         "lately": (now - timedelta(days=7), now),
     }[name]
     return name, start.astimezone(UTC), end.astimezone(UTC)
+
+
+def _names_a_period(situation: Situation) -> bool:
+    """Tell whether the message itself, not one before it, clearly asks about a certain time."""
+    message = situation.event.message if situation.event.kind == EventKind.CHAT else None
+    if not message or not LOOKS_BACK.search(message):
+        return False
+    return any(words.search(SOME_DAY.sub("", message)) for words, _ in PERIODS)
 
 
 def _from_asked_period(

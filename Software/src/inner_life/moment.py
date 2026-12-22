@@ -392,7 +392,7 @@ class Life:
             state = self._awake(now)
             self._body = self._look(now)
             local = now.astimezone(self._zone)
-            settled_opinions = with_promises_settled(state.opinions, now, self._opened(), was_watered=False)
+            settled_opinions = with_promises_settled(state.opinions, now, self.settings, was_watered=False)
             state = state.model_copy(update={"opinions": settled_opinions})
             state = looked_at(state, world.things(), now, lambda sensor, time: self.store.value_at(sensor, time, within_minutes=10))
             last = next(iter(self.store.moments(now - timedelta(hours=LINGERS_HOURS), now)[-1:]), None)
@@ -418,7 +418,7 @@ class Life:
             )
             earlier = self.store.turns(3)
             turn, after = take_turn(
-                state, around, mind=mind, world=world, settings=self._opened(), earlier=earlier, may_go_on=may_go_on,
+                state, around, mind=mind, world=world, settings=self.settings, earlier=earlier, may_go_on=may_go_on,
             )
             if self.switches.talking:
                 turn, after = self._after_talking(turn, after, now)
@@ -436,7 +436,7 @@ class Life:
         if not self.switches.talking:
             return True, ""
         person = find(state.opinions, name) if name else None
-        return may_write(state, person, self._pleasure(state, now), now, dice=self._dice, settings=self._opened())
+        return may_write(state, person, self._pleasure(state, now), now, dice=self._dice, settings=self.settings)
 
     def _after_talking(self, turn: OwnTurn, state: LifeState, now: datetime) -> tuple[OwnTurn, LifeState]:
         """Let what it said in a turn of its own tire it, and see to it that it wakes up when it can answer what is still open."""
@@ -469,7 +469,7 @@ class Life:
 
     def feels_like_talking(self, now: datetime) -> dict[str, Any]:
         """Tell how much it feels like talking, in words and as chances, to whoever talks with it now or else to anybody."""
-        state, settings = self.state, self._opened()
+        state, settings = self.state, self.settings
         if state is None or not self.switches.talking:
             return {"words": "", "chances": None, "quiet_until": None}
         person = find(state.opinions, state.talks_with) if state.talk and not is_over(state, now, settings) else None
@@ -488,7 +488,7 @@ class Life:
         if not self.switches.talking or event.message is None or self._is_plant(event.who):
             return None
         return manner_of(
-            event, heard, person, state, pleasure, dice=self._dice, settings=self._opened(), must_say_sorry=must_say_sorry(told),
+            event, heard, person, state, pleasure, dice=self._dice, settings=self.settings, must_say_sorry=must_say_sorry(told),
         )
 
     def _after_reply(self, state: LifeState, manner: Manner | None, reply: Reply | None, event: Event, heard: Heard | None) -> LifeState:
@@ -510,15 +510,16 @@ class Life:
         if self.switches.opinions:
             heard = self._listener.listen(answer, lines, name, now=now.astimezone(self._zone))
             opinions = after_words(
-                state.opinions, name, answer, heard, now, self._opened(), kind="plant", own_name=self.name, has_spoken=True,
+                state.opinions, name, answer, heard, now, self.settings, kind="plant", own_name=self.name, has_spoken=True,
             )
             state = state.model_copy(update={"opinions": opinions})
         state = with_side_talk(state, name, (*lines, Exchange(time=now, speaker="person", text=answer, who=name)))
         noticed = Exchange(
             time=now, speaker="surroundings", text=f"You talked with {name}, another plant. It said {quoted(answer, 200)}",
         )
+        exchanges = (*state.exchanges, noticed)
         return state.model_copy(update={
-            "exchanges": (*state.exchanges, noticed),
+            "exchanges": exchanges[max(0, len(exchanges) - self.settings.exchanges_kept) :],
             "last_company": self._company_after(state, now),
             "fresh": self._fresh(state, Event(kind=EventKind.CHAT, time=now), now),
         })
@@ -623,8 +624,8 @@ class Life:
         if reply and reply.text:
             is_answer = event.message is not None
             is_need = event.kind == EventKind.NEED_UNMET
-            state = (after_own_words(state, {state.talks_with: True}, reply.text, now, self._opened()) if is_answer
-                     else after_unasked(state, "", reply.text, now, self._opened(), is_need=is_need))
+            state = (after_own_words(state, {state.talks_with: True}, reply.text, now, self.settings) if is_answer
+                     else after_unasked(state, "", reply.text, now, self.settings, is_need=is_need))
         state = self._after_reply(state, manner, reply, event, heard)
         if switches.reasoning and self._judge.reads == "reply" and reply and reply.text:
             # Such a judge hears the feeling in the words, so the moment is felt again, now with reasoning
@@ -672,10 +673,6 @@ class Life:
 
     # ---------- opinions ----------
 
-    def _opened(self) -> Settings:
-        """Return the settings with the trust in strangers that life has made of it."""
-        return settled(self.settings, self.character)
-
     def _heard(
         self, event: Event, state: LifeState, now: datetime, notes: list[str],
     ) -> tuple[Heard | None, Opinion | None, LifeState]:
@@ -701,9 +698,9 @@ class Life:
         is_known = self._is_plant(event.who) or (event.who and heard.name and key_of(event.who) == key_of(heard.name))
         who = event.who if is_known else heard.name or event.who  # a name given in these words counts for them
         # Before these words count, or a promise that ran out could still be put off
-        opinions = with_promises_settled(state.opinions, now, self._opened(), was_watered=False)
+        opinions = with_promises_settled(state.opinions, now, self.settings, was_watered=False)
         if event.who is None and who and all(line.who is None for line in state.talk):  # else it can have been anybody
-            opinions = introduced(opinions, who, state.talk_began, now)
+            opinions = introduced(opinions, who, state.talk_began, now, self.settings)
             if state.talk and state.talk_began:
                 opinions = spoke_nameless(opinions, who, state.talk_began, now)
             state = state.model_copy(update={
@@ -722,7 +719,7 @@ class Life:
             for line in (*state.talk, *(line for line in state.exchanges if line.who))
         )
         opinions = after_words(
-            opinions, who, event.message, heard, now, self._opened(), kind=kind, own_name=self.name, has_spoken=spoke,
+            opinions, who, event.message, heard, now, self.settings, kind=kind, own_name=self.name, has_spoken=spoke,
         )
         left = {key: time for key, time in state.left.items() if key != key_of(who)}
         if heard.leaves and kind == "person":
@@ -738,7 +735,7 @@ class Life:
 
         room = state.room
         if kind == "person" and self.switches.memory:
-            room = after_words_on_room(room, heard, before, who, now, self._opened())
+            room = after_words_on_room(room, heard, before, who, now, self.settings)
         after = {
             "room": room,
             "opinions": opinions,
@@ -762,10 +759,10 @@ class Life:
     ) -> tuple[float | None, float]:
         """Return what the words do, None without words, and what an old hurt, a regret or earlier events like this add."""
         if heard:
-            words, older = coloured(heard, person, now, self._opened())
+            words, older = coloured(heard, person, now, self.settings)
             regret = self._new_regret(state, now)
             return words, max(-1.0, older - (self.settings.regret_weight * regret.size if regret else 0.0))
-        return None, lean(state.opinions, event, now, self._opened()) if self.switches.opinions else 0.0
+        return None, lean(state.opinions, event, now, self.settings) if self.switches.opinions else 0.0
 
     def _learned(self, event: Event, appraisal: Appraisal | None, state: LifeState, now: datetime) -> LifeState:
         """Let an event itself leave an opinion, and see which promises came true."""
@@ -773,14 +770,14 @@ class Life:
             return state
         opinions = state.opinions
         if appraisal and event.message is None:
-            opinions = after_event(opinions, event, appraisal.feeling.pleasure, now, self._opened())
-        was_watered = event.kind == EventKind.WATERED
+            opinions = after_event(opinions, event, appraisal.feeling.pleasure, now, self.settings)
+        was_watered = EventKind.WATERED in event_keys(event)  # a touch can come with it, and then names the event
         by_itself = not event.who and (self._has_caretaker or has_watered_itself(state, now))  # or of somebody it does not know
         opinions = with_promises_settled(
-            opinions, now, self._opened(), was_watered=was_watered and not by_itself, by_itself=was_watered and by_itself, by=event.who,
+            opinions, now, self.settings, was_watered=was_watered and not by_itself, by_itself=was_watered and by_itself, by=event.who,
         )
         if was_watered and event.who:
-            opinions = after_gift(opinions, event.who, now, self._opened())
+            opinions = after_gift(opinions, event.who, now, self.settings)
         return state.model_copy(update={"opinions": opinions})
 
     def _opinion_told(self, event: Event, state: LifeState, now: datetime) -> tuple[str, ...]:
@@ -795,14 +792,14 @@ class Life:
             and re.search(rf"\b{re.escape(key_of(one.name))}\b", words)
         ]
         speaker = find(state.opinions, state.talks_with)
-        told = [in_words(speaker, now, self._opened())] if speaker else []
-        told += [in_words(one, now, self._opened(), to_others=True) for one in others[:2]]
+        told = [in_words(speaker, now, self.settings)] if speaker else []
+        told += [in_words(one, now, self.settings, to_others=True) for one in others[:2]]
         return tuple(text for texts in told for text in texts)
 
     def _between_them(self, person: Opinion | None, heard: Heard | None, state: LifeState, now: datetime) -> list[tuple[str, float]]:
         """Say what still hurts about whoever speaks, and what the plant just came to regret, each with how it pulls."""
         found: list[tuple[str, float]] = []
-        if heard and person and person.hurts and (pull := coloured(heard, person, now, self._opened())[1]):
+        if heard and person and person.hurts and (pull := coloured(heard, person, now, self.settings)[1]):
             worst = max(person.hurts, key=lambda one: one.left)
             name = "this person" if key_of(person.name) == key_of(None) else person.name
             found.append((f"It still hurts what {name} did, {ago(worst.time, now)}: {quoted(worst.what)}.", pull))
@@ -811,7 +808,7 @@ class Life:
         return found
 
     def _may_ignore(self, heard: Heard, person: Opinion | None, now: datetime) -> bool:
-        return is_hurt_by(person, now, self._opened()) and not heard.needs_help and not heard.apology
+        return is_hurt_by(person, now, self.settings) and not heard.needs_help and not heard.apology
 
     def _kept(
         self,
@@ -914,7 +911,7 @@ class Life:
         )
 
     def _soreness(self, person: Opinion, now: datetime) -> float:
-        return soreness(person, now, self._opened()) if is_hurt_by(person, now, self._opened()) else 0.0
+        return soreness(person, now, self.settings) if is_hurt_by(person, now, self.settings) else 0.0
 
     def _judged(
         self,
@@ -1048,7 +1045,7 @@ class Life:
         reply = shaped(reply, manner, heard.language if heard else None, who=state.talks_with, talk=state.talk)
         if not reply.text or heard is None:
             is_unasked, is_need = situation.event.message is None, situation.event.kind == EventKind.NEED_UNMET
-            why = why_unsaid(state, "", reply.text, now, self._opened(), is_need=is_need) if reply.text and is_unasked else None
+            why = why_unsaid(state, "", reply.text, now, self.settings, is_need=is_need) if reply.text and is_unasked else None
             return Reply(text=None, reason=f"not said: {why}", model=reply.model) if why else reply
         return reply.model_copy(update={"is_personal": heard.is_personal or bool(facts)})
 
@@ -1290,7 +1287,7 @@ class Life:
         if answer:
             is_personal = moment.reply is not None and moment.reply.is_personal
             if event.message is None:
-                noticed.append(unasked(state, "", answer, now, self._opened()))
+                noticed.append(unasked(state, "", answer, now, self.settings))
             else:
                 talk.append(Exchange(speaker="plant", text=answer, **(kept | {"is_personal": is_personal})))
         spoken = [time for time in state.spoken_times if time > now - timedelta(days=1)]

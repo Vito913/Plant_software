@@ -443,3 +443,40 @@ def test_long_runs_are_fast():
     begin = time.perf_counter()
     steps("long_months")
     assert time.perf_counter() - begin < 15  # about 1.5 seconds; generous for a busy machine
+
+
+def test_the_board_forgets_its_past_at_the_shared_day():
+    def day(clouds: float, light_share: float) -> list[dict]:
+        scenario = make(
+            days=2,
+            plant={"light_share": light_share},
+            room={"lamp": {"on": "00:00", "off": "23:59", "lux": 900}},
+            happenings=[
+                {"kind": "weather", "from": "day 1 00:00", "to": "day 1 23:50", "clouds": clouds},
+                {"kind": "sensor_fault", "sensor": "soil", "fault": "stuck", "from": "day 1 23:00", "to": "day 2 06:00"},
+            ],
+            test_day={"from": "day 2 00:00", "soil_moisture": 30, "light_share": 0.05},
+        )
+        return [step.message for step in steps(scenario)[144:]]
+
+    assert day(0.0, 1.0) == day(1.0, 0.0)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"chat": [{"at": "day 1 23:55", "text": "good night"}]},
+        {"touches": [{"at": "day 1 23:55", "every_days": 1}], "days": 3},
+        {"caretaker": {"water": [{"at": "day 2 00:00", "ml": 100}]}},
+    ],
+)
+def test_what_comes_after_the_last_step_is_refused(changes: dict):
+    with pytest.raises(ValidationError, match="after the last step"):
+        make(**changes)
+
+
+@pytest.mark.parametrize("until", ["day 2 10:00", "day 2 09:59"])
+def test_a_repetition_that_ends_before_it_begins_is_refused(until: str):
+    with pytest.raises(ValidationError, match="never happens"):
+        make(days=3, touches=[{"at": "day 2 10:00", "every_days": 1, "until": until}])
+    assert make(days=3, chat=[{"at": "day 1 23:50", "text": "good night", "every_days": 1, "until": "day 3 00:00"}])

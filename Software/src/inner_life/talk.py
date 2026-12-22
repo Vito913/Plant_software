@@ -180,7 +180,8 @@ def memory_for(who: str | None, memory: Memory) -> Memory | None:
 
 def for_ears_of(who: str | None, lines: Sequence[Exchange]) -> tuple[Exchange, ...]:
     """Leave out what is between the plant and somebody else. Nobody without a name gets it: they cannot be told apart."""
-    return tuple(line for line in lines if not (line.is_private or line.is_personal) or (who and key_of(line.who) == key_of(who)))
+    is_named = key_of(who) != key_of(None)
+    return tuple(line for line in lines if not (line.is_private or line.is_personal) or (is_named and key_of(line.who) == key_of(who)))
 
 
 def in_order(state: LifeState) -> tuple[Exchange, ...]:

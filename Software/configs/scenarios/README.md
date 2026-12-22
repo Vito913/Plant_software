@@ -16,7 +16,8 @@ How to run them: [lab](../../_shared/lab.md).
 ## Format
 
 Times are local: `day 4 09:30`, where day 1 is the date of `start`. A plan item may repeat with `every_days` and
-`until`. Everything except `name`, `purpose`, `start` and `days` has a default.
+`until`, which has to be later than `at`. Nothing can be planned after the last step, which comes one step before the end.
+Everything except `name`, `purpose`, `start` and `days` has a default.
 
 | Key | Holds |
 |---|---|
