@@ -245,6 +245,43 @@ def test_it_tells_nobody_in_its_own_time_what_somebody_else_told() -> None:
     assert say(life, "How is your soil?", to="Fern", messenger=fern, minutes=12)[0].is_done
 
 
+def two_with_facts() -> object:
+    """Anna told that she has cancer and an exam, Ben that he is getting married and has an exam too."""
+    exam = {"text": "they have an exam about beetles"}
+    script = Script(i={"facts": [{"text": ILL}, exam]}, we={"facts": [{"text": "they are getting married"}, exam]})
+    life = make_life(script)
+    life.hear("I have cancer, and an exam about beetles", NOON, "Anna")
+    life.hear("We are getting married, and I have an exam about beetles", at(minutes=1), "Ben")
+    return life
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Anna has cancer. Ben is getting married.",
+        "How is your cancer? Somebody is getting married.",
+        "You have an exam about beetles, and Ben has one too: an exam.",
+    ],
+)
+def test_a_fact_of_their_own_does_not_let_that_of_another_through(text: str) -> None:
+    assert "between you and them" in say(two_with_facts(), text, to="Anna", minutes=200)[0].result
+
+
+def test_what_two_people_both_told_can_be_said_to_each() -> None:
+    assert say(two_with_facts(), "Good luck with your exam about beetles.", to="Anna", minutes=200)[0].is_done
+
+
+def test_what_it_thinks_of_somebody_holds_nothing_that_another_told() -> None:
+    life = two_with_facts()
+    views = ("Ben is getting married.", "She is brave about her cancer.")
+    wishes = [{"action": "make_up_mind", "to": "Anna", "text": text} for text in views]
+    turn = life.own_turn(at(minutes=200), mind=FakeMind(*wishes, {"action": "sleep", "minutes": 60}), world=FakeWorld())
+    assert [act.is_done for act in turn.acts[:2]] == [False, True]
+    assert find(life.state.opinions, "Anna").view == "She is brave about her cancer."
+    life.hear("hello", at(minutes=210), "Anna")
+    assert "married" not in told(life)
+
+
 def test_part_of_a_fact_with_the_name_is_told_to_nobody_else() -> None:
     life, fern = make_life(Script(i={"facts": [{"text": BEETLES}]}), neighbours=("Fern",)), Fern()
     life.hear("hello", NOON, "Ben")

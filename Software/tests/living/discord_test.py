@@ -1,8 +1,10 @@
 """The owner talks with the plant on Discord, against a Gateway and a REST service that run inside the test."""
 
+from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
+from datetime import timedelta
 import json
 import logging
 from pathlib import Path
@@ -22,10 +24,11 @@ from src.inner_life.types import Exchange
 from src.living import discord, discord_wire
 from src.living.__main__ import _options  # noqa: PLC2701
 from src.living.config import LivingConfig
-from src.living.discord import MESSAGE_CONTENT, Discord, number_at, split
+from src.living.discord import MESSAGE_CONTENT, WORTH_SENDING, Discord, Letter, number_at, split
 from src.living.discord_wire import DiscordError, Rest, is_of_discord
 from src.living.ledger import Ledger
 from src.living.service import BusyError, Service
+from src.living.unasked import said_unasked
 from src.utils import get_time
 from tests.inner_life.fakes import NOON, FakeMind, FakeModel
 from tests.living.parts import SlowModel, make_service, message, wait_for
@@ -85,12 +88,16 @@ class FakeRest(Rest):
         self.typed = 0
         self.history: dict[str, list[dict[str, Any]]] = {}
         self.fails: list[DiscordError] = []
+        self.is_unreadable = False  # reading what was written fails for now
 
     def call(self, method: str, path: str, body: dict[str, Any] | None = None, *, tries: int = 3) -> Any:
         if path == "/users/@me/channels":
             assert body == {"recipient_id": OWNER}
             return {"id": DIRECT}
         channel = path.split("/")[2]
+        if method == "GET" and self.is_unreadable:
+            msg = "Discord cannot be reached"
+            raise DiscordError(msg)
         if method == "GET":
             return self.history.get(channel, [])
         if path.endswith("/typing"):
@@ -374,6 +381,41 @@ def test_it_hears_what_was_said_while_it_was_off(tmp_path: Path, gateway: FakeGa
         assert not wait_for(lambda: len(rest.sent) > 2, 0.3)
 
 
+def test_new_words_wait_for_the_missed_ones(tmp_path: Path, gateway: FakeGateway, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(discord, "CATCH_UP_AGAIN", 0.2)
+    now, rest = get_time().timestamp(), FakeRest()
+    missed, live, between = (number_at(now - ago) for ago in (60, 40, 20))
+    ledger = Ledger(tmp_path / "counts.db")
+    ledger.keep_heard(f"discord {DIRECT}", 5)
+    ledger.close()
+    rest.is_unreadable = True
+    rest.history[DIRECT] = [written("between", between), written("live", live), written("missed", missed)]
+    with living(tmp_path, gateway, rest=rest) as (service, bot, _):
+        assert wait_for(lambda: bot.problem == "Discord cannot be reached")
+        gateway.hears("live", live)
+        assert not wait_for(lambda: heard(service) != [], 0.8)
+        assert bot._last_heard(DIRECT) == 5  # so that a stop now loses nothing either
+        rest.is_unreadable = False
+        assert wait_for(lambda: len(rest.sent) == 2)
+        assert heard(service) == ["missed", "live\nbetween"]
+        assert bot._last_heard(DIRECT) == between
+        assert bot.problem is None
+
+
+def test_the_first_words_ever_are_heard(tmp_path: Path, gateway: FakeGateway, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(discord, "CATCH_UP_AGAIN", 0.2)
+    rest = FakeRest()
+    rest.is_unreadable = True
+    rest.history[DIRECT] = [written("How are you?", 12), written("Hi", 11), written("from before", 10)]
+    with living(tmp_path, gateway, rest=rest) as (service, bot, _):
+        assert wait_for(lambda: bot.problem == "Discord cannot be reached")
+        gateway.hears("Hi", 11)
+        assert wait_for(lambda: len(bot._held) == 1)
+        rest.is_unreadable = False
+        assert wait_for(lambda: rest.sent != [])
+        assert heard(service) == ["Hi\nHow are you?"]
+
+
 def test_an_empty_channel_counts_as_known(tmp_path: Path, gateway: FakeGateway) -> None:
     rest = FakeRest()
     with living(tmp_path, gateway, rest=rest) as (_, bot, _):
@@ -455,9 +497,10 @@ def test_a_message_that_was_not_heard_is_told(
     with living(tmp_path, gateway) as (service, bot, rest):
         assert wait_for(is_up(bot))
         monkeypatch.setattr(service, "talk", fail)
-        gateway.hears("Hi", 11)
-        assert wait_for(lambda: rest.sent != [])
-        assert words in rest.texts[0]
+        for number in (1, 2):  # each time, because each is lost
+            gateway.hears("Hi", 10 + number)
+            assert wait_for(lambda number=number: len(rest.sent) == number)
+        assert all(words in text for text in rest.texts)
 
 
 def test_an_answer_waits_until_discord_is_back(tmp_path: Path, gateway: FakeGateway) -> None:
@@ -468,6 +511,16 @@ def test_an_answer_waits_until_discord_is_back(tmp_path: Path, gateway: FakeGate
         assert wait_for(lambda: bot.problem == "Discord cannot be reached")
         assert wait_for(lambda: rest.texts == ["Hello Vito."])
         assert wait_for(lambda: bot.problem is None)
+
+
+def test_words_that_waited_too_long_are_not_sent(tmp_path: Path, gateway: FakeGateway) -> None:
+    with living(tmp_path, gateway) as (_, bot, rest):
+        assert wait_for(is_up(bot))
+        bot._outbox.put(Letter(None, deque([("a", "old")]), time.monotonic() - WORTH_SENDING - 1))
+        bot._outbox.put(Letter(None, deque([("b", "new")]), time.monotonic()))
+        assert wait_for(lambda: rest.sent != [])
+        assert rest.texts == ["new"]
+        assert bot.health()["given_up"] == 1
 
 
 def test_a_long_text_is_cut_after_sentences() -> None:
@@ -524,6 +577,21 @@ def test_answers_on_the_page_and_words_for_a_nameless_visitor_stay_there(tmp_pat
     service.life.state = to_anna
     service._pass_on(before)
     assert said == [("Are you still there?", "Anna")]
+    service.stop()
+
+
+def test_the_same_words_said_again_are_handed_on_once(tmp_path: Path) -> None:
+    service = make_service(tmp_path, lambda: NOON)
+    service.recorder.on_message(message())
+    service.look()
+    line = Exchange(time=NOON, speaker="plant", text="Hello?", who="Vito")
+    old = line.model_copy(update={"time": NOON - timedelta(days=1)})
+    before = service.life.state.model_copy(update={"talk": (old,), "exchanges": ()})
+    after = before.model_copy(update={"exchanges": (line,)})
+    assert said_unasked(before, after, NOON, service.life.settings) == [("Hello?", "Vito")]
+    assert said_unasked(after, after, NOON, service.life.settings) == []
+    by_person = before.model_copy(update={"talk": (line.model_copy(update={"speaker": "person"}),)})
+    assert said_unasked(by_person, after.model_copy(update={"talk": by_person.talk}), NOON, service.life.settings) == [("Hello?", "Vito")]
     service.stop()
 
 

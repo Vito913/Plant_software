@@ -26,6 +26,14 @@ class ConfigError(Exception):
     """The service cannot start like this; the text says what to change."""
 
 
+def is_this_computer(host: str) -> bool:
+    """Tell whether a host can only be this computer. A name can point anywhere, so of the names only localhost counts."""
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return host == "localhost"
+
+
 class Mqtt(Shape):
     """Where the broker is."""
 
@@ -43,10 +51,7 @@ class Http(Shape):
     @property
     def is_local(self) -> bool:
         """Whether only this computer can reach the page."""
-        try:
-            return ipaddress.ip_address(self.host).is_loopback
-        except ValueError:
-            return self.host == "localhost"
+        return is_this_computer(self.host)
 
 
 class PaidService(Shape):
@@ -179,6 +184,10 @@ class LivingConfig(Shape):
         if names and (not self.name or len({*names, key_of(self.name), key_of(None)}) < len(names) + 2):
             msg = "with neighbours, the plant needs a `name`, and all names have to differ"
             raise ValueError(msg)
+        for name in (self.name, *(one.name for one in self.neighbours)) if self.neighbours else ():
+            if not is_name(name or ""):
+                msg = f"with neighbours, a plant cannot be called {name!r}: the other plant would not take that for a name"
+                raise ValueError(msg)
         if self.discord.on and key_of(self.discord.owner_name) in {*names, key_of(self.name)}:
             msg = "discord: `owner_name` is the name of a plant"
             raise ValueError(msg)

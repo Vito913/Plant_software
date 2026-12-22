@@ -9,8 +9,8 @@ import sqlite3
 import pytest
 
 from src.inner_life.config import Settings
-from src.inner_life.judges import WordingJudge
-from src.inner_life.store import SqliteStore
+from src.inner_life.judges import RulesJudge, WordingJudge
+from src.inner_life.store import LocalEmbedder, SqliteStore
 from src.inner_life.types import Moment, Sensor
 from src.lab.arms import CHANGES, FULL, WORDING, switches_of
 import src.lab.run as lab
@@ -148,6 +148,37 @@ def test_a_finished_run_of_another_setup_is_not_mixed_in(tools: Tools, tmp_path:
     monkeypatch.setattr(lab, "code_digest", lambda: "changed")
     with pytest.raises(LabError, match="different code"):
         to_do([plan], tools, tmp_path / "out")
+
+
+def test_a_study_is_not_extended_beside_finished_runs_of_another_setup(tools: Tools, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    out, old, new = tmp_path / "out", Plan(scenario=GOOD, arm="no_memory", seed=3), Plan(scenario=BAD, arm="no_memory", seed=4)
+    run_life(old, tools, out)
+    Study(plans=(old,)).save(out)
+    assert to_do([new], tools, out) == [new]
+    monkeypatch.setattr(lab, "code_digest", lambda: "changed")
+    with pytest.raises(LabError, match="different code"):
+        run_study(Study(plans=(new,)), tools, out)
+    assert Study.load(out).plans == (old,)
+
+
+def test_a_study_with_the_wording_arm_can_grow_without_its_classifier(tools: Tools, tmp_path: Path):
+    old, new = Plan(scenario=GOOD, arm=WORDING, seed=3), Plan(scenario=GOOD, arm=FULL, seed=4)
+    with_classifier = tools.model_copy(update={"classifier": "some-folder"})
+    run_life(old, with_classifier, tmp_path, parts=Parts(RulesJudge(), StandInModel(), StandInEmbedder()))
+    Study(plans=(old,)).save(tmp_path)
+    assert to_do([new], tools, tmp_path) == [new]
+
+
+def test_a_text_model_that_is_not_whole_is_refused_and_never_downloaded(tools: Tools, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("src.inner_life.store._download_model", lambda _: pytest.fail("the lab downloads"))
+    folder = tmp_path / "models" / LocalEmbedder.name
+    folder.mkdir(parents=True)
+    (folder / "model.onnx").write_bytes(b"half a model")
+    given = ["--out", str(tmp_path / "out"), "--text-model", str(tmp_path / "models")]
+    with pytest.raises(SystemExit):
+        lab.main(given, runner=lambda *_, **__: {})
+    with pytest.raises(LabError, match="never downloads"):
+        run_life(Plan(scenario=GOOD, arm=FULL, seed=1), tools.model_copy(update={"text_model": str(tmp_path / "models")}), tmp_path / "out")
 
 
 def test_a_run_that_stops_leaves_its_reason_and_the_others_go_on(tools: Tools, tmp_path: Path):

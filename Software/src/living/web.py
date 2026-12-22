@@ -26,6 +26,7 @@ from src.inner_life.opinions import SOMEONE
 from src.inner_life.ports import ServiceError
 from src.inner_life.types import Moment
 
+from .config import is_this_computer
 from .seeing import LARGEST_PHOTO, read_photo
 from .service import BusyError, Service
 from .views import (
@@ -47,7 +48,6 @@ from .world import WaterError
 
 PAGE: Final = Path(__file__).resolve().parent / "page"
 OPEN: Final = frozenset({"page", "page_file", "health"})
-LOCAL_NAMES: Final = frozenset({"localhost", "127.0.0.1", "::1"})
 LARGEST_REQUEST: Final = 64_000  # bytes
 LARGEST_SHOWN: Final = LARGEST_REQUEST + 4 * (LARGEST_PHOTO // 3 + 1)  # a photo in base64, with some words
 FROM_HERE: Final = frozenset({None, "same-origin", "none"})  # what a browser says of the page that sends a request
@@ -104,7 +104,7 @@ def _guard(app: Flask, service: Service, token: str | None) -> None:
     @app.before_request
     def protect() -> None:
         # Another site can make its own name point to this computer; the browser then still sends that name
-        if token is None and _host() not in LOCAL_NAMES:
+        if token is None and not is_this_computer(_host() or ""):
             abort(403, "this page is only for this computer")
         if request.method == "POST" and request.headers.get("Sec-Fetch-Site") not in FROM_HERE:
             abort(403, "only this page may send that")

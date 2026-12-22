@@ -175,8 +175,9 @@ unmet, $k = l \min(1, h/12)$.
   before. After more days the help no longer makes up for them.
 
 **9b. The distance of a day.** The mean over 24 equal parts of the time since last night of $C(t) - T$, with $T$ the present
-resting mood. $C$ would have been $C_0(t)$ if nothing had happened since last night. Where the means of $C - T$ and $C - C_0$
-have different signs, the second counts: the mood after a terrible day is no second terrible day.
+resting mood. $C$ would have been $C_0(t)$ if nothing had happened since last night; when the day has only one
+moment, $C_0$ starts from the mood before it. Where the means of $C - T$ and $C - C_0$ have different signs, or the second
+is 0, the second counts: the mood after a terrible day is no second terrible day.
 
 **No loop.** A goal depends on $T$ only through $C - T$. Feelings go to goals that events set, or fade to $T$, so $C$ moves less
 than $T$ does: a lower $T$ gives the same or a higher goal. Only recall can work against that a little, by the memories that a

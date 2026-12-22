@@ -15,7 +15,7 @@ from typing import Any, Final
 
 from src.inner_life.ports import LifeStore
 from src.inner_life.senses import read_message, with_shocks
-from src.inner_life.store import from_micros, to_micros
+from src.inner_life.store import StoreError, from_micros, to_micros
 from src.inner_life.types import Reading
 from src.utils.logging_config import get_component_logger
 
@@ -122,7 +122,7 @@ class Recorder:
                 self._keep(Taps(self.waiting_taps, count, to_micros(reading.time)))
             try:
                 is_new = self._store.add_reading(with_shocks(reading, count))
-            except sqlite3.Error as error:
+            except StoreError as error:
                 self._has_failed = True
                 self._report(now, f"{len(self._unsaved)} readings wait, because the disk failed: {error}")
                 return False

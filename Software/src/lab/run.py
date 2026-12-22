@@ -33,7 +33,7 @@ from src.inner_life.judges.wording import Classifier
 from src.inner_life.moment import Life
 from src.inner_life.ports import Embedder, Judge, LanguageModel, LifeStore
 from src.inner_life.senses import read_message, with_shocks
-from src.inner_life.store import LocalEmbedder, SqliteStore, to_micros
+from src.inner_life.store import MODEL_FILES, LocalEmbedder, SqliteStore, to_micros
 from src.inner_life.types import Need, Shape
 from src.utils.logging_config import get_component_logger
 
@@ -202,6 +202,9 @@ def load_classifier(folder: str) -> Classifier:
 
 
 def _parts(plan: Plan, tools: Tools, out: Path) -> Parts:
+    if tools.text_model and not _has_text_model(tools.text_model):
+        msg = f"{tools.text_model} does not hold a whole {LocalEmbedder.name}; the lab never downloads it"
+        raise LabError(msg)
     embedder = LocalEmbedder(tools.text_model) if tools.text_model else StandInEmbedder()
     judge: Judge = RulesJudge()
     if plan.arm == WORDING:
@@ -216,6 +219,18 @@ def _parts(plan: Plan, tools: Tools, out: Path) -> Parts:
     recording = _recording(plan.path(out))
     recording.unlink(missing_ok=True)
     return Parts(RecordingJudge(judge, recording), ClaudeModel(tools.model, _key(load_claude_key(), "Claude")), embedder)
+
+
+def _has_text_model(folder: str) -> bool:
+    """Tell whether the text model is there and whole. If it were not, the embedder would download it."""
+
+    def digest(path: Path) -> str | None:
+        if not path.is_file():
+            return None
+        with path.open("rb") as file:
+            return hashlib.file_digest(file, "sha256").hexdigest()
+
+    return all(digest(Path(folder) / LocalEmbedder.name / name) == sha256 for name, sha256 in MODEL_FILES.items())
 
 
 def _key(key: str | None, service: str) -> str:
@@ -400,19 +415,26 @@ def plan_study(scenarios: Sequence[str], arms: Sequence[str], seeds: Sequence[in
 
 
 def to_do(plans: Sequence[Plan], tools: Tools, out: Path) -> list[Plan]:
-    """Return the runs that are not finished.
+    """Return the runs that are not finished. The finished runs that the folder holds already are checked too.
 
     Raises:
         LabError: A finished run was made with another setup, so new ones cannot stand beside it
     """
     left, setups = [], {}
-    for plan in plans:
+    for plan in dict.fromkeys([*plans, *Study.load(out).plans]):
         record = load_record(plan.path(out))
         if record is None:
-            left.append(plan)
+            left += [plan] if plan in plans else []
             continue
+        if not (tools.scenarios / f"{plan.scenario}.yaml").is_file():
+            msg = f"{plan.name} was made with a scenario that is gone; choose another folder with --out"
+            raise LabError(msg)
         key = (plan.scenario, plan.arm)
-        setup = setups.setdefault(key, setup_of(plan, tools))
+        if key not in setups:
+            setups[key] = setup_of(plan, tools)
+        setup = setups[key]
+        if plan.arm == WORDING and not tools.classifier and plan not in plans:
+            setup = setup.model_copy(update={"judge": record.setup.judge})  # not asked for now, so its classifier need not be given
         if record.setup != setup:
             changed = [name for name in Setup.model_fields if getattr(record.setup, name) != getattr(setup, name)]
             msg = f"{plan.name} was made with a different {', '.join(changed)}; choose another folder with --out"
@@ -535,8 +557,8 @@ def _arguments(given: Sequence[str] | None) -> argparse.Namespace:
         parser.error("--paid and --model belong together")
     if chosen.processes < 1 or chosen.repeats < 0:
         parser.error("--processes begins at 1 and --repeats at 0")
-    if chosen.text_model and not (Path(chosen.text_model) / LocalEmbedder.name / "model.onnx").is_file():
-        parser.error(f"{chosen.text_model} does not hold {LocalEmbedder.name}/model.onnx; the lab never downloads it")
+    if chosen.text_model and not _has_text_model(chosen.text_model):
+        parser.error(f"{chosen.text_model} does not hold a whole {LocalEmbedder.name}; the lab never downloads it")
     if WORDING in chosen.arms and chosen.classifier and not Path(chosen.classifier).is_dir():
         parser.error(f"{chosen.classifier} is not a folder with a classifier")
     return chosen

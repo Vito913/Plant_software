@@ -381,6 +381,13 @@ class Scenario(Shape):
             for span in self.happenings
             if self.at(span.start).timestamp() >= self.at(span.end).timestamp()
         ]
+        problems += [
+            f"'{item.at}' never happens, because its 'until' is not later"
+            for item in planned
+            if item.until and self.at(item.until).timestamp() <= self.at(item.at).timestamp()
+        ]
+        last_step = first + (math.ceil((last - first) / self.step_seconds) - 1) * self.step_seconds
+        problems += [f"'{item.at}' comes after the last step" for item in planned if max(self.times(item), default=first) > last_step]
         if self.room.lamp is None and any(isinstance(span, LampLeftOn) for span in self.happenings):
             problems.append("lamp_left_on needs a lamp in the room")
         problems += self._overlapping_faults()
@@ -676,6 +683,11 @@ class Board:
         self._gain = len(GAINS) - 1
         self._last: dict[Device, dict[str, Any]] = {}
 
+    def forget(self) -> None:
+        """Lose what earlier light and values left behind. The noise goes on, because it depends on the seed alone."""
+        self._gain = len(GAINS) - 1
+        self._last.clear()
+
     def measure(self, days: float, truth: Truth, faults: Mapping[Device, FaultKind]) -> dict[str, Any]:
         """Return the message for one moment, `days` after the start of the run."""
         # Always the same number of draws, so that equal steps of different scenarios get equal noise
@@ -815,6 +827,7 @@ class Simulator:
             heard = self._pass_time(pot, time - length if index else time, time, actions)
             if time == test_day and scenario.test_day:
                 pot = Pot.of(scenario.test_day)
+                board.forget()
             truth = self._truth(pot, time, heard.touches)
             message = board.measure((time - self._start) / DAY, truth, self._faults(time))
             yield Step(

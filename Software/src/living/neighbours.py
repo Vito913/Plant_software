@@ -6,15 +6,18 @@ the messages sent and those let in are counted for the day.
 """
 
 from collections.abc import Callable, Mapping
+from contextlib import closing, suppress
 from datetime import date
 import hmac
+from http import HTTPStatus
+from http.client import HTTPConnection, HTTPException, HTTPSConnection
 import json
+import socket
 import sqlite3
 import threading
 import time
 from typing import Any, Final
-
-import requests
+from urllib.parse import urlsplit
 
 from src.inner_life.opinions import key_of
 
@@ -111,36 +114,52 @@ class Neighbours:
 
     def _ask(self, name: str, url: str, text: str) -> tuple[bool, str]:
         token = self._tokens.get(key_of(name))
+        words = json.dumps({"message": text, "name": self._own_name, "plant": True})
+        headers = {"Content-Type": "application/json"} | ({"Authorization": f"Bearer {token}"} if token else {})
         try:
-            with requests.Session() as session:
-                session.trust_env = False  # no proxy, and no other password from this computer
-                answer = session.post(
-                    f"{url.rstrip('/')}/api/talk",
-                    json={"message": text, "name": self._own_name, "plant": True},
-                    headers={"Authorization": f"Bearer {token}"} if token else {},
-                    timeout=(CONNECT_WAIT, ANSWER_WAIT),
-                    allow_redirects=False,  # so that nobody can send the words and the token on to somewhere else
-                    stream=True,
-                )
-                if answer.status_code == requests.codes.service_unavailable:
-                    return False, f"{name} is busy now."
-                if answer.status_code != requests.codes.ok:
-                    return False, f"{name} does not let you in."
-                said = _said(_read(answer))
-        except (requests.RequestException, ValueError, RecursionError):
+            status, body = _post(url, words, headers)
+            if status == HTTPStatus.SERVICE_UNAVAILABLE:
+                return False, f"{name} is busy now."
+            if status != HTTPStatus.OK:
+                return False, f"{name} does not let you in."
+            said = _said(json.loads(body))
+        except (OSError, HTTPException, ValueError, RecursionError):
             return False, f"{name} did not answer."
         return (True, said) if said else (False, f"{name} heard you, and said nothing.")
 
 
-def _read(answer: requests.Response) -> Any:  # noqa: ANN401
-    """Return the JSON of an answer, without taking in more than a page of it or waiting for ever."""
-    whole, end = b"", time.monotonic() + ANSWER_WAIT
-    for part in answer.iter_content(4096):
-        whole += part
-        if len(whole) > LARGEST_ANSWER or time.monotonic() > end:
-            msg = "the answer is too long"
-            raise ValueError(msg)
-    return json.loads(whole)
+def _post(url: str, words: str, headers: Mapping[str, str]) -> tuple[int, bytes]:
+    """Send words to the page of a neighbour; return the status and the body of its answer, without following it elsewhere.
+
+    The connection is cut after ANSWER_WAIT. A limit on each read would not do, as an answer that comes letter by letter
+    could then go on for hours.
+    """
+    address = urlsplit(url)
+    kind = HTTPSConnection if address.scheme == "https" else HTTPConnection
+    connection = kind(address.hostname or "", address.port, timeout=CONNECT_WAIT)
+    with closing(connection):
+        connection.connect()
+        line: socket.socket = connection.sock
+        line.settimeout(ANSWER_WAIT)
+
+        def hang_up() -> None:
+            with suppress(OSError):  # it was gone already
+                line.shutdown(socket.SHUT_RDWR)
+
+        timer = threading.Timer(ANSWER_WAIT, hang_up)
+        timer.daemon = True
+        timer.start()
+        try:
+            connection.request("POST", "/api/talk", words, headers)
+            with connection.getresponse() as answer:
+                body = answer.read(LARGEST_ANSWER + 1)
+                status = answer.status
+        finally:
+            timer.cancel()
+    if len(body) > LARGEST_ANSWER:
+        msg = "the answer is too long"
+        raise ValueError(msg)
+    return status, body
 
 
 def _said(given: Any) -> str | None:  # noqa: ANN401

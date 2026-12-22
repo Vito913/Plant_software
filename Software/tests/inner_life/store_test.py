@@ -18,9 +18,10 @@ import numpy as np
 import pytest
 
 from src.inner_life import store as store_module
+from src.inner_life.forgetting import Forgetting
 from src.inner_life.ports import ServiceError
 from src.inner_life.store import LocalEmbedder, SqliteStore, StoreError
-from src.inner_life.types import LifeState, LightColor, Moment, MoodState, RecalledMemory, Sensor
+from src.inner_life.types import Exchange, Known, LifeState, LightColor, Moment, MoodState, RecalledMemory, Sensor
 
 from .fakes import AFRAID, NOON, make_memory, make_reading, make_situation
 
@@ -367,6 +368,59 @@ def test_backup_is_a_whole_life(life: SqliteStore, tmp_path: Path) -> None:
     life.backup(copy)  # the next day's copy replaces it
     with SqliteStore(copy, "fern") as opened:
         assert len(opened.moments()) == 2
+
+
+FACT = Known(text="they have a rash", learned=NOON)
+GONE = Forgetting.of("Anna", (FACT,), (), lambda _start, _end: ())
+
+
+def tell(life: SqliteStore) -> None:
+    line = Exchange(time=NOON, speaker="person", who="Anna", text="I have a rash.")
+    life.save_moment(make_moment(), LifeState(mood=MoodState(updated=NOON), talk=(line,)))
+
+
+def is_told_on_disk(path: Path) -> bool:
+    return any(b"rash" in file.read_bytes() for file in path.parent.glob(f"{path.name}*"))
+
+
+def test_what_a_reader_keeps_in_the_log_goes_as_soon_as_it_can(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(store_module, "BUSY_SECONDS", 0.05)
+    with SqliteStore(path, "fern") as life:
+        tell(life)
+        reader = sqlite3.connect(path, isolation_level=None)
+        reader.execute("BEGIN")
+        reader.execute("SELECT data FROM state").fetchall()
+        life.forget(GONE, LifeState(mood=MoodState(updated=NOON)))
+        assert is_told_on_disk(path)  # the reader still needs the old pages
+        assert not life.load_state().talk
+        reader.close()
+        life.save_state(LifeState(mood=MoodState(updated=NOON + MINUTE)))
+        assert not is_told_on_disk(path)
+
+
+def test_forgetting_waits_for_a_copy_that_is_being_made(path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(store_module, "BUSY_SECONDS", 0.05)
+    connect, is_copying = store_module._connect, threading.Event()
+
+    class Slow(sqlite3.Connection):
+        def backup(self, target: sqlite3.Connection, **_: object) -> None:
+            self.execute("BEGIN")
+            self.execute("SELECT data FROM state").fetchall()
+            is_copying.set()
+            time.sleep(0.5)
+            self.execute("COMMIT")
+            super().backup(target)
+
+    with SqliteStore(path, "fern") as life:
+        tell(life)
+        slow = {"timeout": 0.05, "isolation_level": None, "check_same_thread": False, "factory": Slow}
+        monkeypatch.setattr(store_module, "_connect", lambda of: sqlite3.connect(of, **slow) if of == path else connect(of))
+        copying = threading.Thread(target=life.backup, args=(tmp_path / "copies" / "copy.sqlite",))
+        copying.start()
+        assert is_copying.wait(5)
+        life.forget(GONE, LifeState(mood=MoodState(updated=NOON)))
+        assert not is_told_on_disk(path)
+        copying.join()
 
 
 def test_backup_never_overwrites_something_else(life: SqliteStore, path: Path, tmp_path: Path) -> None:

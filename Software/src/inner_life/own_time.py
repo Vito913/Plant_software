@@ -15,6 +15,7 @@ from .fading import strength_now
 from .knowing import (
     SAYS_SORRY,
     STILL_REGRETS,
+    about_words,
     after_asking,
     after_saying_sorry,
     facts_in_words,
@@ -211,6 +212,8 @@ def _carry_out(  # noqa: PLR0911 - one answer for each thing it can do
         case "make_up_mind" if wish.to and wish.text:
             if (known := find(state.opinions, wish.to)) is None:
                 return state, False, f"You know nothing of {wish.to}, so there is nothing to make up your mind about."
+            if _is_told_by_another(state, wish.text, wish.to):  # they get to hear what it thinks of them
+                return state, False, "Not kept: somebody else told you that about their own life. It is no part of what you think of them."
             opinions: Opinions = tuple(one.model_copy(update={"view": wish.text}) if one is known else one for one in state.opinions)
             return state.model_copy(update={"opinions": opinions}), True, "That is what you think of it now."
         case "write" if wish.text:
@@ -295,6 +298,18 @@ def _told_of(state: LifeState, text: str, to: str | None = None) -> list[Opinion
     return [one for one in people if gives_away(text, one, names, is_to_them=bool(to) and key_of(to) == key_of(one.name))]
 
 
+def _is_told_by_another(state: LifeState, text: str, to: str) -> bool:
+    """Tell whether a text for or about one person tells something of the life of another.
+
+    What both told is no secret between them, so its words count only when the text names the other.
+    """
+    known = find(state.opinions, to)
+    names = words_of_names(state.opinions)
+    shared = names.union(*(about_words(one.text) for one in known.known)) if known else names
+    others = [one for one in state.opinions if one.kind == "person" and one.known and key_of(one.name) != key_of(to)]
+    return any(gives_away(text, one, names if is_named(text, {one.name}) else shared) for one in others)
+
+
 def why_unsaid(state: LifeState, to: str, text: str, now: datetime, settings: Settings, *, is_need: bool = False) -> str | None:
     """Tell why unasked words are not said: they repeat a hurt or a sorry, or tell what somebody else told. None when they may.
 
@@ -308,7 +323,8 @@ def why_unsaid(state: LifeState, to: str, text: str, now: datetime, settings: Se
         if any(regrets and all(it.said_sorry for it in regrets) for regrets in left):
             return "you have said sorry already. Let it rest."
     name, owners = _addressed(state, to, now, settings), {key_of(one.name) for one in _told_of(state, text)}
-    if owners and (key_of(name) not in owners if name else len(owners) > 1):
+    is_of_another = key_of(name) not in owners or _is_told_by_another(state, text, name) if name else len(owners) > 1
+    if owners and is_of_another:
         return "somebody else told you that about their own life. It stays between you and them."
     return None
 

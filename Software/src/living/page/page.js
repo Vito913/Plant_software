@@ -65,6 +65,10 @@ function showVoice({ model, pace, paid_calls_today: paid }) {
     : `Simulated time runs ${pace.usual_speed} times faster than real time. It slows down to real speed as soon as you type.`;
 }
 
+function showLimit({ message_limit: limit }) {
+  if (limit) at("message").maxLength = limit;
+}
+
 function showWater({ can_water: canWater }) {
   at("water").hidden = !canWater;
 }
@@ -415,6 +419,7 @@ async function refresh() {
     showVoice(health);
     showName(health);
     showWater(health);
+    showLimit(health);
     const paths = ["/api/feeling", "/api/character", "/api/body", "/api/moments?limit=30", "/api/own-time?limit=20", "/api/opinions", "/api/room"];
     const [feeling, character, body, recent, own, others, room] = await Promise.all(paths.map((path) => ask(path)));
     at("token-form").hidden = true;

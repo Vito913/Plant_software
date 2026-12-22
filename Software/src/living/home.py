@@ -27,6 +27,7 @@ from src.utils.logging_config import get_component_logger
 from .recorder import Recorder
 from .world import SIP_ML, SimulatedRoom, WaterError
 
+WARMEST: Final = 60.0  # degrees in which the simulator can begin; a sensor can tell more
 STEP_SECONDS: Final = 60.0  # between two messages; the real board sends every 10 seconds, which fills the disk faster
 SAVE_EVERY: Final = timedelta(minutes=5)
 PAUSE: Final = timedelta(minutes=30)  # a longer step is a time in which nobody looked; its taps are not felt
@@ -172,6 +173,7 @@ class HomeRoom(SimulatedRoom):
         self._time = max(kept.time, now - LONGEST_PAST)
         self._saved = kept.time
         self._gifts = list(kept.gifts)
+        self._taps = 0  # that the board did not send yet
         self._pot = Pot(
             soil=kept.soil, soaking=kept.soaking, temperature=kept.temperature, vapour=kept.vapour, disturbance=kept.disturbance,
             light_share=PlantState().light_share,
@@ -189,13 +191,13 @@ class HomeRoom(SimulatedRoom):
         """The true soil moisture, with the water that still sinks in."""
         return self._pot.soil + self._pot.soaking
 
-    def pass_time(self) -> int:
-        """Bring the room to the present; return the taps to feel. After a pause those are gone, as with a board that was off."""
+    def pass_time(self) -> None:
+        """Bring the room to the present, and keep the taps to feel. After a pause those are gone, as with a board that was off."""
         with self._lock:
             now = self._clock().astimezone(UTC)
             if now <= self._time:
                 self._time = now if self._time - now > CLOCK_BACK else self._time
-                return 0
+                return
             is_pause, taps = now - self._time > PAUSE, 0
             since, until = self._time.timestamp(), now.timestamp()
             for time, what in self._physics.doings(since, until):
@@ -204,9 +206,15 @@ class HomeRoom(SimulatedRoom):
                 taps += self._do(what)
             self._physics.flow(self._pot, since, until)
             self._time = now
+            self._taps = 0 if is_pause else self._taps + taps
             if now - self._saved >= SAVE_EVERY:
                 self.save()
-            return 0 if is_pause else taps
+
+    def take_taps(self) -> int:
+        """Return the taps that were not told yet, once."""
+        with self._lock:
+            taps, self._taps = self._taps, 0
+            return taps
 
     def measure(self) -> dict[str, Any]:
         """Return what the board sends now."""
@@ -311,10 +319,12 @@ class HomeRoom(SimulatedRoom):
 
 def _new(now: datetime, seed: int, last: Reading | None) -> Kept:
     """Begin a room: with what was measured last in this life, or as a pot that was watered a few days ago."""
-    known = {} if last is None or now - last.time > LONGEST_PAST or last.time > now else last.values
+    known = {} if last is None or now - last.time > LONGEST_PAST or last.time > now else dict(last.values)
+    if (warmth := known.get(Sensor.TEMPERATURE)) is not None:
+        known[Sensor.TEMPERATURE] = min(warmth, WARMEST)
     state = PlantState.model_validate({
         "soil_moisture": 38, "temperature": 20, "humidity": 48,
-        **{str(sensor): value for sensor in (Sensor.SOIL_MOISTURE, Sensor.TEMPERATURE, Sensor.HUMIDITY) if (value := known.get(sensor))},
+        **{str(one): known[one] for one in (Sensor.SOIL_MOISTURE, Sensor.TEMPERATURE, Sensor.HUMIDITY) if one in known},
     })
     pot, began = Pot.of(state), last.time if last and known else now
     return Kept(seed=seed, started=began, time=began, soil=pot.soil, temperature=pot.temperature, vapour=pot.vapour)
@@ -347,7 +357,8 @@ class HomeBoard:
 
     def send(self) -> None:
         """Let the room come to the present and send one message."""
-        for _ in range(self._room.pass_time()):
+        self._room.pass_time()
+        for _ in range(self._room.take_taps()):
             self._recorder.on_shock()
         self._recorder.on_message(json.dumps(self._room.measure()).encode())
 
