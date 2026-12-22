@@ -119,6 +119,8 @@ function turnItem(turn) {
 }
 
 function showOwnTime(own) {
+  at("talking").textContent = own.talking.words;
+  at("talking").hidden = !own.talking.words;
   list("wants", lines(own.wants.length ? own.wants : ["Nothing in particular."]));
   at("wakes").textContent = !own.is_on ? "Without a language model it does nothing by itself."
     : own.wakes_at ? `Wants to wake up ${clock(own.wakes_at)}. ${own.why_then}` : "Has not decided yet when to wake up.";
@@ -327,6 +329,7 @@ function showLines(moments) {
     if (moment.seen) items.push(make("li", `The photo showed: ${moment.seen}`, "quiet"));
     if (moment.said) items.push(make("li", `${plantName === "The plant" ? "Plant" : plantName}${moment.to ? `, to ${moment.to}` : ""}: ${moment.said}`));
     else {
+      if (moment.silent === "wants_quiet") return [...items, make("li", `${plantName} heard you and wants quiet now. It may answer later.`, "quiet")];
       if ((moment.why_silent || "").startsWith("it is hurt")) return [...items, make("li", "The plant heard you, and does not answer.", "quiet")];
       const why = (moment.why_silent || "no reason known").replace(/^no words: /, "");
       items.push(make("li", `No answer in words (${why}). Worked out by code, it felt: ${moment.felt}. ${moment.because.join(" ")}`, "quiet"));

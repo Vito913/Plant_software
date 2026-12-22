@@ -75,6 +75,11 @@ def woken_by(state: LifeState, want: Want, now: datetime) -> LifeState:
     return state.model_copy(update={"wakes_at": now, "wakes_because": want.text, "woken_by_want": now, "woken_for": mends})
 
 
+def company_wanted(state: LifeState, now: datetime, settings: Settings) -> float:
+    """Return how much it would like company, 0 to 1."""
+    return _company(state, now, settings).size
+
+
 def _company(state: LifeState, now: datetime, settings: Settings) -> Want:
     met = [one.last for one in state.opinions if one.kind in {"person", "plant"} and one.evidence]
     last = state.last_company or max(met, default=None)

@@ -9,7 +9,10 @@ import subprocess  # noqa: S404
 
 import pytest
 
+from src.inner_life.config import Switches
+from src.inner_life.talking import Manner
 from src.inner_life.types import Known, Opinion, Regret
+from src.living.service import Service
 from src.living.web import Website, make_app
 from tests.inner_life.fakes import FakeMind, FakeModel
 
@@ -17,12 +20,20 @@ from .parts import make_service, message
 from .seeing_test import SHOWN, FakeEyes
 
 NODE = shutil.which("node")
+TALKS = {"words": "It has talked a lot and wants some quiet, until about this evening."}
 FACT = "They have an exam <b>on Friday</b>."
 UNASKED = "Ik heb je niet gezien, en het is hier stil."
 
 
+def be_quiet(service: Service) -> bool:
+    """From now on it wants quiet, whatever is said."""
+    service.life.switches = Switches(judge="rules", talking=True)
+    service.life._manner = lambda *_: Manner("quiet", may_ask=False)
+    return True
+
+
 @pytest.mark.skipif(NODE is None, reason="Node is not installed")
-def test_the_page_does_what_it_offers(tmp_path: Path) -> None:
+def test_the_page_does_what_it_offers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     service = make_service(tmp_path, model=FakeModel("I am well."), name="Ivy")
     mind = FakeMind({"action": "say", "text": UNASKED}, {"action": "sleep", "minutes": 9, "text": "later"})
     service.outside = replace(service.outside, eyes=FakeEyes(), mind=mind)
@@ -38,7 +49,9 @@ def test_the_page_does_what_it_offers(tmp_path: Path) -> None:
         regrets=(Regret(time=now, what="called her loud", size=0.4, left=0.4, said_sorry=True),),
     )
     service.life.state = service.life.state.model_copy(update={"opinions": (anna,)})
+    monkeypatch.setattr(service.life, "feels_like_talking", lambda _: TALKS)
     app = make_app(service, None)
+    app.post("/test/be-quiet", endpoint="be-quiet")(lambda: {"done": be_quiet(service)})
     app.post("/test/speak-first")(lambda: {"done": service.take_own_turn() is not None})
     site = Website(app, "127.0.0.1", 0)
     site.start()
@@ -53,6 +66,9 @@ def test_the_page_does_what_it_offers(tmp_path: Path) -> None:
     assert told["first"]["title"] == "Ivy"
     assert FACT in told["first"]["opinions"]
     assert "called her loud. It said sorry." in told["first"]["opinions"]
+    assert told["first"]["talking"] == TALKS["words"]
+    assert "Ivy heard you and wants quiet now. It may answer later." in told["quiet"]
+    assert "No answer in words" not in told["quiet"]
     assert told["offered"] == ["speak-line", "notify-line", "dictate"]
     assert told["off"] == ["speak", "notify"]
     assert told["learned"] == ["Cleo", "Cleo"]

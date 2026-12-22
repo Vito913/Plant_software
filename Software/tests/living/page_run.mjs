@@ -60,7 +60,7 @@ const turnOn = (id) => { at(id).checked = true; return at(id).on.change(); };
 const result = {};
 
 await until(() => at("opinions").text(), "the first look");
-result.first = Object.fromEntries(["title", "wants", "opinions", "health"].map((id) => [id, at(id).text()]));
+result.first = Object.fromEntries(["title", "talking", "wants", "opinions", "health"].map((id) => [id, at(id).text()]));
 result.offered = ["speak-line", "notify-line", "dictate"].filter((id) => !at(id).hidden);
 result.off = ["speak", "notify"].filter((id) => !at(id).checked);
 at("message").value = "My name is Cleo.";
@@ -110,4 +110,8 @@ result.away = document.title;
 document.hidden = false;
 document.on.visibilitychange();
 result.back = document.title;
+await fetch(`${base}/test/be-quiet`, { method: "POST" });
+at("message").value = "And another thing.";
+await send();
+result.quiet = at("lines").text();
 console.log(JSON.stringify({ ...result, ...seen, stored }));

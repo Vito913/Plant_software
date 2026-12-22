@@ -30,6 +30,7 @@ from .seeing import LARGEST_PHOTO, read_photo
 from .service import BusyError, Service
 from .views import (
     NAMELESS,
+    WANTS_QUIET,
     body_now,
     character_now,
     feeling_now,
@@ -147,7 +148,8 @@ def _serve_life(app: Flask, service: Service) -> None:  # noqa: C901 - one small
 
     def answered(moment: Moment) -> Response:
         told = short(moment)
-        return jsonify(told | {"no_voice": None if told["said"] else service.outside.how_to_speak})
+        note = WANTS_QUIET.format(service.config.name or "The plant") if told["silent"] == "wants_quiet" else None
+        return jsonify(told | {"no_voice": None if told["said"] or note else service.outside.how_to_speak, "note": note})
 
     @app.post("/api/talk")
     def talk() -> Response:

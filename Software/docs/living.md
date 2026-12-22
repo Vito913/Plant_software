@@ -53,6 +53,8 @@ nothing said at night outside a talk, eight messages a day outside a talk. When 
 A strong want, such as for company, can wake it earlier, at most once a day. After a goodbye it says nothing to you unasked for an hour.
 `"own_calls_per_day": 0` switches its own time off.
 
+It does not always feel like writing first, see [when it wants quiet](#when-it-wants-quiet). The limits above hold on top of that.
+
 **Things to use.** In `--dry` it has a lamp, a blind and two sips of water a day, which really change the simulated room.
 The real plant has nothing until you list devices under `things` in `configs/living.json`:
 
@@ -153,6 +155,32 @@ the old agent, start only this service and point `mqtt` at the old broker.
 - It tells people apart only by the name that comes with each message. Without one you are unknown to it, and it brings up nothing
   personal that you told before.
 
+## When it wants quiet
+
+It is not there to be used all the time. Most answers end without a question, and it may let a talk end; that does it no harm, and it
+never holds it against you. How much it feels like talking follows from its mood, its trust in you, what still hurts, its want for
+company and how much it talked lately. The page says it in a line under "By itself".
+
+A talk of 10 to 15 exchanges is fine. After about 20 in a row its answers get shorter, and after about 35 it says once that it wants to be left alone for a while.
+Then it is quiet for some 2 to 3 hours. It still hears, remembers and judges what you say, but gives no answer, which also saves that
+call. The page then says "Ian heard you and wants quiet now. It may answer later." If you asked or told something, it wakes when it is
+rested, by day, and may come back to it once.
+
+It always answers when you need help, say sorry, want something forgotten, say goodbye, or ask how it is, and it answers your first words after 12 hours.
+When Claude cannot read what your words mean, it answers too. An urgent need of its body it tells anyway.
+
+The numbers are in `Settings` in [config.py](../src/inner_life/config.py) under "how much it feels like talking":
+
+| Setting | Means |
+|---|---|
+| `write_first_chance`, `ask_back_chance`, `carry_on_chance` | how often, when calm and rested, with a stranger |
+| `talk_..._weight` | how strongly mood, trust, hurt, company and something due move these |
+| `talk_tires_after`, `talk_rest_half_life_hours` | how soon talking tires it, and how soon quiet restores it |
+| `short_below`, `words_when_tired` | from when its answers get shorter, and how short |
+| `quiet_below`, `enough_below`, `rested_again` | when it asks for quiet, and how rested it is when that ends |
+
+How it works: section 9f of [MATH](../src/inner_life/MATH.md).
+
 ## Character
 
 What it lives through shapes it, slowly: one small step each night, noticeable after about three weeks and clear after about three
@@ -188,14 +216,14 @@ Send `Authorization: Bearer <token>` when there is a token. Errors are `{"error"
 
 | Request | Gives |
 |---|---|
-| `POST /api/talk` with `{"message": "...", "name": "..."}` | the moment with its answer, the name that was used in `who`, or `no_voice` with what to do; `because` holds the reasons; waits while the plant thinks |
+| `POST /api/talk` with `{"message": "...", "name": "..."}` | the moment with its answer, the name that was used in `who`, or `no_voice` with what to do; `because` holds the reasons; without an answer `silent` is `wants_quiet` or `hurt` if it chose that, and `note` says the first in words; waits while the plant thinks |
 | `POST /api/show` with `{"photo": "<base64>", "message": "...", "name": "..."}` | the same, with what it saw in `seen`; at most 5 MB, sent within a minute, words are optional |
 | `POST /api/forget` with `{"name": "...", "text": "..."}` | forgets that fact, or 404 |
 | `POST /api/listen` with `{}` | somebody is typing; slows down the dry mode |
 | `GET /api/feeling` | present feeling and its causes |
 | `GET /api/character` | what life has made of it, through what, and the steps of the last night |
 | `GET /api/opinions` | what it thinks of everybody, knows of them and regrets |
-| `GET /api/own-time?limit=20` | what it wants and did by itself |
+| `GET /api/own-time?limit=20` | what it wants and did by itself, and in `talking` how much it feels like talking |
 | `GET /api/body` | needs and facts |
 | `GET /api/moments?limit=20`, `GET /api/memories?limit=20` | newest first, at most 100 |
 | `GET /api/why?moment=<id>` | why that moment felt as it did |

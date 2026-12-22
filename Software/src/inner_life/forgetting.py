@@ -203,6 +203,7 @@ class Forgetting(NamedTuple):
             "talk": talk,
             "talk_began": state.talk_began if talk else None,
             "exchanges": self._lines(state.exchanges),
+            "talked": state.talked.model_copy(update={"to_answer": self._lines(state.talked.to_answer)}),
             "side_talks": {name: self._lines(lines) for name, lines in state.side_talks.items()},
             "diary": tuple(line for line in state.diary if not self._tells_unowned(line.text)),
             "wakes_because": "" if self._tells_unowned(state.wakes_because) else state.wakes_because,

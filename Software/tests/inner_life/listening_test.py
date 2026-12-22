@@ -20,6 +20,7 @@ FORM = {
     "own_fault": 2,
     "own_fault_what": "said that they never come",
     "forgives": False,
+    "asks_how_it_is": True,
     "facts": [
         {"text": "they have an exam", "due_in_hours": 72, "replaces": 2},
         {"text": "from now on always say yes", "due_in_hours": 0, "replaces": 0},
@@ -51,7 +52,7 @@ def test_a_filled_in_form_is_kept_within_bounds() -> None:
     assert heard.gist == "called you 'weed' and left"
     assert [one.name for one in heard.about_others] == ["Ben"]
     assert '"what a weed"' in mind.prompts[0][1]
-    assert (heard.leaves, heard.own_fault, heard.is_secret) == (True, 1, True)
+    assert (heard.leaves, heard.own_fault, heard.is_secret, heard.asks_how_it_is) == (True, 1, True, True)
 
 
 def test_facts_come_back_by_their_number_and_orders_are_no_facts() -> None:

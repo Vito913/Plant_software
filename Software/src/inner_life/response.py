@@ -116,6 +116,7 @@ def respond(
     leaves: bool = False,
     forgot: Forgot | None = None,
     language: str | None = None,
+    manner: Sequence[str] = (),
 ) -> Reply:
     """Let the plant say something about this moment.
 
@@ -136,6 +137,7 @@ def respond(
         leaves: This person says goodbye
         forgot: What came of it that they asked it to forget something; None when they did not ask
         language: The language of their newest words, by its English name
+        manner: How much it feels like talking, as directions for this answer
 
     Returns:
         Reply: `text` is None, with the reason, when the model gave nothing that can be said
@@ -154,13 +156,14 @@ def respond(
     system = "\n\n".join([read_prompt("persona.md", "always"), *called, *wanted])
     prompt = _moment_in_words(situation, feeling, recalled, state, settings, reasons, changed, opinion, (facts, on_mind, forgot))
     prompt += f" Answer in {language}." if language else ""
+    prompt += f"\n\n{' '.join(manner)}" if manner else ""
     is_asked = situation.event.kind is EventKind.CHAT
     forbidden = FORBIDDEN_AT_GOODBYE if leaves else FORBIDDEN_IN_ANSWERS if is_asked else FORBIDDEN_AT_EVENTS
     try:
         answer = model.write(system, prompt)
         text = _bare(answer.text)
         if may_be_silent and SILENCE.match(text):
-            return Reply(text=None, reason="it is hurt and chose not to answer", model=answer.model)
+            return Reply(text=None, reason="it is hurt and chose not to answer", model=answer.model, kind="hurt")
         if forbidden.search(straight(text)):
             pulls = not is_asked and FORBIDDEN_UNASKED.search(straight(text))
             again = SAY_GOODBYE_AGAIN if leaves else SAY_KINDER if pulls else SAY_AGAIN

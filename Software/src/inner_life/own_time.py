@@ -38,6 +38,7 @@ from .ports import FormFiller, ServiceError, Thing, World
 from .reasons import ago, quoted, straight
 from .response import FORBIDDEN, FORBIDDEN_UNASKED, may_reach_out, read_prompt, who_just_left
 from .talk import goes_on
+from .talking import answered, let_go, waiting
 from .trying import after_use, is_too_soon, what_it_learned
 from .types import Act, Exchange, LifeState, Memory, Opinion, OwnTurn, Sensor
 from .wants import after_telling, in_words as wants_in_words
@@ -53,6 +54,8 @@ FACTS_OF: Final = 3  # people met last, of whom it is told what they said about 
 ANSWER_KEPT: Final = 500
 SIDE_TALK_KEPT: Final = 8  # lines with each other plant
 TURNS_TOLD: Final = 3
+
+TO_ANSWER: Final = "Said to you while you wanted quiet, and not answered yet. You may come back to it now, once, or let it go:"
 
 ACTS: Final[dict[str, str]] = {
     "look": "look at your body and surroundings once more",
@@ -93,6 +96,7 @@ class Surroundings(NamedTuple):
         ask_plant: Says something to one of them; returns whether it arrived, and the answer or why there is none
         learn_from: Learns from what another plant answered, given the name, what was said to it, and the answer
         measure: What the sensors say now, to compare it later with what followed a use
+        may_write: Whether it feels like writing to somebody unasked, or to nobody in particular, and why not
     """
 
     now: datetime
@@ -106,6 +110,7 @@ class Surroundings(NamedTuple):
     ask_plant: Callable[[str, str], tuple[bool, str]] | None = None
     learn_from: Callable[[LifeState, str, str, str], LifeState] | None = None
     measure: Callable[[], dict[Sensor, float]] = dict
+    may_write: Callable[[LifeState, str | None], tuple[bool, str]] = lambda _state, _name: (True, "")
 
 
 class Result(NamedTuple):
@@ -243,6 +248,8 @@ def _say(wish: _Wish, state: LifeState, around: Surroundings, settings: Settings
     is_free = known is not None and known.kind in {"person", "plant"} and key_of(wish.to) not in just_left
     calls = any(re.search(rf"\b{re.escape(key)}\b", wish.text.casefold()) for key in just_left)  # one page is read by everybody
     may, why = may_reach_out(state, now, is_night=around.is_night, settings=settings, to_somebody_else=is_free and not calls)
+    if may:
+        may, why = around.may_write(state, _addressed(state, wish.to, now, settings))
     if not may:
         return state, False, f"Not said: {why}."
     if why := why_unsaid(state, wish.to, wish.text, now, settings):
@@ -259,6 +266,7 @@ def _say(wish: _Wish, state: LifeState, around: Surroundings, settings: Settings
         heard = (*state.exchanges, line)
         update |= {"exchanges": heard[max(0, len(heard) - settings.exchanges_kept) :], "spoken_times": (*state.spoken_times, now)}
     state = after_unasked(state, wish.to, wish.text, now, settings).model_copy(update=update)
+    state = answered(state, wish.to, now) if wish.to else let_go(state)
     return state, True, "It is said. Nobody has answered yet."
 
 
@@ -378,6 +386,11 @@ def _environment(
     noticed = [f"{ago(line.time, now)}: {_said_to(line)}{line.text}" for line in state.exchanges if not line.is_private]
     past = [f"{ago(one.time, now)}: {'; '.join(_did(act) for act in one.acts)}" for one in earlier[-TURNS_TOLD:]]
     may, why_not = may_reach_out(state, now, is_night=around.is_night, settings=settings)
+    unanswered = [
+        f"{ago(line.time, now)}, {line.who or 'a person'}: {quoted(line.text, 300)}" for line in waiting(state, now) if not line.is_private
+    ]
+    if may:
+        may, why_not = around.may_write(state, None if unanswered else _addressed(state, "", now, settings))
     blocks = [
         f"It is {now:%A}, {now:%H:%M}. You are awake. You wanted to be, because: {woke}",
         _listed("Your body and what is around it:", around.look()),
@@ -389,6 +402,7 @@ def _environment(
             f"{one.name}, {fact}" for one in [one for one in known if one.known][:FACTS_OF] for fact in _facts(one, now)
         ]),
         _listed("The last talk, oldest line first:", talk) or "Nobody is talking with you.",
+        _listed(TO_ANSWER, unanswered) if may else "",
         _listed("Noticed and said lately:", noticed),
         f"Speaking to people: {'you can now' if may else f'not now, because {why_not}'}.",
         f"Other plants you can talk with, also at night: {', '.join(around.plants)}." if around.plants else "",
