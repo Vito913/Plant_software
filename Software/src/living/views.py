@@ -12,11 +12,16 @@ from src.inner_life.moment import Life
 from src.inner_life.mood import current, faded
 from src.inner_life.opinions import SOMEONE, in_words, soreness, stance, trust_in
 from src.inner_life.response import feeling_in_words
+from src.inner_life.room import how_sure, who_told
 from src.inner_life.store import SqliteStore
-from src.inner_life.types import BodyState, CharacterStep, Heard, Judgement, Moment, Need, NeedState, Pad
+from src.inner_life.types import BodyState, CharacterStep, Heard, Judgement, Moment, Need, NeedState, Pad, RoomPicture
 from src.inner_life.wants import in_words as wants_in_words
 
 WINDOWS: Final = (1, 7, 60)  # days to look back for recent moments, so that not all of them are read each time
+HOW_SURE: Final = {
+    "sure": "It is sure of this", "fairly sure": "It is fairly sure of this", "thinks so": "It thinks so",
+    "has a feeling": "It has a feeling that this is so",
+}
 NAMELESS: Final = "somebody without a name"  # how the page calls them
 MOMENT_TIME: Final = re.compile(r"(\S+?[+-]\d\d:\d\d)-[a-z_]+(?:-\d+)?")  # a moment's id begins with its time
 
@@ -120,6 +125,30 @@ def own_time_now(life: Life, store: SqliteStore, now: datetime, limit: int) -> d
         "turns": [turn.model_dump(mode="json") for turn in reversed(store.turns(limit))],
         "diary": [{"time": line.time, "text": line.text} for line in reversed(state.diary)] if state else [],
     }
+
+
+def room_now(life: Life) -> dict[str, Any]:
+    """Return how it pictures its room: its own guesses, the surest first, and what people told it."""
+    room = life.state.room if life.state else RoomPicture()
+    guesses = [
+        {
+            "text": _sentence(one.text),
+            "how_sure": HOW_SURE[how_sure(one)],
+            "sureness": round(one.sureness, 2),
+            "source": "sensed",
+            "reasons": list(one.reasons),
+            "confirmed_by": one.confirmed_by and (NAMELESS if one.confirmed_by == SOMEONE else one.confirmed_by),
+            "first": one.first,
+            "last": one.last,
+        }
+        for one in room.guesses
+    ]
+    told = [{"text": _sentence(one.text), "source": "told", "by": who_told(one), "time": one.time} for one in reversed(room.told)]
+    return {"is_on": life.switches.memory, "days": len(room.days), "guesses": guesses, "told": told}
+
+
+def _sentence(text: str) -> str:
+    return f"{text[:1].upper()}{text[1:].rstrip('.')}."
 
 
 def _by_need(values: dict[Need, float]) -> dict[str, float]:

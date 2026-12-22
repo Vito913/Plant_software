@@ -284,12 +284,56 @@ more, and only if it may then speak. One thing to mend wakes it once; if it does
 | Want | Size | Eased by |
 |---|---|---|
 | company | `0.9 * (1 - 2^(-h/48))`, `h` hours since a talk; at most 0.5 while two messages are unanswered | a talk; one with a plant takes half of `h` |
-| curiosity | `0.6 * 2^(-n)` for a thing, `n` uses of which it saw what followed; 0.65 for how something went | seeing that; asking |
+| curiosity | `0.6 * 2^(-n)` for a thing, `n` uses of which it saw what followed; 0.65 for how something went; 0.45 for a guess about its room | seeing that; asking |
 | mending | `0.4 + 0.5 * regret`, `0.3 * regret` once it said sorry; for a hurt `hurt * (0.5 + care)`, half once told | sorry, forgiveness, time |
 | telling | `0.4 + 0.1` for each further thing `+ 0.2 * (1 - 2^(-days))` | having told it; gone after 5 days |
 
 Care is `r/(r+3)`, and from 0.2 there is something to mend. What followed a use is compared after 30 minutes, for water after 90, or
 at the next use if that is at least 10 minutes later: light by 50 lux and half as much again, soil by 2, warmth by 1, air by 5.
+
+## 9f. The room
+
+Home: `room_day.py` for one day, `room.py` for the guesses. No model and no photo takes part. A day runs from 04:00 to 04:00 local time,
+so an evening and its night are one. It is read once, two hours at a time, and leaves one `RoomDay`; 35 are kept, about 10 kB.
+
+**A day.** All values are medians of a minute, so a single wrong reading counts for nothing.
+
+| Found | How |
+|---|---|
+| step of light | the medians of 3 minutes before and after differ by 5 lux and 12% or more, and 70% of that comes between two readings |
+| lamp | light that comes in a step and goes in steps, at least 10 minutes later. It has less than 0.48 blue for each red (raw counts; a lamp about 0.3, a low sun 0.55, grey sky 1), or it began in the dark, stayed within a factor 1.6 and ended |
+| middle of the daylight | halfway between dawn and dusk, at 2 lux or 0.2% of a bright hour. Light that grows more than 12 times in 10 minutes is a curtain, no dawn. The middle is the median of 7 known days |
+| side $a$ | $(M - A)/(M + A)$, the light at equal times before and after that middle; a time that is missing on one side is left out on both |
+| heating | 1.5 degrees or more within 2 hours, begun while it was darker than 10 lux |
+| airing | 1.2 degrees less within 30 minutes and 4% less vapour, with half of the warmth back within 3 hours. Vapour is humidity times the most that air of that warmth can hold |
+| watering | soil 4 or more wetter within 3 hours, and it stays so for an hour |
+
+Left out: zeros from 9 to 16 hours or beside daylight that comes or goes at once (a silent sensor), light equal for 2 hours by day or 8 at any time, the brightest value
+that the sensor has, air equal for a whole day, light while the plant's own lamp or blind is not in its usual state (at most 14 days), and
+air and soil until 3 hours after it used anything else.
+
+**From days to a guess.** Only a day that *could* tell has a vote: clear enough for the sun, dark enough for the lamp, with readings. A vote
+weighs $w = 2^{-age/14}$. With $K$ the weight of the days for a guess and $N$ of all days with a vote, sureness is
+
+$$ s = \frac{K}{N + 3} \qquad \text{for what happens now and then (airing, watering)}\; s = \frac{K}{K + 1.5},\; w = 2^{-age/21} $$
+
+The 3 stands for days that nobody saw: four good days give 0.55, fourteen 0.78. It is held from 0.5, dropped below 0.35, and never above 0.93
+by the senses alone. Without readings $K$ and $N$ fade alike, so a silence of 5 days takes about 0.05.
+
+- **Sun.** A day votes from $|a| \ge 0.15$; 5 days have to agree. The mean of $a$ over all days has to be 0.12, and 4 times its standard error.
+  Clouds move $a$ both ways, so they pass neither. In a cloudy spell a guess that is held stays at 0.49 while 0.4 of that is left.
+- **Lamp.** 4 days; the hour is told when 70% of them lie within an hour of the median. A day on which the light at that hour is over 6 times
+  the lamp has no vote.
+- **Heating, cooler nights** 5 days, **airing, watering** 3, **touches** 8. "Quiet" needs a touch felt before, because a broken sensor is silent too.
+- **How light.** From 7 days, by the better ones: bright from 3000 lux, dim to 250, and dim only when days last over 10 hours.
+- **Contradiction.** When the last 4 votes are all against a guess it goes at once, and that topic starts anew with those days.
+  One that fades below 0.35 starts anew after the last day that supported it.
+
+**What people say.** Their word weighs $e\,(1 - u/2)\min(1, h/o)$: trust $e$ with uncertainty $u$, honesty $h$ against the openness $o$ to strangers.
+From 0.45 it settles a guess for 180 days: right makes it 0.98, wrong takes it away. Below that, right adds that share of what is missing and
+wrong takes that share off, for 60 days. A stranger has 0.3 or less. What they tell instead is kept beside the guesses as their word.
+
+It asks about one guess, at most every 4 days, and about the same one after 30. As a want this is 0.45, so it never wakes the plant.
 
 ## 10. Worked examples
 

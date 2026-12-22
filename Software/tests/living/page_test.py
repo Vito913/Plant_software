@@ -9,7 +9,7 @@ import subprocess  # noqa: S404
 
 import pytest
 
-from src.inner_life.types import Known, Opinion, Regret
+from src.inner_life.types import Known, Opinion, Regret, RoomGuess, RoomTold
 from src.living.web import Website, make_app
 from tests.inner_life.fakes import FakeMind, FakeModel
 
@@ -37,7 +37,10 @@ def test_the_page_does_what_it_offers(tmp_path: Path) -> None:
         known=(Known(text=FACT, learned=now, due=now + timedelta(days=3)),),
         regrets=(Regret(time=now, what="called her loud", size=0.4, left=0.4, said_sorry=True),),
     )
-    service.life.state = service.life.state.model_copy(update={"opinions": (anna,)})
+    lamp = RoomGuess(topic="late lamp", text="a lamp goes on around six", sureness=0.7, reasons=("it was <i>so</i>",), first=now, last=now)
+    told = RoomTold(text="the window faces east", by="Anna", weight=0.8, time=now)
+    room = service.life.state.room.model_copy(update={"guesses": (lamp,), "told": (told,)})
+    service.life.state = service.life.state.model_copy(update={"opinions": (anna,), "room": room})
     app = make_app(service, None)
     app.post("/test/speak-first")(lambda: {"done": service.take_own_turn() is not None})
     site = Website(app, "127.0.0.1", 0)
@@ -53,6 +56,8 @@ def test_the_page_does_what_it_offers(tmp_path: Path) -> None:
     assert told["first"]["title"] == "Ivy"
     assert FACT in told["first"]["opinions"]
     assert "called her loud. It said sorry." in told["first"]["opinions"]
+    assert "A lamp goes on around six. / Sensed. It thinks so. / What it rests on / it was <i>so</i>" in told["first"]["room"]
+    assert "Anna said: The window faces east. / Told on" in told["first"]["room"]
     assert told["offered"] == ["speak-line", "notify-line", "dictate"]
     assert told["off"] == ["speak", "notify"]
     assert told["learned"] == ["Cleo", "Cleo"]

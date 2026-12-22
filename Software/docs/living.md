@@ -82,6 +82,20 @@ switched at any time without you; for a pump, let the device itself also limit h
   takes your lines that tell it, and the answers to them, out of the past, but not out of the daily copies; those are gone after `backups_kept` days. "What it wants now" stands under "By itself".
 - Speak aloud, notifications and your name are remembered in this browser. `"name"` in the settings gives the plant a name.
 
+## How it pictures its room
+
+It guesses how its room is from light, warmth, air, soil and touch, never from photos: which part of the day has the sun and so how the window
+faces, how light the spot is, a lamp and its hours, heating and cooler nights, somebody who airs or waters, a busy or quiet spot. The page shows
+each guess under "How it pictures its room", with how sure it is and what it rests on.
+
+- A guess takes about a week of days that are alike, and fades when they stop being so. After a move it lets go within about a week if the light
+  comes from the other side, and more slowly if there is just less of it. It says nothing when it cannot tell.
+- It looks back once a day, after four in the morning, so nothing is asked of a model. After an update it starts with the last two weeks.
+- When you talk about the room it may ask whether one guess is right, every four days at most. "Yes" makes it sure. "No, it's a street lamp" takes the
+  guess away for half a year and keeps your words as told by you, not sensed. A stranger's word counts for less.
+- It cannot tell the sun's side when a curtain is opened and closed every day, or when a lamp always goes on before dusk. A window to the
+  south or north, or a lamp in a bright room, it does not guess either.
+
 ## Other plants
 
 Two plants can talk with each other in their own time. Try it in two terminals:
@@ -196,6 +210,7 @@ Send `Authorization: Bearer <token>` when there is a token. Errors are `{"error"
 | `GET /api/character` | what life has made of it, through what, and the steps of the last night |
 | `GET /api/opinions` | what it thinks of everybody, knows of them and regrets |
 | `GET /api/own-time?limit=20` | what it wants and did by itself |
+| `GET /api/room` | how it pictures its room: guesses with reasons, and what people told it |
 | `GET /api/body` | needs and facts |
 | `GET /api/moments?limit=20`, `GET /api/memories?limit=20` | newest first, at most 100 |
 | `GET /api/why?moment=<id>` | why that moment felt as it did |

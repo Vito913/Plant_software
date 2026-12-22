@@ -27,6 +27,9 @@ FORM = {
     "is_secret": True,
     "asks_to_forget": False,
     "forget": [1, 9, 0],
+    "room_right": 0,
+    "room_wrong": 2,
+    "room_told": "The window faces east.",
     "gist": 'called you "weed"\nand left.',
     "about_others": [
         {"name": "Ben", "kind": "person", "good": 1, "what": "waters well"},

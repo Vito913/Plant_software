@@ -36,7 +36,8 @@ from .opinions import (
 )
 from .ports import FormFiller, ServiceError, Thing, World
 from .reasons import ago, quoted, straight
-from .response import FORBIDDEN, FORBIDDEN_UNASKED, may_reach_out, read_prompt, who_just_left
+from .response import FORBIDDEN, FORBIDDEN_UNASKED, PICTURED, may_reach_out, read_prompt, who_just_left
+from .room import after_asking as after_asking_on_room, in_words as room_in_words
 from .talk import goes_on
 from .trying import after_use, is_too_soon, what_it_learned
 from .types import Act, Exchange, LifeState, Memory, Opinion, OwnTurn, Sensor
@@ -347,7 +348,8 @@ def after_own_words(state: LifeState, people: Mapping[str | None, bool], text: s
         if known := find(opinions, name):
             new = after_asking(after_saying_sorry(known, text, now, settings), text, now)
             opinions = tuple(new if one is known else one for one in opinions)
-    return after_telling(state.model_copy(update={"opinions": opinions}), text)
+    room = after_asking_on_room(state.room, text, now)
+    return after_telling(state.model_copy(update={"opinions": opinions, "room": room}), text)
 
 
 def with_side_talk(state: LifeState, name: str, lines: Sequence[Exchange]) -> LifeState:
@@ -381,6 +383,7 @@ def _environment(
     blocks = [
         f"It is {now:%A}, {now:%H:%M}. You are awake. You wanted to be, because: {woke}",
         _listed("Your body and what is around it:", around.look()),
+        _listed(PICTURED, room_in_words(state.room, now)),
         f"What you feel now: {around.feeling}." if around.feeling else "",
         _listed("Where that comes from:", around.reasons),
         _listed("What you want now, the strongest first:", wants_in_words(state, now, settings)),

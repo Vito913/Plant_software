@@ -1,6 +1,6 @@
 """Data shapes shared by every part of the inner life. All are immutable and can be saved as JSON."""
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 import math
 from typing import Annotated, Any, Final, Literal, Self
@@ -536,6 +536,9 @@ class Heard(Shape):
         own_fault: How much the plant's own last words hurt them or were mistaken
         own_fault_what: What was wrong with them: "said that they never come"
         forgives: They forgive the plant
+        room_right: The guess about the room that they say is right
+        room_wrong: The one that they say is wrong
+        room_told: What they tell about the room themselves
         problem: Why a simpler listener had to answer
     """
 
@@ -559,6 +562,9 @@ class Heard(Shape):
     own_fault_what: str = ""
     forgives: bool = False
     about_others: tuple[Hearsay, ...] = ()
+    room_right: str | None = None
+    room_wrong: str | None = None
+    room_told: str = ""
     listener: str
     problem: str | None = None
 
@@ -772,6 +778,122 @@ class Tried(Shape):
     learned: dict[str, str] = {}
 
 
+# ---------- the room ----------
+
+type RoomTopic = Literal["sun", "light", "early lamp", "late lamp", "nights", "heating", "airing", "watering", "touches"]
+
+
+class LampHours(Shape):
+    """From when to when a lamp was on, in minutes after local midnight, and how many lux it added."""
+
+    on: Annotated[int, Field(ge=0, lt=1440)]
+    off: Annotated[int, Field(ge=0, lt=1440)]
+    lux: float
+
+
+class RoomDay(Shape):
+    """What one day, from four in the morning to the next, tells of the room. This is all that is kept of its readings.
+
+    Attributes:
+        day: The date on which it began
+        light: Middle light of each local hour in lux, without that of a lamp. None when it was not measured well or the plant
+            had changed it itself
+        sees_steps: Readings came often enough to notice that a lamp is switched
+        lamps: When a lamp was on
+        middle: Middle of the daylight in minutes after midnight UTC, None when dawn or dusk was not seen
+        daylight: Minutes from dawn to dusk
+        side: How much more light the first half of the daylight had than the second, -1 to 1
+        warmth: Middle temperature by day
+        warmth_at_night: The same in the night after it
+        warmed: When it became warmer while it was still dark, in minutes after local midnight
+        felt_morning: The warmth of the morning was measured
+        aired: When warmth and moisture dropped at once and came back
+        watered: The soil became wetter, and not by the plant itself
+        touches: Taps and shakes, None when they were not counted
+    """
+
+    day: date
+    light: tuple[float | None, ...] = ()
+    sees_steps: bool = False
+    lamps: tuple[LampHours, ...] = ()
+    middle: float | None = None
+    daylight: float | None = None
+    side: Signed | None = None
+    warmth: float | None = None
+    warmth_at_night: float | None = None
+    warmed: int | None = None
+    felt_morning: bool = False
+    aired: int | None = None
+    watered: bool = False
+    touches: int | None = None
+
+
+class RoomGuess(Shape):
+    """Something that the plant believes of its room.
+
+    Attributes:
+        value: Which of the possible guesses on this topic it is, such as "morning" for the sun
+        text: A plain sentence without its first capital and last stop
+        reasons: What it rests on, in plain words
+        first: When it was first held
+        last: When something last supported it
+        asked: When the plant last asked somebody whether it is right
+        confirmed_by: Who said that it is right, "someone" for a person without a name
+    """
+
+    topic: RoomTopic
+    value: str = ""
+    text: str
+    sureness: Unit
+    reasons: tuple[str, ...] = ()
+    first: AwareDatetime
+    last: AwareDatetime
+    asked: AwareDatetime | None = None
+    confirmed_by: str | None = None
+
+
+class RoomAnswer(Shape):
+    """What somebody said about a guess. `weight` is how far they were believed then."""
+
+    topic: RoomTopic
+    value: str = ""
+    is_right: bool
+    by: str
+    weight: Unit
+    time: AwareDatetime
+
+
+class RoomTold(Shape):
+    """What somebody told about the room: heard, not sensed. `instead_of` is the topic on which they corrected a guess."""
+
+    text: str
+    by: str
+    weight: Unit
+    time: AwareDatetime
+    instead_of: RoomTopic | None = None
+
+
+class RoomPicture(Shape):
+    """How the plant pictures its room, from what it sensed over days. It never saw it.
+
+    Attributes:
+        days: The last days, oldest first
+        until: The first day that was not looked at yet
+        since: From which day on a topic counts, because everything before was contradicted
+        left_so: Things that the plant itself left in another state than their usual one, since when
+        asked: When it last asked about any guess
+    """
+
+    days: tuple[RoomDay, ...] = ()
+    until: date | None = None
+    guesses: tuple[RoomGuess, ...] = ()
+    answers: tuple[RoomAnswer, ...] = ()
+    told: tuple[RoomTold, ...] = ()
+    since: dict[RoomTopic, date] = {}
+    left_so: dict[str, AwareDatetime] = {}
+    asked: AwareDatetime | None = None
+
+
 # ---------- a whole moment ----------
 
 
@@ -835,6 +957,7 @@ class LifeState(Shape):
         trials: Uses of things of which it does not know yet what follows
         tried: What it knows of each thing around it
         untold: What it lived through or found out and has told nobody
+        room: How it pictures the room it lives in
     """
 
     mood: MoodState
@@ -865,6 +988,7 @@ class LifeState(Shape):
     trials: tuple[Trial, ...] = ()
     tried: dict[str, Tried] = {}
     untold: tuple[Exchange, ...] = ()
+    room: RoomPicture = RoomPicture()
 
     @classmethod
     def newborn(cls, now: datetime, temperament: Pad = NEUTRAL) -> Self:

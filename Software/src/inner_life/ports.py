@@ -1,6 +1,6 @@
 """What the inner life needs from outside. Everything here is passed in, so tests need no network."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
@@ -84,8 +84,12 @@ class Listener(Protocol):
 
     def listen(
         self, message: str, talk: Sequence[Exchange], who: str | None, *, known: Sequence[str] = (), now: datetime | None = None,
+        room: Mapping[str, bool] | None = None,
     ) -> Heard:
-        """Read a message, given the talk before it, who says it, what is known of their life, and the local time."""
+        """Read a message, given the talk before it, who says it, what is known of their life, and the local time.
+
+        `room` holds the plant's guesses about its room, only when the words can be about them, and whether it asked about each.
+        """
         ...
 
 

@@ -63,6 +63,7 @@ NOT_CLEAR: Final = (
 )
 type Forgot = Literal["gone", "unknown", "unclear"]
 UNCHANGED: Final = "Nothing has clearly changed yet. That takes weeks or months."
+PICTURED: Final = "How you picture the room you live in, guessed from what you sense. You have never seen it:"
 SILENCE: Final = re.compile(r"^\W*silence\W*$", re.IGNORECASE)  # how the model says that it does not answer
 LINE_KEPT: Final = 400  # characters of an earlier line of a talk
 # Each until this hour
@@ -116,6 +117,7 @@ def respond(
     leaves: bool = False,
     forgot: Forgot | None = None,
     language: str | None = None,
+    room: Sequence[str] = (),
 ) -> Reply:
     """Let the plant say something about this moment.
 
@@ -136,6 +138,7 @@ def respond(
         leaves: This person says goodbye
         forgot: What came of it that they asked it to forget something; None when they did not ask
         language: The language of their newest words, by its English name
+        room: How it pictures its room, only when the talk is about that
 
     Returns:
         Reply: `text` is None, with the reason, when the model gave nothing that can be said
@@ -148,11 +151,12 @@ def respond(
         "as they leave": leaves,
         "may stay silent": may_be_silent,
         "asked how it has changed": changed is not None,
+        "about its room": bool(room),
     }
     called = [f"People call you {name}."] if name else []
     wanted = [read_prompt("persona.md", part) for part, is_wanted in parts.items() if is_wanted]
     system = "\n\n".join([read_prompt("persona.md", "always"), *called, *wanted])
-    prompt = _moment_in_words(situation, feeling, recalled, state, settings, reasons, changed, opinion, (facts, on_mind, forgot))
+    prompt = _moment_in_words(situation, feeling, recalled, state, settings, reasons, changed, opinion, (facts, on_mind, forgot, room))
     prompt += f" Answer in {language}." if language else ""
     is_asked = situation.event.kind is EventKind.CHAT
     forbidden = FORBIDDEN_AT_GOODBYE if leaves else FORBIDDEN_IN_ANSWERS if is_asked else FORBIDDEN_AT_EVENTS
@@ -280,11 +284,11 @@ def _moment_in_words(
     reasons: Sequence[str],
     changed: Sequence[str] | None,
     opinion: Sequence[str],
-    rest: tuple[Sequence[str], str | None, Forgot | None],
+    rest: tuple[Sequence[str], str | None, Forgot | None, Sequence[str]],
 ) -> str:
     """Write the changing part of the prompt: now, the feeling and its reasons, what came before, and last the talk."""
     event, now = situation.event, situation.time
-    facts, on_mind, forgot = rest
+    facts, on_mind, forgot, room = rest
     happened = [fact.text for fact in event.facts]
     noticed = [text for text in situation.fact_texts if text not in happened]
     blocks = [
@@ -292,6 +296,7 @@ def _moment_in_words(
         _listed("What just happened:", happened),
         _listed("What you notice now:", noticed or ([] if happened else ["nothing you can be sure of"])),
     ]
+    blocks.append(_listed(PICTURED, room))
     if feeling is not None:
         blocks += [
             f"What you feel now: {feeling_in_words(feeling)}.",
