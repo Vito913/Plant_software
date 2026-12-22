@@ -22,6 +22,7 @@ from src.used_types import (
     EmotionalPlantState,
     PadValues,
     PlantState,
+    ProcessedInteraction,
 )
 from src.utils.logging_config import get_component_logger
 
@@ -81,6 +82,7 @@ class PlantAgent:
             prompt_vars = {
                 "plant_type": state["plant_type"],
                 "messages": state["messages"],
+                "recalled_memories": self._describe_memories(state.get("recalled", [])),
             }
 
             # Add emotional context if available
@@ -131,11 +133,17 @@ class PlantAgent:
             appraisal_type = self.profile.appraisal_type
 
             self.logger.info("Performing %s appraisal", appraisal_type)
+            # Events are felt through the body and memories; the agent's own reply is only judged
+            is_event = state["first_appraisal"]
             state["emotional_model"].appraise(
                 input_text=str(input_text),
                 recent_occurrence=state["recent_interaction"],
+                conditions=state["conditions"] if is_event else None,
+                recalled=state["recalled"] if is_event else None,
             )
-            if state.get("first_appraisal"):
+            if judgement := getattr(state["emotional_model"], "last_appraisal", None):
+                state["appraised_by"] = [*state["appraised_by"], judgement.source]
+            if is_event:
                 state["first_appraisal"] = False
                 state["pad_before"] = state["emotional_model"].get_pad().copy()
             else:
@@ -196,22 +204,20 @@ class PlantAgent:
         chat_history: list[BaseMessage],
         recent_interaction: BaseMessage | None,
         *,
-        run_simulation: bool = False,
+        conditions: dict[str, float] | None = None,
+        recalled: list[ProcessedInteraction] | None = None,
     ) -> dict[str, Any]:
         """Run the agent with the given chat history.
 
         Args:
             chat_history: List of previous messages
             recent_interaction: Optional recent interaction to consider
-            run_simulation: Flag to indicate if the run is a simulation
-
+            conditions: Sensor readings at the event
+            recalled: Memories that the event brought back, best first
 
         Returns:
             Dictionary containing final message and metadata
         """
-        # Update tools before running to ensure we have the latest tools
-        # This is particularly important for simulation runs where flags change
-
         thread_id = f"{self.profile.agent_id}_{self.call_count}"
         self.logger.info("Starting agent run")
         has_pre_appraisal = self.profile.appraisal_type in {"both", "pre"}
@@ -224,7 +230,10 @@ class PlantAgent:
                 "pad_after": PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
                 "emotional_model": self.emotional_model,
                 "first_appraisal": has_pre_appraisal,
-                "recent_interaction": recent_interaction,
+                "recent_interaction": str(recent_interaction.content) if recent_interaction else None,
+                "conditions": conditions or {},
+                "recalled": recalled or [],
+                "appraised_by": [],
             }
             self.logger.debug("Initialized emotional state")
         else:
@@ -257,6 +266,8 @@ class PlantAgent:
             result["pad_before"] = output.get("pad_before")
         if self.profile.appraisal_type in {"both", "post"}:
             result["pad_after"] = output.get("pad_after")
+        if output.get("appraised_by"):
+            result["appraised_by"] = output["appraised_by"]
 
         # Add tool usage and tool call/response info (old robust logic)
         tool_calls = []
@@ -321,6 +332,9 @@ class PlantAgent:
 
         if self.profile.chroma:
             system_message += """
+        Memories that came back to you just now, on their own:
+        {recalled_memories}
+
         You have access to your stored memories and can recall past experiences using the following abilities:
         - Recall recent interactions to understand what has happened lately.
         - Remember specific details or events from your memory.
@@ -344,6 +358,15 @@ class PlantAgent:
                 MessagesPlaceholder(variable_name="messages"),
             ],
         )
+
+    @staticmethod
+    def _describe_memories(recalled: list[ProcessedInteraction]) -> str:
+        """Write recalled memories as lines for the prompt, with how each one felt."""
+        lines = []
+        for memory in recalled:
+            felt = f" How it felt: {memory['felt']}" if memory.get("felt") else ""
+            lines.append(f"- {memory['summary']}{felt}")
+        return "\n".join(lines) or "Nothing in particular."
 
     def _get_state_class(self) -> type:
         """Returns appropriate state class based on capabilities."""

@@ -61,9 +61,6 @@ class Database(DatabaseProtocol):
         if cls._instance is None:
             cls._instance = cls(credentials)
             cls.logger.debug("Created new Database singleton instance")
-        if cls._pool is None:
-            cls._instance.create_pool()
-            cls.logger.debug("Created new connection pool for existing instance")
         if verbose:
             cls.logger = get_component_logger(
                 component="database",
@@ -110,12 +107,16 @@ class Database(DatabaseProtocol):
 
         Raises:
             InitializationError: If the connection pool is not initialized
+            DatabaseError: If the pool cannot provide a connection
         """
         if not self._pool:
             self.logger.error("Connection pool not initialized during get_connection() call")
             raise InitializationError(component="Database", message="Connection pool is not initialized")
         self.logger.debug("Getting connection from pool")
-        return self._pool.get_connection()
+        try:
+            return self._pool.get_connection()
+        except Error as e:
+            raise DatabaseError(message=f"Failed to get a connection: {e}") from e
 
     def execute_query(self, query: str, params: tuple[Any, ...] | None = None) -> QueryResult:
         """Execute a SQL query and return results for SELECT queries.

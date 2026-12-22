@@ -10,6 +10,7 @@ from .flagger_helper import (
     check_light_levels,
     check_soil_moisture,
     check_temperature,
+    get_conditions,
     process_flags,
     update_average_soil_moisture,
 )
@@ -54,6 +55,7 @@ __all__ += [
     "check_light_levels",
     "check_soil_moisture",
     "check_temperature",
+    "get_conditions",
     "process_flags",
     "update_average_soil_moisture",
 ]

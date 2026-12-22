@@ -9,6 +9,7 @@ from langchain_openai import ChatOpenAI
 from langgraph.graph.message import add_messages
 
 from .emotion_types import EmotionalResponseProtocol, PadValues
+from .tool_types import ProcessedInteraction
 
 if TYPE_CHECKING:
     from src.agent.tools import ToolManager
@@ -30,7 +31,7 @@ class AgentType(StrEnum):
     BOTH_BASIC = "both_basic"  # PAD values + pre/post appraisal
     BOTH_BASIC_TEXT = "both_basic_text"  # PAD as text + pre/post appraisal
     ADVANCE_EMOTIONAL = "advance_emotional"  # Emotional episodes + pre/post appraisal
-    ADVANCE_EMOTIONAL_TEXT = "advance_emotional_text"  # Emotional episodes + PAD values + pre/post appraisal + memory
+    ADVANCE_EMOTIONAL_TEXT = "advance_emotional_text"  # Emotional episodes + pre/post appraisal + PAD as text
     COMPLEX = "complex"  # Emotional episodes + pre/post appraisal + memory
     COMPLEX_TEXT = "complex_text"  # Emotional episodes + pre/post appraisal + memory + PAD as text
 
@@ -90,6 +91,9 @@ class EmotionalPlantState(TypedDict):
         first_appraisal: Whether this is the first emotional appraisal
         step_count: The current step count in the conversation history
         recent_interaction: The most recent interaction string or None
+        conditions: Sensor readings at the event
+        recalled: Memories that the event brought back
+        appraised_by: Which appraiser judged each appraisal, in order
     """
 
     plant_type: str
@@ -99,6 +103,9 @@ class EmotionalPlantState(TypedDict):
     emotional_model: EmotionalResponseProtocol
     first_appraisal: bool
     recent_interaction: str | None
+    conditions: dict[str, float]
+    recalled: list[ProcessedInteraction]
+    appraised_by: list[str]
 
 
 @dataclass
@@ -251,7 +258,7 @@ class AgentProfile:
             "emodel": True,
             "pad_text": True,
             "appraisal_type": "both",
-            "memory_enabled": True,
+            "memory_enabled": False,
             "emotional_episodes": True,
         },
         AgentType.COMPLEX: {

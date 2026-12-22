@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import logging
 from typing import Any
 from unittest.mock import Mock, patch
@@ -7,7 +7,8 @@ from langchain_openai import ChatOpenAI
 import pytest
 from transformers.pipelines import Pipeline  # type: ignore
 
-from src.emotionality import EmotionalResponse
+from src.emotionality import EmotionalResponse, emotional_model as model_module
+from src.emotionality.appraiser import Appraisal, AppraisalContext, ClassicAppraiser
 from src.helpers import ekman_to_pad, pad_to_text
 from src.used_types import EmotionalEpisode, EmotionalEvent, PadValues
 from src.utils.logging_config import get_component_logger
@@ -70,6 +71,7 @@ def emotional_response(mock_llm: Mock, mock_classifier: Mock) -> EmotionalRespon
         classifier=mock_classifier,
         initial_pad=PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
         verbose=True,
+        appraiser=ClassicAppraiser(llm=mock_llm, classifier=mock_classifier),
     )
 
 
@@ -330,3 +332,242 @@ def test_emotion_distances() -> None:
     assert pad_to_text(almost_happy).lower().endswith("happy")
     # The very far point should not be classified as happy
     assert not pad_to_text(very_far_from_happy).lower().endswith("happy")
+
+
+BAD = PadValues(pleasure=-0.8, arousal=0.6, dominance=-0.5)
+FINE: dict[str, float | None] = {"temperature": 22, "humidity": 55, "soil_moisture": 35, "light_level": 600}
+DRY = {**FINE, "soil_moisture": 1}
+START = datetime(2025, 6, 1, 12, tzinfo=UTC)
+
+
+class FakeAppraiser:
+    """Returns a fixed judgement and keeps the context it was given."""
+
+    def __init__(self, pad: PadValues | None = None, intensity: float = 0.0, importance: float = 0.0) -> None:
+        self.pad = pad or PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
+        self.intensity = intensity
+        self.importance = importance
+        self.context: AppraisalContext | None = None
+
+    def appraise(self, text: str, context: AppraisalContext) -> Appraisal:
+        self.context = context
+        return Appraisal(
+            novelty=0,
+            pleasantness=0,
+            goal_conduciveness=0,
+            coping_potential=0.5,
+            norm_compatibility=0,
+            importance=self.importance,
+            intensity=self.intensity,
+            pad=self.pad.copy(),
+            source="fake",
+        )
+
+
+class Clock:
+    """A clock the test moves by hand."""
+
+    def __init__(self) -> None:
+        self.now = START
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def forward(self, hours: float) -> None:
+        self.now += timedelta(hours=hours)
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    fake = Clock()
+    monkeypatch.setattr(model_module, "get_time", fake)
+    return fake
+
+
+def plant(appraiser: FakeAppraiser | None = None, **kwargs: Any) -> EmotionalResponse:
+    return EmotionalResponse(llm=None, classifier=None, verbose=False, appraiser=appraiser or FakeAppraiser(), **kwargs)
+
+
+def memory(mood: PadValues, relevance: float = 1.0, strength: float = 1.0) -> Any:
+    return {"id": "1", "summary": "s", "time": None, "felt": "in words", "emotionality": mood, "relevance": relevance, "strength": strength}
+
+
+def size(pad: PadValues) -> float:
+    return max(abs(pad["pleasure"]), abs(pad["arousal"]), abs(pad["dominance"]))
+
+
+def test_one_mood_everywhere(clock: Clock) -> None:
+    model = plant()
+    model._create_event("bad", BAD, 1.0, 0.9)
+    clock.forward(5)
+    mood = model.get_pad()
+    assert model.current_pad == mood == model._decayed_pad_sum() == model.get_focused_emotional_state()["current_pad"]
+    assert model.get_pad_text() == pad_to_text(mood)
+
+
+def test_equal_events_fade_with_time_alone(clock: Clock) -> None:
+    model = plant()
+    for _ in range(6):
+        model._create_event("bad", BAD, 1.0, 0.9)
+    before = model.get_pad()
+    clock.forward(24)
+    assert size(model.get_pad()) < 0.15 * size(before)
+    clock.forward(24 * 7)
+    assert model.get_pad_text() == "neutral"
+
+
+def test_reading_the_mood_does_not_change_it(clock: Clock) -> None:
+    read_often, read_once = plant(), plant()
+    for model in (read_often, read_once):
+        model._create_event("bad", BAD, 1.0, 0.9)
+    for _ in range(10):
+        clock.forward(1)
+        read_often.get_pad()
+    assert read_often.get_pad() == read_once.get_pad()
+
+
+def test_mood_can_be_saved_and_restored(clock: Clock) -> None:
+    model, restored = plant(), plant()
+    model._create_event("bad", BAD, 1.0, 0.9)
+    saved, saved_at = model.current_pad, model.last_update
+    clock.forward(6)
+    restored.current_pad = saved
+    restored.last_update = saved_at
+    assert restored.get_pad() == pytest.approx(model.get_pad())
+
+
+@pytest.mark.usefixtures("clock")
+def test_mood_stays_in_range() -> None:
+    model = plant(emotional_stability=0.0)
+    for _ in range(100):
+        model._create_event("x", PadValues(pleasure=-9.0, arousal=9.0, dominance=-9.0), 1.0, 1.0)
+    assert size(model.get_pad()) <= 1
+
+
+def test_episode_ends_without_a_new_event(clock: Clock) -> None:
+    model = plant()
+    model._create_event("bad", BAD, 1.0, 0.9)
+    end = model.emotional_episodes[0].end_time
+    clock.now = end - timedelta(minutes=1)
+    assert model.get_most_severe_episode_description() == "bad"
+    clock.now = end
+    assert model.get_most_severe_episode_description() is None
+    assert model.emotional_episodes == []
+
+
+def test_repeated_stimulus_prolongs_its_episode(clock: Clock) -> None:
+    model = plant()
+    model._create_event("bad", BAD, 1.0, 0.9)
+    end = model.emotional_episodes[0].end_time
+    clock.forward(1)
+    model._create_event("bad", BAD, 1.0, 0.9)
+    assert len(model.emotional_episodes) == 1
+    assert model.emotional_episodes[0].end_time > end
+
+
+def test_body_alone_moves_the_mood_for_neutral_text(clock: Clock) -> None:
+    fake = FakeAppraiser()
+    model = plant(fake)
+    model.appraise("Soil moisture is 1 %.", None, conditions=DRY)
+    assert model.get_pad()["pleasure"] < -0.1
+    assert fake.context is not None
+    assert "soil moisture" in fake.context.body
+    assert model.emotional_episodes
+    unpleasant = model.get_pad()["pleasure"]
+    clock.forward(1)
+    model.appraise("Soil moisture is 35 %.", None, conditions=FINE)
+    assert model.get_pad()["pleasure"] > unpleasant + 0.2
+
+
+def test_need_lasting_over_many_readings_lowers_dominance(clock: Clock) -> None:
+    model = plant()
+    model.appraise("reading", None, conditions=DRY)
+    first = model.last_feeling
+    for _ in range(12):
+        clock.forward(2)
+        model.appraise("reading", None, conditions=DRY)
+    assert first is not None
+    assert model.last_feeling is not None
+    assert model.last_feeling.unmet_hours["soil_moisture"] == 24
+    assert model.last_feeling.pad["dominance"] < first.pad["dominance"]
+
+
+def test_partial_readings_are_compared_with_the_last_known(clock: Clock) -> None:
+    model = plant()
+    model.appraise("reading", None, conditions=DRY)
+    clock.forward(1)
+    model.appraise("reading", None, conditions={"temperature": 22})
+    clock.forward(1)
+    model.appraise("reading", None, conditions=FINE)
+    assert model.last_feeling is not None
+    assert model.last_feeling.intensity > 0.3
+
+
+@pytest.mark.usefixtures("clock")
+def test_harsh_words_hurt_in_comfort() -> None:
+    model = plant(FakeAppraiser(BAD, intensity=0.8, importance=0.8))
+    model.appraise("Nobody wants you.", None, conditions=FINE)
+    assert model.get_pad()["pleasure"] < -0.15
+
+
+@pytest.mark.usefixtures("clock")
+def test_own_reply_uses_only_the_appraisal() -> None:
+    good = PadValues(pleasure=0.6, arousal=0.2, dominance=0.2)
+    model = plant(FakeAppraiser(good, intensity=0.5, importance=0.5))
+    model.appraise("I feel well.", None, recalled=[memory(BAD)])
+    assert model.latest_event is not None
+    assert model.latest_event.pad_values == good
+    assert model.last_feeling is None
+
+
+@pytest.mark.usefixtures("clock")
+def test_recalled_feelings_bias_by_relevance_and_strength() -> None:
+    def pleasure(*recalled: Any) -> float:
+        model = plant(FakeAppraiser(PadValues(pleasure=0.2, arousal=0.0, dominance=0.0), 0.5, 0.5))
+        model.appraise("hello", None, conditions={}, recalled=list(recalled))
+        return model.latest_event.pad_values["pleasure"] if model.latest_event else 0.0
+
+    assert pleasure(memory(BAD)) < pleasure(memory(BAD, relevance=0.3)) < pleasure()
+    assert pleasure(memory(BAD, strength=0.3)) < pleasure()
+    assert pleasure(memory(BAD, relevance=0.0)) == pleasure()
+    assert pleasure({"id": "1", "summary": None, "time": None}) == pleasure()
+    many = pleasure(*[memory(BAD)] * 50)
+    assert many == pytest.approx(0.2 + model_module.MAX_RECALL_SHARE * (BAD["pleasure"] - 0.2))
+
+
+@pytest.mark.usefixtures("clock")
+def test_memory_without_relevance_or_strength_counts() -> None:
+    model = plant()
+    model.appraise("hello", None, conditions={}, recalled=[{"id": "1", "summary": "s", "time": None, "emotionality": BAD}])
+    assert model.get_pad()["pleasure"] < 0
+
+
+@pytest.mark.parametrize("hours", [0, 1])
+@pytest.mark.parametrize("remember", ["mood", "event"])
+def test_recall_cannot_spiral(clock: Clock, remember: str, hours: int) -> None:
+    model = plant()
+    model._create_event("bad", BAD, 1.0, 0.9)
+    start = size(model.get_pad())
+    felt = [BAD]
+    for _ in range(200):
+        clock.forward(hours)
+        model.appraise("Nothing has changed.", None, conditions={}, recalled=[memory(pad) for pad in felt[-10:]])
+        assert model.latest_event is not None
+        felt.append(model.get_pad() if remember == "mood" else model.latest_event.pad_values)
+        assert size(model.get_pad()) <= start + 1e-9
+    if hours:
+        assert size(model.get_pad()) < 0.01
+
+
+@pytest.mark.usefixtures("clock")
+def test_recall_cannot_deepen_a_lasting_need() -> None:
+    def settle(*, recall: bool) -> float:
+        model = plant()
+        felt: list[PadValues] = []
+        for _ in range(200):
+            recalled = [memory(pad) for pad in felt[-10:]] if recall else []
+            model.appraise("Soil moisture is 1 %.", None, conditions=DRY, recalled=recalled)
+            felt.append(model.get_pad())
+        return model.get_pad()["pleasure"]
+
+    assert settle(recall=True) >= settle(recall=False) - 0.05

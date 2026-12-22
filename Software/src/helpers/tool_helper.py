@@ -7,7 +7,7 @@ including authentication, plant search, and data retrieval operations.
 from collections.abc import Callable
 import logging
 import math
-from typing import Any, cast
+from typing import Any, Final, cast
 
 from langchain.schema.messages import SystemMessage
 from langchain_core.callbacks import AsyncCallbackManagerForToolRun, CallbackManagerForToolRun
@@ -151,6 +151,9 @@ def format_interactions(interactions: list[ProcessedInteraction]) -> str:
         if summary := interaction.get("summary"):
             entry += f"Summary: {summary}\n"
 
+        if felt := interaction.get("felt"):
+            entry += f"How it felt: {felt}\n"
+
         # Get emotionality values with defaults
         if emotionality := interaction.get("emotionality"):
             pleasure = emotionality.get("pleasure")
@@ -161,6 +164,98 @@ def format_interactions(interactions: list[ProcessedInteraction]) -> str:
         formatted_entries.append(entry.strip())
     # Join all formatted entries with double newlines
     return "\n\n".join(formatted_entries)
+
+
+# Lowest, highest and usual value of a reading; no usual value means the time of day decides
+type ReadingRange = tuple[float, float, float | None]
+type Readings = dict[str, ReadingRange]
+
+ANY: Final = 1e9
+
+# The readings under which each flag is true, from the check_* rules in flagger_helper.py and
+# configs/plant.json. A flag with several rows is true under any of them. The order is the precedence:
+# a flag that cannot be true together with the flags above it gives way. Averages that "hs", "hd" and
+# "dr" are compared with are those of an uneventful simulated day, about 17 C and 64%.
+FLAG_READINGS: Final[dict[str, list[Readings]]] = {
+    # Soil. Watering is a rise from dry soil, so it ends inside the comfortable range
+    "wat": [{"soil_moisture": (30, 100, 55)}],
+    "nwat": [{"soil_moisture": (30, 100, 55)}],
+    "wl": [{"soil_moisture": (1, 9, 7)}],
+    "wh": [{"soil_moisture": (61, 100, 85)}],
+    # Temperature and humidity
+    "th": [{"temperature": (32, 40, 34)}],
+    "tl": [{"temperature": (0, 13, 11)}],
+    "hh": [{"humidity": (81, 100, 85)}],
+    "hl": [{"humidity": (5, 29, 25)}],
+    "hs": [{"humidity": (79, 100, 80)}],
+    "hd": [{"humidity": (5, 45, 40)}],
+    # Both together
+    "fr": [{"temperature": (21, 40, 24), "humidity": (81, 100, 85)}],
+    "lvpd": [
+        {"temperature": (0, 24, 22), "humidity": (78, 100, 78)},
+        {"temperature": (0, 40, 30), "humidity": (90, 100, 90)},
+    ],
+    "hvpd": [{"temperature": (28, 40, 29), "humidity": (5, 40, 35)}],
+    "dr": [
+        {"temperature": (21, 40, 21), "humidity": (5, 48, 45)},
+        {"temperature": (21, 40, 21), "humidity": (76, 100, 78)},
+        {"temperature": (0, 13, 13), "humidity": (5, 48, 45)},
+        {"temperature": (0, 13, 13), "humidity": (76, 100, 78)},
+    ],
+    "or": [{"soil_moisture": (71, 100, 75), "humidity": (71, 100, 75)}],
+    # Light
+    "nlh": [{"light_level": (160, ANY, 200)}],
+    "ll": [{"light_level": (1, 2.5, 2)}],
+    "vhl": [{"light_level": (1000, ANY, 15000)}],
+    "lmh": [{"light_level": (400, 999, 700)}],
+    # No rule about a single reading, only a usual value
+    "tu": [{"temperature": (0, 40, 24)}],
+    "wake": [{"temperature": (0, 40, 20), "light_level": (0, ANY, 200)}],
+    "sleep": [{"temperature": (0, 40, 18), "light_level": (0, ANY, 5)}],
+    "nmv": [{"temperature": (0, 40, 17), "light_level": (0, ANY, 5)}],
+}
+
+# Without a flag that says otherwise, readings stay within the limits of configs/plant.json
+UNFLAGGED_READINGS: Final[Readings] = {
+    "temperature": (14, 31, None),
+    "humidity": (30, 80, None),
+    "soil_moisture": (10, 60, None),
+}
+
+
+def _narrow(current: Readings, added: Readings) -> Readings | None:
+    """Return the ranges that satisfy both, keeping the current usual values, or None if there are none."""
+    result = dict(current)
+    for name, (low, high, usual) in added.items():
+        old_low, old_high, old_usual = current.get(name, (low, high, None))
+        low, high = max(low, old_low), min(high, old_high)  # noqa: PLW2901
+        if low > high:
+            return None
+        result[name] = (low, high, usual if old_usual is None else old_usual)
+    return result
+
+
+def combine_flags(flags: list[str]) -> tuple[Readings, list[str]]:
+    """Find readings under which as many of the flags as possible are true, whatever their order.
+
+    Args:
+        flags: The flags of one event
+
+    Returns:
+        The range of each reading, and the flags that are true within them. Flags that say nothing
+        about the readings are in neither.
+    """
+    options: list[Readings] = [{}]
+    kept = []
+    for flag, rows in FLAG_READINGS.items():
+        if flag in flags:
+            narrowed = [ranges for option in options for row in rows if (ranges := _narrow(option, row)) is not None]
+            if narrowed:
+                options = narrowed
+                kept.append(flag)
+    for name, limits in UNFLAGGED_READINGS.items():
+        options = [ranges for option in options if (ranges := _narrow(option, {name: limits})) is not None] or options
+    return options[0], kept
 
 
 def generate_flag_based_sensor_data(flags: list[str]) -> FlagBasedSensorData:
@@ -179,8 +274,6 @@ def generate_flag_based_sensor_data(flags: list[str]) -> FlagBasedSensorData:
         FlagBasedSensorData: Generated sensor data based on the flag
     """
     current_datetime = get_time()
-
-    logger = get_component_logger(component="tool_helper", name="generate_sensor_data", level=logging.INFO)
 
     # Default values dictionary
     data: dict[str, str | float] = {
@@ -256,7 +349,7 @@ def generate_flag_based_sensor_data(flags: list[str]) -> FlagBasedSensorData:
         progress = (hour_float - 14) / 6  # 0 at 2pm, 1 at 8pm
         light_level = 3000.0 - progress * (3000.0 - 50.0)
     else:  # Nighttime
-        # Very low light at night, higher if "nlh" flag is present
+        # Very low light at night
         light_level = 5.0  # Default nighttime ambient light
 
     # Update data with the calculated values, rounded to one decimal place
@@ -267,63 +360,11 @@ def generate_flag_based_sensor_data(flags: list[str]) -> FlagBasedSensorData:
         "light_level": round(light_level, 1),
     })
 
-    # Adjust values based on specific flags
-    flag_adjustments = {
-        # Temperature flags
-        "th": {"temperature": 28.5},  # High temperature
-        "tl": {"temperature": 15.0},  # Low temperature
-        "tu": {"temperature": 24.0},  # Temperature unstable
-        # Humidity flags
-        "hh": {"humidity": 85.0},  # High humidity
-        "hl": {"humidity": 25.0},  # Low humidity
-        "hs": {"humidity": 80.0},  # Humidity spike
-        "hd": {"humidity": 40.0},  # Humidity drop
-        # Soil moisture flags
-        "wl": {"soil_moisture": 20.0},  # Low soil moisture (watering needed)
-        "wh": {"soil_moisture": 85.0},  # High soil moisture (overwatered)
-        "wat": {"soil_moisture": 75.0},  # Just watered
-        # Light flags
-        "ll": {"light_level": 10.0},  # Low light - explicitly set to very low value
-        "lmh": {"light_level": 1000.0},  # Medium-high light
-        "vhl": {"light_level": 15000.0},  # Very high light
-        # Compound condition flags
-        "dr": {"temperature": 20.0, "humidity": 45.0},  # Draft
-        "fr": {"temperature": 22.0, "humidity": 85.0},  # Fungus risk (warm & humid)
-        "lvpd": {"temperature": 24.0, "humidity": 80.0},  # Low vapor pressure deficit
-        "hvpd": {"temperature": 28.0, "humidity": 30.0},  # High vapor pressure deficit
-        "or": {"soil_moisture": 75.0, "humidity": 30.0},  # Overwatered but dry air
-        # Night flags - slightly cooler temperature and lower light
-        "sleep": {"temperature": 18.0, "light_level": 5.0},
-        "wake": {"temperature": 20.0, "light_level": 200.0},
-        "nmv": {"temperature": 17.0, "light_level": 5.0},  # Night movement
-        "nlh": {"temperature": 17.0, "light_level": 100.0},  # Night light high
-        "nwat": {"soil_moisture": 70.0, "temperature": 17.0, "light_level": 5.0},  # Night watering
-    }  # Store time-based calculations for potential logging/comparison
-    time_based_values = {
-        "temperature": data["temperature"],
-        "humidity": data["humidity"],
-        "soil_moisture": data["soil_moisture"],
-        "light_level": data["light_level"],
-    }
-
-    # Apply adjustments if flags are provided - ensure they override time-based values
-    flag_applied = {"temperature": False, "humidity": False, "soil_moisture": False, "light_level": False}
-
-    for flag in flags:
-        if flag in flag_adjustments:
-            logger.debug("Applying adjustments for flag: %s", flag)
-            # Track which values were explicitly set by flags
-            for key in flag_adjustments[flag]:
-                flag_applied[key] = True
-
-            # Update the data with flag-specific values
-            data.update(flag_adjustments[flag])
-
-    # Log the before/after values to show flag effects
-    if any(flag_applied.values()):
-        for key, applied in flag_applied.items():
-            if applied:
-                logger.debug("Flag override for %s: %s → %s", key, time_based_values[key], data[key])
+    # Move each value to what the flags say, or into the comfortable range when no flag is about it
+    ranges, _ = combine_flags(flags)
+    for name, (low, high, usual) in ranges.items():
+        value = float(data[name]) if usual is None else usual
+        data[name] = float(min(max(value, low), high))
 
     return cast("FlagBasedSensorData", data)
 
@@ -516,7 +557,7 @@ class RememberTool(BaseTool):
     def _run(self, query: str, n: int = 5, run_manager: CallbackManagerForToolRun | None = None) -> str:
         """Search memory by text query."""
         self.logger.debug("Searching interactions by text query")
-        interactions = self.chroma_manager.search_by_text(query, n)
+        interactions = self.chroma_manager.search_by_text(query, n, include_memories=True)
         return format_interactions(interactions)
 
     async def _arun(self, query: str, n: int = 5, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
@@ -550,10 +591,9 @@ class FullSearchTool(BaseTool):
         self.logger = logger
 
     def _run(self, occurrence: str, run_manager: CallbackManagerForToolRun | None = None) -> str:
-        """Get focused emotional state."""
-        self.logger.debug("Getting focused emotional state")
-        pad = self.emotional_model.get_pad()
-        memories = self.chroma_manager.search_by_text_and_emotion(query_text=occurrence, emotionality=pad)
+        """Recall what fits both the occurrence and the current mood."""
+        self.logger.debug("Recalling by occurrence and mood: %s", occurrence)
+        memories = self.chroma_manager.recall(query_text=occurrence, emotionality=self.emotional_model.get_pad())
         return format_interactions(memories)
 
     async def _arun(self, occurrence: str, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
@@ -864,18 +904,18 @@ class MemorizeTool(BaseTool):
         self.emotional_model = emotional_model
         self.logger = logger
 
-    def _run(self, interaction: str, run_manager: CallbackManagerForToolRun | None = None) -> str:
-        """Memorize a specific interaction."""
-        self.logger.debug("Memorizing interaction: %s", interaction)
+    def _run(self, text: str, run_manager: CallbackManagerForToolRun | None = None) -> str:
+        """Memorize a specific text."""
+        self.logger.debug("Memorizing: %s", text)
         emotionality = self.emotional_model.get_pad()
-        self.chroma_manager.add_memory(summary=interaction, emotionality=emotionality)
+        self.chroma_manager.add_memory(summary=text, emotionality=emotionality)
         return "You have successfully memorized what you said"
 
-    async def _arun(self, interaction: str, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
+    async def _arun(self, text: str, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
         """Run the tool asynchronously."""
         if run_manager:
-            return self._run(interaction, run_manager=run_manager.get_sync())
-        return self._run(interaction)
+            return self._run(text, run_manager=run_manager.get_sync())
+        return self._run(text)
 
 
 class RememberSomethingSpecific(BaseTool):
@@ -895,7 +935,7 @@ class RememberSomethingSpecific(BaseTool):
         self.chroma_manager = chroma_manager
         self.logger = logger
 
-    def _run(self, query: str, n: int, run_manager: CallbackManagerForToolRun | None = None) -> str:
+    def _run(self, query: str, n: int = 5, run_manager: CallbackManagerForToolRun | None = None) -> str:
         """Remember something specific: returns both memories and interactions."""
         self.logger.debug("Remembering something specific: %s", query)
         # Get explicit memories
@@ -912,7 +952,7 @@ class RememberSomethingSpecific(BaseTool):
             return "Couldn't remember anything specific about that."
         return "\n\n".join(result)
 
-    async def _arun(self, query: str, n: int, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
+    async def _arun(self, query: str, n: int = 5, run_manager: AsyncCallbackManagerForToolRun | None = None) -> str:
         """Run the tool asynchronously."""
         if run_manager:
             return self._run(query, n, run_manager=run_manager.get_sync())

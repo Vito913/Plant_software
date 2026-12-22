@@ -25,6 +25,8 @@ def get_env_args() -> list[str]:
         "AGENT_ID": "--agent-id",
         "RUN_MODE": "--mode",
         "DURATION": "--duration",
+        "RUN_NAME": "--run-name",
+        "REPEAT": "--repeat",
         "VERBOSE": "--verbose",
         "RUN_SIMULATION": "--dry-run",
     }

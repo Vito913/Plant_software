@@ -105,18 +105,19 @@ class MQTTService:
             self.logger.debug("Subscribed to topics: sensors, start, shock")
         else:
             self.connected = False
-            self.logger.error("Failed to connect to MQTT broker with result code %d", rc)
+            self.logger.error("Failed to connect to MQTT broker with result code %s", rc)
 
-    def _on_disconnect(self, client, userdata, rc, properties) -> None:
+    def _on_disconnect(self, client, userdata, disconnect_flags: mqtt.DisconnectFlags, rc, properties) -> None:
         """Handle disconnection from the MQTT broker.
 
         Args:
             client: MQTT client instance
             userdata: User data
+            disconnect_flags: Whether the broker sent the disconnect
             rc: Result code
             properties: Properties for disconnect (MQTT v5 only)
         """
-        self.logger.warning("Disconnected from MQTT broker with result code %d", rc)
+        self.logger.warning("Disconnected from MQTT broker with result code %s", rc)
         self.connected = False
 
     def _on_message(self, client, userdata, msg) -> None:
@@ -246,6 +247,9 @@ class MQTTService:
                         sensor_type=sensor_type,
                         plant_id=plant_id,  # Use the determined plant_id, not self.plant_id
                     )
+                    if sensor_id is None:
+                        self.logger.error("No sensor_id found for %s sensor, plant_id=%s", sensor_type, plant_id)
+                        continue
 
                     reading_data: dict[str, Any] = {
                         "sensor_id": sensor_id,
@@ -261,37 +265,7 @@ class MQTTService:
 
                     # For light sensor, store detailed color information
                     if sensor_type == "light" and reading_id:
-                        # Extract all relevant light and color data
-                        light_details = {}
-
-                        # Standard light data
-                        light_details["light_lux"] = value_float
-
-                        # Color temperature if available
-                        if "color_temperature" in sensor_data:
-                            light_details["color_temperature"] = sensor_data["color_temperature"]
-
-                        # Dominant color if available
-                        if "dominant_color" in sensor_data:
-                            light_details["dominant_color"] = sensor_data["dominant_color"]
-
-                        # Light status categorization if available
-                        if "light_status" in sensor_data:
-                            light_details["light_status"] = sensor_data["light_status"]
-
-                        # RGB data if available
-                        if "light_rgb" in sensor_data:
-                            light_details["light_rgb"] = sensor_data["light_rgb"]
-
-                        # Store all detailed light data in the reading_details table
-                        metadata_json = json.dumps(light_details)
-                        self.database.insert_data(
-                            table="reading_details",
-                            data={"reading_id": reading_id, "metadata": metadata_json},
-                            return_id=False,
-                        )
-
-                        self.logger.debug("Stored detailed light data: %s", light_details)
+                        self._store_light_details(reading_id=reading_id, lux=value_float, sensor_data=sensor_data)
 
                     self.logger.debug(
                         "Inserted reading for sensor %s: %s",
@@ -312,6 +286,26 @@ class MQTTService:
             raise MQTTError(message=f"Invalid sensor data format: {e}", topic="sensors") from e
         except Exception as e:
             raise MQTTError(message=f"Error processing sensor data: {e}", topic="sensors") from e
+
+    def _store_light_details(self, reading_id: int, lux: float, sensor_data: dict[str, Any]) -> None:
+        """Store the light and color details that belong to a light reading.
+
+        Args:
+            reading_id: ID of the stored light reading
+            lux: Light level of the reading
+            sensor_data: Message from the device, with whichever color details it measured
+        """
+        light_details: dict[str, Any] = {"light_lux": lux}
+        for key in ("color_temperature", "dominant_color", "light_status", "light_rgb"):
+            if key in sensor_data:
+                light_details[key] = sensor_data[key]
+
+        self.database.insert_data(
+            table="reading_details",
+            data={"reading_id": reading_id, "metadata": json.dumps(light_details)},
+            return_id=False,
+        )
+        self.logger.debug("Stored detailed light data: %s", light_details)
 
     def handle_shock_message(self, payload: bytes | None = None) -> None:
         """Process a shock detection event and log it to the database.

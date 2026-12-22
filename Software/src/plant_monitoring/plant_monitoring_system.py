@@ -10,16 +10,20 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from src.agent import PlantAgent
 from src.database import Database, add_message_to_db
 from src.helpers import (
+    get_conditions,
     manage_chat_history,
     process_flags,
     save_data_to_file,
     save_flags_to_file,
 )
-from src.used_types import FlagList, PadValues
+from src.used_types import FlagList, PadValues, ProcessedInteraction
 from src.utils.logging_config import get_component_logger
 from src.utils.time_utils import get_formatted_time
 
 from .flagger import Flagger
+
+MAX_RECALLED = 3  # memories that can come back by themselves during one event
+FLAG_ERROR_PAUSE = 30  # seconds to wait after a failed sensor check
 
 
 class PlantMonitoringSystem:
@@ -43,8 +47,7 @@ class PlantMonitoringSystem:
             verbose: Whether to enable verbose logging.
             max_history: Maximum number of messages to keep in chat history.
             max_keep: Maximum number of messages to keep in memory.
-            no_flagger: Whether to disable the Flagger component.
-            simulation_mode: Whether the system is running in simulation mode with flag-based data.
+            simulation_mode: Whether readings come from the flags of a run instead of the real sensors.
         """
         # Setup logger
         self.logger = get_component_logger(
@@ -69,7 +72,10 @@ class PlantMonitoringSystem:
         self.shared_queue: Queue[FlagList] = Queue()
         self.chat_history: list[BaseMessage] = []
         self.summarized_history = SystemMessage(content="You just awoke from your slumber.")
-        self.simulation_mode = True 
+        self.simulation_mode = simulation_mode
+        self.current_conditions: dict[str, float] = {}
+        # Chat arrives on another thread than sensor events; mood and history change one message at a time
+        self._processing_lock = threading.Lock()
 
         if self.simulation_mode:
             self.logger.info("Flagger disabled")
@@ -142,10 +148,51 @@ class PlantMonitoringSystem:
                 )
                 if return_message:
                     return f"Error: {e}"
-                raise
+            except Exception:
+                if return_message:
+                    raise
+                # One failed event, such as a model that is unreachable, must not end the plant's life
+                self.logger.exception("Event skipped")
 
         self.logger.info("Message processing thread stopped")
         return None
+
+    def answer(self, flags: FlagList, *, save_to_file: bool, run_id: str) -> str | None:
+        """Process one message at once, without the queue that the sensor events go through.
+
+        Args:
+            flags: The message, usually from a person
+            save_to_file: Whether to save the processed data to a file
+            run_id: Unique identifier for the run
+
+        Returns:
+            The reply, or None when the system is not running
+        """
+        if not self.running:
+            return None
+        return self.process_agent(flags=flags, save_to_file=save_to_file, run_id=run_id)
+
+    def _recall(self, event: str, mood: PadValues | None) -> list[ProcessedInteraction]:
+        """Return the memories that an event brings back by itself.
+
+        Args:
+            event: Description of the event
+            mood: Mood before the event, which makes memories with a similar mood surface sooner
+
+        Returns:
+            The memories, best first; empty for agents without memory
+        """
+        if not self.chroma_manager or not self.can_remember:
+            return []
+        recalled = self.chroma_manager.recall(
+            query_text=event,
+            emotionality=mood or PadValues(pleasure=0.0, arousal=0.0, dominance=0.0),
+            n=MAX_RECALLED,
+            conditions=self.current_conditions,
+        )
+        # The latest summary is already in front of the agent
+        latest = str(self.summarized_history.content)
+        return [memory for memory in recalled if (memory["summary"] or "") not in latest]
 
     def process_agent(self, flags: FlagList, save_to_file: bool, run_id: str) -> str:
         """Processes a message using the agent, adapting to the agent's capabilities.
@@ -158,6 +205,11 @@ class PlantMonitoringSystem:
         Returns:
             The agent's response as a string
         """
+        with self._processing_lock:
+            return self._process_agent(flags=flags, save_to_file=save_to_file, run_id=run_id)
+
+    def _process_agent(self, flags: FlagList, save_to_file: bool, run_id: str) -> str:
+        """Do the work of process_agent, while no other message is being processed."""
         # Only include keys that are actually present in the agent output and relevant to the workflow
         collection: dict[str, object] = {
             "flags": flags.flags,
@@ -169,22 +221,28 @@ class PlantMonitoringSystem:
 
         self.logger.info("Processing agent interaction")
 
+        self.current_conditions = get_conditions(flags, simulation=self.simulation_mode, db=self.db, plant_id=self.plant_id)
+        new_message = process_flags(
+            flags=flags,
+            llm=self.agent.profile.llm,
+            logger=self.logger,
+            conditions=self.current_conditions,
+        )
+        # Kept with the message, so a later summary can tell under which readings it happened
+        new_message.additional_kwargs["conditions"] = self.current_conditions
         if self.agent.emotional_model and self.agent.profile.emodel:
             initial_pad_values = self.agent.emotional_model.get_pad().copy()
-            new_message = process_flags(
-                flags=flags,
-                llm=self.agent.profile.llm,
-                emo_response=self.agent.emotional_model,
-                logger=self.logger,
-            )
             collection["initial_pad"] = initial_pad_values
-        else:
-            new_message = process_flags(flags=flags, llm=self.agent.profile.llm, logger=self.logger)
 
-        self.chat_history.append(new_message)
-        full_chat_history = self.chat_history
+        # Added to the history together with the reply, so a failed event leaves nothing behind
+        full_chat_history = [*self.chat_history, new_message]
 
         collection["initial_message"] = new_message.content
+        collection["conditions"] = self.current_conditions
+
+        recalled = self._recall(event=str(new_message.content), mood=initial_pad_values)
+        if self.can_remember:
+            collection["recalled"] = recalled
 
         self.logger.debug("Created message from flags")
 
@@ -206,7 +264,8 @@ class PlantMonitoringSystem:
         agent_output = self.agent.run(
             chat_history=full_chat_history,
             recent_interaction=self.summarized_history if self.can_remember else None,
-            run_simulation=self.simulation_mode,
+            conditions=self.current_conditions,
+            recalled=recalled,
         )
         agent_elapsed = time.time() - agent_start_time
 
@@ -229,7 +288,7 @@ class PlantMonitoringSystem:
             self.logger.warning("Agent output is empty or invalid")
             return "No response from agent"
 
-        self.chat_history.append(agent_output["final_message"])
+        self.chat_history += [new_message, agent_output["final_message"]]
         collection["agent_response"] = agent_output["final_message"].content
         collection["call_count"] = agent_output.get("call_count")
 
@@ -240,6 +299,12 @@ class PlantMonitoringSystem:
 
             if self.agent.profile.appraisal_type in {"pre", "both"} and "pad_before" in agent_output:
                 collection["pad_before"] = agent_output.get("pad_before")
+
+            if "appraised_by" in agent_output:
+                collection["appraised_by"] = agent_output["appraised_by"]
+
+            pre_pad_values = agent_output.get("pad_before") or initial_pad_values
+            post_pad_values = self.agent.emotional_model.get_pad().copy()
 
         # Save agent response to database
         add_message_to_db(
@@ -257,6 +322,25 @@ class PlantMonitoringSystem:
             highest_pad_event = self.agent.emotional_model.get_highest_severity_event_pad().copy()
             collection["highest_pad_event"] = highest_pad_event
 
+        if new_summary := self._trim_history(initial_pad_values):
+            collection["summary"] = new_summary
+
+        if save_to_file:
+            save_data_to_file(data=collection, run_id=run_id)
+
+        self.logger.info("Agent processing complete")
+
+        return str(agent_output["final_message"].content)
+
+    def _trim_history(self, mood: PadValues | None) -> str | None:
+        """Move old messages into memory when the history is full.
+
+        Args:
+            mood: Mood to store with the summary
+
+        Returns:
+            The new summary, or None when none was made
+        """
         self.logger.info("Managing chat history")
         new_history, new_summary = manage_chat_history(monitoring_system=self)
         self.logger.debug("Chat history management complete")
@@ -275,38 +359,30 @@ class PlantMonitoringSystem:
                 content=summarized_content,
                 plant_id=self.plant_id,
                 sender="system",
-                pad_values=initial_pad_values,
+                pad_values=mood,
                 summary=True,
             )
-            collection["summary"] = summarized_content
-
-        if save_to_file:
-            save_data_to_file(data=collection, run_id=run_id)
-
-        self.logger.info("Agent processing complete")
-
-        return str(agent_output["final_message"].content)
+            return summarized_content
+        return None
 
     def check_flags(self) -> None:
         """Monitors plant conditions by checking various sensor flags using Flagger.check_all()."""
         self.logger.info("Starting flag checking thread")
 
-        try:
-            while self.running:
-                # Check for flags
+        while self.running:
+            pause = 0.1
+            try:
                 flags = self.flagger.check_all() if self.flagger else FlagList(flags=[])
-
-                # Process flags if available
                 if flags.has_flags():
                     self.logger.info("Flags detected: %s", ", ".join(flags.flags[:3]))
                     self.shared_queue.put(flags)
+            except Exception:
+                # The database may be back at the next check
+                self.logger.exception("Error while checking flags")
+                pause = FLAG_ERROR_PAUSE
+            time.sleep(pause)
 
-                time.sleep(0.1)
-
-        except Exception:
-            self.logger.exception("Error in flag checking thread")
-        finally:
-            self.logger.info("Exiting flag checking thread.")
+        self.logger.info("Exiting flag checking thread.")
 
     def run(self, started_event: threading.Event | None = None) -> None:
         """Starts the main loop and threads for message processing and flag checking."""

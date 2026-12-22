@@ -1,12 +1,10 @@
 """Manages multiple PlantMonitoringSystem instances."""
 
-import datetime as dt
 import logging
 import threading
 import time
 
-from src.used_types import FlagInitialList, FlagList, PlantInfo
-from src.utils import set_current_time
+from src.used_types import PlantInfo
 from src.utils.logging_config import get_component_logger
 
 from .plant_monitoring_system import PlantMonitoringSystem
@@ -201,94 +199,3 @@ class PlantSystemManager:
             self.logger.info("Stopping all agents.")
             self.stop_all_systems()
             self.logger.info("All agents stopped.")
-
-    def process_flags_concurrently(
-        self,
-        flags_data: list[FlagInitialList],
-        *,
-        run_simulation: bool = False,
-    ) -> None:
-        """Process flags for all agents concurrently.
-
-        This method processes each flag entry for all agents in parallel and displays
-        a progress bar showing the processing status based on completed flags.
-
-        Args:
-            flags_data: List of flag entries with timestamps and flags.
-            run_simulation: If True, processes flags without executing actions.
-        """
-        if not flags_data:
-            self.logger.warning("No flags provided for processing.")
-            return
-
-        total_flags = len(flags_data)
-        total_agents = len(self.plant_systems)
-
-        self.logger.info(
-            "Processing %d flags for %d agents concurrently (total operations: %d)",
-            total_flags,
-            total_agents,
-            total_flags,
-        )
-
-        # Start all systems
-        self.start_all_systems()
-        # Sleep for 3 minutes to allow sensor information be added to the database
-        if not run_simulation:
-            self.logger.info("Sleeping for 3 minutes to allow sensor information to be added to the database")
-            time.sleep(60)
-            self.logger.info("2 more minutes")
-            time.sleep(60)
-            self.logger.info("1 more minute")
-            time.sleep(60)
-            self.logger.info("Processing flags now")
-        try:
-            # Process each flag entry for all agents concurrently
-            for flag_index, flag_entry in enumerate(flags_data):
-                # Update system time
-
-                # Parse string timestamp to datetime object
-                current_time_str = flag_entry["flag_time"]
-                try:
-                    current_time = dt.datetime.fromisoformat(str(current_time_str))
-                    self.logger.debug("Parsed time from %s to %s", current_time_str, current_time)
-                    set_current_time(current_time)
-                except (ValueError, TypeError):
-                    self.logger.exception("Failed to parse time from string %r", current_time_str)
-                    continue
-
-                flags = FlagList(list(flag_entry["flags"]))
-                self.logger.debug(
-                    "Processing flag %d/%d: %s at time: %s",
-                    flag_index + 1,
-                    total_flags,
-                    flags,
-                    flag_entry["flag_time"],
-                )  # Add flags to each plant system's queue and process messages
-                for agent_id, plant_system in self.plant_systems.items():
-                    plant_system.shared_queue.put(flags)
-
-                    # Process messages for this plant system
-                    response = plant_system.process_messages(
-                        return_message=True,
-                        save_to_file=True,
-                        run_id=plant_system.agent.profile.agent_type,
-                    )
-
-                    if response and self.logger.level <= logging.DEBUG:
-                        truncated_response = response[:50] + "..." if len(response) > 50 else response
-                        self.logger.debug(
-                            "Agent %d response to flag %d/%d: %s",
-                            agent_id,
-                            flag_index + 1,
-                            total_flags,
-                            truncated_response,
-                        )
-
-        except KeyboardInterrupt:
-            self.logger.warning("Keyboard interrupt received. Stopping all agents.")
-        except Exception:
-            self.logger.exception("Error processing flags")
-        finally:
-            self.logger.info("Stopping all agents after flag processing.")
-            self.stop_all_systems()

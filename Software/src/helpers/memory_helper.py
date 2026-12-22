@@ -5,116 +5,179 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+import re
+from typing import TYPE_CHECKING, Any, Final
 
-from langchain_core.messages import BaseMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-from src.used_types import EmotionalResponseProtocol, FlagList
+from src.used_types import EmotionalResponseProtocol, FlagList, PadValues
+from src.used_types.tool_types import ChatSummary
 from src.utils.logging_config import get_component_logger
+
+from .emotion_helpers import pad_to_text
 
 if TYPE_CHECKING:
     from src.plant_monitoring.plant_monitoring_system import PlantMonitoringSystem
 
 type UpdatedChatHistory = tuple[list[BaseMessage], SystemMessage]
 
+MAX_FALLBACK_LENGTH: Final[int] = 1000
+LABELLED_SUMMARY: Final = re.compile(
+    r"\W*summary\W*?:\W*(?P<summary>.+?)\n\W*felt\W*?:\W*(?P<felt>.+)",
+    re.IGNORECASE | re.DOTALL,
+)
+
 logger = get_component_logger(component="agent", name="memory", level=logging.INFO)
+
+
+def _content_text(message: BaseMessage) -> str:
+    """Return the text of a message, whose content may also be a list of blocks."""
+    if isinstance(message.content, str):
+        return message.content
+    return "".join(block if isinstance(block, str) else str(block.get("text", "")) for block in message.content)
+
+
+def _format_transcript(chat_history: list[BaseMessage]) -> str:
+    """Write the messages out with who or what each one came from."""
+    lines: list[str] = []
+    speaker = ""
+    for message in chat_history:
+        if isinstance(message, HumanMessage):
+            speaker = "Person"
+        elif isinstance(message, AIMessage) and speaker not in {"", "Plant"}:
+            speaker = "Plant"
+        else:  # a model also words the combined sensor events, so an event can be an AIMessage too
+            speaker = "Surroundings"
+        lines.append(f"{speaker}: {_content_text(message)}")
+    return "\n".join(lines)
+
+
+def _describe_mood(emodel: EmotionalResponseProtocol) -> str:
+    """Describe the current mood and what weighs most on it."""
+    lines = [
+        f"Mood right now: {pad_to_text(emodel.get_pad())}",
+        f"Strongest feeling lately: {pad_to_text(emodel.get_highest_severity_event_pad())}",
+    ]
+    if episode := emodel.get_most_severe_episode_description():
+        lines.append(f"What weighs most: {episode}")
+    return "\n".join(lines)
+
+
+def _parse_summary(reply: str) -> tuple[str, str]:
+    """Take the two parts out of a model reply, as JSON, as labelled lines, or as plain text."""
+    start = reply.find("{")
+    if start >= 0:
+        try:
+            parsed, _ = json.JSONDecoder().raw_decode(reply[start:])
+        except json.JSONDecodeError:
+            logger.warning("Summary reply was not valid JSON")
+        else:
+            parts = [parsed.get(key) for key in ("summary", "felt")]
+            summary, felt = (part.strip() if isinstance(part, str) else "" for part in parts)
+            return summary, felt
+    if labelled := LABELLED_SUMMARY.search(reply):
+        return labelled["summary"].strip(), labelled["felt"].strip()
+    # Text that starts as JSON but cannot be read is not a summary
+    return ("" if start >= 0 else reply.strip()), ""
 
 
 def summarize_chat_history(
     chat_history: list[BaseMessage],
     llm: ChatOpenAI,
     emodel: EmotionalResponseProtocol | None,
-) -> str:
-    """Summarize the chat history to a shorter form for memory."""
-    chat_str = "\n".join([f"{msg.__class__.__name__}: {msg.content}" for msg in chat_history])
-    # Count message types to understand context
-    human_messages = sum(1 for msg in chat_history if hasattr(msg, "__class__") and msg.__class__.__name__ == "HumanMessage")
-    ai_messages = sum(1 for msg in chat_history if hasattr(msg, "__class__") and msg.__class__.__name__ == "AIMessage")
+) -> ChatSummary:
+    """Turn messages into a memory: what happened, stated neutrally, and how it felt.
 
-    # Base prompt for summarization
-    prompt = """
-    Create a brief, natural first-person memory of my recent experiences.
-    Use the first person to describe key events, emotions, and actions that occurred during the interactions,
-    as if you're recounting your own participation.
+    Args:
+        chat_history: The messages to summarise
+        llm: Model that writes the summary, called once
+        emodel: Emotional model that colours the second part; without it `felt` is None
 
-    Memory context:
+    Returns:
+        ChatSummary: Always usable, also when the model reply is not
     """
+    transcript = _format_transcript(chat_history)
+    prompt = """You turn a plant's recent experiences into a memory.
 
-    # Add context about what type of interaction this was
-    if human_messages > 0 and ai_messages > 0:
-        prompt += """
-        These messages include both environmental information the agent sensed AND conversation with a human.
-        When recalling this experience, distinguish between what the agent sensed about his environment
-        versus what a person said to him or asked him to do.
-        """
-    elif human_messages > 0:
-        prompt += """
-        These messages primarily contain interaction with a human.
-        When recalling this experience, focus on what the person said or asked,
-        and how the agent responded to them.
-        """
-    else:
-        prompt += """
-        These messages primarily contain environmental information the agent sensed.
-        When recalling this experience, focus on what the agent detected about his surroundings
-        and how he processed or responded to this information.
-        """
-
-    # Add emotional model context if available
+"summary": one to four sentences, first person, past tense. Only what happened: what I sensed, what a person
+said or asked, what I said or did. Keep what I sensed apart from what a person said. Plain and neutral: no
+feelings, no judgement, no comfort, and nothing that is not in the experiences.
+"""
+    answer_format = '{"summary": "..."}'
     if emodel:
+        mood = _describe_mood(emodel)
         prompt += f"""
-        When summarizing, take into account how the agent felt during the interactions, not being explicit
-        on the emotionality but let these values influence your summary.
-        The emotionality values are:
-        {emodel.get_focused_emotional_state()}
-        """
-    # Common instructions for the summary format
+"felt": one to three sentences, first person. How it felt to me, in my own words, and why, given this state:
+{mood}
+Let that state decide the tone and the strength. If it is unpleasant, say so plainly: no silver lining, no
+reassurance, no gratitude that was not there. If it is pleasant or flat, say that. Do not use numbers.
+"""
+        answer_format = '{"summary": "...", "felt": "..."}'
     prompt += f"""
-    Focus on:
-    1. Write in natural first-person as if a human is remembering what just happened
-    2. Include only what would actually stand out in short-term memory
-    3. Actions taken or decisions made by the agent during the interactions.
-    4. Make sure to describe it as if you, the model, are narrating your involvement in the interaction.
-    5. Use simple, direct language that feels genuine
-    6. Generate anywhere from a sentence to four sentences in the summary, feel out the length based on what sticks out.
-    Interactions with people or environment:
-    {chat_str}
+Experiences:
+{transcript}
 
-    Your memory (in natural first-person):
-    """
+Answer with JSON only: {answer_format}"""
 
-    summary = llm.invoke([prompt])
-    return str(summary.content)
+    summary, felt = _parse_summary(_content_text(llm.invoke([HumanMessage(content=prompt)])))
+    if not summary:
+        logger.warning("No usable summary in the model reply, keeping the start of the transcript")
+        summary = transcript[:MAX_FALLBACK_LENGTH]
+    if not emodel:
+        return ChatSummary(summary=summary, felt=None)
+    return ChatSummary(summary=summary, felt=felt or f"I felt {pad_to_text(emodel.get_pad()).lower()}.")
+
+
+def _mean_conditions(messages: list[BaseMessage]) -> dict[str, float] | None:
+    """Average the readings that were kept with the messages, or None when there are none."""
+    values: dict[str, list[float]] = {}
+    for message in messages:
+        for name, value in message.additional_kwargs.get("conditions", {}).items():
+            values.setdefault(name, []).append(value)
+    return {name: sum(readings) / len(readings) for name, readings in values.items()} or None
 
 
 def manage_chat_history(
     monitoring_system: "PlantMonitoringSystem",
 ) -> UpdatedChatHistory:
-    """Manages chat history based on agent capabilities with type safety."""
+    """Move the oldest exchanges out of a full chat history and into long-term memory.
+
+    Only the exchanges that leave the history are summarised, so each one is summarised once.
+
+    Args:
+        monitoring_system: Holds the history, its limits, the agent and its memory
+
+    Returns:
+        UpdatedChatHistory: The history that is kept and the latest summary
+    """
     chat_history = monitoring_system.chat_history
     summarized_history = monitoring_system.summarized_history
-    max_history = monitoring_system.max_history
-    keep_history = monitoring_system.max_keep
     chroma_manager = monitoring_system.chroma_manager
-    llm = monitoring_system.agent.profile.llm
-    emodel = monitoring_system.agent.profile.emotional_model
-    highest_pad_event = None
-    if emodel:
-        highest_pad_event = emodel.get_highest_severity_event_pad().copy()
+    if len(chat_history) < monitoring_system.max_history:
+        return chat_history, summarized_history
 
-    if len(chat_history) >= max_history:
-        monitoring_system.logger.debug("Chat history length exceeded max_history. Trimming...")
-        new_summary = summarize_chat_history(chat_history=chat_history, llm=llm, emodel=emodel)
-        chat_history = chat_history[-keep_history:]
-        if chroma_manager and highest_pad_event:
-            summarized_history = SystemMessage(content=new_summary)
-            chroma_manager.add_interaction(
-                emotionality=highest_pad_event,
-                summary=new_summary,
-            )
+    leaving = max(0, len(chat_history) - monitoring_system.max_keep)
+    leaving = min(len(chat_history), leaving + leaving % 2)  # an event and its reply leave together
+    if not leaving:
+        return chat_history, summarized_history
+    monitoring_system.logger.debug("Chat history is full, moving out %d messages", leaving)
+    kept = chat_history[leaving:]
+    if not chroma_manager:  # nothing would read the summary
+        return kept, summarized_history
 
-    return chat_history, summarized_history
+    profile = monitoring_system.agent.profile
+    emodel = profile.emotional_model
+    memory = summarize_chat_history(chat_history=chat_history[:leaving], llm=profile.llm, emodel=emodel)
+    emotionality = emodel.get_highest_severity_event_pad().copy() if emodel else PadValues(pleasure=0.0, arousal=0.0, dominance=0.0)
+    chroma_manager.add_interaction(
+        emotionality=emotionality,
+        summary=memory["summary"],
+        felt=memory["felt"],
+        conditions=_mean_conditions(chat_history[:leaving]),
+    )
+    content = f"{memory['summary']}\n\nHow it felt: {memory['felt']}" if memory["felt"] else memory["summary"]
+    return kept, SystemMessage(content=content)
 
 
 def save_flags_to_file(

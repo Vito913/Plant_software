@@ -28,6 +28,53 @@ class PlantInfo(TypedDict):
     agent_type: str
 
 
+@st.cache_data
+def _fetch_available_plants() -> list[PlantInfo]:
+    """Fetch available plants from API.
+
+    Returns:
+        List of plant information dictionaries
+    """
+    try:
+        response = requests.get(f"{API_ENDPOINT}plant/info", timeout=30)
+        response.raise_for_status()
+        data = response.json()
+
+        # Handle both list and dictionary responses for better robustness
+        if isinstance(data, dict):
+            if "error" in data:
+                logger.error("API returned an error: %s", data["error"])
+                return []
+            logger.warning("API returned single plant as dict, converting to list")
+            data = [data]
+        elif not isinstance(data, list):
+            logger.error("Expected list or dict of plants, got %s", type(data))
+            return []
+
+        # Validate each plant entry
+        valid_plants = []
+        for plant in data:
+            if isinstance(plant, dict) and all(key in plant for key in ["agent_id", "plant_type", "agent_type"]):
+                valid_plants.append(cast("PlantInfo", plant))
+            else:
+                logger.warning("Invalid plant entry: %s", plant)
+
+        if not valid_plants:
+            logger.warning("No valid plants found in API response")
+            return []
+
+    except requests.RequestException:
+        logger.exception("Failed to get plant info")
+        st.error("Could not connect to plant system. Please try again later.")
+        return []
+    except (ValueError, KeyError):
+        logger.exception("Invalid data received from API")
+        st.error("Received invalid data from plant system")
+        return []
+    else:
+        return valid_plants
+
+
 class PlantChatUI:
     """Manages the plant chat interface and related UI components."""
 
@@ -39,51 +86,16 @@ class PlantChatUI:
             st.session_state.selected_agent_id = None
 
     @staticmethod
-    @st.cache_data
     def get_available_plants() -> list[PlantInfo]:
-        """Fetch available plants from API.
+        """Get the available plants, asking the API again as long as it returns none.
 
         Returns:
             List of plant information dictionaries
         """
-        try:
-            response = requests.get(f"{API_ENDPOINT}plant/info", timeout=30)
-            response.raise_for_status()
-            data = response.json()
-
-            # Handle both list and dictionary responses for better robustness
-            if isinstance(data, dict):
-                if "error" in data:
-                    logger.error("API returned an error: %s", data["error"])
-                    return []
-                logger.warning("API returned single plant as dict, converting to list")
-                data = [data]
-            elif not isinstance(data, list):
-                logger.error("Expected list or dict of plants, got %s", type(data))
-                return []
-
-            # Validate each plant entry
-            valid_plants = []
-            for plant in data:
-                if isinstance(plant, dict) and all(key in plant for key in ["agent_id", "plant_type", "agent_type"]):
-                    valid_plants.append(cast("PlantInfo", plant))
-                else:
-                    logger.warning("Invalid plant entry: %s", plant)
-
-            if not valid_plants:
-                logger.warning("No valid plants found in API response")
-                return []
-
-        except requests.RequestException:
-            logger.exception("Failed to get plant info")
-            st.error("Could not connect to plant system. Please try again later.")
-            return []
-        except (ValueError, KeyError):
-            logger.exception("Invalid data received from API")
-            st.error("Received invalid data from plant system")
-            return []
-        else:
-            return valid_plants
+        plants = _fetch_available_plants()
+        if not plants:
+            _fetch_available_plants.clear()
+        return plants
 
     def send_message(self, prompt: str, agent_id: int) -> str | None:
         """Send message to specific plant and handle response.
