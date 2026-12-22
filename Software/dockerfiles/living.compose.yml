@@ -1,0 +1,32 @@
+# Broker and living service on the Raspberry Pi. From Software/, after reading docs/living.md:
+#   docker compose -f dockerfiles/living.compose.yml up -d
+name: living-plant
+
+services:
+  mqtt:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "1883:1883"  # the board comes in here
+    volumes:
+      - ./living.mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  living:
+    build:
+      context: ..
+      dockerfile: dockerfiles/living.Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on:
+      - mqtt
+    ports:
+      - "127.0.0.1:8080:8080"  # only this computer; the token is needed as well
+    volumes:
+      - ./living.settings.json:/settings/living.json:ro
+      - ${LIFE_FOLDER:?set it to the folder that keeps the life, owned by user 1000}:/life
+    environment:
+      LIVING_TOKEN: ${LIVING_TOKEN:?set a long random token}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+      DISCORD_TOKEN: ${DISCORD_TOKEN:-}
+    mem_limit: 1g
