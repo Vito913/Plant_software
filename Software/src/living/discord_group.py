@@ -1,0 +1,143 @@
+"""What the plant can do by itself in its channel besides talking: an emoji, a question to everybody, and a line under its name."""
+
+from collections import deque
+from collections.abc import Callable
+import sqlite3
+import threading
+import time
+from typing import Any, Final, NamedTuple
+
+from src.inner_life.reasons import ago, quoted
+from src.utils import get_time
+
+from .ledger import Ledger
+from .service import Service
+
+EMOJI: Final = (  # words tell the model little here, so these are given as they are
+    "❤️", "💚", "😂", "😊", "😮", "😢", "🤔", "👀", "👋", "👍", "🙏", "🎉", "✨", "🔥",
+    "🌱", "🌿", "🌸", "🍂", "🌧️", "☀️", "🌙", "💤", "🐛", "☕",
+)
+SAID_KEPT: Final = 8  # messages
+EMOJI_A_DAY: Final = 10
+ASKED_A_DAY: Final = 1
+OPEN_FOR: Final = 23  # hours, so that one question is closed before the next day's
+LONGEST_QUESTION, LONGEST_CHOICE = 300, 55  # characters that Discord takes
+LINE_LASTS: Final = 6 * 3600.0  # seconds
+LONGEST_LINE: Final = 60  # characters
+POLL_RESULT: Final = 46  # type of a message
+ASKED, TOLD = "discord question", "discord question told"  # places in the ledger
+
+
+class Heard(NamedTuple):
+    """A message that the plant heard in its channel since the program began."""
+
+    number: int
+    who: str
+    text: str
+
+
+class ChannelGroup:
+    """The people in the channel, as the plant can reach them in its own time. Nothing here is said in words: that goes the usual way."""
+
+    def __init__(self, service: Service, ledger: Ledger, react: Callable[[int, str], None]) -> None:
+        """Join it to the plant; `react` puts an emoji on a message."""
+        self._service, self._ledger, self._put = service, ledger, react
+        self._heard: deque[Heard] = deque(maxlen=SAID_KEPT)
+        self._marked: set[int] = set()
+        self._question: tuple[str, tuple[str, ...]] | None = None
+        self._line: tuple[str, float] | None = None
+        self._lock = threading.Lock()
+
+    def keep(self, number: int, who: str, text: str) -> None:
+        """Keep what somebody said, so that it can get an emoji later."""
+        with self._lock:
+            self._heard.append(Heard(number, who, text))
+
+    # ---------- what the plant does ----------
+
+    def said(self) -> tuple[str, ...]:
+        """Return what was said lately, each with its number. What is secret or forgotten by now is not in the talk, and so not here."""
+        state, now = self._service.life.state, self._service.now()
+        lines = [line for line in (*state.exchanges, *state.talk) if line.speaker == "person" and not line.is_private] if state else []
+        times = {line.text: line.time for line in lines}
+        with self._lock:
+            return tuple(
+                f"{place}. {one.who}, {ago(times[one.text], now)}: {quoted(one.text, 200)}"
+                for place, one in enumerate(self._heard, 1) if one.text in times and one.number not in self._marked
+            )
+
+    def emoji(self) -> tuple[str, ...]:  # noqa: PLR6301 - part of what a Group has
+        """Return the emoji that it can give."""
+        return EMOJI
+
+    def react(self, place: str, emoji: str) -> tuple[bool, str]:
+        """Put an emoji on one of the messages in `said`."""
+        with self._lock:
+            one = self._heard[int(place) - 1] if place.isdecimal() and 0 < int(place) <= len(self._heard) else None
+        if one is None or not any(line.startswith(f"{place}. ") for line in self.said()):
+            return False, "There is no message with that number."
+        if emoji not in EMOJI:
+            return False, "That is none of the emoji that you have."
+        if not self._may(f"{ASKED} emoji", EMOJI_A_DAY):
+            return False, "You gave enough emoji today."
+        self._marked.add(one.number)
+        self._put(one.number, emoji)
+        return True, f"{one.who} can see your {emoji}."
+
+    def why_no_question(self) -> str | None:
+        """Tell why it cannot ask everybody something now, None when it can."""
+        try:
+            is_free = self._ledger.spent(ASKED, get_time().date()) < ASKED_A_DAY
+        except sqlite3.Error:
+            is_free = False
+        return None if is_free else "you asked everybody something today already"
+
+    def ask(self, question: str, choices: tuple[str, ...]) -> None:
+        """Get a question ready. It goes out with the words themselves, once these are kept."""
+        self._may(ASKED, ASKED_A_DAY)
+        self._question = (question, choices)
+
+    def show(self, text: str) -> None:
+        """Set the line under its name for some hours."""
+        self._line = (text, time.monotonic() + LINE_LASTS)
+
+    def _may(self, what: str, limit: int) -> bool:
+        try:
+            return self._ledger.spend(what, get_time().date(), limit)
+        except sqlite3.Error:
+            return False
+
+    # ---------- what the bot asks ----------
+
+    def line(self) -> str | None:
+        """Return the line that it chose, None when it is over."""
+        return self._line[0] if self._line and time.monotonic() < self._line[1] else None
+
+    def poll_for(self, text: str) -> dict[str, Any] | None:
+        """Return the question that belongs to words, as Discord wants it, once."""
+        if self._question is None or self._question[0] != text:
+            return None
+        (question, choices), self._question = self._question, None
+        answers = [{"poll_media": {"text": one}} for one in choices]
+        return {"question": {"text": question}, "answers": answers, "duration": OPEN_FOR, "allow_multiselect": False}
+
+    def asked(self, number: int) -> None:
+        """Remember the message that holds its question, to know the result when it comes."""
+        self._ledger.keep_heard(ASKED, number)
+
+    def take_result(self, data: dict[str, Any]) -> None:
+        """Let the plant notice what people chose, once."""
+        number = int((data.get("message_reference") or {}).get("message_id") or 0)
+        if number != self._ledger.last_heard(ASKED) or number <= (self._ledger.last_heard(TOLD) or 0):
+            return
+        self._ledger.keep_heard(TOLD, number)
+        fields = {str(one.get("name")): str(one.get("value")) for it in data.get("embeds") or () for one in it.get("fields") or ()}
+        question, chosen = fields.get("poll_question_text", "your question"), fields.get("victor_answer_text")
+        votes, most = (int(fields.get(name) or 0) for name in ("total_votes", "victor_answer_votes"))
+        if not votes:
+            told = "Nobody answered, and that is fine."
+        elif chosen is None:
+            told = "People did not agree: no answer was chosen more than the others."
+        else:
+            told = f"{'Everybody who answered' if votes == most else 'Most who answered'} chose {quoted(chosen, LONGEST_CHOICE)}."
+        self._service.notice(f"You asked everybody {quoted(question, LONGEST_QUESTION)}. {told}", is_answer=bool(votes))

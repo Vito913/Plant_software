@@ -231,6 +231,9 @@ whoever can write there can talk with it; who that is, you decide with the right
 - **Photos** that somebody puts there (JPEG, PNG or WebP, at most 5 MB) are looked at by Claude, told in words and not kept. Five a day of each of the others.
   Unlike on the page, the photo goes there as Discord has it, so with the place where it was taken if that is still in it.
 - **The line under its name** shows how it feels, or that it wants quiet, and never why.
+- **By itself**, when it is awake in its own time, it can put an emoji on something that was said (ten a day), ask everybody something with a poll of
+  23 hours (one a day; it hears what most people chose), and choose the line under its name for six hours. A poll counts as speaking, so not at night
+  or when it wants quiet, and nothing that somebody told about their life can be in it. Only with `everyone`.
 - **Limits:** it hears `messages_per_person` (40) a day of each of the others. Together they tire it as one person would, so it wants quiet at times.
 
 ## What it thinks of people

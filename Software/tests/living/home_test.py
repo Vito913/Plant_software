@@ -35,7 +35,7 @@ class HomeLife:
         self.service.life._has_caretaker = self.service.life._gets_bored = True
         last = self.service.store.latest(clock())
         self.room = HomeRoom(folder / "plant-room.json", clock, comfort=self.service.life.comfort, seed=seed, last=last)
-        self.service.water = self.service._world = self.room
+        self.service.water = self.service.world = self.room
         self.board = HomeBoard(self.room, self.service.recorder)
 
     def step(self) -> None:

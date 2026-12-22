@@ -53,7 +53,7 @@ from .opinions import (
     with_promises_settled,
 )
 from .own_time import Surroundings, about, after_own_words, after_unasked, take_turn, unasked, why_unsaid, with_side_talk
-from .ports import Embedder, FormFiller, Judge, LanguageModel, LifeStore, Listener, Messenger, ServiceError, World
+from .ports import Embedder, FormFiller, Group, Judge, LanguageModel, LifeStore, Listener, Messenger, ServiceError, World
 from .reasons import LINGERS_HOURS, ago, pull_of_words, quoted, reasons
 from .recall import Relation, recall
 from .reflection import reflect
@@ -336,6 +336,27 @@ class Life:
             self.store.save_state(state)
             self.state = state
 
+    def notice(self, text: str, now: datetime, *, is_answer: bool) -> None:
+        """Take in something that happened around it, in a neutral sentence. No moment is lived; it can think of it in its own time.
+
+        `is_answer` is for what people did in answer to its own words.
+
+        Raises:
+            StoreError: It could not be saved
+        """
+        with self._lock:
+            if self.state is None:
+                return
+            now = now.astimezone(UTC)
+            state = self._awake(now)
+            line = Exchange(time=now, speaker="surroundings", text=text)
+            update = {"exchanges": (*state.exchanges, line)[-self.settings.exchanges_kept :]}
+            if is_answer:
+                update |= {"unanswered": 0, "wakes_at": now, "wakes_because": "People answered something that you asked everybody."}
+            state = state.model_copy(update=update)
+            self.store.save_state(state)
+            self.state = state
+
     def hear(
         self, message: str, now: datetime, who: str | None = None, *,
         seen: str | None = None, is_vouched: bool = False, can_nod: bool = False, is_overheard: bool = False,
@@ -414,6 +435,7 @@ class Life:
         mind: FormFiller,
         world: World,
         messenger: Messenger | None = None,
+        group: Group | None = None,
         may_go_on: Callable[[], bool] = lambda: True,
     ) -> OwnTurn:
         """Let it do what it wants by itself, until it wants to sleep.
@@ -449,6 +471,7 @@ class Life:
                 learn_from=lambda state, name, text, answer: self._after_side_talk(state, name, text, answer, now),
                 measure=lambda: self._measured(now),
                 may_write=lambda state, name: self._may_write(state, name, now),
+                group=group,
             )
             earlier = self.store.turns(3)
             turn, after = take_turn(
@@ -475,7 +498,7 @@ class Life:
     def _after_talking(self, turn: OwnTurn, state: LifeState, now: datetime) -> tuple[OwnTurn, LifeState]:
         """Let what it said in a turn of its own tire it, and see to it that it wakes up when it can answer what is still open."""
         for act in turn.acts:
-            if act.action == "say" and act.is_done:
+            if act.action in {"say", "poll"} and act.is_done:
                 state = tired_by(state, now, self.settings.talk_plant_tires if self._is_plant(act.to) else 1.0, self.settings)
         can_answer = self._answers_at(state, now)
         if can_answer is None:

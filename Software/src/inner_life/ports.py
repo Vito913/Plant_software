@@ -127,6 +127,34 @@ class Messenger(Protocol):
         ...
 
 
+class Group(Protocol):
+    """People who are together in one place, such as a channel, and whom the plant can reach there without talking to one of them."""
+
+    def said(self) -> tuple[str, ...]:
+        """Return what they said lately, each beginning with its number."""
+        ...
+
+    def emoji(self) -> tuple[str, ...]:
+        """Return the emoji that the plant can give."""
+        ...
+
+    def react(self, place: str, emoji: str) -> tuple[bool, str]:
+        """Put an emoji on what has this number; return whether that worked, and what came of it."""
+        ...
+
+    def why_no_question(self) -> str | None:
+        """Tell why it cannot ask everybody something now, None when it can."""
+        ...
+
+    def ask(self, question: str, choices: tuple[str, ...]) -> None:
+        """Get a question ready, to go out with the words themselves."""
+        ...
+
+    def show(self, text: str) -> None:
+        """Show a line of its own under its name for some hours."""
+        ...
+
+
 class Embedder(Protocol):
     """Turns texts into vectors of length 1, so that a dot product is their similarity."""
 

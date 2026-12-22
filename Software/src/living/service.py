@@ -25,7 +25,7 @@ from typing import IO, TYPE_CHECKING, Any, Final, Protocol, Self
 from zoneinfo import ZoneInfo
 
 from src.inner_life.moment import Life
-from src.inner_life.ports import ServiceError, Thing, World
+from src.inner_life.ports import Group, ServiceError, World
 from src.inner_life.store import SqliteStore, StoreError
 from src.inner_life.types import LifeState, Moment, OwnTurn
 from src.utils.logging_config import get_component_logger
@@ -170,10 +170,11 @@ class Service:
         self.last_copy: str | None = None
         self.on_said: Callable[[str, str | None], None] | None = None  # gets unasked words and for whom; must return at once
         self.discord: Discord | None = None
+        self.group: Group | None = None  # the people in its channel
         self.water = water
         self._clock = clock
         self._awake_until = self._last_sign()  # the last time of which it is known that it lived
-        self._world = world or EmptyWorld()
+        self.world = world or EmptyWorld()
         self._is_called = threading.Event()  # a person waits to talk
         self._waiting = 0  # how many do
         self._waiting_lock = threading.Lock()
@@ -309,7 +310,9 @@ class Service:
             try:
                 self._wake_up()
                 messenger = self.neighbours if self.neighbours.names() else None
-                turn = self.life.own_turn(self.now(), mind=mind, world=self._world, messenger=messenger, may_go_on=may_go_on)
+                turn = self.life.own_turn(
+                    self.now(), mind=mind, world=self.world, messenger=messenger, group=self.group, may_go_on=may_go_on,
+                )
                 self._pass_on(before)
             except Exception as error:  # noqa: BLE001 - whatever failed, the plant tries again later
                 self._own_failures += 1
@@ -321,7 +324,7 @@ class Service:
                 self._looked = time.monotonic()
         self._own_failures, self._own_problem = 0, None
         self._own_after = time.monotonic() + OWN_TIME_EVERY
-        if any(act.action == "say" and act.is_done and not self.neighbours.called(act.to) for act in turn.acts):
+        if any(act.action in {"say", "poll"} and act.is_done and not self.neighbours.called(act.to) for act in turn.acts):
             self.listen()  # so that somebody can read it and answer
         return turn
 
@@ -361,9 +364,11 @@ class Service:
         with _held(self._talking, "too many people talk to the plant at once"):
             return self._answer(message, who, None, **how)
 
-    def things(self) -> tuple[Thing, ...]:
-        """Return what the plant can use by itself."""
-        return tuple(self._world.things())
+    def notice(self, text: str, *, is_answer: bool = False) -> None:
+        """Let the plant notice something that happened in its channel. Raises as `talk` does."""
+        with self._turn_of_a_person():
+            self._wake_up()
+            self.life.notice(text, self.now(), is_answer=is_answer)
 
     def notice_sign(self, who: str, *, is_kind: bool) -> None:
         """Let the plant see that somebody liked its words, or did not. Raises as `talk` does."""

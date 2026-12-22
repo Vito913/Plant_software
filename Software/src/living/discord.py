@@ -36,6 +36,7 @@ from src.utils import get_time
 from src.utils.logging_config import get_component_logger
 
 from .discord_commands import Asked, Commands, read_command
+from .discord_group import POLL_RESULT, ChannelGroup
 from .discord_wire import GATEWAY, DiscordError, Gateway, Rest, fetch_photo
 from .ledger import Ledger
 from .seeing import KINDS, LARGEST_PHOTO, read_photo
@@ -98,6 +99,12 @@ class Sign(NamedTuple):
     is_kind: bool
 
 
+class Result(NamedTuple):
+    """What Discord tells when a question to everybody has closed."""
+
+    data: dict[str, Any]
+
+
 class Letter(NamedTuple):
     """Something to send. Each part has a mark, so that Discord does not show it twice when it is sent again."""
 
@@ -106,6 +113,7 @@ class Letter(NamedTuple):
     written: float
     about: int | None = None  # the message that it answers
     emoji: str | None = None  # put on that message, in place of words
+    poll: dict[str, Any] | None = None  # sent in place of the words, which it holds
 
 
 class Discord:
@@ -127,7 +135,7 @@ class Discord:
         self._gateway = Gateway(token or "", intents, on_event=self._on_event, stopping=self._stopping, url=url)
         self._direct: str | None = None  # the channel with the owner
         self._me: str | None = None
-        self._inbox: queue.Queue[Message | Sign | None] = queue.Queue(WAITING)
+        self._inbox: queue.Queue[Message | Sign | Result | None] = queue.Queue(WAITING)
         self._outbox: queue.Queue[Letter | None] = queue.Queue(UNSENT)
         self._asked: queue.Queue[Asked | str | None] = queue.Queue(WAITING)  # commands, or the application at each new login
         self._naming = threading.Lock()
@@ -136,6 +144,9 @@ class Discord:
             service, ledger, self._rest, name_of=self._name_of, tells_secret=self._tells_secret,
             may_ask=lambda account: account == self._owner or self._hears_everyone,
         )
+        self._group = ChannelGroup(service, ledger, lambda number, emoji: self._react(str(self._channel), number, emoji))
+        if self._is_only_there and self._hears_everyone:
+            service.group = self._group
         self._has_missed = threading.Event()  # messages may have come while it was away
         self._catch_up_after = 0.0
         self._held: deque[Message] = deque(maxlen=WAITING)  # they came before the missed ones could be read
@@ -226,6 +237,9 @@ class Discord:
             except queue.Full:
                 self._logger.warning("discord: too many messages at once")
 
+        elif name == "MESSAGE_CREATE" and self._is_result(data):
+            with suppress(queue.Full):
+                self._inbox.put_nowait(Result(data))
         elif name == "MESSAGE_REACTION_ADD" and (sign := self._read_sign(data)):
             with suppress(queue.Full):
                 self._inbox.put_nowait(sign)
@@ -254,8 +268,16 @@ class Discord:
         if life.state is None:
             return
         is_quiet = life.feels_like_talking(now)["quiet_until"] is not None
+        if (line := self._group.line()) and not is_quiet:
+            self._gateway.show(f"💭 {line}", is_idle=False)
+            return
         words = "wants some quiet for now" if is_quiet else f"feels {feeling_now(life, self._service.store, now)['words']}"
         self._gateway.show(f"{RESTING if is_quiet else PLAIN} {words}"[:LONGEST_LINE], is_idle=is_quiet)
+
+    def _is_result(self, data: dict[str, Any]) -> bool:
+        """Tell whether Discord says here what people chose when the plant asked them something."""
+        is_mine = self._me is not None and (data.get("author") or {}).get("id") == self._me
+        return is_mine and data.get("type") == POLL_RESULT and data.get("channel_id") == self._channel
 
     def _read_sign(self, data: dict[str, Any]) -> Sign | None:
         """Return a plainly kind or unkind emoji that somebody put on words of the plant; None for any other."""
@@ -336,8 +358,17 @@ class Discord:
             if isinstance(message, Sign):
                 self._see(message)
                 continue
+            if isinstance(message, Result):
+                self._take_result(message)
+                continue
             messages.append(message)
         return messages
+
+    def _take_result(self, result: Result) -> None:
+        try:
+            self._group.take_result(result.data)
+        except (BusyError, sqlite3.Error) as error:
+            self._logger.warning("discord: what people chose was not noticed (%s)", type(error).__name__)
 
     def _see(self, sign: Sign) -> None:
         """Let the plant notice an emoji on its words. One that comes at a bad time is let go."""
@@ -419,6 +450,8 @@ class Discord:
                     self._catch_up_after = time.monotonic() + CATCH_UP_AGAIN
                 continue
             self._problems.pop("reading", None)
+            for one in filter(self._is_result, given):
+                self._take_result(Result(one))
             later += self._hear_missed(channel, given, {one.number for one in live if one.channel == channel})
         return later
 
@@ -516,6 +549,8 @@ class Discord:
             self._service.note_error("a message from Discord failed", error)
             self._post(channel, f"*Something went wrong, so {name} did not hear that.*")
             return True
+        if is_there:
+            self._group.keep(about, who, text)
         if reply and reply.text:
             if is_there and self._tells_secret(reply.text, text):
                 self._post(channel, f"*{name} would rather not say that where others can read it.*", about)
@@ -593,7 +628,7 @@ class Discord:
         except sqlite3.Error:
             return
         if is_for_them and not self._tells_secret(text):
-            self._post(self._channel, text)
+            self._post(self._channel, text, poll=self._group.poll_for(text))
 
     def _notice(self, channel: str, kind: str, text: str) -> None:
         """Tell something that is not said by the plant, each kind at most once an hour."""
@@ -606,10 +641,10 @@ class Discord:
         with suppress(queue.Full):
             self._outbox.put_nowait(Letter(channel, deque(), time.monotonic(), about, emoji))
 
-    def _post(self, channel: str | None, text: str, about: int | None = None) -> None:
+    def _post(self, channel: str | None, text: str, about: int | None = None, *, poll: dict[str, Any] | None = None) -> None:
         parts = deque((secrets.token_hex(12), part) for part in split(text))
         try:
-            self._outbox.put_nowait(Letter(channel, parts, time.monotonic(), about))
+            self._outbox.put_nowait(Letter(channel, parts, time.monotonic(), about, poll=poll))
         except queue.Full:
             self._give_up("too many messages wait")
 
@@ -646,6 +681,12 @@ class Discord:
         answers = {"message_reference": {"message_id": str(letter.about), "fail_if_not_exists": False}} if letter.about else {}
         while letter.parts:
             mark, text = letter.parts[0]
+            if letter.poll:
+                sent = self._rest.call("POST", f"/channels/{channel}/messages", {"poll": letter.poll, "nonce": mark, "enforce_nonce": True})
+                letter.parts.clear()
+                if isinstance(sent, dict) and str(sent.get("id", "")).isdigit():
+                    self._group.asked(int(sent["id"]))
+                return
             self._rest.call("POST", f"/channels/{channel}/messages", {
                 "content": text, "allowed_mentions": {"parse": []}, "flags": NO_PREVIEWS, "nonce": mark, "enforce_nonce": True, **answers,
             })
