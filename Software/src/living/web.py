@@ -25,6 +25,7 @@ from src.inner_life.listening import is_name
 from src.inner_life.opinions import SOMEONE
 from src.inner_life.ports import ServiceError
 from src.inner_life.types import Moment
+from src.trials.record import read_trial, trials_in
 
 from .config import is_this_computer
 from .overview import overview_now
@@ -84,9 +85,23 @@ def make_app(service: Service, token: str | None) -> Flask:
     app.json = _Json(app)
     app.config["MAX_CONTENT_LENGTH"] = LARGEST_REQUEST
     _guard(app, service, token)
-    _serve_page(app, service, token)
+    _serve_page(app)
+    _serve_health(app, service, token)
     _serve_life(app, service)
     _serve_water(app, service)
+    _serve_trials(app, service.config.trials_folder.expanduser())
+    return app
+
+
+def make_trials_app(folder: Path) -> Flask:
+    """Make a web application that shows trials and nothing else, so that no plant has to live for it. Only for this computer."""
+    app = Flask(__name__, static_folder=None)
+    app.json = _Json(app)
+    app.before_request(_only_for_this_computer)
+    _answer_safely(app, lambda what, error: app.logger.error("%s: %s", what, type(error).__name__))
+    _serve_page(app)
+    app.get("/health")(lambda: jsonify(alive=True, only_trials=True))
+    _serve_trials(app, folder)
     return app
 
 
@@ -105,14 +120,25 @@ def _guard(app: Flask, service: Service, token: str | None) -> None:
 
     @app.before_request
     def protect() -> None:
-        # Another site can make its own name point to this computer; the browser then still sends that name
-        if token is None and not is_this_computer(_host() or ""):
-            abort(403, "this page is only for this computer")
+        if token is None:
+            _only_for_this_computer()
         if request.method == "POST" and request.headers.get("Sec-Fetch-Site") not in FROM_HERE:
             abort(403, "only this page may send that")
         g.neighbour = _neighbour(service) if request.endpoint == "talk" else None  # its secret opens nothing else
         if request.endpoint not in OPEN and not g.neighbour and not _knows(token):
             abort(401, "a token is needed")
+
+    _answer_safely(app, service.note_error)
+
+
+def _only_for_this_computer() -> None:
+    # Another site can make its own name point to this computer; the browser then still sends that name
+    if not is_this_computer(_host() or ""):
+        abort(403, "this page is only for this computer")
+
+
+def _answer_safely(app: Flask, note_error: Callable[[str, Exception], object]) -> None:
+    """Send the headers that keep other sites out, and answer every error as JSON."""
 
     @app.after_request
     def add_headers(response: Response) -> Response:
@@ -125,12 +151,12 @@ def _guard(app: Flask, service: Service, token: str | None) -> None:
 
     @app.errorhandler(Exception)
     def fail(error: Exception) -> tuple[Response, int]:
-        service.note_error("a request failed", error)
+        note_error("a request failed", error)
         return jsonify(error="something went wrong; see the health report"), 500
 
 
-def _serve_page(app: Flask, service: Service, token: str | None) -> None:
-    """Serve what may be seen without the token. Of the health only one word is."""
+def _serve_page(app: Flask) -> None:
+    """Serve the page itself, which holds nothing private."""
 
     @app.get("/")
     def page() -> Response:
@@ -140,10 +166,28 @@ def _serve_page(app: Flask, service: Service, token: str | None) -> None:
     def page_file(name: str) -> Response:
         return send_from_directory(PAGE, name)
 
+
+def _serve_health(app: Flask, service: Service, token: str | None) -> None:
+    """Serve how it is. Without the token that is one word."""
+
     @app.get("/health")
     def health() -> tuple[Response, int]:
         told = service.health() if _knows(token) else {"alive": service.is_alive}
         return jsonify(told), 200 if service.is_alive else 503
+
+
+def _serve_trials(app: Flask, folder: Path) -> None:
+    """Serve what was tried with made-up friends. Nothing here changes a trial."""
+
+    @app.get("/api/trials")
+    def trials() -> Response:
+        return jsonify(trials=trials_in(folder))
+
+    @app.get("/api/trials/<name>")
+    def trial(name: str) -> Response:
+        if (found := read_trial(folder, name)) is None:
+            abort(404, "there is no such trial")
+        return jsonify({**found, "events": [event.model_dump() for event in found["events"]]})
 
 
 def _serve_life(app: Flask, service: Service) -> None:  # noqa: C901 - one small function for each address

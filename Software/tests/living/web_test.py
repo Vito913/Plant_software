@@ -15,7 +15,10 @@ from src.living import service as service_module, views
 from src.living.config import LivingConfig
 from src.living.outside import connect
 from src.living.service import Service
-from src.living.web import Website, make_app
+from src.living.web import Website, make_app, make_trials_app
+from src.trials import show
+from src.trials.record import Writer
+from tests.trials.record_test import make_about, make_said
 
 from .parts import SlowModel, make_service, message
 
@@ -298,3 +301,78 @@ def test_the_overview_counts_what_was_done_and_shows_each_prompt(site: Site) -> 
     assert all(one["is_on"] != bool(one["why_not"]) for one in told["can"])
     assert [len(one["parts"]) > 0 for one in told["prompts"]] == [True] * 6
     assert "You are body and reasoning together." in told["prompts"][0]["parts"][0]["text"]
+
+
+# ---------- trials ----------
+
+
+@pytest.fixture
+def trials(tmp_path: Path) -> Path:
+    for name in ("one", "two"):
+        with Writer(tmp_path / "trials" / name, make_about(name)) as writer:
+            writer.add(make_said(answer=EVIL))
+    with Writer(tmp_path / "secret", make_about("secret")):
+        pass
+    return tmp_path / "trials"
+
+
+def test_the_page_lists_and_opens_trials(tmp_path: Path, trials: Path) -> None:
+    one = Site(make_service(tmp_path, trials_folder=trials))
+    try:
+        listed = one.get("/api/trials").json()["trials"]
+        assert {trial["name"]: trial["state"] for trial in listed} == {"one": "stopped", "two": "stopped"}
+        assert "events" not in listed[0]
+        opened = one.get("/api/trials/one").json()
+        assert (opened["title"], opened["events"][0]["kind"], opened["events"][0]["answer"]) == ("Trial one", "said", EVIL)
+        assert opened["events"][0]["time"].startswith("2027-01-04T17:00")
+    finally:
+        one.site.stop()
+
+
+def test_trials_need_the_token(tmp_path: Path, trials: Path) -> None:
+    one = Site(make_service(tmp_path, trials_folder=trials), TOKEN)
+    try:
+        for path in ("/api/trials", "/api/trials/one"):
+            assert one.get(path).status_code == 401
+            assert one.get(path, headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 200
+    finally:
+        one.site.stop()
+
+
+@pytest.mark.parametrize("name", ["unknown", "..%2Fsecret", "%2E%2E%2Fsecret", ".."])
+def test_a_name_cannot_leave_the_folder(trials: Path, name: str) -> None:
+    client = make_trials_app(trials).test_client()
+    assert client.get(f"/api/trials/{name}").status_code == 404
+
+
+def test_only_trials_can_be_shown_without_a_life(trials: Path) -> None:
+    client = make_trials_app(trials).test_client()
+    assert client.get("/health").json == {"alive": True, "only_trials": True}
+    assert client.get("/").status_code == 200
+    assert client.get("/page/page.js").status_code == 200
+    answer = client.get("/api/trials")
+    assert len(answer.json["trials"]) == 2
+    assert "default-src 'none'" in answer.headers["Content-Security-Policy"]
+    assert client.post("/api/talk", json={"message": "hello"}).status_code == 404
+    assert client.get("/api/trials", headers={"Host": "evil.example"}).status_code == 403
+
+
+def test_the_command_that_shows_trials_serves_until_it_is_stopped(trials: Path) -> None:
+    ports: list[int] = []
+    stop = threading.Event()
+
+    def seen(port: int) -> None:
+        ports.append(port)
+        assert requests.get(f"http://127.0.0.1:{port}/api/trials", timeout=5).status_code == 200
+        stop.set()
+
+    assert show.main(["--folder", str(trials), "--port", "0"], stop=stop, tell=seen) == 0
+    assert ports
+
+
+def test_a_taken_port_is_told(trials: Path) -> None:
+    taken = Website(make_trials_app(trials), "127.0.0.1", 0)
+    try:
+        assert show.main(["--folder", str(trials), "--port", str(taken.port)], stop=threading.Event()) == 1
+    finally:
+        taken._server.server_close()
