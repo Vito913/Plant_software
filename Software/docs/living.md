@@ -94,6 +94,12 @@ A strong want, such as for company, can wake it earlier, at most once a day. Aft
 
 It does not always feel like writing first, see [when it wants quiet](#when-it-wants-quiet). The limits above hold on top of that.
 
+**Its own mind.** About once a day, when nobody talks with it, it looks back at its talks and may write one note of its own, and change or drop one or two:
+about things, beliefs, ways of talking and itself, linked to each other in its own words. It begins with none, and nobody writes in them for it. Telling
+it what to think changes nothing at once. The notes come up in its answers when a talk is about them. The page shows them under "What it thinks itself",
+with why, and what it thought before. A view that it cannot justify from what it is, lived through or was convinced of is not kept. They hold no names and nothing that somebody told about their life, and `/forget` takes out what tells it.
+Looking back costs one call a day, out of `own_calls_per_day`.
+
 **Things to use.** In `--dry` it has a lamp, a blind and two sips of water a day, which really change the simulated room.
 The real plant has nothing until you list devices under `things` in `configs/living.json`:
 
@@ -364,6 +370,7 @@ Send `Authorization: Bearer <token>` when there is a token. Errors are `{"error"
 | `GET /api/feeling` | present feeling and its causes |
 | `GET /api/character` | what life has made of it, through what, and the steps of the last night |
 | `GET /api/opinions` | what it thinks of everybody, knows of them and regrets |
+| `GET /api/own-mind` | what it thinks by itself, and how that changed |
 | `GET /api/own-time?limit=20` | what it wants and did by itself, and in `talking` how much it feels like talking |
 | `GET /api/room` | how it pictures its room: guesses with reasons, and what people told it |
 | `GET /api/body` | needs and facts |

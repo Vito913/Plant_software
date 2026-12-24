@@ -39,6 +39,7 @@ from .views import (
     find_moment,
     memories_now,
     opinions_now,
+    own_mind_now,
     own_time_now,
     recent_moments,
     room_now,
@@ -237,6 +238,10 @@ def _serve_life(app: Flask, service: Service) -> None:  # noqa: C901 - one small
     @app.get("/api/own-time")
     def own_time() -> Response:
         return jsonify(own_time_now(life, store, service.now(), _limit()) | {"is_on": service.outside.mind is not None})
+
+    @app.get("/api/own-mind")
+    def own_mind() -> Response:
+        return jsonify(own_mind_now(life))
 
     @app.get("/api/overview")
     def overview() -> Response:

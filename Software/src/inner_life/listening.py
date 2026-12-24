@@ -17,7 +17,7 @@ from .types import Exchange, Heard, Hearsay, OpinionKind, Told
 
 LINES: Final = 10  # of the talk before it
 MOST_OTHERS: Final = 3
-FORM_TOKENS: Final = 900
+FORM_TOKENS: Final = 1000
 MOST_FACTS: Final = 3  # that one message can add
 LONGEST_AHEAD: Final = 24.0 * 366  # hours
 LONGEST_PROMISE: Final = 168.0  # hours
@@ -197,6 +197,12 @@ FORM: Final[dict[str, Any]] = {
                 "additionalProperties": False,
             },
         },
+        "about_plant": _YES,
+        "fun": _NUMBER,
+        "interest": _NUMBER,
+        "tease": _NUMBER,
+        "surprise": _NUMBER,
+        "their_mood": _NUMBER,
     },
     "additionalProperties": False,
 }
@@ -314,6 +320,12 @@ class ModelListener:
             offence=_within(given["offence"], 0),
             apology=_within(given["apology"], 0),
             regard=_within(given["regard"], -1),
+            about_plant=bool(given.get("about_plant", True)),
+            fun=_within(given.get("fun", 0), 0),
+            interest=_within(given.get("interest", 0), 0),
+            tease=_within(given.get("tease", 0), 0),
+            surprise=_within(given.get("surprise", 0), 0),
+            their_mood=_within(given.get("their_mood", 0), -1),
             is_for_plant=bool(given.get("is_for_plant", True)),
             joining=joining if (joining := given.get("joining")) in {"could", "good moment"} else "stay out",
             asks_everybody=bool(given.get("asks_everybody")),

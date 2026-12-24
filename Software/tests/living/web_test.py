@@ -296,5 +296,5 @@ def test_the_overview_counts_what_was_done_and_shows_each_prompt(site: Site) -> 
     assert can["Remember, and let old memories fade or come back"]["is_on"]
     assert can["Talk with other plants"]["why_not"] == "no other plant is set up"
     assert all(one["is_on"] != bool(one["why_not"]) for one in told["can"])
-    assert [len(one["parts"]) > 0 for one in told["prompts"]] == [True] * 4
+    assert [len(one["parts"]) > 0 for one in told["prompts"]] == [True] * 6
     assert "You are body and reasoning together." in told["prompts"][0]["parts"][0]["text"]

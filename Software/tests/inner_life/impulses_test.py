@@ -1,0 +1,394 @@
+"""What words stir up, what that makes the plant want to do, and what the language model is told of it."""
+
+from datetime import timedelta
+import re
+
+import pytest
+
+from src.inner_life import impulses as subject
+from src.inner_life.config import Settings, Switches
+from src.inner_life.impulses import calmed, directions, impulses, liking, push_of, used_to
+from src.inner_life.moment import Life
+from src.inner_life.mood import current, faded, stirred
+from src.inner_life.opinions import after_words, find
+from src.inner_life.response import read_prompt
+from src.inner_life.types import Heard, LifeState, MoodState, Note, Opinion, OwnMind, Pad
+from tests.inner_life.fakes import NOON, FakeModel, FakeStore, make_reading
+from tests.inner_life.people_test import Script, make_life
+
+SETTINGS = Settings()
+CHEERFUL, LOW = Pad(pleasure=0.4, arousal=0.3), Pad(pleasure=-0.4, arousal=-0.1)
+JOKE = {"about_plant": False, "fun": 0.8, "interest": 0.2, "surprise": 0.3}
+TEASE = {"about_plant": False, "fun": 0.6, "tease": 0.8}
+STORY = {"about_plant": False, "interest": 0.8}
+SAD = {"about_plant": False, "their_mood": -0.7, "interest": 0.3}
+INSULT = {"about_plant": False, "effect": -0.7, "offence": 0.7, "gist": "called you useless"}
+SORRY = {"about_plant": False, "effect": 0.4, "apology": 0.9, "gist": "said sorry"}
+SMALL = {"about_plant": False}
+
+
+def heard(**meaning: object) -> Heard:
+    return Heard.model_validate({"listener": "script", **meaning})
+
+
+def person(*, effect: float = 0.0, times: int = 0, **changes: object) -> Opinion:
+    """Somebody who said something as kind or harsh as `effect`, that many times."""
+    found: tuple[Opinion, ...] = ()
+    for place in range(times):
+        words = heard(effect=effect, offence=max(0.0, -effect), gist="said something")
+        found = after_words(found, "Anna", "words", words, NOON - timedelta(minutes=times - place), SETTINGS)
+    return (found[0] if found else Opinion(name="Anna", kind="person", first=NOON, last=NOON)).model_copy(update=changes)
+
+
+FRIEND, ENEMY = person(effect=0.8, times=8), person(effect=-0.8, times=3)
+
+
+def wants(meaning: dict[str, object], feeling: Pad = Pad(), who: Opinion | None = None, state: LifeState | None = None) -> list[str]:  # noqa: B008
+    found = impulses(heard(**meaning), feeling, who, state or LifeState.newborn(NOON), NOON, SETTINGS)
+    return [one.name for one in found]
+
+
+VIEW = Note(name="waiting", kind="belief", text="Waiting is underrated.", why="I do it all day.", first=NOON, changed=NOON)
+
+
+def with_a_view(life: Life) -> Life:
+    """Let it have thought of something by itself before."""
+    life.state = LifeState.newborn(NOON).model_copy(update={"own_mind": OwnMind(notes=(VIEW,))})
+    return life
+
+
+def alive(*, model: object = None, **meanings: dict[str, object]) -> Life:
+    life = make_life(Script(**meanings), model=model, store=FakeStore([make_reading()]), dice=lambda _: 0.5)
+    life.switches = Switches(judge="rules", talking=True, impulses=True, own_mind=True)
+    return life
+
+
+# ---------- what words stir up ----------
+
+
+def test_a_joke_lifts_and_wakes_and_sad_news_does_the_opposite() -> None:
+    fun, sad = push_of(heard(**JOKE), None, NOON, SETTINGS), push_of(heard(**SAD), FRIEND, NOON, SETTINGS)
+    assert fun.pleasure > 0.1
+    assert fun.arousal > 0.1
+    assert sad.pleasure < fun.pleasure
+    assert sad.arousal < fun.arousal
+
+
+def test_what_is_better_than_usual_does_most_and_less_fun_than_usual_is_no_harm() -> None:
+    new, used = person(), person(usual=0.4)
+    assert push_of(heard(fun=0.8), new, NOON, SETTINGS).pleasure > 1.5 * push_of(heard(fun=0.8), used, NOON, SETTINGS).pleasure
+    assert push_of(heard(fun=0.1), used, NOON, SETTINGS).pleasure == 0
+    for usual in (-1.0, 1.0):  # harsh words always hurt, also from somebody who is always harsh
+        assert push_of(heard(effect=-0.8), person(usual=usual), NOON, SETTINGS).pleasure < -0.05
+
+
+def test_a_tease_is_play_from_a_friend_and_stings_from_somebody_it_does_not_like() -> None:
+    assert liking(ENEMY, NOON, SETTINGS) < 0.2 < liking(None, NOON, SETTINGS) < liking(FRIEND, NOON, SETTINGS)
+    friend, enemy = (push_of(heard(tease=0.8), who, NOON, SETTINGS).pleasure for who in (FRIEND, ENEMY))
+    assert enemy < 0 < friend
+
+
+def test_it_gets_used_to_how_somebody_is() -> None:
+    who = person()
+    for _ in range(20):
+        who = used_to(who, heard(fun=1.0), 0.5, SETTINGS)
+    assert who.usual == pytest.approx(subject.FUN, abs=0.01)
+
+
+def test_what_a_talk_stirs_up_passes_in_minutes_and_a_sting_more_slowly() -> None:
+    born = MoodState(updated=NOON)
+    up, down = (stirred(born, Pad(pleasure=by), SETTINGS) for by in (0.4, -0.4))
+    later = NOON + timedelta(minutes=60)
+    left_up, left_down = (abs(faded(one, later, SETTINGS).talk.pleasure) for one in (up, down))
+    assert left_up < 0.5 * 0.4 < left_down
+    assert abs(faded(down, NOON + timedelta(hours=8), SETTINGS).talk.pleasure) < 0.02
+
+
+def test_no_flood_of_words_drives_it_out_of_bounds() -> None:
+    mood = MoodState(updated=NOON)
+    for _ in range(300):
+        mood = stirred(mood, Pad(pleasure=0.4, arousal=0.4), SETTINGS)
+    assert max(current(mood).values) <= 1
+    assert mood.mood.pleasure < 0.05  # one evening is no change of mood
+
+
+# ---------- what it wants ----------
+
+
+@pytest.mark.parametrize(("meaning", "feeling", "who", "first"), [
+    (TEASE, CHEERFUL, FRIEND, "tease back"),
+    (TEASE, Pad(), None, "tease back"),
+    (TEASE, LOW, ENEMY, "keep your distance"),
+    (JOKE, CHEERFUL, FRIEND, "play along"),
+    (STORY, Pad(), None, "dig in"),
+    (SAD, CHEERFUL, FRIEND, "stay close"),
+    (SAD, LOW, None, "stay close"),
+    (INSULT, Pad(), None, "push back"),
+    ({"own_fault": 0.7}, Pad(), None, "make up for it"),
+    ({"their_mood": 0.8, "interest": 0.3}, CHEERFUL, FRIEND, "be glad with them"),
+    ({"effect": 0.7}, Pad(), FRIEND, "take it in"),
+    (SMALL, LOW, None, "let it go"),
+    (JOKE | {"needs_help": True}, LOW, ENEMY, "stay close"),
+])
+def test_words_mood_and_person_together_decide(meaning: dict[str, object], feeling: Pad, who: Opinion | None, first: str) -> None:
+    assert wants(meaning, feeling, who)[0] == first
+
+
+def test_the_same_words_are_met_differently_in_another_mood() -> None:
+    line = {"fun": 0.4, "interest": 0.2}
+    assert wants(line, CHEERFUL, FRIEND)[0] == "play along"
+    assert wants(line, Pad(pleasure=-0.5, arousal=-0.3), FRIEND)[0] == "let it go"
+
+
+def test_an_impulse_goes_on_for_a_while_towards_the_same_person_only() -> None:
+    state = LifeState.newborn(NOON).model_copy(update={"talks_with": "Anna"})
+    line = {"tease": 0.25, "fun": 0.45}
+    assert wants(line, who=FRIEND, state=state)[0] != "tease back"
+    after = subject.with_impulse(state, (subject.Impulse("tease back", 1.0),), NOON - timedelta(minutes=1))
+    assert wants(line, who=FRIEND, state=after)[0] == "tease back"
+    assert wants(line, who=FRIEND, state=after.model_copy(update={"talks_with": "Ben"}))[0] != "tease back"
+    long_ago = subject.with_impulse(state, (subject.Impulse("tease back", 1.0),), NOON - timedelta(hours=1))
+    assert wants(line, who=FRIEND, state=long_ago)[0] != "tease back"
+
+
+def test_two_impulses_never_pull_apart() -> None:
+    cool = {"push back", "keep your distance", "let it go"}
+    values = (0.0, 0.3, 0.6, 1.0)
+    for fun in values:
+        for tease in values:
+            for offence in values:
+                for who in (None, FRIEND, ENEMY):
+                    found = wants({"fun": fun, "tease": tease, "offence": offence, "effect": -offence}, who=who)
+                    assert len({one in cool for one in found}) <= 1
+
+
+# ---------- how it is told ----------
+
+
+def test_every_impulse_has_words_and_none_names_a_feeling() -> None:
+    names = {
+        "stay close", "make up for it", "tease back", "play along", "dig in", "say your view", "push back", "be glad with them",
+        "take it in", "keep your distance", "let it go",
+    }
+    told = " ".join(read_prompt("impulses.md", name) for name in names)
+    assert not re.search(r"\b(?:happy|sad|angry|mood|emotion|pleasant|excited|hurt|calm|you feel (?!like))\b", told, re.IGNORECASE)
+
+
+def test_a_low_mood_gives_shorter_lines_and_no_cheer() -> None:
+    want = (subject.Impulse("say your view", 1.0),)
+    chances = [place / 100 for place in range(100)]
+    short = {name: sum(subject.SHORT in directions(want, mood, one) for one in chances) for name, mood in (("low", LOW), ("up", CHEERFUL))}
+    long = {name: sum(subject.LONG in directions(want, mood, one) for one in chances) for name, mood in (("low", LOW), ("up", CHEERFUL))}
+    assert short["low"] > 2 * short["up"]
+    assert long["up"] > long["low"]
+    assert subject.NO_CHEER in directions(want, LOW, 0.5)
+    assert all(subject.SHORT not in directions((subject.Impulse("stay close", 1.0),), LOW, one) for one in chances)
+
+
+@pytest.mark.parametrize(("text", "feeling", "left"), [
+    ("no way! really?!", LOW, "no way. really?"),
+    ("Ha! Yes! Now!", Pad(), "Ha! Yes. Now."),
+    ("Ha! Yes!", CHEERFUL, "Ha! Yes!"),
+    ("fine.", LOW, "fine."),
+])
+def test_exclamation_marks_fit_the_mood(text: str, feeling: Pad, left: str) -> None:
+    assert calmed(text, feeling) == left
+
+
+@pytest.mark.parametrize(("text", "earlier", "left"), [
+    ("ha, nice one", ["Haha, no."], "nice one"),
+    ("Honestly? Fine.", ["ok.", "honestly, no"], "Fine."),
+    ("ha, nice one", ["no way"], "ha, nice one"),
+    ("ok.", ["ok, sure"], "ok."),
+    ("hard to say", ["ha, no"], "hard to say"),
+])
+def test_it_does_not_begin_each_line_the_same(text: str, earlier: list[str], left: str) -> None:
+    assert subject.fresh_start(text, earlier) == left
+
+
+# ---------- a whole life ----------
+
+
+def test_in_a_talk_about_something_else_neither_body_nor_feeling_is_told() -> None:
+    life = alive(lol=JOKE, how={"asks_how_it_is": True})
+    moment = life.hear("lol that film", NOON, "Anna")
+    system, prompt = life._model.prompts[-1]
+    assert moment.impulses[0] == "play along"
+    assert read_prompt("impulses.md", "play along") in prompt
+    assert read_prompt("persona.md", "with impulses") in system
+    assert read_prompt("persona.md", "with feelings") not in system
+    assert "early June" in prompt
+    assert not re.search(r"soil|What you feel now|Where that feeling comes from", prompt, re.IGNORECASE)
+    life.hear("how are you?", NOON + timedelta(minutes=1), "Anna")
+    prompt = life._model.prompts[-1][1]
+    assert "What you feel now" in prompt
+    assert "Talking with them" in prompt
+    assert "Soil moisture" in prompt
+
+
+def test_without_the_switch_all_is_told_as_before() -> None:
+    life = alive(lol=JOKE)
+    life.switches = Switches(judge="rules", talking=True)
+    moment = life.hear("lol that film", NOON, "Anna")
+    assert moment.impulses == ()
+    assert life.state.mood.talk == Pad()
+    assert "What you feel now" in life._model.prompts[-1][1]
+
+
+def test_an_urgent_need_is_told_once_in_a_talk() -> None:
+    life = make_life(Script(lol=JOKE), store=FakeStore([make_reading(soil_moisture=1)]))
+    life.switches = Switches(judge="rules", impulses=True)
+    for minute, is_told in ((0, True), (1, False)):
+        life.hear("lol that film", NOON + timedelta(minutes=minute), "Anna")
+        assert ("Soil moisture" in life._model.prompts[-1][1]) is is_told
+
+
+def test_it_stays_hurt_for_a_while_and_comes_round_after_they_make_up() -> None:
+    life = alive(useless=INSULT, sorry=SORRY, lol=JOKE, ok=SMALL)
+    pleasures, minute = [], 0
+    for word, times in (("lol", 3), ("useless", 6), ("ok", 2), ("sorry", 2), ("lol", 8)):
+        for _ in range(times):
+            minute += 1
+            pleasures.append(life.hear(f"{word} you", NOON + timedelta(minutes=minute), "Anna").feeling.pleasure)
+    before, worst, still, end = pleasures[2], min(pleasures), pleasures[10], pleasures[-1]
+    assert worst < -0.2 < 0.1 < before
+    assert still < 0
+    assert worst + 0.2 < end < before  # better, and not as if nothing had happened
+    assert max(pleasures[3:9]) < pleasures[2]
+
+
+def test_a_night_brings_it_back_home() -> None:
+    life = alive(useless=INSULT, ok=SMALL)
+    calm = life.hear("ok", NOON, "Ben").feeling.pleasure
+    for minute in range(1, 6):
+        life.hear("useless you", NOON + timedelta(minutes=minute), "Anna")
+    worst = life.hear("ok", NOON + timedelta(minutes=6), "Ben").feeling.pleasure
+    next_day = life.hear("ok", NOON + timedelta(hours=20), "Ben").feeling.pleasure
+    assert calm - next_day < (calm - worst) / 2
+    assert abs(life.state.mood.talk.pleasure) < 0.05
+
+
+def test_when_they_leave_the_subject_to_it_it_says_something_of_its_own() -> None:
+    life = with_a_view(alive(say=SMALL, hoi=SMALL))
+    assert life.hear("say something", NOON, "Anna").impulses == ("say your view",)
+    assert "Where you stand on this yourself" in life._model.prompts[-1][1]
+    life.hear("hoi", NOON + timedelta(minutes=1), "Anna")
+    assert "Where you stand on this yourself" not in life._model.prompts[-1][1]
+
+
+def test_feelings_move_in_a_talk() -> None:
+    life, seen = alive(lol=JOKE, ok=SMALL, story=STORY, useless=INSULT, my=SAD), []
+    for minute, word in enumerate(("ok", "lol", "lol", "story", "my", "useless", "ok", "lol")):
+        seen.append(life.hear(word, NOON + timedelta(minutes=minute), "Anna").feeling)
+    assert max(one.pleasure for one in seen) - min(one.pleasure for one in seen) > 0.3
+    assert max(one.arousal for one in seen) - min(one.arousal for one in seen) > 0.1
+
+
+def test_an_answer_in_a_low_mood_holds_no_cheer() -> None:
+    life = alive(useless=INSULT, model=FakeModel("Fine! Whatever!"))
+    life.hear("useless", NOON, "Anna")
+    assert "!" not in life.hear("useless", NOON + timedelta(minutes=1), "Anna").reply.text
+
+
+def test_it_is_kept_in_the_state_with_the_person() -> None:
+    life = alive(lol=JOKE)
+    life.hear("lol", NOON, "Anna")
+    state = LifeState.model_validate_json(life.state.model_dump_json())
+    assert find(state.opinions, "Anna").usual > 0
+    assert (state.talked.impulse, state.talked.impulse_to) == ("play along", "anna")
+    old = life.state.model_dump(mode="json")
+    old["mood"].pop("talk")
+    assert LifeState.model_validate(old).mood.talk == Pad()  # a life from before this can be read
+
+
+def test_impulses_need_opinions() -> None:
+    with pytest.raises(ValueError, match="impulses need"):
+        Switches(impulses=True, opinions=False)
+
+
+# ---------- found in review ----------
+
+
+@pytest.mark.parametrize("text", [
+    "did you hear the story about my sister's divorce", "I'll tell you the whole story tonight", "Ben, tell her a joke about cows",
+    "vertel hem dat verhaal over je ex eens",
+])
+def test_a_story_between_people_is_not_for_it_and_stays_private(text: str) -> None:
+    life = alive(**{text.split(maxsplit=1)[0].strip(",").lower(): {"is_for_plant": False, "is_private": True}})
+    moment = life.hear(text, NOON, "Anna", is_addressed=False, is_overheard=True)
+    assert not moment.heard.is_for_plant
+    assert "private" in moment.situation.event.message
+
+
+def test_a_joke_that_is_asked_of_nobody_else_is_for_it() -> None:
+    life = alive(tell={"is_for_plant": False}, vertel={"is_for_plant": False})
+    for minute, text in enumerate(("Tell me a joke", "vertel eens een mop")):
+        assert life.hear(text, NOON + timedelta(minutes=minute), "Anna", is_addressed=False, is_overheard=True).heard.is_for_plant
+
+
+@pytest.mark.parametrize(("text", "meaning", "first"), [
+    ("please talk to me, I feel awful", {"their_mood": -0.8}, "stay close"),
+    ("my best friend won't talk to me anymore", {"their_mood": -0.8}, "stay close"),
+    ("you did say something wrong", {"own_fault": 0.8}, "make up for it"),
+    ("my dog died today", {"their_mood": -0.8, "interest": 0.4}, "stay close"),
+    ("I\u2019m bored", {"their_mood": -0.3}, "say your view"),
+    ("yo ian ik verveel me, zeg eens iets", {"their_mood": -0.3}, "say your view"),
+])
+def test_who_feels_bad_gets_no_opinions(text: str, meaning: dict[str, object], first: str) -> None:
+    life = with_a_view(alive(**{re.split(r"\W", text)[0].lower() if first != "say your view" else "x": meaning}))
+    life.name = "Ian"
+    assert life.hear(text, NOON, "Anna").impulses[0] == first
+    prompt = life._model.prompts[-1][1]
+    assert ("Where you stand" in prompt) is (first == "say your view")
+
+
+def test_perhaps_upset_gets_one_direction_only() -> None:
+    life = alive(everything={"may_need_help": True, "their_mood": -0.6})
+    assert life.hear("everything sucks", NOON, "Anna").impulses == ()
+    assert "You want to be there for them" not in life._model.prompts[-1][1]
+
+
+@pytest.mark.parametrize("why", ["waarom?", "why's that?"])
+def test_asked_how_it_is_it_says_so_also_in_a_low_mood_and_when_the_form_missed_it(why: str) -> None:
+    life = alive(useless=INSULT, wat=SMALL, waarom=SMALL)
+    life.hear("useless", NOON, "Ben")
+    for minute, text in ((1, "wat is er?"), (2, why)):
+        assert life.hear(text, NOON + timedelta(minutes=minute), "Anna").impulses == ("say how it is",)
+        prompt = life._model.prompts[-1][1]
+        assert "What you feel now" in prompt
+        assert subject.SHORT not in prompt
+        assert "nothing to do with them" in prompt  # it was Ben, so it does not blame Anna
+
+
+def test_it_stays_close_through_a_neutral_line_and_not_for_ever() -> None:
+    life = alive(my=SAD, yeah=SMALL)
+    life.hear("my day was bad", NOON, "Anna")
+    assert life.hear("yeah", NOON + timedelta(minutes=1), "Anna").impulses[0] == "stay close"
+    assert "stay close" not in life.hear("yeah", NOON + timedelta(minutes=50), "Anna").impulses
+
+
+def test_empty_words_of_somebody_harsh_do_not_heal() -> None:
+    harsh = person(usual=-0.6)
+    assert push_of(heard(), harsh, NOON, SETTINGS).pleasure == 0
+    assert push_of(heard(effect=0.6), harsh, NOON, SETTINGS).pleasure > push_of(heard(effect=0.6), person(), NOON, SETTINGS).pleasure
+
+
+def test_a_goodbye_is_not_drawn_out() -> None:
+    life = alive(bye=JOKE | {"leaves": True})
+    life.hear("bye lol", NOON, "Anna")
+    assert "keep this going" not in life._model.prompts[-1][1]
+
+
+def test_insults_are_no_part_of_a_drought() -> None:
+    peaks = []
+    for word in ("ok", "lol"):
+        life = make_life(Script(lol=INSULT | {"effect": 0.0}), store=FakeStore([make_reading(soil_moisture=1)]))
+        life.switches = Switches(judge="rules", impulses=True)
+        for minute in range(4):
+            life.hear(word, NOON + timedelta(minutes=minute), "Anna")
+        peaks.append(life.state.mood.episodes[0].peak.pleasure)
+    assert peaks[0] == pytest.approx(peaks[1], abs=0.05)
+
+
+def test_marks_beside_a_question_leave_no_stray_period() -> None:
+    assert "?." not in calmed("Ha! Really?! No way!", Pad())

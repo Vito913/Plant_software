@@ -446,6 +446,72 @@ wrong takes that share off, for 60 days. A stranger has 0.3 or less. What they t
 
 It asks about one guess, at most every 4 days, and about the same one after 30. As a want this is 0.45, so it never wakes the plant.
 
+## 9j. What a talk stirs up, and impulses
+
+Home: `impulses.py`, and the talk layer in `mood.py`. The living plant has it on (`Switches.impulses`), the lab off. The way each push
+points follows from the research below; every size is a choice.
+
+**Liking** $l$ of a person, 0 to 1: $0.5 + (trust - openness) + 0.5\,care - soreness$; a stranger gets 0.5.
+
+**How good words are**, from what the listener reads (kindness $e$, fun $f$, interest $i$, tease $t$, own fault $o$):
+
+$$
+g = 0.5e + 0.45f + 0.3i + t(0.35l - 0.45(1 - l)) - 0.35o
+$$
+
+So a tease is play from a friend and stings from somebody it does not like (Kruger 2006).
+
+**Surprise.** What is usual for a person is $u \leftarrow u + 0.2(g - u)$. Felt is $g - 0.6u$, so a compliment from somebody who always teases
+does more than one from somebody who always gives them (after Rutledge 2014, whose exact formula is not certain). It stops at 0 when
+$g \ge 0$, because less fun than usual is no harm, and harsh words always keep 40% of $g$. A negative $u$ counts
+times $\min(1, g/0.3)$ for words that are not harsh, so that empty words of somebody harsh do not heal what they did.
+
+**Push.** $\Delta P = 0.4\,felt + 0.24\,l\,m$ with $m$ the other's own mood, a small contagion (Hancock 2008). $\Delta A$ is the sum of
+0.2 surprise, 0.12 fun, 0.08 interest, 0.1 tease and 0.25 offence, less 0.06 for words with nothing in them and up to 0.15 for sad ones.
+$\Delta D = 0.12\,regard - 0.25\max(o, offence)$.
+
+**Talk layer** $K$, beside emotion and mood: $C = M + E + K$. A push counts times $1 - |K|/0.6$ when it goes the same way, so $K$ stays within 0.6.
+Pleasure halves in 40 minutes, displeasure in 90 (sadness and hurt last longest, Verduyn 2015, used only as an order), arousal in 12. The body
+does not touch $K$, nor does $K$ count for the peak and end of an episode, or a joke would count as part of a drought. If the body did, feeling well would wipe out a joke or a sting between two messages. Of each move 2% settles into mood.
+
+**Impulses** (Frijda 2014, Scherer and Moors 2019, EMA 2009). Each has a pull from the words, the feeling, liking, soreness and tiredness;
+the table is in `impulses()`. The same one from just before, towards the same person, adds $0.2 \cdot 0.5^{minutes/6}$ when these words
+give it something too; staying close to somebody also goes on through neutral words. The strongest is told, with a second one within 0.08 unless one is warm and the other cool. Somebody in trouble always
+gives "stay close" alone, and a question how it is gives "say how it is" alone. When it cannot be told whether they are upset, there is
+no impulse. At a goodbye nothing is told that would go on with the talk.
+
+**How it shows.** Shorter lines in a low mood and longer ones in a high mood, by chance, so that lengths differ; no exclamation marks below
+$P = -0.12$ (Hancock 2007). It asks something back 1.2 times as often as in 9f when it is curious or close, and just after a question or
+otherwise 0.3 times: bots ask about twice as often as people (Seshadri 2026).
+
+**What the model is told.** The impulse, never the name of the feeling. Body, feeling and its reasons are left out unless the words are about the
+plant, or a need is urgent and it has not spoken in this talk yet, because a model uses whatever facts it is given (Shin 2026).
+
+Checked by simulation in `tests/inner_life/impulses_test.py`: after six insults it stays low through the next small talk, comes round after an
+apology and jokes, and does not end as high as before. That impulses make a language model sound more natural is not shown by any source here.
+
+## 9k. Its own mind
+
+Notes that the plant writes itself, with links between them. No formula decides what it thinks. All numbers here are our own choice.
+
+**When.** In its own time, at least 20 h after the last look back (3 h after one that failed), when no talk goes on and there was a talk since
+that may be told. It is one call, over at most the 30 liveliest exchanges of the last 7 days, up to 10 minutes ago, because "that is a
+secret" can still follow. It changes at most 3 notes, of which 1 is new, at least 1.5 days after the last new one, so it needs weeks to
+build up a view of the world. A note without a reason is not kept, nor one whose reason only tells that it came up in a talk (`NO_REASON`),
+nor one whose reason shares 5 words in a row with that of another note: one reason for everything explains nothing.
+Words that fit any talk, such as "people", bring up nothing. A view keeps its last 6 versions.
+
+**What is left out.** Whatever is personal, private, secret, about trouble or told in a bad mood ($m \le -0.2$), and what shares its words with a
+known fact of anybody (`gives_away`, 9b). So is all that somebody says in the 30 minutes after trouble or something private, what they call a
+secret within 10 minutes, what a photo showed, and an answer to "you" given while it knew things of their life. Notes that name somebody it knows, tell such a fact, hold digits or code, or pull at people are not
+kept. A person that it does not know can still be named; only the prompt speaks against that.
+
+**When a note comes to mind.** A thing or belief when somebody uses its name or one of its words and it did not come to mind already in this talk, at
+most 2, the longest match first and then the last changed, each with the first note it links to and its reason. When they ask why, the one that it told in its last answer comes up again. A note about itself when the words are about it, a way of talking 35% of the time, once in a talk. None while
+somebody feels bad or did in the last 30 minutes, after its own fault, or at a goodbye, and none that matches what somebody told since.
+
+**Fading.** A note that did not change or come to mind, by itself or through a link, for 45 days is let go of, as is the longest unused one beyond 40.
+
 ## 10. Worked examples
 
 Both are checked in `tests/inner_life/`.

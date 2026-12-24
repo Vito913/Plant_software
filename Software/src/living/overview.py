@@ -5,7 +5,6 @@ import re
 from typing import Any, Final
 
 from src.inner_life.opinions import SOMEONE
-from src.inner_life.own_time import ACTS, GROUP_ACTS
 from src.inner_life.response import PROMPTS
 
 from .service import Service
@@ -15,9 +14,12 @@ DID: Final = {
     "look": "looked around", "remember": "tried to remember something", "think_of": "thought about somebody or something",
     "make_up_mind": "made up its mind", "write": "wrote something down", "say": "spoke first", "use": "used something",
     "sleep": "went back to sleep", "react": "gave an emoji", "poll": "asked everybody something", "show": "changed the line under its name",
+    "look_back": "looked back and left its notes as they were",
+    "change_mind": "wrote or changed a note of its own", "let_go_of": "let go of a note",
 }
 USED_FOR: Final = {
     "persona.md": "How it talks", "listening.md": "How it understands what people say", "own_time.md": "What it does by itself",
+    "impulses.md": "What a feeling makes it want to do", "own_mind.md": "How it makes up its own views",
     "story.md": "How it writes its memories",
 }
 
@@ -65,6 +67,8 @@ def _abilities(service: Service) -> list[dict[str, Any]]:
         one("Look at a photo that you show it", is_on=outside.eyes is not None, why_not=no_voice),
         one("Remember, and let old memories fade or come back", is_on=switches.memory, why_not="switched off"),
         one("Have an opinion of each person, and forget what they ask it to", is_on=switches.opinions, why_not="switched off"),
+        one("Make up its own views, and change them over time", is_on=switches.own_mind and outside.mind is not None,
+            why_not=no_voice if switches.own_mind else "switched off"),
         one("Get tired of talking and ask for quiet", is_on=switches.talking, why_not="switched off"),
         one("Guess what its room looks like", is_on=switches.memory, why_not="switched off"),
         one("Change slowly in character, night by night", is_on=switches.character, why_not="switched off"),
@@ -86,7 +90,7 @@ def _deeds(service: Service) -> dict[str, Any]:
         (tally.turns, "time awake by itself", "times awake by itself"),
         (service.health()["paid_calls_ever"], "paid call to its language model", "paid calls to its language model"),
     ]
-    acts = sorted(((count, DID[act]) for act, count in tally.acts.items() if act in ACTS | GROUP_ACTS and act != "sleep"), reverse=True)
+    acts = sorted(((count, DID[act]) for act, count in tally.acts.items() if act in DID and act != "sleep"), reverse=True)
     return {
         "since": tally.since,
         "days": max(0, (service.now() - tally.since) // timedelta(days=1)) + 1 if tally.since else 0,

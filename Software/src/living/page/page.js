@@ -124,6 +124,7 @@ function guessItem(guess) {
 }
 
 let shownRoom = "";
+let shownMind = "";
 
 function showRoom({ is_on: isOn, guesses, told }) {
   const newest = JSON.stringify([guesses, told]);
@@ -148,7 +149,8 @@ function momentItem(moment) {
   return item;
 }
 
-const DID = { look: "Looked around", remember: "Tried to remember", think_of: "Thought of", make_up_mind: "Made up its mind about", write: "Wrote", say: "Said", use: "Used", sleep: "Went to sleep" };
+const DID = { look: "Looked around", remember: "Tried to remember", think_of: "Thought of", make_up_mind: "Made up its mind about", write: "Wrote", say: "Said", use: "Used", sleep: "Went to sleep", look_back: "Looked back at its talks", change_mind: "Wrote in its own notes about", let_go_of: "Let go of its note on" };
+const NOTE_KINDS = { thing: "Things", belief: "Beliefs", way: "Ways of talking", self: "Itself" };
 
 const isPlant = (name) => neighbours.some((one) => one.toLowerCase() === (name || "").toLowerCase());
 
@@ -162,6 +164,36 @@ function turnItem(turn) {
     if (act.thought) item.append(make("p", act.thought, "quiet"));
   }
   return item;
+}
+
+function noteItem(note) {
+  const item = make("li");
+  item.append(make("strong", note.name), make("p", note.text));
+  for (const link of note.links) item.append(make("p", `→ ${link.how}: ${link.to}`, "quiet"));
+  item.append(make("p", `Why: ${note.why}`), make("p", `Since ${clock(note.changed)}.`, "quiet"));
+  if (note.past.length) {
+    const before = make("details");
+    before.append(make("summary", "What it thought before"));
+    for (const one of note.past) before.append(make("p", `Until ${clock(one.until)}: ${one.text} (${one.why})`, "quiet"));
+    item.append(before);
+  }
+  return item;
+}
+
+function showOwnMind(mind) {
+  const newest = JSON.stringify(mind);
+  if (newest === shownMind) return; // leaves what is opened open
+  shownMind = newest;
+  at("mind-note").textContent = !mind.is_on ? "Switched off." : "Its own notes, about things, beliefs, talking and itself. Nobody else can change them. "
+    + (mind.looked_back ? `It last looked back ${clock(mind.looked_back)}.` : "It has not looked back yet.");
+  const groups = Object.entries(NOTE_KINDS).map(([kind, title]) => [title, mind.notes.filter((one) => one.kind === kind)]).filter(([, notes]) => notes.length);
+  list("mind", groups.length ? groups.map(([title, notes]) => {
+    const item = make("li"), inner = make("ul");
+    inner.append(...notes.map(noteItem));
+    item.append(make("h3", title), inner);
+    return item;
+  }) : [make("li", "Nothing yet.")]);
+  list("mind-gone", mind.gone.length ? mind.gone.map((one) => make("li", `${one.name}: ${one.text}`)) : [make("li", "Nothing yet.")]);
 }
 
 function showOwnTime(own) {
@@ -420,14 +452,15 @@ async function refresh() {
     showName(health);
     showWater(health);
     showLimit(health);
-    const paths = ["/api/feeling", "/api/character", "/api/body", "/api/moments?limit=30", "/api/own-time?limit=20", "/api/opinions", "/api/room"];
-    const [feeling, character, body, recent, own, others, room] = await Promise.all(paths.map((path) => ask(path)));
+    const paths = ["/api/feeling", "/api/character", "/api/body", "/api/moments?limit=30", "/api/own-time?limit=20", "/api/opinions", "/api/room", "/api/own-mind"];
+    const [feeling, character, body, recent, own, others, room, mind] = await Promise.all(paths.map((path) => ask(path)));
     at("token-form").hidden = true;
     at("feeling").textContent = feeling.words;
     list("because", lines(feeling.because));
     showCharacter(character);
     showBody(body);
     showOwnTime(own);
+    showOwnMind(mind);
     showOpinions(others);
     showRoom(room);
     const unasked = saidUnasked(own.turns);

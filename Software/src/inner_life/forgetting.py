@@ -12,6 +12,7 @@ from typing import Final, NamedTuple, Self
 
 from .knowing import FORGOTTEN, about_words, is_named, same, shares
 from .opinions import SOMEONE, key_of
+from .own_mind import without as without_notes
 from .reasons import quoted
 from .room import without_told
 from .talk import PHOTO, in_records, owner_of
@@ -186,6 +187,9 @@ class Forgetting(NamedTuple):
         def cleaned(act: Act) -> Act:
             is_for_others = bool(act.to) and key_of(act.to) in self.others
             tells = self._tells_of_them if is_for_others else self._tells if key_of(act.to) == self.name else self._tells_unowned
+            # What a note of its own is about can stand in its name alone, and then the rest of it tells it as well
+            if act.action in {"change_mind", "let_go_of"} and tells(" ".join((act.to, act.thought, act.text))):
+                return act.model_copy(update={"thought": "", "to": "", "text": FORGOTTEN})
             fields = ("thought", "text", "result")
             is_theirs = tells(" ".join(getattr(act, field) for field in fields))  # a thought seldom repeats the name
             update = {field: FORGOTTEN for field in fields if is_theirs and self._tells(getattr(act, field))}
@@ -211,6 +215,7 @@ class Forgetting(NamedTuple):
             "wakes_because": "" if self._tells_unowned(state.wakes_because) else state.wakes_because,
             "mood": self._mood(state.mood),
             "opinions": tuple(map(self._opinion, state.opinions)),
+            "own_mind": without_notes(state.own_mind, self._tells_unowned),
             "room": without_told(state.room, lambda one: key_of(one.by) == self.name and (one.time in self.times or self._tells(one.text))),
         })
 

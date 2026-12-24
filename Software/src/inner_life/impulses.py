@@ -1,0 +1,219 @@
+"""What words stir up, and what that makes the plant want to do. Formulas and sources: MATH.md, 9j.
+
+A feeling shows in what somebody does, not in its name. So in a talk the language model is not told "slightly happy", but what
+the plant wants to do with the words it just heard: tease back, dig deeper, let it go. The feeling and its causes stay in the
+private state, for when somebody asks how it is. All of this is worked out by code, so no extra model is asked.
+"""
+
+from collections.abc import Sequence
+from datetime import datetime, timedelta
+import re
+from typing import Final, NamedTuple
+
+from .config import Settings
+from .opinions import cares_about, key_of, soreness, trust_in
+from .response import read_prompt
+from .types import Heard, LifeState, Opinion, Pad
+
+# How good or bad words are for it
+KINDNESS: Final = 0.5  # the judge feels kind and harsh words too, and what it feels lasts for hours
+FUN: Final = 0.45
+INTEREST: Final = 0.3
+TEASE_LIKED: Final = 0.35  # from somebody it likes fully
+TEASE_DISLIKED: Final = -0.45  # from somebody it does not like at all
+FAULT: Final = -0.35  # to hear that its own words were wrong
+CLEARLY_GOOD: Final = 0.3
+PLEASURE: Final = 0.4  # how far that moves pleasure
+# What stirs or quiets it
+AROUSAL: Final = {"surprise": 0.2, "fun": 0.12, "interest": 0.08, "tease": 0.1, "offence": 0.25}
+DULL_QUIETS: Final = -0.06
+SAD_QUIETS: Final = -0.15
+# What makes it feel strong or small
+REGARD: Final = 0.12
+SMALL: Final = -0.25  # after its own fault, or an insult
+
+LOW: Final = -0.12  # pleasure from which it writes shorter and without exclamation marks
+HIGH: Final = 0.2
+SHORT: Final = "Keep it very short this time: a few words, up to about 6."
+PLAIN: Final = "Keep it to one short line, about 6 to 12 words."
+LONG: Final = "You have more to say this time: one or two short sentences, up to about 22 words."
+NO_CHEER: Final = "No exclamation marks, and do not make it sound nicer than you want to."
+WORTH_FUN: Final = 0.4
+OPENER: Final = re.compile(r"((?:ha)+h?|oh|hm+|honestly|eerlijk gezegd|ok|okay|oof|well|nou|tja)\b[,.!?…]+\s+", re.IGNORECASE)
+OPENERS_KEPT: Final = 4  # last lines of its own
+# How likely it asks something back, times what it is otherwise
+ASKS_MORE: Final = 1.2
+ASKS_LESS: Final = 0.3
+CURIOUS: Final = frozenset({"dig in", "stay close"})
+CARING: Final = frozenset({"stay close", "make up for it"})
+AT_GOODBYE: Final = CARING | {"take it in"}  # nothing that goes on with a talk which they end
+CARES_ON: Final = 0.4  # how much it still wants to stay close after neutral words
+CARES_HALF_MINUTES: Final = 15.0
+SAD: Final = -0.2  # their mood from which it keeps its own views out
+
+
+class Impulse(NamedTuple):
+    """Something that it wants to do, and how much, from 0 up."""
+
+    name: str
+    pull: float
+
+
+def liking(person: Opinion | None, now: datetime, settings: Settings) -> float:
+    """Return how much it likes somebody, 0 to 1; a stranger gets one half."""
+    if person is None:
+        return 0.5
+    trust = trust_in(person, now, settings).expected - settings.openness
+    liked = 0.5 + trust + 0.5 * cares_about(person, now, settings) - soreness(person, now, settings)
+    return max(0.0, min(1.0, liked))
+
+
+# ---------- what words stir up ----------
+
+
+def outcome(heard: Heard, liked: float) -> float:
+    """Return how good words are for it, -1 to 1: kindness, fun and something to think about, or the opposite."""
+    tease = heard.tease * (liked * TEASE_LIKED + (1 - liked) * TEASE_DISLIKED)
+    good = KINDNESS * heard.effect + FUN * heard.fun + INTEREST * heard.interest + tease + FAULT * heard.own_fault
+    return max(-1.0, min(1.0, good))
+
+
+def push_of(heard: Heard, person: Opinion | None, now: datetime, settings: Settings) -> Pad:
+    """Return how words move the feeling.
+
+    What is as good as always hardly does, and what is better than expected does most. That somebody is less fun than usual is no
+    harm in itself. Part of how the other feels passes over too, the more the plant likes them.
+    """
+    liked = liking(person, now, settings)
+    good, usual = outcome(heard, liked), person.usual if person else 0.0
+    if usual < 0 <= good:  # kind words from somebody harsh do more, empty ones still nothing
+        usual *= min(1.0, good / CLEARLY_GOOD)
+    felt = good - settings.usual_weight * usual
+    felt = max(0.0, felt) if good >= 0 else min(good * (1 - settings.usual_weight), felt)
+    is_dull = not (heard.fun or heard.interest or heard.tease or heard.surprise or heard.effect or heard.their_mood)
+    stirs = sum(weight * getattr(heard, name) for name, weight in AROUSAL.items())
+    return Pad.clipped(
+        pleasure=PLEASURE * felt + settings.contagion * liked * heard.their_mood,
+        arousal=stirs + (DULL_QUIETS if is_dull else 0.0) - SAD_QUIETS * min(0.0, heard.their_mood),
+        dominance=REGARD * heard.regard + SMALL * max(heard.own_fault, heard.offence),
+    )
+
+
+def used_to(person: Opinion, heard: Heard, liked: float, settings: Settings) -> Opinion:
+    """Let it get used to how somebody talks with it."""
+    return person.model_copy(update={"usual": person.usual + settings.usual_share * (outcome(heard, liked) - person.usual)})
+
+
+# ---------- what it wants to do ----------
+
+
+def impulses(
+    heard: Heard, feeling: Pad, person: Opinion | None, state: LifeState, now: datetime, settings: Settings, *, rested: float = 1.0,
+) -> tuple[Impulse, ...]:
+    """Work out what it wants to do with words, strongest first: one impulse, or two when they are about as strong.
+
+    Somebody in trouble comes before its own mood, and so does what it did wrong. When nobody can tell whether they are upset or
+    joking there is none, because `talking` has directions of its own for that.
+    """
+    if heard.needs_help:
+        return (Impulse("stay close", 1.0),)
+    if heard.may_need_help:
+        return ()
+    if heard.asks_how_it_is and not heard.own_fault:
+        return (Impulse("say how it is", 1.0),)
+    liked, good, low = liking(person, now, settings), max(0.0, feeling.pleasure), max(0.0, -feeling.pleasure)
+    stirred, drained = max(0.0, feeling.arousal), max(0.0, -feeling.arousal)
+    sore, tired = soreness(person, now, settings), 1 - rested
+    is_nice = max(0.0, heard.effect)
+    pulls = {
+        "stay close": 1.4 * max(0.0, -heard.their_mood) * (0.5 + 0.5 * liked),
+        "make up for it": 1.5 * heard.own_fault,
+        "tease back": heard.tease * (0.35 + 0.6 * liked + 0.3 * good + 0.2 * stirred - 0.6 * low),
+        "play along": heard.fun * (0.55 + 0.4 * good + 0.2 * stirred - 0.6 * low),
+        "dig in": heard.interest * (0.5 + 0.4 * stirred + 0.1 * liked - 0.4 * low),
+        "say your view": 0.08 + 0.45 * heard.interest * (0.6 + 0.4 * good) + 0.15 * max(0.0, feeling.dominance) - 0.3 * low,
+        "push back": 1.1 * heard.offence + 0.6 * max(0.0, -heard.regard) + 0.6 * heard.tease * (1 - liked) + 0.3 * low * stirred,
+        "be glad with them": 0.75 * max(0.0, heard.their_mood) * (0.3 + 0.7 * liked),
+        "take it in": 0.9 * is_nice * (0.4 + 0.6 * liked) if heard.effect >= 0.3 else 0.0,  # a greeting is no compliment
+        "keep your distance": 0.9 * sore + 0.5 * heard.offence * low,
+        "let it go": 0.2 + 0.5 * low + 0.35 * drained + 0.5 * tired - 0.25 * max(heard.interest, heard.fun, is_nice),
+    }
+    before = state.talked
+    if before.impulse in pulls and before.impulse_at and before.impulse_to == key_of(state.talks_with):
+        lasted = max(0.0, (now - before.impulse_at) / timedelta(minutes=1))
+        if before.impulse == "stay close" and heard.their_mood <= 0 and not heard.offence and heard.fun < WORTH_FUN:
+            pulls["stay close"] += CARES_ON * 0.5 ** (lasted / CARES_HALF_MINUTES)  # "yeah" after bad news does not end that
+        # Others only go on when these words give them something too
+        elif pulls[before.impulse] > 0:
+            pulls[before.impulse] += settings.impulse_lasts * 0.5 ** (lasted / settings.impulse_half_life_minutes)
+    found = sorted((Impulse(name, pull) for name, pull in pulls.items() if pull >= settings.impulse_floor), key=lambda one: -one.pull)
+    if not found:
+        return ()
+    near = [one for one in found[1:2] if found[0].pull - one.pull <= settings.impulse_near and not _clash(found[0].name, one.name)]
+    return (found[0], *near)
+
+
+def _clash(first: str, second: str) -> bool:
+    """Tell whether two impulses cannot go into one line: warm and cool, or saying more and saying less."""
+    cool = {"push back", "keep your distance", "let it go"}
+    return (first in cool) != (second in cool)
+
+
+def with_impulse(state: LifeState, found: tuple[Impulse, ...], now: datetime) -> LifeState:
+    """Keep what it wanted, because that goes on into the next words."""
+    name = found[0].name if found else None
+    changes = {"impulse": name, "impulse_at": now if name else None, "impulse_to": key_of(state.talks_with) if name else ""}
+    return state.model_copy(update={"talked": state.talked.model_copy(update=changes)})
+
+
+def asks_times(found: tuple[Impulse, ...], *, has_just_asked: bool) -> float:
+    """Return how much more or less it feels like asking something back than otherwise."""
+    return ASKS_MORE if found and found[0].name in CURIOUS and not has_just_asked else ASKS_LESS
+
+
+# ---------- how it shows ----------
+
+
+def directions(found: tuple[Impulse, ...], feeling: Pad, chance: float, *, with_length: bool = True) -> tuple[str, ...]:
+    """Put impulses in words for the model, and how much it has to say, without naming a feeling.
+
+    `chance`, from 0 to 1, lets lengths differ from line to line, as they do between people. `with_length` is off when
+    something else sets how long the answer is.
+    """
+    if not found:
+        return ()
+    wanted = [read_prompt("impulses.md", one.name) for one in found]
+    has_more = found[0].name in {"dig in", "say your view", "make up for it"}
+    is_brief = found[0].name in {"let it go", "keep your distance"}
+    short = max(0.05, min(0.85, 0.25 - 0.6 * feeling.pleasure - 0.3 * feeling.arousal + (0.4 if is_brief else 0.0)))
+    long = max(0.0, min(1 - short, 0.06 + 0.25 * max(0.0, feeling.pleasure + feeling.arousal) + (0.1 if has_more else 0.0)))
+    length = SHORT if chance < short else LONG if chance > 1 - long else PLAIN
+    if found[0].name in CARING | {"say how it is"} and length == SHORT:
+        length = PLAIN  # its own mood is no reason to be short with somebody who feels bad
+    return (*wanted, *([length] if with_length else []), *([NO_CHEER] if feeling.pleasure <= LOW else []))
+
+
+def calmed(text: str, feeling: Pad) -> str:
+    """Leave out exclamation marks that do not fit how it feels: all in a low mood, more than one otherwise."""
+    if feeling.pleasure <= LOW:
+        return re.sub(r"!+", ".", re.sub(r"!+(?=\?)|(?<=\?)!+", "", text))
+    first, *rest = re.split(r"!+(?!\?)(?<!\?!)", text)
+    if feeling.pleasure >= HIGH or len(rest) < 2:
+        return text
+    return f"{first}!{'.'.join(rest[:-1])}{'.' if rest[:-1] else ''}{rest[-1]}"
+
+
+def fresh_start(text: str, earlier: Sequence[str]) -> str:
+    """Take off a "ha," or "honestly," with which it began one of its last lines too."""
+    if not (found := OPENER.match(text)) or found.end() == len(text):
+        return text
+    word = _opener(found[1])
+    used = {_opener(one[1]) for line in earlier[-OPENERS_KEPT:] if (one := OPENER.match(line))}
+    if word not in used:
+        return text
+    rest = text[found.end() :]
+    return rest[0].upper() + rest[1:] if text[0].isupper() else rest
+
+
+def _opener(word: str) -> str:
+    return "ha" if word.lower().startswith("ha") else word.lower()

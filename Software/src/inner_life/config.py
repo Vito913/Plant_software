@@ -29,6 +29,9 @@ class Switches(Shape):
     character: bool = True  # off: as born, every day
     opinions: bool = True  # off: everybody is met as for the first time
     talking: bool = False  # on for the living plant: it does not always feel like talking; off, as in the lab, it always does
+    # On for the living plant: what is said stirs it, and in a talk it is told what it wants to do instead of what it feels
+    impulses: bool = False
+    own_mind: bool = False  # on for the living plant: it keeps notes of what it thinks by itself, and changes them
     judge: JudgeName = "jev"
 
     @model_validator(mode="after")
@@ -42,6 +45,8 @@ class Switches(Shape):
             "the wording judge reads the reply, so it needs response": self.reasoning and self.judge == "wording" and not self.response,
             "opinions need reasoning": self.opinions and not self.reasoning,
             "talking needs response": self.talking and not self.response,
+            "own_mind needs impulses": self.own_mind and not self.impulses,
+            "impulses need opinions, response and body": self.impulses and not (self.opinions and self.response and self.body),
             "without body and reasoning there is no feeling for mood, reflection, memory or character": (
                 not (self.body or self.reasoning) and (self.mood or self.reflection or self.memory or self.character)
             ),
@@ -100,6 +105,22 @@ class Settings(Shape):
     episode_importance: Unit = 0.6
     episode_floor: Unit = 0.1  # an episode closes when its feeling is weaker than this
 
+    # what a talk stirs up. Which way things push follows from research, how far does not
+    talk_half_life_minutes: Positive = 40.0
+    talk_hurt_half_life_minutes: Positive = 90.0  # of what is unpleasant in it, which people get over more slowly
+    talk_arousal_half_life_minutes: Positive = 12.0  # being stirred up passes first
+    talk_most: Annotated[float, Field(gt=0, le=1)] = 0.6  # most that a talk can add on each side; it gets there ever more slowly
+    talk_uptake: Unit = 0.02  # share of it that settles into mood
+    usual_share: Unit = 0.2  # of the way to each new message, by which it gets used to how somebody is
+    usual_weight: Unit = 0.6  # how much of what is usual is no longer felt
+    contagion: Unit = 0.24  # share of somebody's own mood that passes to it, when it likes them fully
+
+    # what it wants to do in a talk
+    impulse_floor: Unit = 0.15  # weaker ones are not told
+    impulse_near: Unit = 0.08  # a second one this close to the first is told too
+    impulse_lasts: Unit = 0.2  # what an impulse from just before adds to the same one now
+    impulse_half_life_minutes: Positive = 6.0
+
     # reflection
     reflection_limit_pleasure: Unit = 0.05
     reflection_limit_other: Unit = 0.15
@@ -139,6 +160,15 @@ class Settings(Shape):
     regret_half_life_days: Positive = 14.0  # of the gravest; a smaller one passes sooner in proportion
     relation_bonus_limit: Unit = 0.1  # most of a memory's score that may come from who was there
     left_alone_minutes: Positive = 60.0  # after a goodbye it says nothing to them unasked
+
+    # own mind
+    look_back_hours: Positive = 20.0  # at least, between two times that it goes over its own notes
+    look_back_again_hours: Positive = 3.0  # when that failed
+    note_changes_most: Annotated[int, Field(ge=1)] = 3  # each time
+    new_notes_most: Annotated[int, Field(ge=1)] = 1  # of these
+    new_note_days: Annotated[float, Field(ge=0)] = 1.5  # from one new note to the next; changing one can be earlier
+    notes_most: Annotated[int, Field(ge=1)] = 40
+    note_lasts_days: Positive = 45.0  # without coming to mind
 
     # own time
     diary_kept: Annotated[int, Field(ge=0)] = 5

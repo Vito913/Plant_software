@@ -117,6 +117,7 @@ class Surroundings(NamedTuple):
         learn_from: Learns from what another plant answered, given the name, what was said to it, and the answer
         measure: What the sensors say now, to compare it later with what followed a use
         group: People in a channel, whom it can reach without talking to one of them
+        own_notes: What it thinks by itself
         may_write: Whether it feels like writing to somebody unasked, or to nobody in particular, and why not
     """
 
@@ -133,6 +134,7 @@ class Surroundings(NamedTuple):
     measure: Callable[[], dict[Sensor, float]] = dict
     may_write: Callable[[LifeState, str | None], tuple[bool, str]] = lambda _state, _name: (True, "")
     group: Group | None = None
+    own_notes: Callable[[LifeState], Sequence[str]] = lambda _state: ()
 
 
 class Result(NamedTuple):
@@ -502,6 +504,7 @@ def _environment(
         f"What you feel now: {around.feeling}." if around.feeling else "",
         _listed("Where that comes from:", around.reasons),
         _listed("What you want now, the strongest first:", wants_in_words(state, now, settings)),
+        _listed("What you think yourself, from your own notes:", around.own_notes(state)),
         _listed("Who and what you know:", [_known(one, now, settings) for one in known]),
         _listed("What people told you about their own life:", [
             f"{one.name}, {fact}" for one in [one for one in known if one.known][:FACTS_OF] for fact in _facts(one, now)

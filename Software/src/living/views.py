@@ -14,7 +14,7 @@ from src.inner_life.opinions import SOMEONE, in_words, soreness, stance, trust_i
 from src.inner_life.response import feeling_in_words
 from src.inner_life.room import how_sure, who_told
 from src.inner_life.store import SqliteStore
-from src.inner_life.types import BodyState, CharacterStep, Heard, Judgement, Moment, Need, NeedState, Pad, RoomPicture
+from src.inner_life.types import BodyState, CharacterStep, Heard, Judgement, Moment, Need, NeedState, OwnMind, Pad, RoomPicture
 from src.inner_life.wants import in_words as wants_in_words
 
 WINDOWS: Final = (1, 7, 60)  # days to look back for recent moments, so that not all of them are read each time
@@ -131,6 +131,18 @@ def own_time_now(life: Life, store: SqliteStore, now: datetime, limit: int) -> d
     }
 
 
+def own_mind_now(life: Life) -> dict[str, Any]:
+    """Return what it thinks by itself, the last changed first, with how that came about."""
+    mind = life.state.own_mind if life.state else OwnMind()
+    notes = sorted(mind.notes, key=lambda one: one.changed, reverse=True)
+    return {
+        "is_on": life.switches.own_mind,
+        "looked_back": mind.looked_back,
+        "notes": [note.model_dump(mode="json") for note in notes],
+        "gone": [note.model_dump(mode="json", include={"name", "text"}) for note in reversed(mind.gone)],
+    }
+
+
 def room_now(life: Life) -> dict[str, Any]:
     """Return how it pictures its room: its own guesses, the surest first, and what people told it."""
     room = life.state.room if life.state else RoomPicture()
@@ -237,6 +249,8 @@ def why(moment: Moment) -> dict[str, Any]:
     if appraisal:
         together.append(f"This moment called for: {feeling_in_words(appraisal.feeling)}, {_degree(appraisal.importance)} important.")
     steps.append(_step("Together", [*together, f"So it felt {feeling_in_words(moment.feeling)}."]))
+    if moment.impulses:
+        steps.append(_step("What it wanted to do", [f"{' and '.join(moment.impulses).capitalize()}."]))
     if reply:
         said = [f'It said: "{reply.text}"' if reply.text else f"It stayed silent: {reply.reason}."]
         steps.append(_step("Speaking", [*said, *([f"Note: {reply.reason}."] if reply.text and reply.reason else [])]))

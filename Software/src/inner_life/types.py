@@ -354,9 +354,11 @@ class Episode(Shape):
 
 
 class MoodState(Shape):
-    """Emotion that passes in hours, on top of mood that passes in days, both as of `updated`."""
+    """What a talk stirs up, on top of emotion that passes in hours, on top of mood that passes in days, all as of `updated`."""
 
     updated: AwareDatetime
+    talk: Pad = NEUTRAL
+    talk_by: str = ""  # the key of the name of whoever stirred that up most
     emotion: Pad = NEUTRAL
     mood: Pad = NEUTRAL
     episodes: tuple[Episode, ...] = ()  # open ones only
@@ -552,6 +554,12 @@ class Heard(Shape):
         room_right: The guess about the room that they say is right
         room_wrong: The one that they say is wrong
         room_told: What they tell about the room themselves
+        about_plant: The words are about the plant itself, its body, its care or how it is. True when nobody could tell
+        fun: How playful or funny they are
+        interest: How much there is in them to think or talk about
+        tease: How much they tease the plant, as friends do
+        surprise: How unexpected they are in this talk
+        their_mood: How the person seems to feel, -1 very bad to 1 very good
         problem: Why a simpler listener had to answer
     """
 
@@ -584,6 +592,12 @@ class Heard(Shape):
     room_right: str | None = None
     room_wrong: str | None = None
     room_told: str = ""
+    about_plant: bool = True
+    fun: Unit = 0.0
+    interest: Unit = 0.0
+    tease: Unit = 0.0
+    surprise: Unit = 0.0
+    their_mood: Signed = 0.0
     listener: str
     problem: str | None = None
 
@@ -714,6 +728,7 @@ class Opinion(Shape):
         eased: When an apology of theirs last eased a hurt, in lives of an earlier version; now each hurt keeps that
         nameless: When they spoke without a name in a talk in which they gave it later
         view: What the plant itself thought about it, in its own words
+        usual: How good their words usually are for it, -1 to 1, against which new ones are felt
     """
 
     name: str
@@ -731,6 +746,7 @@ class Opinion(Shape):
     eased: AwareDatetime | None = None
     nameless: tuple[Span, ...] = ()
     view: str | None = None
+    usual: Signed = 0.0
 
     @model_validator(mode="before")
     @classmethod
@@ -780,6 +796,66 @@ class OwnTurn(Shape):
     why: str
 
 
+type NoteKind = Literal["thing", "belief", "way", "self"]
+
+
+class Link(Shape):
+    """How one note of its own relates to another, in its own words: "is a kind of"."""
+
+    how: str
+    to: str
+
+
+class PastView(Shape):
+    """What it thought before it changed its mind."""
+
+    text: str
+    why: str
+    until: AwareDatetime
+
+
+class Note(Shape):
+    """Something that the plant thinks by itself, in its own words.
+
+    Attributes:
+        kind: What it likes or not, what it holds to be true, how it wants to talk, or who it thinks it is
+        words: What people say when they talk about it
+        why: Its reason: what makes this matter to a being like it
+        used: When it last came to mind in a talk
+        past: What it thought of it before, oldest first
+    """
+
+    name: str
+    kind: NoteKind
+    text: str
+    words: tuple[str, ...] = ()
+    links: tuple[Link, ...] = ()
+    why: str
+    first: AwareDatetime
+    changed: AwareDatetime
+    used: AwareDatetime | None = None
+    past: tuple[PastView, ...] = ()
+
+
+class OwnMind(Shape):
+    """All that it thinks by itself. Nobody else writes in it.
+
+    Attributes:
+        gone: The last notes that it let go of
+        looked_back: When it last went over its notes
+        seen_until: Up to when it has looked back at its talks
+        again_at: When it tries again, after a look back that failed
+        just_told: The keys of the views that came to mind with its last answer
+    """
+
+    notes: tuple[Note, ...] = ()
+    gone: tuple[Note, ...] = ()
+    looked_back: AwareDatetime | None = None
+    seen_until: AwareDatetime | None = None
+    again_at: AwareDatetime | None = None
+    just_told: tuple[str, ...] = ()
+
+
 class Trial(Shape):
     """One use of a thing, of which it is still to be seen what follows. `before` is what was measured then."""
 
@@ -809,6 +885,10 @@ class Talked(Shape):
         to_answer: What was said to it in that time and is still to be answered
         checked_on: When it last wrote unasked to whoever was in trouble, by the key of their name
         joined: When it last joined in with people who talk with each other; None once somebody spoke to it after that
+        impulse: What it last wanted to do in a talk, see `impulses`; it goes on for a while
+        impulse_at: When that was
+        impulse_to: Towards whom, by the key of their name
+        trouble: When somebody last was, or perhaps was, in trouble or felt bad in a talk with it, by the key of their name
     """
 
     load: Annotated[float, Field(ge=0)] = 0.0
@@ -817,6 +897,10 @@ class Talked(Shape):
     to_answer: tuple[Exchange, ...] = ()
     checked_on: dict[str, AwareDatetime] = {}
     joined: AwareDatetime | None = None
+    impulse: str | None = None
+    impulse_at: AwareDatetime | None = None
+    impulse_to: str = ""
+    trouble: dict[str, AwareDatetime] = {}
 
 
 # ---------- the room ----------
@@ -943,6 +1027,7 @@ class Moment(Shape):
 
     Attributes:
         reasons: Where the feeling came from, in neutral sentences
+        impulses: What the feeling made it want to do, strongest first, by the names in `impulses`
         traits: The character that took part; None when it was as born
         character_steps: How the day that ended changed it, only at the first moment of a night
         notes: Fallbacks and problems, such as "jev unreachable, rules judged"
@@ -959,6 +1044,7 @@ class Moment(Shape):
     mood_after: MoodState
     feeling: Pad  # the one current feeling that was used for the reply
     reasons: tuple[str, ...] = ()
+    impulses: tuple[str, ...] = ()
     reply: Reply | None = None
     reflection: Reflection | None = None
     remembered: tuple[str, ...] = ()  # ids of memories written
@@ -1009,6 +1095,7 @@ class LifeState(Shape):
         fresh: What is new to it, which fades into boredom; None before the first moment, and when it never gets bored
         gaps: The last times in which it did not live, because the program was off
         room: How it pictures the room it lives in
+        own_mind: What it thinks by itself
     """
 
     mood: MoodState
@@ -1043,6 +1130,7 @@ class LifeState(Shape):
     fresh: Freshness | None = None
     gaps: tuple[Span, ...] = ()
     room: RoomPicture = RoomPicture()
+    own_mind: OwnMind = OwnMind()
 
     @classmethod
     def newborn(cls, now: datetime, temperament: Pad = NEUTRAL) -> Self:

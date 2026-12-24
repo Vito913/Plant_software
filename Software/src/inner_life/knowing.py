@@ -145,7 +145,7 @@ def gives_away(text: str, person: Opinion, names: frozenset[str] = frozenset(), 
         is_to_them: The words are for this person, so that "you" names them
     """
     plain = straight(text).casefold()
-    is_about_them = is_to_them or is_named(plain, _called(person.name))
+    is_about_them = is_to_them or is_named(plain, called(person.name))
     of_people = _about_people(plain, person.name, is_to_them=is_to_them)
     held_by, others = about_words(plain) - names, about_words(of_people)
     for one in person.known:
@@ -159,10 +159,16 @@ def gives_away(text: str, person: Opinion, names: frozenset[str] = frozenset(), 
     return False
 
 
-def _called(name: str) -> set[str]:
+def called(name: str) -> set[str]:
     """Return what somebody can be called: the whole name, or the first word if that is no small word such as "de"."""
     first = name.casefold().split()[0]
     return {name.casefold()} | ({first} if len(first) > 2 and first not in COMMON else set())
+
+
+def parts_of_name(name: str) -> set[str]:
+    """Return every word that can stand for somebody: "Anna Bee" and "anna_bee92" both give "anna" and "bee", with a possessive s too."""
+    parts = {one for one in re.findall(r"[^\W\d_]+", name.casefold()) if len(one) > 2 and one not in COMMON}
+    return called(name) | parts | {f"{one}s" for one in parts}
 
 
 def _holds_all(fact: str, text: str) -> bool:
@@ -177,7 +183,7 @@ def _is_own(word: str) -> bool:
 def _about_people(text: str, name: str, *, is_to_them: bool) -> str:
     """Return those parts of a text that tell of a person, and not of the plant itself or the room."""
     found: list[str] = []
-    their_name = re.compile(rf"\b(?:{'|'.join(map(re.escape, _called(name)))})\b")
+    their_name = re.compile(rf"\b(?:{'|'.join(map(re.escape, called(name)))})\b")
     for sentence in re.split(r"[.!?\n]+", text):
         goes_on = False  # a part that names nobody goes on about whom the part before it was about
         for part in _CLAUSE.split(_AND_I.sub("", _REPORTS.sub("", sentence))):

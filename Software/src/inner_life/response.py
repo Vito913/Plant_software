@@ -81,6 +81,9 @@ NOT_CLEAR: Final = (
 type Forgot = Literal["gone", "unknown", "unclear"]
 type Beside = Literal["now", "later"]  # it joins in with others: at once, or with a question to everybody that nobody answered
 BACKGROUND: Final = "What you notice now. It is background, so leave it out unless they ask about it or it just changed:"
+OWN_VIEWS: Final = "Where you stand on this yourself, from your own notes:"
+OWN_WAY: Final = "How you have come to want to talk, when it fits here:"
+WANTS: Final = "What you want to do now, in answer to them:"
 UNCHANGED: Final = "Nothing has clearly changed yet. That takes weeks or months."
 PICTURED: Final = "How you picture the room you live in, guessed from what you sense. You have never seen it:"
 SILENCE: Final = re.compile(r"^\W*silence\W*$|^\W*\(silence\)", re.IGNORECASE)  # how the model says that it does not answer
@@ -166,6 +169,10 @@ def respond(
     room: Sequence[str] = (),
     is_overheard: bool = False,
     beside: Beside | None = None,
+    impulses: Sequence[str] | None = None,
+    views: Sequence[str] = (),
+    way: str | None = None,
+    shows_itself: bool = True,
 ) -> Reply:
     """Let the plant say something about this moment.
 
@@ -191,6 +198,10 @@ def respond(
         room: How it pictures its room, only when the talk is about that
         is_overheard: Others can read the answer too
         beside: The words were said to others, and it joins in. It may choose silence then, and gets one try
+        impulses: What it wants to do with the words, as directions; None when it is told only what it feels
+        views: What it thinks about the subject by itself
+        way: How it wants to talk, from what it found out about that by itself
+        shows_itself: False leaves out its body, its feeling and where that comes from, since the talk is about something else
 
     Returns:
         Reply: `text` is None, with the reason, when the model gave nothing that can be said
@@ -198,7 +209,9 @@ def respond(
     parts = {
         "in a talk": situation.event.kind is EventKind.CHAT and beside is None,
         "joining in": beside is not None,
-        "with feelings": feeling is not None,
+        "with feelings": feeling is not None and shows_itself,
+        "with impulses": bool(impulses),
+        "with its own notes": bool(views or way),
         "with an opinion": bool(opinion),
         "was wrong": any(NOT_YET in line for line in opinion),
         "as they leave": leaves,
@@ -210,10 +223,14 @@ def respond(
     called = [f"People call you {name}."] if name else []
     wanted = [read_prompt("persona.md", part) for part, is_wanted in parts.items() if is_wanted]
     system = "\n\n".join([read_prompt("persona.md", "always"), *called, *wanted])
-    prompt = _moment_in_words(situation, feeling, recalled, state, settings, reasons, changed, opinion, (facts, on_mind, forgot, room))
+    prompt = _moment_in_words(situation, feeling, recalled, state, settings, reasons, changed, opinion, (facts, on_mind, forgot, room),
+                              shows_itself=shows_itself, with_month=impulses is not None)
+    prompt += f"\n\n{_listed(OWN_VIEWS, views)}" if views else ""
+    prompt += f"\n\n{OWN_WAY} {way}" if way else ""
     if situation.event.message is not None:
         prompt += f"\n\n{_words_now(situation.event, state, beside)}"
     prompt += f" Answer in {language}." if language else ""
+    prompt += f"\n\n{WANTS} {' '.join(impulses)}" if impulses else ""
     prompt += f"\n\n{' '.join(manner)}" if manner else ""
     is_asked = situation.event.kind is EventKind.CHAT
     forbidden = FORBIDDEN_AT_GOODBYE if leaves else FORBIDDEN_IN_ANSWERS if is_asked else FORBIDDEN_AT_EVENTS
@@ -356,6 +373,9 @@ def _moment_in_words(
     changed: Sequence[str] | None,
     opinion: Sequence[str],
     rest: tuple[Sequence[str], str | None, Forgot | None, Sequence[str]],
+    *,
+    shows_itself: bool = True,
+    with_month: bool = False,
 ) -> str:
     """Write the changing part of the prompt: now, the feeling and its reasons, what came before, and last the talk."""
     event, now = situation.event, situation.time
@@ -363,15 +383,15 @@ def _moment_in_words(
     happened = [fact.text for fact in event.facts]
     noticed = [text for text in situation.fact_texts if text not in happened]
     blocks = [
-        f"It is {_time_in_words(now)}.",
+        f"It is {_time_in_words(now)}{f', in {_month_in_words(now)}' if with_month else ''}.",
         _listed("What just happened:", happened),
         _listed(
             BACKGROUND if event.message is not None else "What you notice now:",
             noticed or ([] if happened else ["nothing you can be sure of"]),
-        ),
+        ) if shows_itself else "",
     ]
     blocks.append(_listed(PICTURED, room))
-    if feeling is not None:
+    if feeling is not None and shows_itself:
         blocks += [
             f"What you feel now: {feeling_in_words(feeling)}.",
             _listed("Where that feeling comes from, as far as can be told:", reasons),
@@ -381,10 +401,14 @@ def _moment_in_words(
         blocks.append(_listed("How you have changed since the start, and through what:", changed or [UNCHANGED]))
     blocks.append(_listed(f"What you think of {'them' if event.message is not None else 'this'}, and why:", opinion))
     blocks.append(_listed("What they told you about their own life:", facts))
-    memories = [_memory_in_words(item, now, with_feeling=feeling is not None) for item in recalled]
+    # Without its body in the talk, only what it lived through with people has a place in it
+    fitting = [item for item in recalled if shows_itself or item.memory.kind == "talk"]
+    memories = [_memory_in_words(item, now, with_feeling=feeling is not None, names_it=shows_itself) for item in fitting]
     blocks.append(_listed("What you are reminded of, from before:", memories))
     if event.message is not None and not memories:
         blocks.append("Nothing from before this talk comes back to you now.")
+    if not shows_itself:
+        state = state.model_copy(update={"exchanges": tuple(line for line in state.exchanges if line.speaker != "surroundings")})
     blocks += _said_before(state, now, settings, event)
     if on_mind:
         blocks.append(f"You have told nobody yet, and may tell it if it fits: {quoted(on_mind)}")
@@ -443,18 +467,26 @@ def _time_in_words(now: datetime) -> str:
     return f"{now:%A}, {next(name for until, name in PARTS_OF_DAY if now.hour < until)}"
 
 
+def _month_in_words(now: datetime) -> str:
+    """Say roughly which time of the year it is, so that "in January" is known to be near or far."""
+    part = "early" if now.day <= 10 else "the middle of" if now.day <= 20 else "late"
+    return f"{part} {now:%B}"
+
+
 def _episode_in_words(episode: Episode, now: datetime) -> str:
     return f"{episode.cause}; it began {ago(episode.started, now)}, and at its strongest you felt {feeling_in_words(episode.peak)}"
 
 
-def _memory_in_words(recalled: RecalledMemory, now: datetime, *, with_feeling: bool) -> str:
-    """Tell a memory. Its story is written from a feeling, so without feelings only its facts are told."""
+def _memory_in_words(recalled: RecalledMemory, now: datetime, *, with_feeling: bool, names_it: bool = True) -> str:
+    """Tell a memory. Its story is written from a feeling, so without feelings only its facts are told. `names_it` names the feeling."""
     memory = recalled.memory
     facts = " ".join(memory.facts)
     if not with_feeling:
         return f"{ago(memory.time, now)}: {facts}"
     # A story marked as contradicting its feeling would bring back the wrong tone
     told = f" As you remember it: {quoted(memory.story)}" if memory.story and not memory.story_warning else ""
+    if not names_it:
+        return f"{ago(memory.time, now)}: {facts}{told}"
     felt = f"At its strongest it felt {feeling_in_words(memory.peak)}; at the end, {feeling_in_words(memory.end)}."
     return f"{ago(memory.time, now)}: {facts}{told} {felt}"
 
