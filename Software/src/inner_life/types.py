@@ -200,6 +200,7 @@ class Event(Shape):
     needs: tuple[Need, ...] = ()
     message: str | None = None  # a person's words, chat only
     who: str | None = None  # the name that this person goes by, if any
+    to: str | None = None  # the other person whom these words answer or tag, when they are not to the plant
     seen: str | None = None  # what a photo showed that came with the words, in neutral sentences
 
 
@@ -432,6 +433,8 @@ class Exchange(Shape):
         who: The person who said it or to whom it was said, if known
         is_private: It was said in confidence, so only `who` gets to hear of it
         is_personal: It can tell something of `who`'s own life, so nobody else gets to hear of it; the plant in its own time does
+        is_overheard: A person said it, but not to the plant; of a line of the plant, that it joined in with others
+        to: The other person whom these words answer or tag
     """
 
     time: AwareDatetime
@@ -440,6 +443,8 @@ class Exchange(Shape):
     who: str | None = None
     is_private: bool = False
     is_personal: bool = False
+    is_overheard: bool = False
+    to: str | None = None
 
 
 class ModelReply(Shape):
@@ -523,7 +528,11 @@ class Heard(Shape):
         offence: How insulting they were
         apology: How sincerely they said sorry
         regard: -1 looks down on the plant or doubts it to 1 trusts and values it
-        needs_help: The person is in trouble or very upset
+        needs_help: The person is clearly in trouble or very upset
+        may_need_help: They are perhaps upset, perhaps joking; it cannot be told
+        is_for_plant: The words are meant for the plant, not for somebody else or for anybody who is there
+        joining: When they are not: whether a remark of the plant would be welcome
+        asks_everybody: They are an open question or call to whoever is there
         name: The name that they gave themselves
         gist: What they did, after their name: "called you useless"
         waters_within_hours: Within how many hours they promised water
@@ -533,6 +542,7 @@ class Heard(Shape):
         facts: What they told about their own life
         is_personal: The words touch on what they told about their own life, now or before
         is_secret: They want what they said kept to itself
+        is_private: They tell of a private matter of anybody, such as health, love, money or trouble. It counts only for words to others
         forget: Known facts that they want forgotten, word for word
         asks_to_forget: They want something forgotten, known or not
         own_fault: How much the plant's own last words hurt them or were mistaken
@@ -550,6 +560,10 @@ class Heard(Shape):
     apology: Unit = 0.0
     regard: Signed = 0.0
     needs_help: bool = False
+    may_need_help: bool = False
+    is_for_plant: bool = True
+    joining: Literal["stay out", "could", "good moment"] = "stay out"
+    asks_everybody: bool = False
     name: str | None = None
     gist: str = ""
     waters_within_hours: Annotated[float, Field(gt=0)] | None = None
@@ -559,6 +573,7 @@ class Heard(Shape):
     facts: tuple[Told, ...] = ()
     is_personal: bool = False
     is_secret: bool = False
+    is_private: bool = False
     forget: tuple[str, ...] = ()
     asks_to_forget: bool = False
     own_fault: Unit = 0.0
@@ -792,12 +807,16 @@ class Talked(Shape):
         load: Exchanges that weighed on it as of `as_of`
         quiet: From when to when it wants to be left alone, since it last said so
         to_answer: What was said to it in that time and is still to be answered
+        checked_on: When it last wrote unasked to whoever was in trouble, by the key of their name
+        joined: When it last joined in with people who talk with each other; None once somebody spoke to it after that
     """
 
     load: Annotated[float, Field(ge=0)] = 0.0
     as_of: AwareDatetime | None = None
     quiet: Span | None = None
     to_answer: tuple[Exchange, ...] = ()
+    checked_on: dict[str, AwareDatetime] = {}
+    joined: AwareDatetime | None = None
 
 
 # ---------- the room ----------

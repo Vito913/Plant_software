@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -168,8 +169,42 @@ def test_words_stay_with_the_one_who_said_them() -> None:
     life.hear("hello there", NOON + timedelta(minutes=1), "Ben")
     life.own_turn(NOON + timedelta(minutes=3), mind=mind, world=FakeWorld())
     told = mind.prompts[0][1]
-    assert 'Anna: "You are a stupid' in told
-    assert 'Ben: "hello there"' in told
+    assert 'Anna, to you: "You are a stupid' in told
+    assert 'Ben, to you: "hello there"' in told
     listener = ModelListener(mind)
     listener.listen("and now?", life.state.talk, "Ben")
-    assert 'Anna: "You are a stupid' in mind.prompts[1][1]
+    assert 'Anna, to the plant: "You are a stupid' in mind.prompts[1][1]
+
+
+def turn_in_channel(*acts: dict[str, object]) -> tuple:
+    """Let it act where there is a group; return the turn, what it showed and what it asked."""
+    life, shown, asked = make_life(), [], []
+    group = SimpleNamespace(
+        said=tuple, emoji=tuple, why_no_question=lambda: None, show=shown.append, ask=lambda *question: asked.append(question),
+    )
+    life.hear("hello there", NOON, "chach1")
+    turn = life.own_turn(NOON + timedelta(minutes=5), mind=FakeMind(*acts, act("sleep")), world=FakeWorld(), group=group)
+    return turn, shown, asked
+
+
+def test_a_name_with_a_digit_may_be_said_shown_and_asked_about() -> None:
+    turn, shown, asked = turn_in_channel(
+        act("say", to="chach1", text="What was that song, Chach1?"),
+        act("show", text="listening to chach1"),
+        act("poll", text="Who sings best? | chach1 | nobody"),
+    )
+    assert [one.result for one in turn.acts if not one.is_done] == []
+    assert shown == ["listening to chach1"]
+    assert asked == [("Who sings best?", ("chach1", "nobody"))]
+
+
+def test_a_measurement_beside_a_name_is_still_not_said() -> None:
+    turn, shown, asked = turn_in_channel(
+        act("say", to="chach1", text="chach1, it is 38% here."),
+        act("show", text="chach1 at 20 degrees"),
+        act("poll", text="How dry is it? | 38% | chach1"),
+    )
+    assert [one.is_done for one in turn.acts] == [False, False, False, True]
+    assert all("number" in one.result for one in turn.acts[:3])
+    assert not shown
+    assert not asked

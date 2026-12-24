@@ -10,12 +10,17 @@ Threads, so that the life never waits for Discord:
 Discord vouches for the account, so what it says counts as said by the owner, or by the person with that username: a name
 belongs to one account for good, and no words make somebody another person. A message counts as heard once its moment is
 saved. At each new login the messages since then are fetched; those of the last day are heard together, as one message.
+
+In the channel with everybody people also talk with each other, and the plant hears that too. Code knows when words are surely
+for the plant: they tag it, reply to it, hold its name, or go on with a talk. It also knows whom else they tag or answer. Of all
+that is not surely for it the plant judges itself whether to join in, and mostly stays out. When somebody asked everybody
+something and nobody writes for a while, it looks once more.
 """
 
 from collections import deque
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager, suppress
-from datetime import timedelta
+from contextlib import contextmanager, nullcontext, suppress
+from datetime import datetime, timedelta
 from itertools import groupby
 import logging
 import queue
@@ -28,9 +33,10 @@ from typing import Any, Final, NamedTuple
 from urllib.parse import quote
 
 from src.inner_life.listening import is_name
+from src.inner_life.moment import SOMEBODY_ELSE
 from src.inner_life.opinions import brings_up, find, key_of
 from src.inner_life.ports import ServiceError
-from src.inner_life.talking import NOD_REASON
+from src.inner_life.talking import NOD_REASON, OVERHEARD_REASON
 from src.inner_life.types import Moment, Reply
 from src.utils import get_time
 from src.utils.logging_config import get_component_logger
@@ -54,6 +60,8 @@ LONGEST_LINE: Final = 128  # characters under its name
 NO_PREVIEWS: Final = 1 << 2  # of links
 
 TOKEN: Final = re.compile(r"[\w.-]+", re.ASCII)
+PLANTS_AT_END: Final = re.compile(r"(?:\s*[🌿🌱]\ufe0f?)+\s*$")
+EMOJI_AT_END: Final = re.compile(r"[\u2600-\u27bf\u2b00-\u2bff\U0001f000-\U0001faff]\ufe0f?\s*$")
 SENTENCE_END: Final = re.compile(r"""[.!?…]["'”\u2019)]*\s+|\n+""")
 HALF_LETTERS: Final = re.compile(r"[\ud800-\udfff]")
 
@@ -71,11 +79,16 @@ NOTICE_EVERY: Final = 3600.0  # seconds between two notices of the same kind
 STOP_WAIT: Final = 2.0  # seconds
 TOGETHER: Final = 600.0  # seconds in which others who spoke count as taking part, so that an answer shows whom it is for
 PHOTOS_A_DAY: Final = 5  # of one person; each costs one call more
+GOES_ON_FOR: Final = 300_000  # milliseconds after an answer in which the same person need not call it again
+NOBODY_FOR: Final = 180.0  # seconds without any message after a question to everybody, before the plant looks at it again
+SLEPT_FOR: Final = timedelta(minutes=2)  # longer than that wait by the clock: the computer slept, and others may have written
 SHOW_EVERY: Final = 60.0  # seconds between two looks at how it feels, for the line under its name
 SIGNS_A_DAY: Final = 5  # of one person that count
 KIND: Final = frozenset("❤🧡💛💚💙💜🤍🤎🖤💗💖💕🥰😍😘😊🙂😄😂🤣👍👏🙌🤗🫶🌱🌿🌸🌻🌞✨🎉🔥💯🙏")
 UNKIND: Final = frozenset("👎😠😡🤬🖕🤮🤢💩😒🙄")
 WARM, GLAD, PLAIN, SORE, RESTING = "💚", "🌿", "🌱", "🥀", "🌙"  # what the plant gives itself
+POSTS_BETWEEN: Final = 3  # without an emoji at the end, before a plant may end one again
+FEWEST_LETTERS: Final = 4  # of a username that is no ordinary word
 DISCORD_BEGAN: Final = 1_420_070_400_000  # its numbers hold the milliseconds since then
 
 
@@ -89,6 +102,35 @@ class Message(NamedTuple):
     account: str
     username: str
     photo: str | None = None  # where Discord keeps it
+    is_addressed: bool = True  # by itself it is surely meant for the plant
+    is_for_other: bool = False  # it tags or answers somebody else, and not the plant
+    to: str | None = None  # the account of that person; None for a bot
+
+
+class Answered(NamedTuple):
+    """Whom the plant answered last in the channel with everybody."""
+
+    account: str
+    about: int  # their message
+    at: int  # the number that a message would have had at the time of the answer
+
+
+class Written(NamedTuple):
+    """That a person wrote something, without the words."""
+
+    number: int
+    account: str
+    is_for_other: bool
+
+
+class Unanswered(NamedTuple):
+    """The last thing that somebody asked everybody, as long as nobody has written after it."""
+
+    number: int
+    who: str
+    text: str
+    at: datetime
+    look_at: float
 
 
 class Sign(NamedTuple):
@@ -152,6 +194,12 @@ class Discord:
         self._held: deque[Message] = deque(maxlen=WAITING)  # they came before the missed ones could be read
         self._newest: dict[str, int] = {}
         self._spoke: dict[str, float] = {}  # when each account last did
+        self._wrote: deque[Written] = deque(maxlen=WAITING)
+        self._last_there = 0  # the newest message in the channel, also of a bot or of the plant
+        self._unanswered: Unanswered | None = None
+        self._answered: Answered | None = None
+        self._usernames: dict[str, str] = {}  # what each account is called on Discord now
+        self._had_emoji: deque[bool] = deque(maxlen=POSTS_BETWEEN)  # at the end of what the plant said last in the channel
         self._noticed: dict[str, float] = {}
         self._problems: dict[str, str] = {}
         self._sent = self._unsent = 0
@@ -174,7 +222,7 @@ class Discord:
             return
         self._logger.warning("what %s and the plant say to each other on Discord also passes through Discord", self._owner_name)
         if self._hears_everyone:
-            self._logger.warning("everybody in the channel on Discord can talk with the plant; what they say goes to its language model")
+            self._logger.warning("what everybody in the channel on Discord says, also to each other, goes to its language model")
         for thread in self._threads:
             thread.start()
 
@@ -224,6 +272,8 @@ class Discord:
 
     def _on_event(self, name: str, data: dict[str, Any]) -> None:
         """Keep what the owner says. Runs in the thread of the gateway, so it never waits."""
+        if name == "MESSAGE_CREATE" and data.get("channel_id") == self._channel:
+            self._last_there = max(self._last_there, int(data["id"]))
         if name == "READY":
             self._me = str(data["user"]["id"])
             self._has_missed.set()
@@ -267,12 +317,15 @@ class Discord:
         life, now = self._service.life, self._service.now()
         if life.state is None:
             return
-        is_quiet = life.feels_like_talking(now)["quiet_until"] is not None
+        is_quiet = self._wants_quiet()
         if (line := self._group.line()) and not is_quiet:
             self._gateway.show(f"💭 {line}", is_idle=False)
             return
         words = "wants some quiet for now" if is_quiet else f"feels {feeling_now(life, self._service.store, now)['words']}"
         self._gateway.show(f"{RESTING if is_quiet else PLAIN} {words}"[:LONGEST_LINE], is_idle=is_quiet)
+
+    def _wants_quiet(self) -> bool:
+        return self._service.life.feels_like_talking(self._service.now())["quiet_until"] is not None
 
     def _is_result(self, data: dict[str, Any]) -> bool:
         """Tell whether Discord says here what people chose when the plant asked them something."""
@@ -304,30 +357,84 @@ class Discord:
         is_heard = author.get("id") == self._owner or (self._hears_everyone and str(author.get("id") or "").isdigit())
         if not is_heard or author.get("system") or author.get("bot") or data.get("webhook_id") or data.get("type") not in ORDINARY:
             return None
-        if self._hears_everyone and self._is_between_others(data):
-            return None
+        for one in (author, *(data.get("mentions") or ())):
+            self._learn_username(str(one.get("id")), str(one.get("username") or ""))
         text = HALF_LETTERS.sub("", str(data.get("content") or ""))
+        is_addressed = not self._hears_everyone or self._is_called(data, text)
+        is_for_other, to = (False, None) if is_addressed else self._to_whom(data)
+        self._wrote.append(Written(int(data["id"]), str(author["id"]), is_for_other))
         if self._me:
             text = re.sub(rf"<@!?{self._me}>", "", text)
         text = self._readable(text, data)
         has_file = bool(data.get("attachments") or data.get("sticker_items"))
         username = str(author.get("username") or "")
-        return Message(str(data["channel_id"]), int(data["id"]), text.strip(), has_file, str(author["id"]), username, _photo_in(data))
+        return Message(
+            str(data["channel_id"]), int(data["id"]), text.strip(), has_file, str(author["id"]), username, _photo_in(data), is_addressed,
+            is_for_other, to,
+        )
 
-    def _readable(self, text: str, data: dict[str, Any]) -> str:
-        """Put words in place of the codes in which Discord sends names, channels and emoji of a server."""
-        names = {str(one.get("id")): str(one.get("username") or "somebody") for one in data.get("mentions") or ()}
-        text = re.sub(r"<@!?(\d+)>", lambda found: self._owner_name if found[1] == self._owner else names.get(found[1], "somebody"), text)
+    def _is_called(self, data: dict[str, Any], text: str) -> bool:
+        """Tell whether a message tags the plant, replies to it, or holds its name."""
+        called, answered = _called_in(data)
+        name = self._service.config.name
+        has_name = name is not None and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text, re.IGNORECASE) is not None
+        is_tagged = self._me in called or f"<@{self._me}>" in text or f"<@!{self._me}>" in text
+        return has_name or is_tagged or (answered is not None and answered == self._me)
+
+    def _goes_on(self, one: Message) -> bool:
+        """Tell whether a message goes on with a talk: the plant answered this person last, not long ago, and nobody came in between."""
+        last = self._answered
+        if last is None or one.is_for_other or one.account != last.account or one.number - last.at > GOES_ON_FOR << 22:
+            return False
+        between = [it for it in self._wrote.copy() if last.about < it.number < one.number]
+        return not any(it.is_for_other or it.account != one.account for it in between)
+
+    @staticmethod
+    def _readable(text: str, data: dict[str, Any]) -> str:
+        """Put words in place of the codes in which Discord sends channels, groups, times and emoji of a server."""
         text = re.sub(r"<#(\d+)>", lambda found: "this channel" if found[1] == str(data["channel_id"]) else "another channel", text)
         text = re.sub(r"<@&\d+>", "a group", text)
         text = re.sub(r"<a?:(\w+):\d+>", r":\1:", text)
         return re.sub(r"<t:-?\d+(?::\w)?>", "a certain time", text)
 
-    def _is_between_others(self, data: dict[str, Any]) -> bool:
-        """Tell whether a message calls or answers somebody else, so that people can also talk with each other."""
-        called = {str(one.get("id")) for one in data.get("mentions") or ()}
-        answered = ((data.get("referenced_message") or {}).get("author") or {}).get("id")
-        return self._me not in called and answered != self._me and bool(called or answered)
+    def _learn_username(self, account: str, username: str) -> None:
+        """Remember what an account is called now. A username that somebody else had before is no longer theirs."""
+        if not username:
+            return
+        for other, theirs in self._usernames.copy().items():
+            if theirs == username and other != account:
+                self._usernames.pop(other, None)
+        self._usernames[account] = username
+
+    def _with_names(self, text: str) -> str:
+        """Call people in a message by the name under which the plant knows them, in place of their tag or username."""
+        usernames = self._usernames.copy()
+        accounts = {username.lower(): account for account, username in usernames.items()}
+        any_of_them = "|".join(re.escape(one) for one in sorted(accounts, key=len, reverse=True)) or "(?!)"
+
+        def name(found: re.Match[str]) -> str:
+            tagged, at, username = found.groups()
+            account = tagged or accounts.get(username.lower())
+            if account is None or (username and not at and _is_ordinary(username)):
+                return found[0]
+            known = self._owner_name if account == self._owner else self._ledger.name_of(account)
+            if tagged:
+                return known or usernames.get(account, "somebody")
+            return known if known and key_of(known) != key_of(username) else found[0]
+
+        # Not in a longer word, a name with a number such as anna_92-2, or an address
+        whole = rf"(?<![\w/@])(?<!\w[.-])(@?)({any_of_them})(?!\w|[.@]\w|-\d)"
+        return re.sub(rf"<@!?(\d+)>|{whole}", name, text, flags=re.IGNORECASE)
+
+    def _to_whom(self, data: dict[str, Any]) -> tuple[bool, str | None]:
+        """Tell whether a message tags or answers somebody else than its writer, and the account of that person; None for a bot."""
+        answered = data.get("referenced_message") or {}
+        first = {**(answered.get("author") or {}), **({"bot": True} if answered.get("webhook_id") else {})}
+        others = [one for one in (first, *(data.get("mentions") or ())) if one.get("id") not in {None, self._me, data["author"]["id"]}]
+        people = [one for one in others if not one.get("bot")]
+        for one in people:
+            self._learn_username(str(one["id"]), str(one.get("username") or ""))
+        return bool(others), str(people[0]["id"]) if people else None
 
     def _hear_next(self) -> None:
         """Wait for messages, and answer them once the owner stops typing."""
@@ -336,14 +443,16 @@ class Discord:
             return
         if self._has_missed.is_set() and time.monotonic() >= self._catch_up_after:
             self._held.extend(self._catch_up(tuple(self._held)))
+            self._unanswered = None  # others may have written meanwhile
         if self._has_missed.is_set():
             return  # a newer message that counts as heard would hide the missed ones for good
         messages = tuple(self._held)
         self._held.clear()
         fresh = sorted(self._not_heard_yet(messages), key=lambda one: (one.channel, one.number))
-        for (channel, _), those in groupby(fresh, key=lambda one: (one.channel, one.account)):
+        for (channel, *_), those in groupby(fresh, key=lambda one: (one.channel, *_from_and_to(one))):
             if not self._answer(channel, list(those)):
                 return
+        self._look_again()
 
     def _collected(self) -> list[Message]:
         messages: list[Message] = []
@@ -472,10 +581,10 @@ class Discord:
     # ---------- answering ----------
 
     def _answer_missed(self, channel: str, messages: Sequence[Message]) -> None:
-        """Answer everybody who wrote meanwhile once, whoever has waited longest first."""
-        waiting: dict[str, list[Message]] = {}
+        """Answer everybody who wrote meanwhile once, whoever has waited longest first. What they said to others is heard apart."""
+        waiting: dict[tuple[str, bool, str | None], list[Message]] = {}
         for one in messages:
-            waiting.setdefault(one.account, []).append(one)
+            waiting.setdefault(_from_and_to(one), []).append(one)
         while waiting:
             those = waiting.pop(next(iter(waiting)))
             first_left = min((left[0].number for left in waiting.values()), default=None)
@@ -484,85 +593,170 @@ class Discord:
         self._keep_heard(channel, max(one.number for one in messages))
 
     def _answer(self, channel: str, messages: Sequence[Message], *, only_once: bool = False, up_to: int | None = None) -> bool:
-        """Let the plant hear messages of one person as one, or as a few when they are too long together, and hand on what it answers.
+        """Let the plant hear messages of one person as one, or as a few when too long together, and hand on what it answers.
+
+        All of them are to the same other person, or none is.
 
         `up_to` is the last number that may count as heard, because others wait. False when the service stops before all is heard.
         """
         account, now = messages[0].account, time.monotonic()
         who = self._name_of(account, messages[-1].username)
+        to = self._name_to(messages[-1])  # before the names are put in the text, so that both are the same
         is_shared = any(other != account and now - at < TOGETHER for other, at in self._spoke.items())
         self._spoke[account] = now
         name, limit = self._service.config.name or "The plant", self._service.config.http.message_limit
         can_see = channel == self._channel and self._is_only_there and self._service.outside.eyes is not None
-        messages = [one if can_see else one._replace(photo=None) for one in messages]
-        if any(one.has_file and not one.photo for one in messages):
+        messages = [one._replace(text=self._with_names(one.text), photo=one.photo if can_see else None) for one in messages]
+        is_for_it = self._is_addressed(messages)  # else no notice tells them anything about words that were not for it
+        if is_for_it and any(one.has_file and not one.photo for one in messages):
             what = "only photos (JPEG, PNG or WebP, at most 5 MB)" if can_see else "no photos or files here; the page can show it a photo"
             self._notice(channel, "photo", f"{name} can see {what}.")
         words = [one for one in messages if one.text or one.photo]
         if any(len(one.text) > limit for one in words):
-            self._post(channel, f"*{name} did not hear that: a message can have at most {limit} characters.*")
+            if is_for_it:
+                self._post(channel, f"*{name} did not hear that: a message can have at most {limit} characters.*")
             words = [one for one in words if len(one.text) <= limit]
         groups = _joined(words, limit)
         if only_once and len(groups) > 1:
             groups = groups[-1:]
-            self._post(channel, f"*{name} was away, and heard only the last of your messages.*")
+            if is_for_it:
+                self._post(channel, f"*{name} was away, and heard only the last of your messages.*")
 
         def keep(number: int) -> None:
             self._keep_heard(channel, number if up_to is None else min(number, up_to))
 
-        for group in groups:
-            if account != self._owner and not self._has_time_for(account):
-                self._notice(channel, f"enough {account}", f"{name} has listened to {who} enough for today.")
-                break
-            if not self._talk(group, who, name, is_shared=is_shared):
+        for those in groups:
+            is_addressed = self._is_addressed(those)
+            group = those if is_addressed else [one._replace(photo=None) for one in those if one.text]  # a look is paid for
+            if not group:
+                continue
+            if account != self._owner and not self._has_time_for(account, is_addressed=is_addressed):
+                if is_addressed:
+                    self._notice(channel, f"enough {account}", f"{name} has listened to {who} enough for today.")
+                continue
+            if not self._talk(group, who, name, is_shared=is_shared, is_addressed=is_addressed, to=to):
                 return False  # it stops; the rest is heard at the next start
             keep(group[-1].number)
         keep(max(one.number for one in messages))
         return True
 
-    def _has_time_for(self, account: str) -> bool:
+    def _is_addressed(self, messages: Sequence[Message]) -> bool:
+        return any(one.is_addressed or self._goes_on(one) for one in messages)
+
+    def _name_to(self, one: Message) -> str | None:
+        """Return the name of the other person to whom a message is; None when it is to nobody in particular."""
+        if one.to is None or one.to == self._owner:
+            return one.to and self._owner_name
+        username = self._usernames.get(one.to)
+        return self._name_of(one.to, username) if username else self._ledger.name_of(one.to)
+
+    def _has_time_for(self, account: str, *, is_addressed: bool) -> bool:
+        """Count words of somebody. What may not be for the plant has a count of its own, so that it takes nothing from their talks."""
+        what = f"discord {account}" if is_addressed else f"discord overheard {account}"
         try:
-            return self._ledger.spend(f"discord {account}", get_time().date(), self._most_a_day)
+            return self._ledger.spend(what, get_time().date(), self._most_a_day)
         except sqlite3.Error:
             return False
 
-    def _talk(self, group: Sequence[Message], who: str, name: str, *, is_shared: bool) -> bool:
-        """Say something to the plant and hand on its answer. False when the service stops before the plant has heard it."""
+    def _talk(
+        self, group: Sequence[Message], who: str, name: str, *, is_shared: bool, is_addressed: bool, to: str | None = None,
+    ) -> bool:
+        """Say something to the plant and hand on its answer. False when the service stops before the plant has heard it.
+
+        When nobody surely spoke to it, it shows no typing, and nothing is told about what went wrong.
+        """
         channel, about, text = group[-1].channel, group[-1].number, "\n".join(one.text for one in group if one.text)
         photo = next((one.photo for one in reversed(group) if one.photo), None)
         is_there = channel == self._channel
         try:
-            with self._typing(channel):
-                how = {"is_vouched": True, "can_nod": is_there and self._is_only_there, "is_overheard": is_there}
+            with self._typing(channel) if is_addressed else nullcontext():
+                how = {
+                    "is_vouched": True, "can_nod": is_there and self._is_only_there, "is_overheard": is_there, "is_addressed": is_addressed,
+                    "to": to or (SOMEBODY_ELSE if group[-1].is_for_other else None),  # a bot has no name that the plant knows
+                }
                 moment = self._show_photo(photo, group[-1].account, text, who, how) if photo else None
                 if moment is None and not text:
                     self._notice(channel, "no photo", f"{name} could not look at that photo.")
                     return True
                 moment = moment or self._service.talk(text, who, **how)
-                reply = moment.reply
         except BusyError:
             if self._stopping.is_set() or self._service.stopping.is_set():
                 return False
-            self._post(channel, f"*{name} was busy and did not hear that. Say it again in a while.*")  # each time, because each is lost
+            if is_addressed:
+                self._post(channel, f"*{name} was busy and did not hear that. Say it again in a while.*")  # each time, because each is lost
             return True
         except Exception as error:  # noqa: BLE001 - as on the page: it is told, and the bot goes on
             self._service.note_error("a message from Discord failed", error)
-            self._post(channel, f"*Something went wrong, so {name} did not hear that.*")
+            if is_addressed:
+                self._post(channel, f"*Something went wrong, so {name} did not hear that.*")
             return True
-        if is_there:
+        is_theirs = group[-1].is_for_other and (moment.heard is None or moment.heard.joining == "stay out")
+        if is_there and not is_theirs:
             self._group.keep(about, who, text)
-        if reply and reply.text:
-            if is_there and self._tells_secret(reply.text, text):
-                self._post(channel, f"*{name} would rather not say that where others can read it.*", about)
-            else:
-                self._post(channel, reply.text, about if is_shared and is_there else None)
-        elif self._is_only_there and reply and (reply.kind == "wants_quiet" or reply.reason == NOD_REASON):
-            self._react(channel, about, RESTING if reply.kind == "wants_quiet" else _sign_for(moment))
-        elif why := self._why_no_words(reply, name):
-            self._notice(channel, "no words", why)
+        if moment.reply and moment.reply.reason == OVERHEARD_REASON:
+            has_emoji = not is_theirs and self._group.pass_by(about, text, moment.heard, wants_quiet=self._wants_quiet())
+            if moment.heard and moment.heard.asks_everybody and not has_emoji:
+                self._unanswered = Unanswered(about, who, text, get_time(), time.monotonic() + NOBODY_FOR)
+            return True
+        self._hand_on(moment, group[-1], text, name, is_shared=is_shared, is_addressed=is_addressed)
         return True
 
-    def _show_photo(self, address: str, account: str, text: str, who: str, how: dict[str, bool]) -> Moment | None:
+    def _look_again(self) -> None:
+        """Let the plant look once more at what somebody asked everybody, when nobody at all has written since."""
+        one = self._unanswered
+        if one is None:
+            return
+        if self._last_there > one.number:
+            self._unanswered = None
+            return
+        if time.monotonic() < one.look_at:
+            return
+        self._unanswered = None
+        has_slept = get_time() - one.at > timedelta(seconds=NOBODY_FOR) + SLEPT_FOR
+        if has_slept or self._gateway.state != "connected" or self._group.has_emoji(one.number) or self._stopping.is_set():
+            return
+        try:
+            moment = self._service.join_later(one.who, one.text, lambda: self._last_there <= one.number)
+        except BusyError:
+            return
+        except Exception as error:  # noqa: BLE001 - as when it hears something
+            self._service.note_error("a second look at a message from Discord failed", error)
+            return
+        if moment and moment.reply and moment.reply.text:
+            self._group.leave(one.number)
+            self._say(str(self._channel), moment.reply.text, one.text, one.number, is_reply=True, joins_in=True)
+
+    def _hand_on(self, moment: Moment, last: Message, text: str, name: str, *, is_shared: bool, is_addressed: bool) -> None:
+        """Send what came of the words that end with `last`: an answer, an emoji, a notice, or nothing."""
+        channel, about, reply, is_there = last.channel, last.number, moment.reply, last.channel == self._channel
+        if reply and reply.text:
+            joins_in = moment.heard is not None and not moment.heard.is_for_plant
+            if joins_in:
+                self._group.leave(about)
+            elif is_there:  # joining in with others is no answer
+                self._answered = Answered(last.account, about, number_at(get_time().timestamp()))
+            others_wrote = any(one.number > about and one.account != last.account for one in self._wrote.copy())
+            self._say(channel, reply.text, text, about, is_reply=is_shared or (joins_in and others_wrote), joins_in=joins_in)
+        elif self._is_only_there and reply and (reply.kind == "wants_quiet" or reply.reason == NOD_REASON):
+            self._react(channel, about, RESTING if reply.kind == "wants_quiet" else _sign_for(moment))
+        elif is_addressed and (why := self._why_no_words(reply, name)):
+            self._notice(channel, "no words", why)
+
+    def _say(self, channel: str, text: str, their_words: str, about: int, *, is_reply: bool, joins_in: bool = False) -> None:
+        """Send words of the plant about a message, in the channel never with a secret.
+
+        When it joins in with others, nobody waits for its words, so nobody is told that it kept some to itself.
+        """
+        if channel != self._channel:
+            self._post(channel, text)
+        elif self._tells_secret(text, their_words):
+            name = self._service.config.name or "The plant"
+            if not joins_in:
+                self._post(channel, f"*{name} would rather not say that where others can read it.*", about)
+        else:
+            self._post(channel, self._without_signature(text), about if is_reply else None)
+
+    def _show_photo(self, address: str, account: str, text: str, who: str, how: dict[str, Any]) -> Moment | None:
         """Hold up a photo from the channel, and return the moment; None when it could not be looked at, and nothing has happened."""
         try:
             if account != self._owner and not self._ledger.spend(f"discord photo {account}", get_time().date(), PHOTOS_A_DAY):
@@ -628,7 +822,15 @@ class Discord:
         except sqlite3.Error:
             return
         if is_for_them and not self._tells_secret(text):
-            self._post(self._channel, text, poll=self._group.poll_for(text))
+            self._post(self._channel, self._without_signature(text), poll=self._group.poll_for(text))
+
+    def _without_signature(self, text: str) -> str:
+        """Take a plant off the end of what the plant says in the channel, when it ended with an emoji there just before too."""
+        left = PLANTS_AT_END.sub("", text)
+        if any(self._had_emoji.copy()) and re.search(r"\w", left):  # else the whole message is an emoji
+            text = left
+        self._had_emoji.append(EMOJI_AT_END.search(text) is not None)
+        return text
 
     def _notice(self, channel: str, kind: str, text: str) -> None:
         """Tell something that is not said by the plant, each kind at most once an hour."""
@@ -707,12 +909,28 @@ class Discord:
         return self._direct
 
 
+def _from_and_to(one: Message) -> tuple[str, bool, str | None]:
+    """Return what messages that are heard together have in common, besides the channel."""
+    return one.account, one.is_for_other, one.to
+
+
 def _sign_for(moment: Moment) -> str:
     """Return the emoji that fits how it took the words and how it feels."""
     effect = moment.heard.effect if moment.heard else 0.0
     if effect <= -0.3:
         return SORE
     return WARM if effect >= 0.3 else GLAD if moment.feeling.pleasure > 0.15 else PLAIN
+
+
+def _is_ordinary(username: str) -> bool:
+    """Tell whether a username can also be a common word, so that it need not mean the person."""
+    return sum(one.isalpha() for one in username) < FEWEST_LETTERS or not re.search(r"[\d._]", username)
+
+
+def _called_in(data: dict[str, Any]) -> tuple[set[str], str | None]:
+    """Return the accounts that a message tags, and the one to which it replies."""
+    called = {str(one.get("id")) for one in data.get("mentions") or ()}
+    return called, ((data.get("referenced_message") or {}).get("author") or {}).get("id")
 
 
 def _photo_in(data: dict[str, Any]) -> str | None:

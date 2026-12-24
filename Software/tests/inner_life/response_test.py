@@ -17,6 +17,7 @@ from src.inner_life.types import (
     LifeState,
     MoodState,
     Need,
+    Opinion,
     Pad,
     RecalledMemory,
     Situation,
@@ -304,3 +305,64 @@ def test_from_the_first_words_of_a_talk_its_body_is_background_and_a_group_is_to
         [(system, prompt)] = model.prompts
         assert "It is background, so leave it out" in prompt
         assert (read_prompt("persona.md", "where others read along") in system) == is_overheard
+
+
+# ---------- names that hold a digit ----------
+
+
+def answered(*texts: str, who: str | None = "chach1", message: str = "Who am I?", state: LifeState = BORN) -> tuple[str | None, int]:
+    """Return what is said when the model writes these texts, and how many calls that took."""
+    given = iter(texts)
+    model = FakeModel(lambda _system, _prompt: next(given))
+    situation = make_situation(kind=EventKind.CHAT, message=message)
+    situation = situation.model_copy(update={"event": situation.event.model_copy(update={"who": who})})
+    reply = respond(situation, NEUTRAL, (), state, model=model, settings=SETTINGS)
+    return reply.text, len(model.prompts)
+
+
+@pytest.mark.parametrize("text", ["You are chach1.", "Chach1's joke, that was.", "Hi CHACH1, hi @chach1!"])
+def test_a_name_with_a_digit_is_said_at_once(text: str) -> None:
+    assert answered(text) == (text, 1)
+
+
+def test_everybody_it_knows_or_talked_with_may_be_named() -> None:
+    line = Exchange(time=NOON, speaker="person", text="hi", who="K9 Joe")
+    state = BORN.model_copy(update={"talk": (line,), "opinions": (Opinion(name="Vito913", kind="person", first=NOON, last=NOON),)})
+    assert answered("Vito913 and K9 Joe.", who=None, state=state) == ("Vito913 and K9 Joe.", 1)
+    assert answered("Vito913 did.", "Vito913 did. Him.", who=None) == ("Him.", 2)  # nobody it knows
+
+
+def test_a_handle_that_they_just_typed_may_be_said_back() -> None:
+    assert answered("Vito913? Never met.", message="do you know vito913?") == ("Vito913? Never met.", 1)
+    for typed in ("20C", "38", "is it 38%", "a4", "soil38%"):
+        assert answered(f"Yes: {typed}.", "Warm.", message=typed) == ("Warm.", 2)
+
+
+@pytest.mark.parametrize(
+    "text", ["38%.", "It is 20 degrees.", "chach1 has 38%.", "chach12 was here.", "chach1%.", "chach1.5 it is.", "`chach1`."],
+)
+def test_measurements_and_code_stay_forbidden_beside_a_name(text: str) -> None:
+    assert answered(text, "Dry.") == ("Dry.", 2)
+
+
+def test_a_name_that_is_a_number_opens_nothing() -> None:
+    for who in ("38", "20 degrees", "20C"):
+        assert answered(f"It is {who}.", "Warm.", who=who) == ("Warm.", 2)
+
+
+def test_only_the_sentence_with_the_measurement_is_cut() -> None:
+    assert answered("Hi chach1. It is 38%.", "Hi chach1. It is 38%.") == ("Hi chach1.", 2)
+
+
+def test_a_name_with_a_digit_does_not_hide_guilt_at_a_goodbye() -> None:
+    situation = make_situation(kind=EventKind.CHAT, message="bye")
+    situation = situation.model_copy(update={"event": situation.event.model_copy(update={"who": "chach1"})})
+    for text, said in (("Bye chach1.", "Bye chach1."), ("Don't go, chach1.", "Bye.")):
+        assert respond(situation, NEUTRAL, (), BORN, model=FakeModel(text), settings=SETTINGS, leaves=True).text == said
+
+
+def test_only_a_group_is_told_how_people_chat_there() -> None:
+    text = read_prompt("persona.md", "where others read along")
+    for word in ("emoji", "lower case", "joke", "soil"):
+        assert word in text
+    assert "neutral" in read_prompt("persona.md", "with an opinion")

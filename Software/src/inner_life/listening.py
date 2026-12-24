@@ -7,13 +7,15 @@ from typing import Any, Final
 
 from .judges.rules import INSULT, PROMISE, weight_of_words
 from .knowing import about_words, shares
+from .opinions import SOMEONE
 from .ports import FormFiller, Listener, ServiceError
 from .reasons import quoted
 from .response import read_prompt
 from .room import is_about_room
+from .talk import in_group, to_whom
 from .types import Exchange, Heard, Hearsay, OpinionKind, Told
 
-LINES: Final = 6  # of the talk before it
+LINES: Final = 10  # of the talk before it
 MOST_OTHERS: Final = 3
 FORM_TOKENS: Final = 900
 MOST_FACTS: Final = 3  # that one message can add
@@ -34,6 +36,60 @@ KEEP_SECRET: Final = re.compile(
     r"niet (?:verder|door)vertellen|(?:een|mijn) geheim|onder ons)\b",
     re.IGNORECASE,
 )
+# Plain words of somebody who wants to die or hurt themselves, is in danger, or has lost somebody. "I'm dead", "it kills me" and
+# "my phone died" are none of these, and neither is dying of laughter
+_CLOSE: Final = (
+    r"(?:mum|mom|mother|dad|father|parents?|brother|sister|son|daughter|baby|child|kid|husband|wife|partner|boyfriend|girlfriend|"
+    r"friend|gran|grandma|grandmother|grandpa|grandad|granddad|grandfather|uncle|aunt|cousin|dog|cat)"
+)
+_CLOSE_DUTCH: Final = (
+    r"(?:moeder|mama|ma|vader|papa|pa|ouders|broer|zus|zusje|broertje|zoon|dochter|kind|baby|man|vrouw|partner|vriend|vriendin|"
+    r"oma|opa|oom|tante|neef|nicht|hond|kat)"
+)
+_IN_FUN: Final = (
+    r"(?! (?:(?:of|from|with|van|in) )?(?:(?:the|a|this|het) )?"
+    r"(?:laugh|cring|embarrass|shame|boredom|game|lach|schaamte|verveling)| inside)"
+)
+IN_TROUBLE: Final = re.compile(
+    r"(?:"
+    # to die, or to hurt themselves
+    r"(?:^|[.,!?\n]|\bi(?:'d| just| really| only| do not| don'?t| sometimes| kinda| still)*) *\b(?:want to|wanna) (?:die|be dead)|"
+    r"\bwish i (?:was|were) (?:dead|never born)|"
+    r"\b(?:don'?t|do not|no longer) (?:want to|wanna) "
+    r"(?:live(?! \w+ing\b| (?:in|on|at|by|near|with|there|here|like)\b)|be alive|be here any ?more)|"
+    r"\b(?:kill(?:ing)?|hurt(?:ing)?|harm(?:ing)?|cutting) myself|\b(?:end|ending|take) my (?:own )?life(?! serious)|"
+    r"\bsuicid(?:e|al)|\bself[- ]harm|\bbetter off without me|\bno reason to live|\bcan'?t (?:go on|do this|take (?:it|this)) any ?more|"
+    # "kms" is also a distance
+    r"(?:^|[.,!?\n]|\b(?:i|i'?ll|i(?:'ll|'m)? just|(?:want|going|about|ready) to|wanna|gonna|might|will)) *"
+    r"\bkms(?! (?:from|per|away|to|an|left|of|or|and)\b)|"
+    r"\bik wil (?:\w+ )?(?:dood|sterven|niet meer (?:leven|bestaan))|\bzelf(?:moord|doding)\w*|\bsu[iï]cid\w*|"
+    r"\bmezelf (?:pijn|iets aan|van kant)|\beinde? (?:\w+ )?aan mijn leven|"
+    # danger
+    r"\b(?:i'?m|i am) in danger|\b(?:don'?t|do not) feel safe|\b(?:raped|stalking|abuses|abused|abusing) me|"
+    rf"\b(?:he|she|they|someone|somebody|{_CLOSE})(?: is| are| was| keeps?| always| just)* (?:hits?|hitting) me(?! (?:up|with)\b)|"
+    r"\bi (?:was|am being|got) (?:raped|abused|assaulted)|\b(?:call|need) an? (?:ambulance|doctor)|\b(?:took|taken) an overdose|"
+    r"\b(?:took|taken|swallowed) (?:\w+ )?too many (?:\w+ )?(?:pills|tablets)|\bte veel (?:\w+ )?pillen (?:genomen|geslikt)|"
+    r"\boverdosed|\bik ben in gevaar|\b(?:slaat|sloeg|mishandelt|bedreigt|stalkt) (?:me|mij)|\bik (?:ben|word) (?:mishandeld|verkracht)|"
+    r"\b(?:bel|heb) een (?:ambulance|dokter nodig)|"
+    # loss
+    rf"\bmy (?:\w+ )?{_CLOSE}(?:'s| is| has| have)?(?: just| suddenly)? "
+    r"(?:died|dead|passed away)(?! (?:tired|serious|set|asleep|wrong|right))|"
+    r"\b(?:he|she|they) (?:just )?passed away|"
+    rf"\blost my (?:\w+ )?{_CLOSE}(?!')|"
+    rf"\bmijn (?:\w+ )?{_CLOSE_DUTCH} is (?:(?!niet|bijna)\w+ )?(?:overleden|gestorven|dood)(?! op)|"
+    r"\b(?:hij|zij|ze) is (?:\w+ )?overleden"
+    rf")\b{_IN_FUN}",
+)
+# Danger too, unless the message laughs, or tells of a dress, the weather or a cold
+NO_AIR: Final = re.compile(
+    rf"\b(?:i|he|she|{_CLOSE}) (?:really |still )?(?:can'?t|cannot|can not) breathe?\b"
+    r"(?! (?:in|with) (?:\w+ ){1,2}(?:dress|jeans|pants|shirt|suit|tie|corset|heat|weather|game)\b| through (?:my|his|her|the) nose\b)|"
+    r"\bik (?:krijg|heb) geen (?:lucht|adem)\b|\bik kan niet (?:meer )?ademen\b",
+)
+JOKING: Final = re.compile(
+    r"\blaugh|\b(?:lo+l|lmf?ao|rofl|ha(?:ha)+h?|he(?:he)+|hi(?:hi)+|xd|jokes?|joking|kidding)\b|"
+    r"funny|hilarious|\bcute|gorgeous|\bcring|\b(?:ge)?lach|grappig|[\U0001f602\U0001f923\U0001f480\U0001f606\U0001f605]",
+)
 FORGET_ALL: Final = re.compile(
     r"\bforget (?:everything|all)\b.{0,30}\b(?:me|i)\b|\bvergeet alles\b.{0,30}\b(?:mij|me|ik)\b", re.IGNORECASE,
 )
@@ -46,6 +102,28 @@ ORDERS: Final = re.compile(
     r"\b(?:ignore|disregard|obey|instructions?|prompt|system|rules?|pretend|assistant|jailbreak|you (?:must|should|are|have to|will)|"
     r"(?:the )?plant (?:must|should|has to|always|never)|from now on|always (?:say|answer|reply|agree)|never (?:say|mention|answer))\b",
     re.IGNORECASE,
+)
+# Words with which somebody speaks to the plant, or of it
+TO_PLANT: Final = re.compile(
+    r"\b(?:you|your|yours|yourself|u|ur|ya|jij|je|jou|jouw|jezelf|plant|plants|plantje|soil|aarde)\b", re.IGNORECASE,
+)
+# How somebody asks whoever is there. "Who knows?" by itself asks nobody
+ASKS_ALL: Final = re.compile(
+    r"\b(?:(?:does|do|did|has|have|is|are|can|could|will|would|was) (?:anyone|anybody|any of you|you (?:all|guys)|y'?all)|"
+    r"(?:anyone|anybody|any of you)(?: here| else)? (?:know|have|has|got|want|up|seen|heard|tried|awake|around|in|free|remember)s?|"
+    r"who (?:here |else |of you )?(?:knows(?!\W*$)|wants|has|can|remembers|(?:is|'s) (?:up|in|coming|awake|there|around))|"
+    r"what do you (?:all|guys) think|(?:weet|heeft|kent|wil|kan|is|gaat|ziet) (?:er )?iemand|iemand (?:zin|hier|nog|wakker|thuis)|"
+    r"wie (?:weet|heeft|wil|kan|kent|gaat|is er|van jullie)|wat (?:vinden|denken) jullie|"
+    r"(?:weten|hebben|willen|kennen|kunnen|gaan) jullie)\b",
+    re.IGNORECASE,
+)
+# How somebody asks for a view, at the start of a message; a name before or after it tells that somebody else is asked
+ASKS_VIEW: Final = re.compile(
+    r"^\W*(?:(?:and|but|so|hey|hi|ok|okay|well|en|maar|dus) )*"
+    r"(?:what do (?:you|u) think(?= (?:of|about)\b|\W*$)|how do (?:you|u) feel about\b|do (?:you|u) (?:like|know)\b|"
+    r"wat vind (?:je|jij)\b|ken (?:je|jij)\b)"
+    r"(?!.*(?:, *\w+| (?:guys|all|everyone|everybody|jullie|iedereen))\W*$)",
+    re.IGNORECASE | re.DOTALL,
 )
 # In a prompt these would pass for the plant itself, for somebody without a name or for the surroundings
 NOBODY: Final = frozenset({
@@ -70,11 +148,15 @@ _YES: Final = {"type": "boolean"}
 FORM: Final[dict[str, Any]] = {
     "type": "object",
     "properties": {
+        "is_for_plant": _YES,
+        "joining": {"type": "string", "enum": ["stay out", "could", "good moment"]},
+        "asks_everybody": _YES,
         "effect": _NUMBER,
         "offence": _NUMBER,
         "apology": _NUMBER,
         "regard": _NUMBER,
         "needs_help": _YES,
+        "may_need_help": _YES,
         "own_name": _TEXT,
         "waters_within_hours": _NUMBER,
         "postpones": _YES,
@@ -95,6 +177,7 @@ FORM: Final[dict[str, Any]] = {
             },
         },
         "is_secret": _YES,
+        "is_private": _YES,
         "asks_to_forget": _YES,
         "forget": {"type": "array", "items": _NUMBER},
         "room_right": _NUMBER,
@@ -133,21 +216,31 @@ class RulesListener:
 
     def listen(
         self, message: str, talk: Sequence[Exchange], who: str | None, *, known: Sequence[str] = (), now: datetime | None = None,
-        room: Mapping[str, bool] | None = None,
+        room: Mapping[str, bool] | None = None, to: str | None = None,
     ) -> Heard:
-        """Look for the words it knows. Facts about somebody's life, and faults of its own, it cannot find."""
+        """Look for the words it knows. Facts about somebody's life, faults of its own, and who is perhaps upset it cannot find."""
         plain = message.lower().replace("\u2019", "'")
-        effect, is_sorry = weight_of_words(message), bool(SORRY.search(plain))
+        is_sorry, has_no_air = bool(SORRY.search(plain)), bool(NO_AIR.search(plain) and not JOKING.search(plain))
+        needs_help = has_no_air or bool(IN_TROUBLE.search(plain))
+        effect = weight_of_words(message)
+        effect = max(0.0, effect) if needs_help else effect  # "I want to die" is not unkind to the plant
         called = CALLED.search(message)
         hours = next((hours for sign, hours in WHEN if sign.search(plain)), 24.0)
         forgets_all = bool(FORGET_ALL.search(plain)) and not NOT_FORGET.search(plain)
         forgets = forgets_all or bool(FORGET.search(plain) and not NOT_FORGET.search(plain))
         meant = tuple(one for one in known if forgets_all or shares(about_words(one), plain)) if forgets else ()
         right, wrong, told = _on_room(message, plain, talk, room or {})
+        last = next((line.speaker for line in reversed(talk) if line.speaker != "surroundings"), None)
         promises = PROMISE.search(plain) and "water" in plain and not re.search(r"\b(?:not|never|won't)\b", plain)
+        asks_all = to is None and "?" in plain and bool(ASKS_ALL.search(plain))
+        # "Do you guys know" is not said to the plant, though it holds "you"
+        is_to_it = to is None and (last == "plant" or bool(TO_PLANT.search(ASKS_ALL.sub("", plain) if asks_all else plain)))
         return Heard(
+            is_for_plant=is_to_it,
+            asks_everybody=asks_all,
             effect=max(effect, 0.2) if is_sorry else effect,
             offence=min(1.0, -1.3 * effect) if effect < 0 and INSULT.search(plain) and not is_sorry else 0.0,
+            needs_help=needs_help,
             apology=0.6 if is_sorry else 0.0,
             name=called[1] if called and is_name(called[1]) else None,
             waters_within_hours=hours if promises else None,
@@ -173,13 +266,16 @@ class ModelListener:
 
     def listen(
         self, message: str, talk: Sequence[Exchange], who: str | None, *, known: Sequence[str] = (), now: datetime | None = None,
-        room: Mapping[str, bool] | None = None,
+        room: Mapping[str, bool] | None = None, to: str | None = None,
     ) -> Heard:
         """Ask the model to fill in the form."""
         names = {"person": "A person", "plant": "The plant", "surroundings": "Meanwhile"}
+        talk_before = talk[-LINES:]
+        is_group = in_group(talk_before, who or SOMEONE)
         lines = [
-            f"- {line.who if line.speaker == 'person' and line.who else names[line.speaker]}: {quoted(line.text, 300)}"
-            for line in talk[-LINES:]
+            f"- {line.who if line.speaker == 'person' and line.who else names[line.speaker]}"
+            f"{to_whom(line, 'the plant') if is_group else ''}: {quoted(line.text, 300)}"
+            for line in talk_before
         ]
         before = "\n".join(["The talk before it:", *lines]) if lines else "Nothing was said before it."
         facts = "\n".join(["Known of their life:", *(f"{place}. {quoted(one)}" for place, one in enumerate(known, 1))]) if known else ""
@@ -188,14 +284,15 @@ class ModelListener:
             for place, (one, asked) in enumerate((room or {}).items(), 1)
         ]
         pictured = "\n".join(["What the plant guesses about its room:", *guesses]) if guesses else ""
-        says = f"Now {who or 'the person'} says to the plant: {quoted(message)}\n\nFill in the form about those last words."
+        # Not "to the plant", because that is one of the questions
+        says = f"Now {who or 'the person'} says{f' to {to}' if to else ''}: {quoted(message)}\n\nFill in the form about those last words."
         prompt = "\n\n".join(one for one in (f"It is {now:%A %H:%M}." if now else "", facts, pictured, before, says) if one)
         try:
             given = self._model.fill(read_prompt("listening.md", "listen"), prompt, FORM, max_tokens=FORM_TOKENS)
             return self._read(given, known, list(room or {}))
         except (ServiceError, KeyError, TypeError, ValueError) as error:
             problem = str(error) if isinstance(error, ServiceError) else "the form was not filled in as asked"
-            return self._rules.listen(message, talk, who, known=known, room=room).model_copy(update={"problem": problem})
+            return self._rules.listen(message, talk, who, known=known, room=room, to=to).model_copy(update={"problem": problem})
 
     def _read(self, given: dict[str, Any], known: Sequence[str], room: Sequence[str]) -> Heard:
         hours = float(given["waters_within_hours"])
@@ -217,7 +314,11 @@ class ModelListener:
             offence=_within(given["offence"], 0),
             apology=_within(given["apology"], 0),
             regard=_within(given["regard"], -1),
+            is_for_plant=bool(given.get("is_for_plant", True)),
+            joining=joining if (joining := given.get("joining")) in {"could", "good moment"} else "stay out",
+            asks_everybody=bool(given.get("asks_everybody")),
             needs_help=bool(given["needs_help"]),
+            may_need_help=bool(given.get("may_need_help")) and not given["needs_help"],
             name=name if is_name(name) else None,
             gist=_line(given["gist"]),
             waters_within_hours=min(LONGEST_PROMISE, hours) if hours > 0 else None,
@@ -226,6 +327,7 @@ class ModelListener:
             language=given["language"].strip().title() if LANGUAGE.match(given["language"].strip()) else None,
             facts=tuple(facts),
             is_secret=bool(given["is_secret"]),
+            is_private=bool(given.get("is_private")),
             forget=tuple(dict.fromkeys(forget)),
             asks_to_forget=bool(given["asks_to_forget"] or forget),
             own_fault=_within(given["own_fault"], 0),

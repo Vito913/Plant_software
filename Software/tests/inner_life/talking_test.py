@@ -42,6 +42,7 @@ from src.inner_life.types import (
     Opinion,
     OwnTurn,
     Reply,
+    Span,
     Talked,
     Told,
 )
@@ -50,6 +51,7 @@ from tests.inner_life.fakes import NOON, FakeMind, FakeModel, FakeStore, FakeWor
 SETTINGS = Settings()
 MORNING = NOON - timedelta(hours=4)
 LONG = "The light is soft today and I like it. My leaves are firm, and the soil is good. It is a calm day here. How is your day going?"
+SAD = "\U0001f622"
 ALWAYS, NEVER = (lambda _: 0.0), (lambda _: 0.999)
 
 
@@ -65,7 +67,8 @@ class Ears(RulesListener):
         self.heard += 1
         told = super().listen(message, talk, who, **given)
         facts = (Told(text="they have an exam"),) if "exam" in message else ()
-        return told.model_copy(update={"listener": self.name, "needs_help": "my father died" in message, "facts": facts})
+        helps = {"needs_help": "my father died" in message, "may_need_help": SAD in message, "joining": "stay out" if facts else "could"}
+        return told.model_copy(update={"listener": self.name, "facts": facts, **helps})
 
 
 class Household:
@@ -91,9 +94,11 @@ class Household:
             **self.options,
         )
 
-    def say(self, message: str = "The bus was late again.", who: str | None = "Anna", *, minutes: float = 0.5) -> Moment:
+    def say(
+        self, message: str = "The bus was late again.", who: str | None = "Anna", *, minutes: float = 0.5, **how: bool,
+    ) -> Moment:
         self.now += timedelta(minutes=minutes)
-        return self.life.hear(message, self.now, who)
+        return self.life.hear(message, self.now, who, **how)
 
     def wear_out(self, who: str = "Anna") -> list[Moment]:
         """Talk on until it says that it wants quiet."""
@@ -204,6 +209,170 @@ def test_somebody_in_trouble_is_not_left_to_chance() -> None:
     home.now += timedelta(minutes=2)
     turn, _ = home.turn({"action": "say", "to": "Anna", "text": "I am still thinking of what you told me."}, {"action": "sleep"})
     assert turn.acts[0].is_done
+
+
+def checks_on(home: Household, who: str = "Anna") -> bool:
+    turn, _ = home.turn({"action": "say", "to": who, "text": "I am still thinking of what you told me."}, {"action": "sleep"})
+    return turn.acts[0].is_done
+
+
+def test_it_checks_on_somebody_in_trouble_once_and_then_waits_for_them() -> None:
+    home = Household(dice=NEVER)
+    home.say("my father died")
+    home.now += timedelta(minutes=2)
+    twice = {"action": "say", "to": "Anna", "text": "I am still thinking of what you told me."}
+    turn, _ = home.turn(twice, twice | {"text": "It is a lot to carry."}, {"action": "sleep"})
+    assert [act.is_done for act in turn.acts] == [True, False, True]
+    assert talking.WAITS_FOR_THEM in turn.acts[1].result
+    home.now += timedelta(minutes=16)
+    assert not checks_on(home)
+    home.say("Hello, I am new here.", "Ben")  # that somebody else speaks changes nothing
+    assert not checks_on(home)
+    home.say("Thank you.")
+    assert checks_on(home)
+
+
+def test_that_it_checked_on_somebody_outlives_the_talk_and_a_restart() -> None:
+    home = Household(dice=NEVER)
+    home.say("my father died")
+    home.now += timedelta(minutes=2)
+    assert checks_on(home)
+    home.say("Hello, I am new here.", "Ben", minutes=90)  # another talk
+    assert not any("father" in line.text for line in home.life.state.talk)
+    home.life.state = home.store.state = LifeState.model_validate_json(home.life.state.model_dump_json())
+    home.wake()
+    assert not checks_on(home)
+
+
+def test_after_checking_on_somebody_it_does_not_write_to_nobody_in_particular_either() -> None:
+    state = state_with(opinions=(person(helped=(NOON,)),))
+    later = NOON + timedelta(hours=2)
+    assert may_write(state, None, 0.0, later, dice=NEVER, settings=SETTINGS)[0]
+    checked = talking.after_checking_on(state, "Anna", NOON + timedelta(minutes=5)).model_copy(update={"unanswered": 1})
+    assert may_write(checked, None, 0.0, later, dice=ALWAYS, settings=SETTINGS) == (False, talking.WAITS_FOR_THEM)
+
+
+def test_somebody_who_is_perhaps_upset_is_not_written_to_unasked() -> None:
+    home = Household(dice=NEVER)
+    home.say(SAD * 3)
+    assert home.life.state.opinions[0].helped == ()
+    home.now += timedelta(minutes=2)
+    assert not checks_on(home)
+
+
+# ---------- perhaps upset, perhaps joking ----------
+
+
+def test_it_asks_once_whether_somebody_is_all_right_and_not_again() -> None:
+    home = Household(dice=NEVER, answer="That was a bad joke of mine. Are you okay?")
+    home.say()
+    first = home.say(SAD * 2)
+    assert talking.PERHAPS_UPSET in home.model.prompts[-1][1]
+    assert first.reply.text.endswith("Are you okay?")
+    second = home.say(f"Yeah {SAD * 3}")
+    assert talking.PERHAPS_UPSET not in home.model.prompts[-1][1]
+    assert talking.ASKED_ALREADY in home.model.prompts[-1][1]
+    assert "?" not in second.reply.text
+
+
+@pytest.mark.parametrize(("text", "is_asked"), [
+    ("Are you all right?", True), ("Hey, you ok though?", True), ("Gaat het wel?", True), ("What happened?", True),
+    ("Did you sleep well?", False), ("You are okay.", False), ("How was the bus?", False),
+])
+def test_what_counts_as_having_asked(text: str, *, is_asked: bool) -> None:
+    line = Exchange(time=NOON, speaker="plant", text=text, who="Anna")
+    assert talking.asked_if_well(state_with(talk=(line,), talk_began=NOON), "Anna") is is_asked
+    assert not talking.asked_if_well(state_with(talk=(line,), talk_began=NOON), "Ben")
+
+
+def test_perhaps_upset_never_gets_only_a_sign_or_silence_at_first() -> None:
+    home = Household(dice=ALWAYS, answer="Hm.")
+    home.say()
+    home.model.text = "Hm. Are you okay?"
+    assert home.say(SAD, can_nod=True).reply.text
+    assert home.say(SAD, can_nod=True).reply.text is None  # it has asked, so a sign is enough
+    home = Household()
+    home.wear_out()
+    assert home.say(SAD).reply.text
+
+
+# ---------- words that are not for it ----------
+
+
+def test_it_stays_out_of_what_is_not_for_it() -> None:
+    home = Household(dice=NEVER)
+    home.say("I like the rain.")
+    home.say("Hello there.", "Ben")
+    # Without its last answer, because plain rules take what follows its own words for words to it
+    before = home.life.state = home.life.state.model_copy(update={"talk": home.life.state.talk[:-1]})
+    asked, listened = len(home.model.prompts), home.ears.heard
+    moment = home.say("This mfr spitting, useless", is_addressed=False)
+    after = home.life.state
+    assert (moment.reply.text, moment.reply.reason) == (None, talking.OVERHEARD_REASON)
+    assert (len(home.model.prompts), home.ears.heard) == (asked, listened + 1)
+    assert after.talk[-1].text == "This mfr spitting, useless"
+    assert (after.talk[-1].who, after.talk[-1].speaker) == ("Anna", "person")
+    assert (after.opinions, after.talked, after.room) == (before.opinions, before.talked, before.room)
+    assert (after.talks_with, after.unanswered, after.last_company, after.wakes_at) == (
+        "Ben", before.unanswered, before.last_company, before.wakes_at,
+    )
+
+
+def test_words_that_are_surely_for_it_are_answered_whatever_the_listener_says() -> None:
+    moment = Household().say("This mfr spitting")
+    assert moment.reply.text
+    assert moment.heard.is_for_plant
+
+
+@pytest.mark.parametrize("message", ["my father died", "Ian is wise", "what do you think?"])
+def test_help_its_name_and_a_question_to_it_are_always_answered(message: str) -> None:
+    home = Household(dice=NEVER)
+    home.life.name = "Ian"
+    assert home.say(message, is_addressed=False).reply.text
+    assert home.life.state.opinions
+
+
+def test_now_and_then_it_joins_in_with_one_remark_and_no_question() -> None:
+    home = Household(dice=ALWAYS)
+    moment = home.say("This mfr spitting", is_addressed=False)
+    assert moment.reply.text
+    assert "?" not in moment.reply.text
+    assert len(moment.reply.text.split()) <= talking.WORDS_OF_REMARK
+    assert talking.JOIN_IN in home.model.prompts[-1][1]
+    assert len(home.model.prompts) == 1
+    assert home.life.state.opinions == ()
+    home = Household(dice=ALWAYS, answer="Who is spitting?")
+    assert home.say("This mfr spitting", is_addressed=False).reply.reason == talking.OVERHEARD_REASON
+
+
+def test_it_joins_in_about_as_often_as_its_chance_says_and_never_in_quiet() -> None:
+    def joins(state: LifeState, **heard: object) -> float:
+        words = Heard(listener="fake", is_for_plant=False, **{"joining": "could", **heard})
+        given = [
+            talking.manner_beside(words, None, state, 0.0, NOON + timedelta(seconds=second), dice=dice_of(1), settings=SETTINGS).does
+            for second in range(2000)
+        ]
+        assert set(given) <= {"overhears", "joins_in"}
+        return given.count("joins_in") / 2000
+
+    assert joins(state_with()) == pytest.approx(0.12 * 0.9, abs=0.03)
+    assert joins(state_with(), joining="good moment") == pytest.approx(0.75 * 0.9, abs=0.03)
+    assert joins(state_with(), joining="stay out") == joins(state_with(), joining="good moment", is_personal=True) == 0
+    assert joins(state_with(30)) < joins(state_with())
+    quiet = Talked(load=0, as_of=NOON, quiet=Span(start=NOON, end=NOON + timedelta(hours=1)))
+    assert joins(state_with().model_copy(update={"talked": quiet})) == 0
+    assert joins(state_with(), is_secret=True) == joins(state_with(), may_need_help=True) == 0
+
+
+def test_what_people_say_to_each_other_at_night_does_not_let_it_write() -> None:
+    home = Household(dice=ALWAYS)
+    home.now = datetime.fromisoformat("2025-06-01T23:00+02:00")
+    home.life._dice = NEVER
+    home.say("This mfr spitting", is_addressed=False)
+    home.life._dice = ALWAYS
+    home.now += timedelta(minutes=2)
+    turn, _ = home.turn({"action": "say", "text": "It is a mild night."}, {"action": "sleep"})
+    assert "it is night" in turn.acts[0].result
 
 
 def test_only_an_urgent_need_is_told_whatever_it_feels_like() -> None:
@@ -482,6 +651,19 @@ def test_a_restart_in_the_middle_changes_nothing(tmp_path: Path) -> None:
         assert is_quiet(home.life.state, now)
         broken += [(one.reply.kind, one.reply.text) for one in [home.say() for _ in range(9)]]
     assert broken == told
+
+
+def test_a_life_from_before_overhearing_still_loads() -> None:
+    home = Household()
+    home.say("I have an exam in biology on Friday.")
+    state, moment = home.life.state.model_dump(mode="json"), home.store.saved[-1].model_dump(mode="json")
+    del state["talked"]["checked_on"], state["talked"]["joined"], moment["situation"]["event"]["to"]
+    for line in state["talk"]:
+        del line["is_overheard"], line["to"]
+    for new in ("may_need_help", "is_for_plant", "joining", "asks_everybody", "is_private"):
+        moment["heard"].pop(new)
+    assert LifeState.model_validate(state) == home.life.state
+    assert Moment.model_validate(moment) == home.store.saved[-1]
 
 
 def test_an_old_life_opens_rested() -> None:

@@ -122,6 +122,8 @@ not a spiral.
 - Words count as the rules judge's own share for words; from another judge only when it answers that a person is the cause.
 - A talk is over after 60 minutes of silence. It becomes one memory if a sentence told something, or words did harm from
   0.3 or good from 0.4. Its importance is that harm or good, at least 0.3, never that of a drought going on meanwhile.
+  Any line ends that silence, also what people say to each other. So where they chat on, what somebody told the plant becomes
+  a memory only after an hour without a word, or with the memory of the night. This is accepted.
 
 ## 8. The gut feeling and the rules judge
 
@@ -311,19 +313,58 @@ goes up because somebody leaves or does not answer.
 **Dice.** One number per occasion, from a hash of the life's seed and the occasion, so a restart or another look gives the same. A
 message is an occasion. For writing first it is a stretch of 4 hours, until a person speaks or it has written. That decision
 comes on top of the older limits, also for what it says at events. Three things pass it: a need of the event that is met less than
-0.4, somebody who was in trouble in the last 12 hours, and what is still to be answered.
+0.4, somebody who was in trouble in the last 12 hours, and what is still to be answered. The second passes once: after it wrote to them
+it waits until they speak again (`checked_on`), and until anybody does before it writes to nobody in particular.
 
 **An answer.** It asks only when both dice, for carrying on and for asking, say yes. Otherwise code takes a question off the end
 if anything else is left. When it does not carry on, the answer has at most 18 words. With `R` below 0.8 it has at most `30 R`.
-Whole sentences are kept; a first one that is too long ends at a comma.
+Whole sentences are kept; a first one that is too long ends at a comma. A joke, riddle or story that somebody asks for gets at most
+45 words where one of these limits would hold, and may end with a question. In quiet the ordinary limit stays.
 
 **Quiet.** With carry on below 0.3 and `R` below 0.5 it says once that it wants quiet; code adds that when the model did not. The quiet
 lasts until `R` is 0.75 again, at least an hour, and what is said meanwhile does not change that. Always answered: need of help, an
 apology, a wish to forget, words of its own that hurt, a goodbye, a question about how it is, the first words of somebody after 12
 hours, and everything when no model could tell what the words mean. A need of help and the like have no limit on length or questions.
+Without a model, plain English and Dutch words of self-harm, danger and the death of somebody close count as a need of help.
+When the model then gives no words, they get one fixed line (`HELP`): that it heard them, and to call somebody who can help if they are in danger.
 Where it can give a sign, as on Discord, at most 5 words that ask, tell and want nothing get only that with chance 0.5 (`nod_chance`), which does not
 tire it. An emoji on its own words counts as 0.1 of a good or bad experience with words, within the most of a day.
-A question or news that got no answer waits at most 24 hours. It wakes for that when the quiet, the night and the hour after a goodbye are
+**Perhaps upset.** Clear trouble (`needs_help`) is as above. When it cannot be told from a joke (`may_need_help`), nothing is kept of it and
+nothing is written unasked. The answer may ask once whether they are all right, whatever the dice say, also in quiet. When one of its last
+4 lines to them asked that, it asks nothing. They never get the notice that it wants quiet in place of an answer, also not after it asked.
+
+**Words that are not for it.** Where several people talk and the caller cannot tell for whom words are, the listener does. A need of help
+and its own name always count as for it. Of other words to somebody else only the line is kept, how kind it was, and that it is a secret or a goodbye:
+no feeling, opinion, fact or memory comes of it, `L` stays, and it costs only the listening. Words that answer or tag another person (`to`) are
+never for it otherwise, whatever the listener says. A message without `to` that begins with "what do you think", "how do you feel about",
+"do you like" or "do you know" (or the same in Dutch) is for it, unless in the last 5 minutes somebody else said something to the asker or to
+nobody in particular, the asker spoke to somebody else, or the message begins or ends with a name.
+Somebody who said something to the plant in the last 10 minutes and asks this about another person ("how do you feel about Ben?") always means the plant.
+
+**Joining in.** The listener says whether it would be welcome (`joining`). The chance is `b * carry on`, for a calm plant and a stranger:
+
+| `joining` | `b` | Chance | After an ignored remark |
+|---|---|---|---|
+| stay out | 0 | 0 | 0 |
+| could | 0.12 (`join_in_chance`) | 0.11 | 0.05 |
+| good moment | 0.75 (`join_in_good_chance`) | 0.68 | 0.34 |
+
+It is also 0 in quiet, when somebody leaves, is perhaps upset or tells of their own life, and for 10 minutes after it joined in
+(`join_rests_minutes`). What is kept is when it last joined in (`joined`), until somebody speaks to it. So an answer ends the rest, and as long
+as that time is kept after the rest, people went on without its remark and the chance is half. A remark has at most 14 words and no question,
+and adds 1 to `L`. The model may choose silence instead, which adds nothing and gets no second try.
+
+**Asked of everybody.** Such a question (`asks_everybody`) is left to people first, unless it is about plants. `join_later` looks at it once more
+when it is asked to: nobody but the one who asked may have spoken to them or to nobody in particular since, also not while the model writes. The chance is then that of a good
+moment, unless the listener said to stay out, with one throw of the dice for each question. It listens to nothing again and keeps no second copy.
+
+**What is kept of them.** The text of a line that tells of a private matter of anybody (`is_private`) or is a secret is not kept: a neutral one stands in its place, in
+the talk and in the moment. The same goes for a line that touches on the known life of whom it was said to, for every such line when the
+listening model failed, and for what somebody said to others in the 10 minutes before they call it a secret. Such words are no talk with the
+plant, so the limits of a day and of the night hold while people talk with each other. When the listening model failed and the word rules only
+guess that a line is for the plant, its text is kept but shown only when its speaker speaks.
+
+**Answering later.** A question or news that got no answer waits at most 24 hours. It wakes for that when the quiet, the night and the hour after a goodbye are
 over, may come back to it once, and then lets it go.
 
 | Fast exchange | Rested | Asks back | Carries on | Most words |

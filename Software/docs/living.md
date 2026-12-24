@@ -216,14 +216,27 @@ Then click the bot in the member list of your server and send it a message. If n
 
 With `only_channel` it hears, answers and writes by itself in that channel and nowhere else, so no longer in direct messages. With `everyone`,
 whoever can write there can talk with it; who that is, you decide with the rights of the channel. This needs the "Message Content Intent" (above).
-**What they say goes to Anthropic and is remembered, so tell them.**
+**Everything that people write there goes to Anthropic, also what they say to each other. Tell the people in the channel.** What they say to the plant
+is remembered. What they say to each other is kept as talk that it overheard, but not when its language model takes it as personal or as a
+private matter of somebody else.
 
 - **Each person has a profile** under their Discord username: what it thinks of them, and what they told it. It belongs to the account, also when the
   username changes later. You keep the name in `owner_name`. A name that is taken, or that somebody on the page used, gets a number: `anna-2`.
+  When people write a username, such as `Vito913`, the plant hears the name that it knows. One that can be a common word (no digit, dot or
+  underscore, or under four letters) only counts with an @.
   Saying "my name is Vito" makes nobody you.
 - **Others can read along.** What somebody told as a secret is not said there, unless they bring it up there themselves. Other things that somebody told
   about their life, also on the page, can come up when it talks with that person.
-- **People can talk with each other.** A message that calls or answers somebody else, and not the plant, is dropped unread.
+- **People can talk with each other**, and the plant follows who says what to whom, also when somebody tags or answers another person. Only other
+  bots are not heard. It surely hears itself spoken to when you tag it, reply to it, use its name, or go on within five minutes of its answer to you
+  while nobody else wrote. For anything else it shows no typing, tells nothing about what went wrong, and looks at no photo.
+- **It jumps in when it has a reason.** Of words that are not surely for it, its language model judges whether they are meant for the plant after all, and
+  if not, whether it could add something or this is even a good moment. Then chance decides, higher at a good moment (`join_in_chance` and
+  `join_in_good_chance` in `src/inner_life/config.py`), and lower when it is tired of talking. After a remark it stays out for ten minutes, unless
+  somebody speaks to it. Mostly it stays out. When somebody asks everybody something and nobody at all writes for three minutes, it looks once more
+  whether it wants to answer. A remark is a Discord reply when it could else be unclear what it is about.
+- **A light emoji** goes on about one in six of the words that it stays out of, never on something sad or unkind and not when it wants quiet. A bare "hey all"
+  always gets 👋. Words between two people get none, unless the plant could have joined in. It never gives both an emoji and a remark.
 - **Signs:** 🌙 is "I want quiet now, maybe later". A few words that want nothing, such as "haha okay", now and then get an emoji and no answer. It notices a
   plainly kind or unkind emoji on its own words, as a small sign, at most five a day of each person. With several people in a talk, its answers show to which message they belong.
 - **Commands:** `/mood` tells how it feels and how its body is. `/water` gives a simulated plant water, twice a day for each person. `/aboutme` shows somebody,
@@ -234,7 +247,9 @@ whoever can write there can talk with it; who that is, you decide with the right
 - **By itself**, when it is awake in its own time, it can put an emoji on something that was said (ten a day), ask everybody something with a poll of
   23 hours (one a day; it hears what most people chose), and choose the line under its name for six hours. A poll counts as speaking, so not at night
   or when it wants quiet, and nothing that somebody told about their life can be in it. Only with `everyone`.
-- **Limits:** it hears `messages_per_person` (40) a day of each of the others. Together they tire it as one person would, so it wants quiet at times.
+- **Limits:** it hears `messages_per_person` (40) a day of each of the others, and as many again that are not surely for it, so also what they
+  say to each other; beyond those it hears no more of them, without a word. Each costs a call, also when it stays out, and so can a second look.
+  Together they tire it as one person would, so it wants quiet at times.
 
 ## What it thinks of people
 

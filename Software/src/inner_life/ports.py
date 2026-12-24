@@ -84,11 +84,12 @@ class Listener(Protocol):
 
     def listen(
         self, message: str, talk: Sequence[Exchange], who: str | None, *, known: Sequence[str] = (), now: datetime | None = None,
-        room: Mapping[str, bool] | None = None,
+        room: Mapping[str, bool] | None = None, to: str | None = None,
     ) -> Heard:
         """Read a message, given the talk before it, who says it, what is known of their life, and the local time.
 
         `room` holds the plant's guesses about its room, only when the words can be about them, and whether it asked about each.
+        `to` is the other person whom the message answers or tags.
         """
         ...
 

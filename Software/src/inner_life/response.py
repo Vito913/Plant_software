@@ -1,6 +1,6 @@
 """The plant's words: what the language model is told, what it may answer, and when the plant speaks by itself."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
 from functools import cache
 from pathlib import Path
@@ -11,10 +11,11 @@ from zoneinfo import ZoneInfo
 from .config import Comfort, Settings
 from .emotions import CLEAR_SIDE, MILD, SIDES, describe
 from .knowing import NOT_YET
+from .opinions import SOMEONE
 from .ports import LanguageModel, ServiceError
 from .reasons import ago, quoted, straight
-from .talk import for_ears_of, goes_on, in_order
-from .types import Appraisal, Episode, EventKind, Exchange, LifeState, Pad, RecalledMemory, Reply, Situation
+from .talk import for_ears_of, goes_on, in_group, in_order, to_whom
+from .types import Appraisal, Episode, Event, EventKind, Exchange, LifeState, Pad, RecalledMemory, Reply, Situation
 
 PROMPTS: Final = Path(__file__).resolve().parents[2] / "_shared" / "inner-life"
 
@@ -45,6 +46,16 @@ FORBIDDEN_AT_GOODBYE: Final = re.compile(
     r"\b(?i:miss(?:ing)? you|lonely|alone|sad|come back|until you|thirsty|dry|hurts?|suffer\w*|"
     r"mis je|eenzaam|alleen|verdriet\w*|kom (?:\w+ )?terug|tot(?:dat)? (?:je|jij|jullie)|dorst|droog|pijn)\b",
 )
+# What cannot follow a name, so that "soil38%" stays a measurement
+NO_MEASURE: Final = r"(?!\w|\s*[%°]|[.,]\d|\s+(?:percent|procent|degrees|graden|lux)\b)"
+# A name that somebody typed: letters before a digit, as in Vito913, anna_92 and ben.b2, or one digit for a letter, as in b3n.
+# No measurement passes for one, such as 20C, pH7, soil38C or soil38.5
+_LETTER: Final = r"[^\W\d_]"
+HANDLE: Final = re.compile(
+    rf"(?<!\w)(?:{_LETTER}(?:[._]?{_LETTER}){{2,}}[._]?|{_LETTER}{{2}}_|{_LETTER}(?=\d{_LETTER}))"
+    rf"\d++(?!(?:c|f|lx|lux|percent|procent)\b)\w*(?:\.{_LETTER}\w*)*{NO_MEASURE}",
+    re.IGNORECASE,
+)
 SAY_AGAIN: Final = (
     "You answered with the words below, but they hold a number, code or talk of being a program. "
     "Say it again as yourself, without those."
@@ -55,6 +66,12 @@ SAY_KINDER: Final = (
 )
 SAY_GOODBYE_AGAIN: Final = "You answered with the words below. Say goodbye in a few words. Ask nothing, and mention nothing that you lack."
 GOODBYE: Final = "Bye."  # when its own words, twice, would hold somebody back
+# To somebody in need of help when the model gives no words. It promises nothing
+HELP: Final = {
+    "English": "I heard you. If you are in danger, call somebody who can help right now.",
+    "Dutch": "Ik heb je gehoord. Als je in gevaar bent, bel dan nu iemand die kan helpen.",
+}
+DUTCH: Final = re.compile(r"\b(?:ik|mijn|mij|mezelf|hij|zij|ze|een|niet|suïcid\w*|zelf(?:moord|doding)\w*)\b", re.IGNORECASE)
 GONE: Final = "They asked you to forget something, and it is gone now. Confirm that in a few words, without saying what it was."
 NOT_KNOWN: Final = "They asked you to forget something that you do not know, or no longer. Say so in a few words."
 NOT_CLEAR: Final = (
@@ -62,10 +79,11 @@ NOT_CLEAR: Final = (
     "The page has a Forget button beside each thing too."
 )
 type Forgot = Literal["gone", "unknown", "unclear"]
+type Beside = Literal["now", "later"]  # it joins in with others: at once, or with a question to everybody that nobody answered
 BACKGROUND: Final = "What you notice now. It is background, so leave it out unless they ask about it or it just changed:"
 UNCHANGED: Final = "Nothing has clearly changed yet. That takes weeks or months."
 PICTURED: Final = "How you picture the room you live in, guessed from what you sense. You have never seen it:"
-SILENCE: Final = re.compile(r"^\W*silence\W*$", re.IGNORECASE)  # how the model says that it does not answer
+SILENCE: Final = re.compile(r"^\W*silence\W*$|^\W*\(silence\)", re.IGNORECASE)  # how the model says that it does not answer
 LINE_KEPT: Final = 400  # characters of an earlier line of a talk
 # Each until this hour
 PARTS_OF_DAY: Final = (
@@ -100,6 +118,31 @@ def feeling_in_words(feeling: Pad) -> str:
     return f"{describe(feeling)} ({', '.join(sides)})" if sides else describe(feeling)
 
 
+def names_in(state: LifeState, *more: str | None) -> set[str]:
+    """Return the names of everybody whom the plant knows or talked with, and `more`."""
+    lines = (*state.talk, *state.exchanges)
+    return {name for name in (*(one.name for one in state.opinions), *(line.who for line in lines), state.talks_with, *more) if name}
+
+
+def without_names(text: str, names: Iterable[str], typed: str = "") -> str:
+    """Return a text to check for forbidden words, in which names that hold a digit, such as "chach1", are "somebody".
+
+    A name has to begin with a letter, so that nobody can call themselves "20 degrees" to have a measurement said.
+
+    Args:
+        text: What the plant says or wants to say
+        names: Whom it knows
+        typed: What the person wrote. A handle in it, such as "Vito913", may be said back
+    """
+    known = {straight(" ".join(name.split())) for name in names if name.strip()[:1].isalpha()}
+    known = {name for name in known if any(letter.isdigit() for letter in name)}.union(HANDLE.findall(straight(typed)))
+    text = straight(text)
+    if not known:
+        return text
+    longest_first = "|".join(re.escape(name) for name in sorted(known, key=len, reverse=True))
+    return re.sub(rf"(?<!\w)(?:{longest_first}){NO_MEASURE}", "somebody", text, flags=re.IGNORECASE)
+
+
 def respond(
     situation: Situation,
     feeling: Pad | None,
@@ -116,11 +159,13 @@ def respond(
     facts: Sequence[str] = (),
     on_mind: str | None = None,
     leaves: bool = False,
+    needs_help: bool = False,
     forgot: Forgot | None = None,
     language: str | None = None,
     manner: Sequence[str] = (),
     room: Sequence[str] = (),
     is_overheard: bool = False,
+    beside: Beside | None = None,
 ) -> Reply:
     """Let the plant say something about this moment.
 
@@ -139,17 +184,20 @@ def respond(
         facts: What this person told about their own life
         on_mind: Something that it has told nobody yet
         leaves: This person says goodbye
+        needs_help: This person is in trouble, so they get a fixed line when the model gives no words
         forgot: What came of it that they asked it to forget something; None when they did not ask
         language: The language of their newest words, by its English name
         manner: How much it feels like talking, as directions for this answer
         room: How it pictures its room, only when the talk is about that
         is_overheard: Others can read the answer too
+        beside: The words were said to others, and it joins in. It may choose silence then, and gets one try
 
     Returns:
         Reply: `text` is None, with the reason, when the model gave nothing that can be said
     """
     parts = {
-        "in a talk": situation.event.kind is EventKind.CHAT,
+        "in a talk": situation.event.kind is EventKind.CHAT and beside is None,
+        "joining in": beside is not None,
         "with feelings": feeling is not None,
         "with an opinion": bool(opinion),
         "was wrong": any(NOT_YET in line for line in opinion),
@@ -163,33 +211,49 @@ def respond(
     wanted = [read_prompt("persona.md", part) for part, is_wanted in parts.items() if is_wanted]
     system = "\n\n".join([read_prompt("persona.md", "always"), *called, *wanted])
     prompt = _moment_in_words(situation, feeling, recalled, state, settings, reasons, changed, opinion, (facts, on_mind, forgot, room))
+    if situation.event.message is not None:
+        prompt += f"\n\n{_words_now(situation.event, state, beside)}"
     prompt += f" Answer in {language}." if language else ""
     prompt += f"\n\n{' '.join(manner)}" if manner else ""
     is_asked = situation.event.kind is EventKind.CHAT
     forbidden = FORBIDDEN_AT_GOODBYE if leaves else FORBIDDEN_IN_ANSWERS if is_asked else FORBIDDEN_AT_EVENTS
+    names, theirs = names_in(state, situation.event.who, name), for_ears_of(situation.event.who, state.talk)
+    typed = "\n".join([*(line.text for line in theirs if line.speaker == "person"), situation.event.message or ""])
+    in_need = HELP["Dutch" if (language or _guessed(situation.event.message)) == "Dutch" else "English"] if needs_help else None
+
+    def without_words(why: str, by: str | None = None) -> Reply:
+        return Reply(text=in_need, reason=f"no words: {why}", model=by)
+
     try:
         answer = model.write(system, prompt)
         text = _bare(answer.text)
-        if may_be_silent and SILENCE.match(text):
-            return Reply(text=None, reason="it is hurt and chose not to answer", model=answer.model, kind="hurt")
-        if forbidden.search(straight(text)):
-            pulls = not is_asked and FORBIDDEN_UNASKED.search(straight(text))
+        if (may_be_silent or beside) and SILENCE.match(text):
+            why, kind = ("it had nothing to add", None) if beside else ("it is hurt and chose not to answer", "hurt")
+            return Reply(text=None, reason=why, model=answer.model, kind=kind)
+        if beside is None and forbidden.search(checked := without_names(text, names, typed)):
+            pulls = not is_asked and FORBIDDEN_UNASKED.search(checked)
             again = SAY_GOODBYE_AGAIN if leaves else SAY_KINDER if pulls else SAY_AGAIN
             answer = model.write(system, f"{prompt}\n\n{again}\n{quoted(text)}")
             text = _bare(answer.text)
     except ServiceError as error:
-        return Reply(text=None, reason=f"no words: {error}")
+        return without_words(str(error))
     if not text:
-        return Reply(text=None, reason="no words: the model answered with nothing", model=answer.model)
-    if forbidden.search(straight(text)):
-        text = " ".join(sentence for sentence in re.split(r"(?<=[.!?])\s+", text) if not forbidden.search(straight(sentence)))
+        return without_words("the model answered with nothing", answer.model)
+    if forbidden.search(without_names(text, names, typed)):
+        sentences = re.split(r"(?<=[.!?])\s+", text)
+        text = " ".join(one for one in sentences if not forbidden.search(without_names(one, names, typed)))
         why = "words that it may not say" if not is_asked else "numbers, code or talk of being a program"
         if leaves:
-            return Reply(text=text or GOODBYE, reason="words that would hold somebody back left out", model=answer.model)
+            return Reply(text=text or in_need or GOODBYE, reason="words that would hold somebody back left out", model=answer.model)
         if not text:
-            return Reply(text=None, reason=f"no words: twice {why}", model=answer.model)
+            return without_words(f"twice {why}", answer.model)
         return Reply(text=text, reason=f"sentences with {why} left out", model=answer.model)
     return Reply(text=text, model=answer.model)
+
+
+def _guessed(message: str | None) -> str:
+    """Tell English from Dutch by a few plain words, for when no model named the language."""
+    return "Dutch" if DUTCH.search(message or "") else "English"
 
 
 def urge(state: LifeState, appraisal: Appraisal | None, situation: Situation, now: datetime, settings: Settings) -> float:  # noqa: ARG001
@@ -321,43 +385,57 @@ def _moment_in_words(
     blocks.append(_listed("What you are reminded of, from before:", memories))
     if event.message is not None and not memories:
         blocks.append("Nothing from before this talk comes back to you now.")
-    blocks += _said_before(state, now, settings, event.who)
+    blocks += _said_before(state, now, settings, event)
     if on_mind:
         blocks.append(f"You have told nobody yet, and may tell it if it fits: {quoted(on_mind)}")
     if forgot:
         blocks.append({"gone": GONE, "unknown": NOT_KNOWN, "unclear": NOT_CLEAR}[forgot])
     if event.message is None:
         blocks.append("Nobody asked you anything. Say what this moment brings up in you.")
-    elif talk := for_ears_of(event.who, state.talk):
-        follows = ", right after your last words" if talk[-1].speaker == "plant" and talk[-1] is state.talk[-1] else ""
-        says = f"Now {event.who or 'the person'} says{follows}: {quoted(event.message)}"
-        blocks.append(f"{says}\n\nAnswer that, as the next line of this talk.")
-    else:
-        blocks.append(f"{event.who or 'A person'} says to you: {quoted(event.message)}\n\nAnswer them.")
     return "\n\n".join(block for block in blocks if block)
 
 
-def _said_before(state: LifeState, now: datetime, settings: Settings, who: str | None) -> list[str]:
+def _words_now(event: Event, state: LifeState, beside: Beside | None) -> str:
+    """Tell the words that were just said, and to whom."""
+    if beside:
+        says = "asked everybody this a while ago, and nobody has answered" if beside == "later" else f"says to {event.to or 'the others'}"
+        return f"{event.who or 'A person'} {says}: {quoted(event.message or '')}"
+    to = f" to {event.to}" if event.to else ""
+    if talk := for_ears_of(event.who, state.talk):
+        name = event.who or "the person"
+        follows = ", right after your last words" if talk[-1].speaker == "plant" and talk[-1] is state.talk[-1] else ""
+        says = f"Now {name} says{to}{follows}: {quoted(event.message or '')}"
+        return f"{says}\n\nAnswer that, as the next line of this talk."
+    return f"{event.who or 'A person'} says{to or ' to you'}: {quoted(event.message or '')}\n\nAnswer them."
+
+
+def _said_before(state: LifeState, now: datetime, settings: Settings, event: Event) -> list[str]:
     """Return what was noticed before the talk, and the talk itself. Neither can push the other out."""
+    who = event.who
     talk, names = for_ears_of(who, in_order(state)), {"person": "The person", "plant": "You", "surroundings": "Meanwhile, around you"}
     older = [line for line in for_ears_of(who, state.exchanges) if line not in talk]
     lines = [f"{ago(line.time, now)}, {_line(line, names | {'surroundings': 'around you', 'plant': 'you said'})}" for line in older]
     blocks = [_listed("Noticed and said before, oldest first:", lines[max(0, len(lines) - settings.exchanges_kept) :])]
+    is_group = in_group(talk, *([who or SOMEONE] if event.message is not None else []))
     told: list[str] = []
     left = settings.talk_letters
     for line in reversed(talk):
-        text = _line(line, names)
+        text = _line(line, names, is_group=is_group)
         left -= len(text)
         if left < 0:
             told.append("(what was said before this is left out)")
             break
         told.append(text)
-    return [*blocks, _listed("The talk with this person so far, oldest line first:", told[::-1])]
+    title = "The talk with this person so far"
+    if is_group:
+        title = "The talk so far of everybody who is here, and who says it to whom"
+    return [*blocks, _listed(f"{title}, oldest line first:", told[::-1])]
 
 
-def _line(line: Exchange, names: dict[str, str]) -> str:
+def _line(line: Exchange, names: dict[str, str], *, is_group: bool = False) -> str:
     # What was noticed is written by code; everything else is somebody's words
     name = line.who if line.speaker == "person" and line.who else names[line.speaker]
+    name += to_whom(line, "you") if is_group else ""
     return f"{name}: {line.text if line.speaker == 'surroundings' else quoted(line.text, LINE_KEPT)}"
 
 

@@ -13,8 +13,10 @@ from src.inner_life.judges import RulesJudge
 from src.inner_life.moment import Life
 from src.inner_life.senses import read_message, with_shocks
 from src.inner_life.store import SqliteStore, StoreError
+from src.inner_life.talking import OVERHEARD_REASON
 from src.inner_life.types import NEUTRAL, EventKind, Moment, Need
 from src.lab.simulator import Scenario, Simulator, Step
+from src.living.views import why
 
 from .fakes import NOON, FakeJudge, FakeModel, FakeStore, WordEmbedder, make_reading
 
@@ -355,3 +357,25 @@ def test_a_judge_hears_of_more_than_the_last_hours() -> None:
         life.tick(time)
     last = [given for given in judge.asked if given.reply is None][-1]
     assert any("touched" in fact for fact in last.recent)
+
+
+def test_words_that_were_not_for_it_are_explained_and_no_part_of_the_day(tmp_path: Path) -> None:
+    with SqliteStore(tmp_path / "life.db", "fern") as store:
+        life = make_life(store)
+        life.sense(make_reading())
+        moment = life.hear("This mfr spitting about the election again tonight, wow", NOON, "Anna", is_addressed=False)
+        told = [line for step in why(moment)["steps"] for line in step["lines"]]
+        assert "The words were not meant for it." in told
+        assert f"It stayed silent: {OVERHEARD_REASON}." in told
+        assert moment.appraisal is None
+        assert moment.mood_after == moment.mood_before
+        night = life.hear("hello you", NOON + timedelta(hours=11), "Anna")
+        assert night.remembered
+        assert not any("election" in " ".join(memory.facts) for memory in store.memories())
+
+
+def test_perhaps_upset_is_explained() -> None:
+    life = make_life(FakeStore([make_reading()]))
+    moment = life.hear("hello", NOON, "Anna")
+    moment = moment.model_copy(update={"heard": moment.heard.model_copy(update={"may_need_help": True})})
+    assert any("They may be upset, or joking." in step["lines"] for step in why(moment)["steps"])

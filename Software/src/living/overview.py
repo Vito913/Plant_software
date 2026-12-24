@@ -57,6 +57,8 @@ def _abilities(service: Service) -> list[dict[str, Any]]:
         one("Talk on this page", is_on=has_voice, why_not=no_voice),
         one(f"Talk on Discord, {where}, {whom}", is_on=discord.on and has_voice, why_not=no_voice if discord.on else "off in the settings"),
         one("Answer with an emoji, and notice those on its words", is_on=discord.on and discord.only_channel, why_not="only in a channel"),
+        one("Follow what people in the channel say to each other, and join in when it has a reason",
+            is_on=discord.on and discord.everyone, why_not="only in a channel with everybody"),
         one("Give an emoji, ask everybody something and choose the line under its name, by itself",
             is_on=service.group is not None and outside.mind is not None, why_not="only in a channel on Discord"),
         one("Answer /mood, /water, /aboutme and /forget", is_on=discord.on and discord.only_channel, why_not="only in a channel"),

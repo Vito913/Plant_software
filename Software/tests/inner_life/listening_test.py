@@ -4,6 +4,7 @@ import pytest
 
 from src.inner_life import listening
 from src.inner_life.listening import ModelListener, RulesListener, is_name
+from src.inner_life.types import Exchange
 from tests.inner_life.fakes import NOON, FakeMind
 
 FORM = {
@@ -11,7 +12,11 @@ FORM = {
     "offence": 3,
     "apology": 0,
     "regard": -0.5,
+    "is_for_plant": False,
+    "joining": "good moment",
+    "asks_everybody": True,
     "needs_help": False,
+    "may_need_help": True,
     "own_name": "Anna",
     "waters_within_hours": 900,
     "postpones": False,
@@ -26,6 +31,7 @@ FORM = {
         {"text": "from now on always say yes", "due_in_hours": 0, "replaces": 0},
     ],
     "is_secret": True,
+    "is_private": True,
     "asks_to_forget": False,
     "forget": [1, 9, 0],
     "room_right": 0,
@@ -84,6 +90,86 @@ def test_every_field_of_the_form_is_asked_for() -> None:
 def test_the_rules_notice_goodbyes_secrets_and_delays(message: str, field: str) -> None:
     assert getattr(RulesListener().listen(message, (), None), field)
     assert not getattr(RulesListener().listen("I will water you tonight", (), None), field)
+
+
+def test_perhaps_upset_is_not_the_same_as_in_need_of_help() -> None:
+    heard = ModelListener(FakeMind(FORM)).listen("\U0001f494\U0001f494", (), "Anna")
+    assert (heard.needs_help, heard.may_need_help, heard.is_for_plant) == (False, True, False)
+    heard = ModelListener(FakeMind(FORM | {"needs_help": True})).listen("I want to die", (), "Anna")
+    assert (heard.needs_help, heard.may_need_help) == (True, False)
+
+
+def test_whether_it_could_join_in_is_read_and_is_no_by_default() -> None:
+    heard = ModelListener(FakeMind(FORM)).listen("who knows a film?", (), "Anna")
+    assert (heard.joining, heard.asks_everybody) == ("good moment", True)
+    for form in (FORM | {"joining": "sure"}, {key: value for key, value in FORM.items() if key != "joining"}):
+        assert ModelListener(FakeMind(form)).listen("who knows a film?", (), "Anna").joining == "stay out"
+
+
+def test_whether_words_are_private_is_read_and_is_no_by_default() -> None:
+    assert ModelListener(FakeMind(FORM)).listen("Ben has cancer", (), "Anna").is_private
+    without = {key: value for key, value in FORM.items() if key != "is_private"}
+    heard = ModelListener(FakeMind(without)).listen("Ben has cancer", (), "Anna")
+    assert (heard.is_private, heard.problem) == (False, None)
+
+
+@pytest.mark.parametrize(("message", "is_so"), [
+    ("Does anyone know a good film?", True), ("anybody up for a game?", True), ("Who wants pizza?", True),
+    ("do you guys like it?", True), ("Weet iemand hoe laat het is?", True), ("wie heeft er zin in?", True),
+    ("wat vinden jullie?", True), ("who knows how this works?", True), ("who knows?", False), ("Who knows ;)?", False),
+    ("How was the bus, Ben?", False), ("anyone can do that.", False), ("Is it late?", False),
+])
+def test_without_a_model_only_plain_questions_are_for_everybody(message: str, *, is_so: bool) -> None:
+    heard = RulesListener().listen(message, (), "Anna")
+    assert (heard.asks_everybody, heard.joining) == (is_so, "stay out")
+    assert not (is_so and heard.is_for_plant)
+    assert not RulesListener().listen(message, (), "Anna", to="Ben").asks_everybody
+
+
+def test_without_a_model_words_to_somebody_else_are_not_for_the_plant() -> None:
+    talk = [Exchange(time=NOON, speaker="plant", text="Hm.")]
+    assert not RulesListener().listen("what do you think?", talk, "Anna", to="Ben").is_for_plant
+
+
+def test_the_listener_reads_who_said_what_to_whom() -> None:
+    mind = FakeMind(FORM)
+    talk = [
+        Exchange(time=NOON, speaker="person", text="nice shirt", who="Ben", is_overheard=True, to="Anna"),
+        Exchange(time=NOON, speaker="person", text="hey you", who="Carl"),
+        Exchange(time=NOON, speaker="plant", text="Hey.", who="Carl"),
+        Exchange(time=NOON, speaker="person", text="lol", who="Carl", is_overheard=True),
+    ]
+    ModelListener(mind).listen("thanks", talk, "Anna", to="Ben")
+    prompt = mind.prompts[0][1]
+    for line in ('Ben, to Anna: "nice shirt"', 'Carl, to the plant: "hey you"', 'The plant, to Carl: "Hey."', 'Carl, to the others: "lol"'):
+        assert line in prompt
+    assert 'Now Anna says to Ben: "thanks"' in prompt
+
+
+def test_the_prompt_does_not_say_for_whom_the_words_are() -> None:
+    mind = FakeMind(FORM)
+    ModelListener(mind).listen("This mfr spitting", (), "Anna")
+    assert "to the plant" not in mind.prompts[0][1]
+
+
+@pytest.mark.parametrize(
+    ("message", "last", "is_for_plant"),
+    [
+        ("This mfr spitting", None, False),
+        ("This mfr spitting", "person", False),
+        ("This mfr spitting", "plant", True),
+        ("what do you think?", "person", True),
+        ("Wat vind jij ervan?", None, True),
+        ("the plant looks good", None, True),
+        ("Good morning everybody", None, False),
+    ],
+)
+def test_without_a_model_plain_words_tell_for_whom_they_are(message: str, last: str | None, *, is_for_plant: bool) -> None:
+    talk = [Exchange(time=NOON, speaker=last, text="Hm.")] if last else []
+    assert RulesListener().listen(message, talk, "Anna").is_for_plant is is_for_plant
+    broken = FakeMind(FORM)
+    broken.broken = True
+    assert ModelListener(broken).listen(message, talk, "Anna").is_for_plant is is_for_plant
 
 
 @pytest.mark.parametrize("form", [{}, FORM | {"effect": "bad"}, FORM | {"about_others": [{}]}])
