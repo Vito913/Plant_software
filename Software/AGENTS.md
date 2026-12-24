@@ -11,6 +11,7 @@ Python system in `src/`, and `stages/`, the same agent as folders that one codin
 | something fails or looks wrong | [known-issues](_shared/known-issues.md) | a new failure, not a listed one |
 | run the plant on an event | [CONTEXT.md](CONTEXT.md), then [01_sense](stages/01_sense/CONTEXT.md) | each stage's check |
 | change a prompt, flag or agent type | its home in `src/`, named in [architecture](_shared/architecture.md) | `sync_shared.py --check` |
+| test how the plant talks, or show such a test | [trials](_shared/trials.md) | its own command, never a new script |
 | status of a run | `stages/*/output/` and each `check.md` | report what exists |
 
 ## Folders
@@ -33,4 +34,4 @@ Python system in `src/`, and `stages/`, the same agent as folders that one codin
 
 - Import as `src.<package>` and run from `Software/`: config paths are relative to it.
 - Use `get_time()` from `src.utils`, never `datetime.now()`, or simulations break.
-- Real runs cost money and need `.secrets/`: the old agent calls OpenAI, the living plant and `--paid` lab runs call Claude. Ask before starting one.
+- Real runs cost money and need `.secrets/`: the old agent calls OpenAI, the living plant and `--paid` runs of the lab and of trials call Claude. Ask before starting one.

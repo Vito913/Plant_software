@@ -98,7 +98,7 @@ function showTrial([trial, other], trials) {
 
 function headOf(trial, other, trials) {
   const parts = [make("p", stateOf(trial), colourOf(trial))];
-  if (trial.started) parts.push(make("p", `Started ${clock(trial.started)}. ${isStandIn(trial) ? "Simple rules answered in place of Claude, so its words say nothing about the plant." : `Answered by ${trial.model}.`}`, "quiet"));
+  if (trial.started) parts.push(make("p", `Started ${new Date(trial.started).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. ${isStandIn(trial) ? "Simple rules answered in place of Claude, so its words say nothing about the plant." : `Answered by ${trial.model}.`}`, "quiet"));
   if (other) {
     const back = make("a", `Only ${trial.title}`);
     back.href = `#trials/${trial.name}`;

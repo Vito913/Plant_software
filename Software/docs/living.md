@@ -118,6 +118,12 @@ switched at any time without you; for a pump, let the device itself also limit h
 
 ## The page
 
+Three tabs: **Talk** has the talk and how it feels now, **Its mind** has all other cards, **Trials** has the tests in which made-up friends talk with a
+plant of their own. The address keeps the tab, such as `/#trials`.
+
+- **Trials:** newest first, with their state. Open one to read it by day: each message and answer, what drove the answer, and what it did by itself
+  with its reasons. A running one goes on by itself. "Compare with" puts two trials of one script side by side. They come from
+  `trials_folder` in the settings (`~/plant-trials`) and are only read. How to run one, and how to look without a living plant: [trials](../_shared/trials.md).
 - **Photo:** "Show it a photo" takes one JPEG, PNG or WebP at a time, with or without words. The page draws it anew, at most 1280
   pixels wide or high, so place, time and camera are left out. Claude tells in one or two sentences what it shows, and
   on a plant which signs of health can be seen. The photo is not kept; those sentences are, as something the plant saw.
@@ -172,7 +178,7 @@ Talks with plants are kept apart from talks with people.
 
 ## All it can do and has done
 
-The first card of the page has a **Show** button. It lists what the plant can do, and why something is off; what it has done since it was born; and every
+The last card of **Its mind** has a **Show** button. It lists what the plant can do, and why something is off; what it has done since it was born; and every
 prompt that its language model gets, word for word. The prompts are changed in `_shared/inner-life/`, and count from the next start.
 
 ## On Discord
@@ -371,6 +377,7 @@ Send `Authorization: Bearer <token>` when there is a token. Errors are `{"error"
 | `GET /api/character` | what life has made of it, through what, and the steps of the last night |
 | `GET /api/opinions` | what it thinks of everybody, knows of them and regrets |
 | `GET /api/own-mind` | what it thinks by itself, and how that changed |
+| `GET /api/trials`, `GET /api/trials/<name>` | every trial with its state; one trial with all its events |
 | `GET /api/own-time?limit=20` | what it wants and did by itself, and in `talking` how much it feels like talking |
 | `GET /api/room` | how it pictures its room: guesses with reasons, and what people told it |
 | `GET /api/body` | needs and facts |

@@ -46,6 +46,7 @@ def test_the_trials_tab_shows_runs(tmp_path: Path) -> None:
     assert "Trial new / running, day 1 of 2" in told["list"]
     assert "Trial old / finished, 2 days, 4 calls" in told["list"]
     assert "Compare with  / Trial old" in told["head"]
+    assert "Jan" in told["head"]  # a weekday alone says nothing a week later
     drive = "What drove it: play along, say your view. Its own note on films came to mind. It took this as private."
     assert f"Tom: hello / Ian: <b>hi</b> / {drive}" in told["trial"]
     assert "Wrote in its own notes about films: “I like slow films.” / Why: I am slow too." in told["trial"]

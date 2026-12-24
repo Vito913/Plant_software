@@ -178,17 +178,21 @@ def _begin_from(folder: Path, done_days: int) -> None:
             raise TrialError(msg) from error
 
 
+def time_of(day: int, index: int) -> datetime:
+    """Return when a message of a day is said, the first day being 1 and its first message 0."""
+    return START + timedelta(days=day - 1) + index * BETWEEN + (BREAK if index > 1 else timedelta())
+
+
 def _live(life: Life, lines: tuple[Line, ...], day: int, *, writer: Writer, mind: FormFiller | None, count: Count, room: Lamp) -> None:
-    begins = START + timedelta(days=day - 1)
     for index, line in enumerate(lines):
-        now = begins + index * BETWEEN + (BREAK if index > 1 else timedelta())
+        now = time_of(day, index)
         life.sense(_well(now - timedelta(seconds=30)))
         moment = life.hear(line.text, now, line.who, is_overheard=True)
         _stop_at_the_limit(count)
         writer.add(_said(moment, line, day, life))
     if mind is None:
         return
-    now = begins + OWN_TURN
+    now = START + timedelta(days=day - 1) + OWN_TURN
     try:
         acts = life.own_turn(now, mind=mind, world=room, may_go_on=lambda: False).acts
     except ServiceError as error:

@@ -1,0 +1,25 @@
+# Trials - let made-up friends talk with the plant
+
+To find out how the plant answers, whether its views have good reasons, or what a change did to that. The owner follows trials on the page,
+so **always use this command and never a script of your own**: what another script writes is not seen there. Numbers over many lives: [lab](lab.md).
+
+From `Software/`:
+
+    .venv/bin/python -m src.trials.run films-1 --title "Films, first try"
+    .venv/bin/python -m src.trials.show
+
+- `run` is free by default: simple rules answer, there is no listener and no own time, so it proves only that the parts are connected.
+- `--paid` lets Claude answer, listen and look back, for about 210 calls in three weeks. **Ask the owner first.** `--most-calls` is a hard limit.
+- Stopped, or at its limit: the same command goes on after the last whole day. At the limit it needs a higher `--most-calls`.
+- A finished trial is never written again; take a new name. Trials of the same script can be compared on the page.
+- `show` serves only the trials, at http://127.0.0.1:8090, without a plant and without cost. The page of a living plant has the same tab.
+
+## Scripts
+
+`configs/trials/NAME.txt`, chosen with `--script NAME`: first the names (`M=Mila T=Tom`), then a line for each message (`M hello`), and `--` between two
+days. Use made-up people only. A changed script is another script: its trials cannot be compared with the older ones.
+
+## Files
+
+`~/plant-trials/NAME/`: `trial.json` says what it is, `events.jsonl` has a line for each thing that happened, `day-N.db` is the life after its last
+whole day. The shapes are in `src/trials/record.py`. A trial has a life of its own; the real one in `~/plant-life` is never opened.

@@ -22,6 +22,7 @@ Chat skips the queue: `PlantMonitoringSystem.answer`.
 | tables | `configs/server.sql` | `DatabaseSchemaValidator` in `src/used_types/database_types.py` |
 | sensor messages | `src/database/mqtt_manager.py` | firmware in `../Hardware/Plant_adapter/` |
 | HTTP API | `src/api/api.py` (port 5000) | `src/frontend/chatwindow.py` |
+| trials with made-up friends | `src/trials/`, `configs/trials/` | [trials](trials.md); shown by `src/living/page/trials.js` |
 | the clock | `src/utils/time_utils.py` | everything simulated |
 
 Data flow: ESP32 -> MQTT -> MySQL -> `Flagger` -> flags. In `simulate`, flags come from a JSON file.
