@@ -31,7 +31,9 @@ class Script:
 
     def listen(
         self, message: str, talk: Sequence[Exchange], who: str | None, *, known: Sequence[str] = (), now: datetime | None = None,
+        to: str | None = None,
     ) -> Heard:
+        self.to = to
         self.talks.append(" ".join(line.text for line in talk))
         return Heard.model_validate({"listener": self.name, **self.heard.get(message.split(maxsplit=1)[0].strip(".,!").lower(), {})})
 

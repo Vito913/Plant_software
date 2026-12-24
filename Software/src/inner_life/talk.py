@@ -42,8 +42,8 @@ def is_over(state: LifeState, now: datetime, settings: Settings) -> bool:
 
 
 def goes_on(state: LifeState, now: datetime, settings: Settings) -> bool:
-    """Tell whether a person is still talking with it. What it says unasked does not make a talk last longer."""
-    last = next((line.time for line in reversed(state.talk) if line.speaker == "person"), None)
+    """Tell whether a person is still talking with it. What it says unasked, or people say to others, makes no talk last longer."""
+    last = next((line.time for line in reversed(state.talk) if line.speaker == "person" and not line.is_overheard), None)
     return last is not None and now - last <= timedelta(minutes=settings.talk_pause_minutes)
 
 
@@ -182,6 +182,22 @@ def for_ears_of(who: str | None, lines: Sequence[Exchange]) -> tuple[Exchange, .
     """Leave out what is between the plant and somebody else. Nobody without a name gets it: they cannot be told apart."""
     is_named = key_of(who) != key_of(None)
     return tuple(line for line in lines if not (line.is_private or line.is_personal) or (is_named and key_of(line.who) == key_of(who)))
+
+
+def in_group(lines: Iterable[Exchange], *speakers: str) -> bool:
+    """Tell whether several people take part in a talk, or one who speaks to others too. `speakers` speak now."""
+    said = [line for line in lines if line.speaker == "person"]
+    names = {key_of(name) for name in (*(line.who for line in said), *speakers)}
+    return len(names) > 1 or any(line.is_overheard or line.to for line in said)
+
+
+def to_whom(line: Exchange, plant: str) -> str:
+    """Tell to whom a line of a group was said, to follow the name of its speaker: ", to Anna". `plant` is what the plant is called."""
+    if line.speaker == "person":
+        return f", to {line.to or ('the others' if line.is_overheard else plant)}"
+    if line.speaker == "plant" and line.is_overheard:
+        return ", joining in"
+    return f", to {line.who}" if line.speaker == "plant" and line.who else ""
 
 
 def in_order(state: LifeState) -> tuple[Exchange, ...]:

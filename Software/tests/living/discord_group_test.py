@@ -63,7 +63,7 @@ def noticed(service: Service) -> list[str]:
 def test_it_gives_an_emoji_to_something_that_was_said(tmp_path: Path, gateway: FakeGateway) -> None:
     with living(tmp_path, gateway, rest=PollRest(), **TOGETHER) as (service, bot, rest):
         assert wait_for(is_up(bot))
-        says(gateway, "I saw a hedgehog", 11)
+        says(gateway, "Ian, I saw a hedgehog", 11)
         assert wait_for(lambda: rest.sent != [])
         react = {"action": "react", "to": "1"}
         told, mind = acts(service, react | {"text": "😮"}, react | {"text": "😮"}, react | {"to": "7", "text": "😮"})
@@ -71,14 +71,14 @@ def test_it_gives_an_emoji_to_something_that_was_said(tmp_path: Path, gateway: F
         assert wait_for(lambda: rest.signs == ["11/reactions/😮"])
         system, prompt = mind.prompts[0]
         assert "- react: put an emoji" in system
-        assert '1. anna_92, just now: "I saw a hedgehog"' in prompt
+        assert '1. anna_92, just now: "Ian, I saw a hedgehog"' in prompt
         assert "Said in the channel lately" not in mind.prompts[1][1]  # it has its emoji
 
 
 def test_only_its_own_emoji_and_no_secrets(tmp_path: Path, gateway: FakeGateway) -> None:
     with living(tmp_path, gateway, rest=PollRest(), **TOGETHER) as (service, bot, rest):
         assert wait_for(is_up(bot))
-        says(gateway, "Don't tell anyone, but I like PRIVATE", 11)
+        says(gateway, "Ian, don't tell anyone, but I like PRIVATE", 11)
         assert wait_for(lambda: rest.sent != [])
         assert service.group.said() == ()  # it asked to keep that to itself
         says(gateway, "I like tea", 12)
@@ -92,7 +92,7 @@ def test_only_its_own_emoji_and_no_secrets(tmp_path: Path, gateway: FakeGateway)
 def test_it_asks_everybody_once_a_day_and_hears_what_they_chose(tmp_path: Path, gateway: FakeGateway) -> None:
     with living(tmp_path, gateway, rest=PollRest(), **TOGETHER) as (service, bot, rest):
         assert wait_for(is_up(bot))
-        says(gateway, "Hello", 11)
+        says(gateway, "Hello Ian", 11)
         assert wait_for(lambda: len(rest.sent) == 1)
         service.outside.__dict__["mind"] = FakeMind(POLL, SLEEP)
         service.life._is_night = lambda _: False
@@ -126,7 +126,7 @@ def test_it_asks_everybody_once_a_day_and_hears_what_they_chose(tmp_path: Path, 
 def test_each_result_is_told(tmp_path: Path, gateway: FakeGateway, votes: int, most: int, winner: str | None, words: str) -> None:
     with living(tmp_path, gateway, rest=PollRest(), **TOGETHER) as (service, bot, rest):
         assert wait_for(is_up(bot))
-        says(gateway, "Hello", 11)
+        says(gateway, "Hello Ian", 11)
         assert wait_for(lambda: rest.sent != [])
         service._ledger.keep_heard("discord question", 500)
         gateway.tell("MESSAGE_CREATE", **result(votes=votes, most=most, winner=winner))
@@ -139,7 +139,7 @@ def test_a_result_that_came_while_it_was_away_is_heard(tmp_path: Path, gateway: 
     rest.history[ROOM] = [result()]
     with living(tmp_path, gateway, **TOGETHER) as (service, bot, first):
         assert wait_for(is_up(bot))
-        says(gateway, "Hello", 11)
+        says(gateway, "Hello Ian", 11)
         assert wait_for(lambda: first.sent != [])
         service._ledger.keep_heard("discord question", 500)
     with living(tmp_path, gateway, rest=rest, **TOGETHER) as (service, bot, _):

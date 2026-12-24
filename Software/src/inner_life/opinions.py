@@ -693,6 +693,19 @@ def by_topic(opinion: Opinion, now: datetime, settings: Settings) -> str | None:
     return f"You trust them to {' and to '.join(yes)}, not to {' or to '.join(no)}." if yes and no else None
 
 
+def _nothing_bad(opinion: Opinion) -> str | None:
+    """Say that nothing bad is on record of somebody, and what good is; None when something bad is, however old or small.
+
+    Without it "you hardly know them" was taken for a reproach.
+    """
+    is_bad = any(one.bad > 0 for one in opinion.evidence.values()) or any(one.good < 0 for one in (*opinion.experiences, *opinion.told))
+    if is_bad or opinion.hurts or opinion.regrets:
+        return None
+    good = {aspect for aspect, one in opinion.evidence.items() if one.good > 0}
+    so_far = [text for aspect, text in (("words", "been friendly"), ("regard", "taken you seriously")) if aspect in good]
+    return f"Nothing bad has happened between you and them.{f' So far they have {' and have '.join(so_far)}.' if so_far else ''}"
+
+
 def in_words(opinion: Opinion, now: datetime, settings: Settings, *, to_others: bool = False) -> tuple[str, ...]:
     """Tell what the plant thinks of somebody and why, in neutral sentences without numbers. What others said is quoted.
 
@@ -706,6 +719,8 @@ def in_words(opinion: Opinion, now: datetime, settings: Settings, *, to_others: 
             "torn": f"You are torn about {name}: the good and the bad weigh about the same. Asking may tell more than guessing.",
         }.get(view, f"{name[0].upper()}{name[1:]}: you {_YOU.get(view, view)}."),
     ]
+    if view == "hardly knows them" and not to_others and (fair := _nothing_bad(opinion)):
+        told.append(fair)
     told += [found] if (found := by_topic(opinion, now, settings)) else []
     for hurt in opinion.hurts:
         left = _left(hurt.left, hurt.updated, now, _hurt_half_life(hurt, settings))

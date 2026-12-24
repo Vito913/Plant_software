@@ -18,6 +18,7 @@ from src.inner_life.types import BodyState, CharacterStep, Heard, Judgement, Mom
 from src.inner_life.wants import in_words as wants_in_words
 
 WINDOWS: Final = (1, 7, 60)  # days to look back for recent moments, so that not all of them are read each time
+JOINING: Final = {"stay out": (), "could": ("A remark would do no harm.",), "good moment": ("It was a good moment to join in.",)}
 WANTS_QUIET: Final = "{} heard you and wants quiet now. It may answer later."  # page.js says it in the same words
 HOW_SURE: Final = {
     "sure": "It is sure of this", "fairly sure": "It is fairly sure of this", "thinks so": "It thinks so",
@@ -264,6 +265,9 @@ def _meant(heard: Heard) -> list[str]:
     told += [f"An offence, {_degree(heard.offence)}."] if heard.offence >= 0.1 else []
     told += [f"An apology, {_degree(heard.apology)} sincere."] if heard.apology >= 0.1 else []
     told += ["They need help."] if heard.needs_help else []
+    told += ["They may be upset, or joking."] if heard.may_need_help else []
+    told += [] if heard.is_for_plant else ["The words were not meant for it.", *JOINING[heard.joining]]
+    told += ["They asked everybody who was there."] if heard.asks_everybody else []
     told += ["They promised water."] if heard.waters_within_hours else []
     return [*told, *(f"About {one.name}: {one.what}." for one in heard.about_others)]
 
@@ -293,7 +297,7 @@ def memories_now(store: SqliteStore, life: Life, now: datetime, limit: int) -> d
 def _happened(moment: Moment) -> list[str]:
     event = moment.situation.event
     if event.message is not None:
-        spoke = f"{event.who or 'A person'} spoke."
+        spoke = f"{event.who or 'A person'} spoke{f' to {event.to}' if event.to else ''}."
         return [spoke, f"A photo that they held up showed: {event.seen}"] if event.seen else [spoke]
     return [fact.text for fact in event.facts]
 

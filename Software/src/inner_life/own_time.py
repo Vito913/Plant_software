@@ -37,9 +37,19 @@ from .opinions import (
 )
 from .ports import FormFiller, Group, ServiceError, Thing, World
 from .reasons import ago, quoted, straight
-from .response import FORBIDDEN, FORBIDDEN_AT_EVENTS, FORBIDDEN_UNASKED, PICTURED, may_reach_out, read_prompt, who_just_left
+from .response import (
+    FORBIDDEN,
+    FORBIDDEN_AT_EVENTS,
+    FORBIDDEN_UNASKED,
+    PICTURED,
+    may_reach_out,
+    names_in,
+    read_prompt,
+    who_just_left,
+    without_names,
+)
 from .room import after_asking as after_asking_on_room, in_words as room_in_words
-from .talk import goes_on
+from .talk import goes_on, in_group, to_whom
 from .talking import answered, let_go, waiting
 from .trying import after_use, is_too_soon, what_it_learned
 from .types import Act, Exchange, LifeState, Memory, Opinion, OwnTurn, Sensor
@@ -283,7 +293,7 @@ def _say(wish: _Wish, state: LifeState, around: Surroundings, settings: Settings
         return state, False, f"Not said: {why}"
     if FORBIDDEN_UNASKED.search(straight(wish.text)):
         return state, False, "Not said: it would make somebody feel guilty, or hold them back. Nobody owes you anything."
-    if FORBIDDEN.search(wish.text):
+    if FORBIDDEN.search(without_names(wish.text, names_in(state, around.name, *around.plants))):
         return state, False, "Not said: it held a number, code or talk of being a program. Say it in plain words."
     line = unasked(state, wish.to, wish.text, now, settings)
     update: dict[str, Any] = {"unanswered": state.unanswered + 1}
@@ -315,7 +325,7 @@ def _with_group(
 
 def _why_not_for_all(state: LifeState, text: str) -> str | None:
     """Tell why words cannot stand where everybody reads them, None when they can."""
-    if FORBIDDEN_AT_EVENTS.search(straight(text)):
+    if FORBIDDEN_AT_EVENTS.search(without_names(text, names_in(state))):
         return "it held a number, code, talk of being a program, or something that would make somebody feel guilty"
     return "somebody told you that about their own life" if _told_of(state, text) else None
 
@@ -403,7 +413,7 @@ def unasked(state: LifeState, to: str, text: str, now: datetime, settings: Setti
 
 def _say_to_plant(name: str, text: str, state: LifeState, around: Surroundings) -> tuple[LifeState, bool, str]:
     """Say something to another plant and wait for its answer. Nobody is woken by that, so it can be at night too."""
-    if FORBIDDEN.search(text):
+    if FORBIDDEN.search(without_names(text, names_in(state, around.name, *around.plants))):
         return state, False, "Not said: it held a number, code or talk of being a program. Say it in plain words."
     if _told_of(state, text):
         return state, False, "Not said: a person told you that about their own life. It is not for another plant."
@@ -447,6 +457,12 @@ def with_side_talk(state: LifeState, name: str, lines: Sequence[Exchange]) -> Li
 # ---------- what the environment tells ----------
 
 
+def _is_unguarded(line: Exchange, state: LifeState) -> bool:
+    """Tell whether a line is personal while no fact of that person is known, so that nothing would stop the plant from passing it on."""
+    speaker = find(state.opinions, line.who) if line.is_personal else None
+    return line.is_personal and not (speaker and speaker.known)
+
+
 def _environment(
     state: LifeState,
     around: Surroundings,
@@ -459,10 +475,16 @@ def _environment(
     now = around.now
     known = sorted(state.opinions, key=lambda one: one.last, reverse=True)[:OPINIONS_TOLD]
     names = {"person": "A person", "plant": "You", "surroundings": "Meanwhile"}
+    is_group = in_group(state.talk[-8:])
+
+    def speaker(line: Exchange) -> str:
+        name = line.who if line.speaker == "person" and line.who else names[line.speaker]
+        return f"{name}{to_whom(line, 'you')}" if is_group else name
+
     talk = [
-        f"{ago(line.time, now)}, {names[line.speaker] if line.speaker != 'person' or not line.who else line.who}: {quoted(line.text, 300)}"
+        f"{ago(line.time, now)}, {speaker(line)}: {quoted(line.text, 300)}"
         for line in state.talk[-8:]
-        if not line.is_private
+        if not (line.is_private or _is_unguarded(line, state))
     ]
     noticed = [f"{ago(line.time, now)}: {_said_to(line)}{line.text}" for line in state.exchanges if not line.is_private]
     past = [f"{ago(one.time, now)}: {'; '.join(_did(act) for act in one.acts)}" for one in earlier[-TURNS_TOLD:]]

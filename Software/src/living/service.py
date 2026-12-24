@@ -132,7 +132,7 @@ class LifeLock:
         self.release()
 
 
-class Service:
+class Service:  # noqa: PLR0904 - each is something that the page, Discord or another plant can ask
     """One living plant. `start` it, and `stop` it once."""
 
     def __init__(
@@ -350,10 +350,10 @@ class Service:
             msg = f"a message can have at most {self.config.http.message_limit} characters"
             raise ValueError(msg)
 
-    def talk(self, message: str, who: str | None = None, **how: bool) -> Moment:
+    def talk(self, message: str, who: str | None = None, *, to: str | None = None, **how: bool) -> Moment:
         """Say something to the plant and return the moment with its answer. Waits while it is busy with another moment.
 
-        `how` can hold `is_vouched`, `can_nod` and `is_overheard`, as in `Life.hear`.
+        `how` can hold `is_vouched`, `can_nod`, `is_overheard` and `is_addressed`; these and `to` are as in `Life.hear`.
 
         Raises:
             ValueError: The message is blank or too long
@@ -362,7 +362,24 @@ class Service:
         self.check(message)
         self.listen()
         with _held(self._talking, "too many people talk to the plant at once"):
-            return self._answer(message, who, None, **how)
+            return self._answer(message, who, None, to=to, **how)
+
+    def join_later(self, who: str | None, text: str, is_still_open: Callable[[], bool] = lambda: True) -> Moment | None:
+        """Let the plant look again at something that `who` asked everybody and nobody answered. None when it says nothing.
+
+        `is_still_open` is as in `Life.join_later`.
+
+        Raises:
+            BusyError: As in `talk`
+        """
+        with _held(self._talking, "too many people talk to the plant at once"), self._turn_of_a_person():
+            self._wake_up()
+            with self._answering():
+                moment = self.life.join_later(self.now(), who, text, is_still_open)
+            self._remember_answers(moment)
+            if moment:
+                self.listen()  # so that it can be read and answered
+            return moment
 
     def notice(self, text: str, *, is_answer: bool = False) -> None:
         """Let the plant notice something that happened in its channel. Raises as `talk` does."""
@@ -376,7 +393,7 @@ class Service:
             self._wake_up()
             self.life.notice_sign(self.now(), who, is_kind=is_kind)
 
-    def _answer(self, message: str, who: str | None, seen: str | None, **how: bool) -> Moment:
+    def _answer(self, message: str, who: str | None, seen: str | None, **how: bool | str | None) -> Moment:
         with self._turn_of_a_person():
             moment = self._hear(message, who, seen, **how)
             self._remember_answers(moment)
@@ -414,10 +431,10 @@ class Service:
             msg = "the plant is going to sleep"
             raise BusyError(msg)
 
-    def show(self, photo: Photo, message: str = "", who: str | None = None, **how: bool) -> Moment:
+    def show(self, photo: Photo, message: str = "", who: str | None = None, *, to: str | None = None, **how: bool) -> Moment:
         """Hold up a photo, with or without words, and return the moment with the answer. Looking at it costs one call more.
 
-        `how` is as in `talk`.
+        `to` and `how` are as in `talk`.
 
         Raises:
             ValueError: The words are too long
@@ -433,7 +450,7 @@ class Service:
                 pass  # looking is paid for, so first see that the plant has time; others may talk while it looks
             with _held(self._showing, "it is still looking at another photo"):
                 seen = describe(photo, self.outside.eyes)
-            return self._answer(message, who, seen, **how)
+            return self._answer(message, who, seen, to=to, **how)
 
     def hear_plant(self, message: str, name: str) -> Moment:
         """Let another plant say something. It never waits long, and never comes between the plant and a person.
@@ -472,9 +489,9 @@ class Service:
         return self.neighbours.is_calling or self._is_called.is_set() or self.stopping.is_set()
 
     def _is_with_person(self) -> bool:
-        """Whether a person spoke a moment ago and may do so again, so that another plant would make them wait."""
+        """Whether a person spoke to it a moment ago and may do so again, so that another plant would make them wait."""
         state = self.life.state
-        spoken = [line.time for line in state.talk if line.speaker == "person"] if state else []
+        spoken = [line.time for line in state.talk if line.speaker == "person" and not line.is_overheard] if state else []
         return bool(spoken) and self.now() - spoken[-1] < TALK_LULL
 
     def give_water(self, name: str | None = None) -> Moment:
@@ -504,15 +521,21 @@ class Service:
         with self._turn_of_a_person():
             return self.life.forget(name, text)
 
-    def _hear(self, message: str, who: str | None, seen: str | None, **how: bool) -> Moment:
+    def _hear(self, message: str, who: str | None, seen: str | None, **how: bool | str | None) -> Moment:
         self._wake_up()
-        if not self.pace:
+        with self._answering():
             return self.life.hear(message, self.now(), who, seen=seen, **how)
-        self.pace.is_answering = True
+
+    @contextmanager
+    def _answering(self) -> Iterator[None]:
+        """Let the clock of a simulated life know that somebody waits for words."""
+        if self.pace:
+            self.pace.is_answering = True
         try:
-            return self.life.hear(message, self.now(), who, seen=seen, **how)
+            yield
         finally:
-            self.pace.is_answering = False
+            if self.pace:
+                self.pace.is_answering = False
 
     def _remember_answers(self, moment: Moment | None) -> None:
         """Keep how judge and model did, for the health report."""
@@ -523,7 +546,8 @@ class Service:
             self._last_judge = (moment.judgement.judge if moment.judgement else None, "; ".join(judged) or None)
         stories = [note for note in moment.notes if note.startswith("a memory without a story") and KEPT_FOR_TALKS not in note]
         if moment.reply and (moment.reply.text or moment.reply.reason.startswith("no words")) and KEPT_FOR_TALKS not in moment.reply.reason:
-            self._last_words = None if moment.reply.text else moment.reply.reason
+            # A cry for help gets a fixed line when the model fails, so a text alone does not show that it works
+            self._last_words = moment.reply.reason if moment.reply.reason.startswith("no words") else None
         if stories:
             self._last_words = stories[-1]
 

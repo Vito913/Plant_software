@@ -168,6 +168,9 @@ class Settings(Shape):
     talk_hurt_weight: NotNegative = 3.0  # how strongly what still hurts lowers them
     talk_company_weight: NotNegative = 1.0  # how strongly a want for company raises them
     nod_chance: Unit = 0.5  # that a few words which ask nothing get only a sign, where it can give one, such as on Discord
+    join_in_chance: Unit = 0.12  # that it says something about light talk between others, times the chance to carry on
+    join_in_good_chance: Unit = 0.75  # the same when it has a reason, such as talk about plants or a question to everybody
+    join_rests_minutes: NotNegative = 10.0  # after joining in, unless somebody speaks to it
     talk_due_weight: NotNegative = 1.5  # raises only asking, when it is time to ask how something went
     write_first_every_hours: Positive = 4.0  # one decision to write first holds this long, unless somebody speaks
     talk_tires_after: Positive = 25.0  # exchanges in a row after which it is half as rested

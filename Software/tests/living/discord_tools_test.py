@@ -86,7 +86,7 @@ def test_the_commands_are_told_to_the_server_of_the_channel(tmp_path: Path, gate
 def test_mood_tells_the_feeling_and_nobody_s_words(tmp_path: Path, gateway: FakeGateway) -> None:
     with living(tmp_path, gateway, rest=ToolRest(), **TOGETHER) as (_, bot, rest):
         assert wait_for(is_up(bot))
-        says(gateway, "PRIVATE words", 11)
+        says(gateway, "PRIVATE words, Ian", 11)
         assert wait_for(lambda: rest.sent != [])
         asks(gateway, "mood")
         assert wait_for(lambda: rest.answers != [])
@@ -171,10 +171,10 @@ def test_it_looks_at_a_photo_and_hears_the_words_with_it(tmp_path: Path, gateway
     with living(tmp_path, gateway, rest=ToolRest(), **TOGETHER) as (service, bot, rest):
         service.outside = replace(service.outside, eyes=FakeEyes())
         assert wait_for(is_up(bot))
-        says(gateway, "Look, my cat", 11, attachments=[PHOTO])
+        says(gateway, "Look Ian, my cat", 11, attachments=[PHOTO])
         assert wait_for(lambda: len(rest.sent) == 1)
         event = service.store.moments()[-1].situation.event
-        assert (event.message, event.who, bool(event.seen)) == ("Look, my cat", "anna_92", True)
+        assert (event.message, event.who, bool(event.seen)) == ("Look Ian, my cat", "anna_92", True)
         assert fetched == [PHOTO["url"]]
         says(gateway, "", 12, attachments=[{"content_type": "video/mp4", "size": 5, "url": "https://cdn.discordapp.com/x"}])
         assert wait_for(lambda: len(rest.sent) == 2)
@@ -190,9 +190,9 @@ def test_words_are_heard_also_when_the_photo_cannot_be_seen(tmp_path: Path, gate
     with living(tmp_path, gateway, rest=ToolRest(), **TOGETHER) as (service, bot, rest):
         service.outside = replace(service.outside, eyes=FakeEyes())
         assert wait_for(is_up(bot))
-        says(gateway, "Look", 11, attachments=[PHOTO])
+        says(gateway, "Look, Ian", 11, attachments=[PHOTO])
         assert wait_for(lambda: len(rest.sent) == 1)
-        assert heard(service) == ["Look"]
+        assert heard(service) == ["Look, Ian"]
         says(gateway, "", 12, attachments=[PHOTO])
         assert wait_for(lambda: len(rest.sent) == 2)
         assert "could not look" in rest.texts[1]
@@ -212,7 +212,7 @@ def test_the_line_under_its_name_shows_how_it_feels(tmp_path: Path, gateway: Fak
     monkeypatch.setattr(discord, "SHOW_EVERY", 0.1)
     with living(tmp_path, gateway, rest=ToolRest(), **TOGETHER) as (service, bot, rest):
         assert wait_for(is_up(bot))
-        says(gateway, "Hello", 11)
+        says(gateway, "Hello Ian", 11)
         assert wait_for(lambda: rest.sent != [])
         assert wait_for(lambda: gateway.codes(3) != [])
         shown = gateway.codes(3)[-1]

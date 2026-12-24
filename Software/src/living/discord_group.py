@@ -2,12 +2,16 @@
 
 from collections import deque
 from collections.abc import Callable
+import random
+import re
 import sqlite3
 import threading
 import time
 from typing import Any, Final, NamedTuple
 
+from src.inner_life.judges.rules import weight_of_words
 from src.inner_life.reasons import ago, quoted
+from src.inner_life.types import Heard as Meaning
 from src.utils import get_time
 
 from .ledger import Ledger
@@ -26,6 +30,32 @@ LINE_LASTS: Final = 6 * 3600.0  # seconds
 LONGEST_LINE: Final = 60  # characters
 POLL_RESULT: Final = 46  # type of a message
 ASKED, TOLD = "discord question", "discord question told"  # places in the ledger
+IN_PASSING: Final = 1 / 6  # of what is not for it and gets an emoji all the same
+UNPLEASANT: Final = -0.15  # words that touch it like this, or worse, get none
+WAVE: Final = "👋"
+GREETING: Final = re.compile(
+    r"\W*(?:hi+|hey+|hello|yo|hoi+|hallo|hai|heya|howdy|good (?:morning|afternoon|evening)|morning"
+    r"|goede?(?:morgen|middag|navond|n?avond))"
+    r"(?:\s+(?:to\s+)?(?:all|y'?all|everyone|everybody|there|guys|folks|people|allemaal|iedereen|jongens|mensen|@everyone|@here))?\W*",
+    re.IGNORECASE,
+)
+GLOOMY: Final = re.compile(
+    r"[😢😭😞😔😟🙁☹😣😖😩😫😰😨😱💔😠😡🤬👎🖕🤮🤢💀]"
+    r"|\b(?:sad|cry\w*|died|dead|death|dying|kill\w*|funeral|cancer|hospital|hurts?|accident|fired|alone|lonely|depress\w*|awful|terrible|horrible|worst"
+    r"|hate\w*|stupid|idiot\w*|ugly|shut up|fuck (?:you|off|him|her|them)|asshole|bitch|sorry"
+    r"|verdriet\w*|huil\w*|dood|overleden|begrafenis|kanker\w*|ziek\w*|ongeluk|pijn|eenzaam|vreselijk|stom\w*|lelijk|haat"
+    r"|kut\w*|klote\w*|hou je bek)\b",
+    re.IGNORECASE,
+)
+FITTING: Final = (  # the first that is found in the words
+    (re.compile(r"[😂🤣😆😹]|\b(?:(?:ha|he|hi){2,}h?|lol|lmf?ao|rofl)\b", re.IGNORECASE), "😂"),
+    (re.compile(r"[🎉🥳]|\b(?:congrat\w*|gefeliciteerd|birthday|jarig|we won|i passed|geslaagd)\b", re.IGNORECASE), "🎉"),
+    (re.compile(r"\b(?:spitting|banger)\b|🔥", re.IGNORECASE), "🔥"),
+    (re.compile(r"\b(?:coffee|tea|koffie|thee)\b|☕", re.IGNORECASE), "☕"),
+    (re.compile(r"\b(?:plants?|planten|garden|tuin|flowers?|bloem\w*)\b|[🌱🌿🌸]", re.IGNORECASE), "🌿"),
+    (re.compile(r"\b(?:thanks|thank you|thx|dank\w*|bedankt|love|lovely|cute|sweet|lief|mooi|nice|leuk)\b", re.IGNORECASE), "😊"),
+)
+OTHERWISE: Final = "👀"
 
 
 class Heard(NamedTuple):
@@ -44,6 +74,7 @@ class ChannelGroup:
         self._service, self._ledger, self._put = service, ledger, react
         self._heard: deque[Heard] = deque(maxlen=SAID_KEPT)
         self._marked: set[int] = set()
+        self._chance: Callable[[], float] = random.random  # noqa: S311 - not a secret
         self._question: tuple[str, tuple[str, ...]] | None = None
         self._line: tuple[str, float] | None = None
         self._lock = threading.Lock()
@@ -52,6 +83,28 @@ class ChannelGroup:
         """Keep what somebody said, so that it can get an emoji later."""
         with self._lock:
             self._heard.append(Heard(number, who, text))
+
+    def pass_by(self, number: int, text: str, heard: Meaning | None, *, wants_quiet: bool) -> bool:
+        """Stay out of words that were not for the plant: now and then with an emoji, and always with a wave at a bare greeting.
+
+        Returns:
+            Whether it gave an emoji
+        """
+        emoji = passing_sign(text, heard)
+        if emoji is None or (emoji != WAVE and (wants_quiet or self._chance() >= IN_PASSING)):
+            return False
+        self.leave(number)
+        self._put(number, emoji)
+        return True
+
+    def leave(self, number: int) -> None:
+        """Give a message no emoji from now on, because it has one or the plant said something about it."""
+        with self._lock:
+            self._marked.add(number)
+
+    def has_emoji(self, number: int) -> bool:
+        """Tell whether the plant gave a message an emoji."""
+        return number in self._marked
 
     # ---------- what the plant does ----------
 
@@ -141,3 +194,14 @@ class ChannelGroup:
         else:
             told = f"{'Everybody who answered' if votes == most else 'Most who answered'} chose {quoted(chosen, LONGEST_CHOICE)}."
         self._service.notice(f"You asked everybody {quoted(question, LONGEST_QUESTION)}. {told}", is_answer=bool(votes))
+
+
+def passing_sign(text: str, heard: Meaning | None) -> str | None:
+    """Return a light emoji that fits words between others; None when they are not clearly free of anything sad or unkind."""
+    if GLOOMY.search(text) or weight_of_words(text) <= UNPLEASANT:  # the plant itself keeps no tone of words to others
+        return None
+    if GREETING.fullmatch(text):
+        return WAVE
+    if heard is None or heard.effect <= UNPLEASANT or heard.offence > 0 or heard.needs_help or heard.may_need_help:
+        return None
+    return next((emoji for sign, emoji in FITTING if sign.search(text)), OTHERWISE)

@@ -25,7 +25,7 @@ from src.inner_life.opinions import (
     trust_in,
     with_promises_settled,
 )
-from src.inner_life.types import Event, EventKind, Evidence, Experience, Fact, Heard, Hearsay, Opinion
+from src.inner_life.types import Event, EventKind, Evidence, Experience, Fact, Heard, Hearsay, Hurt, Opinion, Regret, Testimony as Gossip
 from tests.inner_life.fakes import NOON
 
 SETTINGS = Settings()
@@ -344,3 +344,39 @@ def test_it_forgets_whom_it_met_longest_ago_but_not_who_hurt_it() -> None:
         opinions = told((number, KIND), who=f"Guest {chr(97 + number // 26)}{chr(97 + number % 26)}", opinions=opinions)
     assert len(opinions) == 60
     assert find(opinions, "Foe")
+
+
+FINE = "Nothing bad has happened between you and them."
+
+
+def chach(*experiences: tuple[str, float], **more: object) -> Opinion:
+    evidence = {aspect: Evidence(good=max(0, size), bad=max(0, -size), updated=NOON) for aspect, size in experiences}
+    return Opinion(name="Chach1", kind="person", first=NOON, last=NOON, evidence=evidence, **more)
+
+
+def test_hardly_knowing_somebody_is_no_reproach() -> None:
+    assert in_words(chach(), NOON, SETTINGS) == ("Chach1: you hardly know them.", FINE)
+    for good, said in (
+        ((("words", 0.2),), "So far they have been friendly."),
+        ((("regard", 0.2),), "So far they have taken you seriously."),
+        ((("words", 0.2), ("regard", 0.2)), "So far they have been friendly and have taken you seriously."),
+    ):
+        told_of = in_words(chach(*good), NOON, SETTINGS)
+        assert told_of[:2] == ("Chach1: you hardly know them.", f"{FINE} {said}")
+        assert "trust" not in " ".join(told_of)
+
+
+def test_nothing_bad_is_only_said_when_nothing_bad_is_on_record() -> None:
+    hurt = Hurt(time=NOON, what="laughed", size=0.3, left=0.001, updated=NOON)
+    gossip = Gossip(teller="Ben", time=NOON, good=-0.5, what="is mean")
+    regret = Regret(time=NOON, what="said it wrong", size=0.3, left=0.3)
+    known = find(told(*[(24 * day, KIND) for day in range(9)]), "Anna")
+    for one in (
+        chach(("words", -0.1)), chach(("words", 0.2), ("regard", -0.1)), chach(hurts=(hurt,)),
+        chach(told=(gossip,)), chach(regrets=(regret,)), known,
+    ):
+        assert FINE not in " ".join(in_words(one, NOON, SETTINGS))
+
+
+def test_others_do_not_hear_how_it_went_with_somebody() -> None:
+    assert in_words(chach(("words", 0.2)), NOON, SETTINGS, to_others=True) == ("Chach1: you hardly know them.",)

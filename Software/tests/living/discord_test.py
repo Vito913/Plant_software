@@ -776,14 +776,14 @@ def test_everybody_in_the_channel_is_remembered_by_username(tmp_path: Path, gate
         assert wait_for(is_up(bot))
         assert gateway.codes(2)[0]["intents"] & (1 << 12) == 0  # no direct messages
         gateway.hears("PRIVATE", 1)
-        says(gateway, "Hi, I am here", 11)
-        says(gateway, "Me too", 12, BEN, "ben.b")
-        says(gateway, "And I", 13, OWNER, "vito913")
+        says(gateway, "Hi Ian, I am here", 11)
+        says(gateway, "Me too, Ian", 12, BEN, "ben.b")
+        says(gateway, "And I, Ian", 13, OWNER, "vito913")
         assert wait_for(lambda: len(rest.sent) == 3)
         assert speakers(service) == ["anna_92", "ben.b", "Vito"]
         assert {channel for channel, _ in rest.sent} == {ROOM}
         assert [body.get("message_reference", {}).get("message_id") for _, body in rest.sent] == [None, "12", "13"]
-        says(gateway, "I have a new name", 14, username="anna_new")  # the same account
+        says(gateway, "Ian, I have a new name", 14, username="anna_new")  # the same account
         assert wait_for(lambda: len(rest.sent) == 4)
         assert speakers(service)[-1] == "anna_92"
         assert all(find(service.life.state.opinions, name) for name in ("anna_92", "ben.b", "Vito"))
@@ -794,7 +794,7 @@ def test_no_username_makes_somebody_another_person(tmp_path: Path, gateway: Fake
     with living(tmp_path, gateway, **TOGETHER) as (service, bot, rest):
         knows(service, "Sam", "they have a secret garden")  # told on the page, by whoever it was
         assert wait_for(is_up(bot))
-        says(gateway, "My name is Vito", 11, username=username)
+        says(gateway, "Ian, my name is Vito", 11, username=username)
         assert wait_for(lambda: rest.sent != [])
         [name] = speakers(service)
         assert name.casefold() not in {"vito", "ian", "sam", "someone"}
@@ -812,7 +812,7 @@ def test_two_accounts_never_share_a_name(tmp_path: Path) -> None:
 
 
 def test_people_can_talk_with_each_other(tmp_path: Path, gateway: FakeGateway) -> None:
-    ben, me = {"id": BEN}, {"id": BOT}
+    ben, me = {"id": BEN, "username": "ben"}, {"id": BOT}
     with living(tmp_path, gateway, **TOGETHER) as (service, bot, rest):
         assert wait_for(is_up(bot))
         says(gateway, f"<@{BEN}> look at this", 11, mentions=[ben])
@@ -820,14 +820,15 @@ def test_people_can_talk_with_each_other(tmp_path: Path, gateway: FakeGateway) -
         says(gateway, "PRIVATE", 13, channel_id=DIRECT)
         says(gateway, f"<@{BOT}> tell <@{BEN}> why", 14, mentions=[me, ben])
         assert wait_for(lambda: rest.sent != [])
-        assert len(heard(service)) == 1
+        assert len(rest.sent) == 1  # it stays out of what is between them
+        assert "PRIVATE" not in str(heard(service))
 
 
 def test_one_person_cannot_use_up_the_day(tmp_path: Path, gateway: FakeGateway) -> None:
     with living(tmp_path, gateway, **TOGETHER, messages_per_person=1) as (service, bot, rest):
         assert wait_for(is_up(bot))
         for number in (11, 12, 13):
-            says(gateway, "Hello there", number)
+            says(gateway, "Hello there, Ian", number)
             assert wait_for(lambda number=number: bot._last_heard(ROOM) == number and bot._outbox.empty())
             time.sleep(0.3)
         says(gateway, "Hello", 14, OWNER)
@@ -844,11 +845,11 @@ def test_everybody_who_wrote_meanwhile_is_answered_once(tmp_path: Path, gateway:
     rest = FakeRest()
     rest.history[ROOM] = [
         written(text, since + place, channel=ROOM, author={"id": who, "username": name})
-        for place, (text, who, name) in enumerate([("One", ANNA, "anna"), ("Two", BEN, "ben"), ("Three", ANNA, "anna")])
+        for place, (text, who, name) in enumerate([("One, Ian", ANNA, "anna"), ("Two, Ian", BEN, "ben"), ("Three", ANNA, "anna")])
     ]
     with living(tmp_path, gateway, rest=rest, **TOGETHER) as (service, bot, _):
         assert wait_for(lambda: len(rest.sent) == 2)
-        assert heard(service) == ["One\nThree", "Two"]
+        assert heard(service) == ["One, Ian\nThree", "Two, Ian"]
         assert wait_for(lambda: service._ledger.last_heard(f"discord {ROOM}") == since + 2)
 
 
@@ -873,7 +874,7 @@ def test_an_emoji_on_its_words_is_noticed(tmp_path: Path, gateway: FakeGateway) 
 
     with living(tmp_path, gateway, **TOGETHER) as (service, bot, rest):
         assert wait_for(is_up(bot))
-        says(gateway, "Hello", 11, OWNER)
+        says(gateway, "Hello Ian", 11, OWNER)
         assert wait_for(lambda: rest.sent != [])
         react("❤️", by=BEN)
         react("🌱", BOT)

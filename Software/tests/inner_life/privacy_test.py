@@ -63,10 +63,10 @@ def test_what_somebody_tells_of_themselves_is_shown_to_nobody_else() -> None:
         assert "cancer" not in told(life).lower()
         assert "cancer" not in script.talks[-1].lower()
     life.hear("hello", at(minutes=9), "Ben")
-    assert '- Anna: "You weed"' in told(life)  # an insult is no secret
+    assert '- Anna, to you: "You weed"' in told(life)  # an insult is no secret
     life.hear("hello", at(minutes=10), "Anna")
-    assert '- Anna: "I have cancer"' in told(life)
-    assert '- You: "Cancer is hard."' in told(life)
+    assert '- Anna, to you: "I have cancer"' in told(life)
+    assert '- You, to Anna: "Cancer is hard."' in told(life)
 
 
 def test_an_answer_that_was_given_with_facts_at_hand_is_personal_too() -> None:
@@ -623,7 +623,7 @@ def test_words_of_naming_hide_no_insult(store: object) -> None:
     life.hear("My sister is Lisa", NOON, "Anna")
     life.hear("You weed", at(minutes=1), "Anna")
     life.hear("How is Anna?", at(minutes=5), "Ben")
-    assert '- Anna: "You weed"' in told(life)
+    assert '- Anna, to you: "You weed"' in told(life)
     assert "called you useless" in told(life)
     life.forget("Anna", fact)
     assert "You weed" in kept(life)
@@ -635,7 +635,7 @@ def test_only_the_message_makes_it_personal_but_the_gist_tells_nobody_either() -
     life.hear("I have cancer", NOON, "Anna")
     assert not life.hear("You weed", at(minutes=1), "Anna").heard.is_personal
     life.hear("How is Anna?", at(minutes=5), "Ben")
-    assert '- Anna: "You weed"' in told(life)
+    assert '- Anna, to you: "You weed"' in told(life)
     assert "cancer" not in told(life)
 
 
@@ -776,3 +776,39 @@ def test_an_insult_about_its_body_does_not_silence_its_body() -> None:
 
 def test_a_baby_and_babies_are_alike() -> None:
     assert shares({"baby"}, "the babies keep me awake")
+
+
+# ---------- words that were not for the plant ----------
+
+
+def test_a_secret_between_others_covers_what_was_said_just_before(store: object) -> None:
+    life = make_life(
+        Script(
+            ben={"about_others": [Hearsay(name="Ben", kind="person", good=-0.8, what="is in debt")], "gist": "told that Ben is in debt"},
+            hush={"is_secret": True, "is_for_plant": False},
+        ),
+        store=store,
+    )
+    life.hear("Ben is in debt", NOON, "Anna")
+    assert life.hear("Hush, Carl", at(minutes=1), "Anna", is_addressed=False).reply.text is None
+    life.hear("hello", at(minutes=2), "Carl")
+    assert "debt" not in told(life)
+    assert "Hush" not in told(life)
+    life.hear("hello", at(hours=5), "Carl")
+    assert not [memory for memory in life.store.memories() if memory.privacy == "open" and "debt" in " ".join(memory.facts)]
+
+
+def test_nothing_is_learned_or_forgotten_from_words_to_somebody_else(store: object) -> None:
+    beside = {
+        "is_for_plant": False, "facts": [Told(text=ILL)], "waters_within_hours": 5, "offence": 0.9, "effect": -0.9, "own_fault": 0.9,
+        "asks_to_forget": True, "own_fault_what": "lied", "about_others": [Hearsay(name="Ben", kind="person", good=1, what="is kind")],
+    }
+    life = make_life(Script(so=beside, cat={"facts": [Told(text="they have a cat")]}), store=store)
+    life.hear("Cat", NOON, "Anna")
+    before = life.state.opinions
+    life.hear("So I have cancer and Ben is kind", at(minutes=1), "Anna", is_addressed=False)
+    assert life.state.opinions == before
+    life.hear("hello", at(minutes=2), "Carl")
+    assert "cancer" not in told(life)  # it is still somebody's own life
+    life.hear("hello", at(hours=5), "Anna")
+    assert not any("cancer" in fact for memory in life.store.memories() for fact in memory.facts)

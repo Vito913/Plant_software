@@ -125,8 +125,10 @@ class DiscordBot(Shape):
         owner_name: What the plant calls the owner
         channel_id: A channel in which it listens too, besides direct messages
         only_channel: It listens and writes there and nowhere else
-        everyone: Whoever can write in that channel can talk with it, each remembered under the username of their account
-        messages_per_person: How many messages of each of the others it hears a day, so that some calls stay for the owner
+        everyone: Whoever can write in that channel can talk with it, each remembered under the username of their account;
+            it also hears what they say to each other
+        messages_per_person: How many messages of each of the others it hears a day, so that some calls stay for the owner,
+            and as many again that are not surely for it
     """
 
     on: bool = False
