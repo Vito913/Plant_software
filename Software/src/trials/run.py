@@ -22,8 +22,8 @@ from src.inner_life.config import Comfort, Switches
 from src.inner_life.judges import RulesJudge
 from src.inner_life.listening import ModelListener
 from src.inner_life.moment import Life
-from src.inner_life.ports import FormFiller, LanguageModel, Listener, ServiceError, Thing
-from src.inner_life.store import SqliteStore, StoreError
+from src.inner_life.ports import Embedder, FormFiller, LanguageModel, Listener, ServiceError, Thing
+from src.inner_life.store import LocalEmbedder, SqliteStore, StoreError
 from src.inner_life.types import Moment, OwnMind, Reading, Sensor, SensorStatus
 from src.lab.stand_ins import StandInEmbedder, StandInModel
 from src.utils import get_time
@@ -40,7 +40,8 @@ START: Final = datetime(2027, 1, 4, 17, 0, tzinfo=UTC)
 BETWEEN: Final = timedelta(minutes=2)  # two messages of a day
 BREAK: Final = timedelta(minutes=25)  # after the second message of a day the talk begins anew
 OWN_TURN: Final = timedelta(hours=4)  # after the start of a day
-MOST_CALLS: Final = 215
+MOST_CALLS: Final = 260
+TEXT_MODEL: Final = ".text-model"  # beside the trials, so that it is downloaded once
 SWITCHES: Final = Switches(judge="rules", talking=True, impulses=True, own_mind=True)
 WELL: Final[dict[Sensor, float]] = {  # a plant that lacks nothing, so that the talk is about the talk
     Sensor.TEMPERATURE: 22.0, Sensor.HUMIDITY: 55.0, Sensor.SOIL_MOISTURE: 35.0, Sensor.LIGHT: 1000.0, Sensor.SHOCKS: 0.0,
@@ -127,7 +128,7 @@ def read_script(path: Path) -> Script:
 
 def run_trial(
     folder: Path, script: Script, *, title: str, model: LanguageModel, mind: FormFiller | None, count: Count,
-    listener: Listener | None = None, plant: str = "Ian",
+    listener: Listener | None = None, embedder: Embedder | None = None, plant: str = "Ian",
 ) -> None:
     """Live a script, or what is left of it.
 
@@ -139,6 +140,7 @@ def run_trial(
         mind: Decides what the plant does by itself; without one it does nothing by itself
         count: Holds the limit on requests
         listener: Finds out what words mean; without one a few word rules do
+        embedder: Tells how alike texts are; without one the words that they share do
         plant: What the plant is called
 
     Raises:
@@ -153,7 +155,8 @@ def run_trial(
         _begin_from(folder, writer.done_days)
         with SqliteStore(folder / "life.db", f"trial-{folder.name}") as store:
             life = Life(
-                store, judge=RulesJudge(), model=model, embedder=StandInEmbedder(), listener=listener, comfort=Comfort.from_plant_config(),
+                store, judge=RulesJudge(), model=model, embedder=embedder or StandInEmbedder(), listener=listener,
+                comfort=Comfort.from_plant_config(),
                 switches=SWITCHES, name=plant,
             )
             room = Lamp()
@@ -223,10 +226,13 @@ def _said(moment: Moment, line: Line, day: int, life: Life) -> Said:
     if heard and heard.problem:
         marks.append(f"problem: {heard.problem}")
     notes = life.state.own_mind.notes if life.state else ()
+    ids = reply.earlier if reply else ()
+    before = {one.id: one.reply.text for one in life.store.moments(None, moment.time) if one.reply and one.reply.text} if ids else {}
     return Said(
         day=day, time=moment.time, who=line.who, text=line.text, answer=reply.text if reply else None,
         silent="" if reply and reply.text else reply.reason if reply else "it did not answer",
-        impulses=moment.impulses, notes=tuple(note.name for note in notes if note.used and note.used == moment.time), marks=tuple(marks),
+        impulses=moment.impulses, notes=tuple(note.name for note in notes if note.used and note.used == moment.time),
+        earlier=tuple(before[one] for one in ids if one in before), marks=tuple(marks),
     )
 
 
@@ -258,7 +264,10 @@ def main(arguments: list[str] | None = None) -> int:
             msg = "--paid needs a key: ANTHROPIC_API_KEY or .secrets/claude_key"
             raise TrialError(msg)
         voice = ClaudeModel(HAIKU, key, before_request=count.one_more)
-        run_trial(folder, script, title=title, model=voice, mind=voice, count=count, listener=ModelListener(voice))
+        run_trial(
+            folder, script, title=title, model=voice, mind=voice, count=count, listener=ModelListener(voice),
+            embedder=LocalEmbedder(options.folder.expanduser() / TEXT_MODEL),
+        )
     except (TrialError, StoreError, OSError, sqlite3.Error) as error:
         logger.error("%s", error)  # noqa: TRY400 - the text says all; a trace would hide it
         return 1

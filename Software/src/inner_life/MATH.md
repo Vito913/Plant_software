@@ -522,6 +522,24 @@ somebody feels bad or did in the last 30 minutes, after its own fault, or at a g
 
 **Fading.** A note that did not change or come to mind, by itself or through a link, for 45 days is let go of, as is the longest unused one beyond 40.
 
+## 9l. What it said before
+
+Home: `own_words.py`, on together with its own mind. All numbers here are our own choice, tried on the 168 messages of the two trials of 24
+December 2026.
+
+**Which answers.** Its answers to people of the last 90 days, at most 3000, that say something and do not only ask. The words of a message without the
+common ones, names and fillers are its subjects. Per search at most 60 answers that share a subject and the 60 newest that share none are compared by the
+text model, with what was asked and with question and answer together; the higher cosine counts. An answer fits from 0.33 with a shared subject, or from
+0.5 without. The newest that fits is always told, because that is where it stands, with the 3 closest others. Without the text model, a shared subject does.
+
+**The draft.** What it is about to say is looked up as well, for subjects that were neither in the message nor in what was found for it, from
+0.45 and with a shared subject only. If that finds anything, it goes over the draft once, and that is one more call. In the replay 31 of 168 messages brought
+earlier answers back and 22 drafts would have been gone over. That it then contradicts itself less is not shown by this.
+
+**What stays out.** What is still in the talk; whatever is secret, private, about trouble or beside it, as in 9k; all of it while somebody feels bad or leaves,
+and at a bare "why". Whoever asks may be told of their own talks with it, unless others read along. Others are told an answer only if it shares nothing with
+a known fact (`gives_away`, 9b) and, when it was said to somebody whose life it knows, holds no "you".
+
 ## 10. Worked examples
 
 Both are checked in `tests/inner_life/`.

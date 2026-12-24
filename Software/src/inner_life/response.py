@@ -1,6 +1,6 @@
 """The plant's words: what the language model is told, what it may answer, and when the plant speaks by itself."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime, timedelta
 from functools import cache
 from pathlib import Path
@@ -15,7 +15,7 @@ from .opinions import SOMEONE
 from .ports import LanguageModel, ServiceError
 from .reasons import ago, quoted, straight
 from .talk import for_ears_of, goes_on, in_group, in_order, to_whom
-from .types import Appraisal, Episode, Event, EventKind, Exchange, LifeState, Pad, RecalledMemory, Reply, Situation
+from .types import Appraisal, Episode, Event, EventKind, Exchange, LifeState, ModelReply, Pad, RecalledMemory, Reply, Situation
 
 PROMPTS: Final = Path(__file__).resolve().parents[2] / "_shared" / "inner-life"
 
@@ -82,6 +82,12 @@ type Forgot = Literal["gone", "unknown", "unclear"]
 type Beside = Literal["now", "later"]  # it joins in with others: at once, or with a question to everybody that nobody answered
 BACKGROUND: Final = "What you notice now. It is background, so leave it out unless they ask about it or it just changed:"
 OWN_VIEWS: Final = "Where you stand on this yourself, from your own notes:"
+SAID: Final = "What you said about this in earlier talks, oldest first. The last one is where you stood most recently:"
+CHECK: Final = (
+    "You were about to say the words below. They touch on something that you talked about before; what you said then stands above them. "
+    "If they fit with that, give the same words again. If they do not, stay with what you said, or say openly that you see it "
+    "differently now. Give only the words you say."
+)
 YOUR_OWN_WORDS: Final = "Those were your words, not theirs. Give your own reason for them, or say that you have none."
 OWN_WAY: Final = "How you have come to want to talk, when it fits here:"
 WANTS: Final = "What you want to do now, in answer to them:"
@@ -175,6 +181,8 @@ def respond(
     way: str | None = None,
     shows_itself: bool = True,
     meant: str | None = None,
+    said: Sequence[str] = (),
+    look_up: Callable[[str], Sequence[str]] | None = None,
 ) -> Reply:
     """Let the plant say something about this moment.
 
@@ -203,6 +211,8 @@ def respond(
         impulses: What it wants to do with the words, as directions; None when it is told only what it feels
         views: What it thinks about the subject by itself
         way: How it wants to talk, from what it found out about that by itself
+        said: What it said about the subject in earlier talks
+        look_up: Finds more of that for a draft, which is then gone over once
         meant: Its own earlier words that they ask about with a short "why"
         shows_itself: False leaves out its body, its feeling and where that comes from, since the talk is about something else
 
@@ -215,6 +225,7 @@ def respond(
         "with feelings": feeling is not None and shows_itself,
         "with impulses": bool(impulses),
         "with its own notes": bool(views or way),
+        "with what it said before": bool(said),
         "with an opinion": bool(opinion),
         "was wrong": any(NOT_YET in line for line in opinion),
         "as they leave": leaves,
@@ -230,6 +241,7 @@ def respond(
                               shows_itself=shows_itself, with_month=impulses is not None)
     prompt += f"\n\n{_listed(OWN_VIEWS, views)}" if views else ""
     prompt += f"\n\n{OWN_WAY} {way}" if way else ""
+    prompt += f"\n\n{_listed(SAID, said)}" if said else ""
     if situation.event.message is not None:
         prompt += f"\n\n{_words_now(situation.event, state, beside)}"
     if meant:
@@ -252,6 +264,8 @@ def respond(
         if (may_be_silent or beside) and SILENCE.match(text):
             why, kind = ("it had nothing to add", None) if beside else ("it is hurt and chose not to answer", "hurt")
             return Reply(text=None, reason=why, model=answer.model, kind=kind)
+        if text and look_up and not (leaves or needs_help) and (more := look_up(text)):
+            answer, text = _gone_over(model, system, prompt, more, answer, text)
         if beside is None and forbidden.search(checked := without_names(text, names, typed)):
             pulls = not is_asked and FORBIDDEN_UNASKED.search(checked)
             again = SAY_GOODBYE_AGAIN if leaves else SAY_KINDER if pulls else SAY_AGAIN
@@ -366,6 +380,19 @@ def may_reach_out(
 def _share_after(hours: float, half_hours: float) -> float:
     """Grow from 0 towards 1, half of the way in every `half_hours`."""
     return 1 - 0.5 ** (max(0.0, hours) / half_hours)
+
+
+def _gone_over(
+    model: LanguageModel, system: str, prompt: str, more: Sequence[str], answer: ModelReply, text: str,
+) -> tuple[ModelReply, str]:
+    """Let it go over a draft with what it said before at hand. The draft stays when nothing comes of that."""
+    rules = "" if SAID in prompt else f"\n\n{read_prompt('persona.md', 'with what it said before')}"
+    try:
+        again = model.write(f"{system}{rules}", f"{prompt}\n\n{_listed(SAID, more)}\n\n{CHECK}\n{quoted(text)}")
+    except ServiceError:
+        return answer, text
+    after = _bare(again.text)
+    return (again, after) if after and not SILENCE.match(after) else (answer, text)
 
 
 def _moment_in_words(

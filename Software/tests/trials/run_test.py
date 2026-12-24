@@ -11,7 +11,8 @@ from src.lab.stand_ins import StandInModel
 from src.trials import run
 from src.trials.record import DayDone, Did, Finished, Said, TrialError, read_trial
 from src.trials.run import Count, Script, main, read_script, run_trial
-from tests.inner_life.fakes import FakeMind
+from tests.inner_life.fakes import FakeMind, FakeModel
+from tests.inner_life.people_test import Script as Listens
 
 TALKS = "M=Mila T=Tom\nM hey, do you like slow films?\nT pizza is art: right?\n--\nT hello again\n"
 FILMS = {
@@ -152,3 +153,13 @@ def test_the_three_weeks_can_be_read() -> None:
     script = read_script(Path("configs/trials/three_weeks.txt"))
     assert len(script.days) == 21
     assert {line.who for day in script.days for line in day} == {"Mila", "Tom", "Sam"}
+
+
+def test_it_keeps_which_earlier_answers_came_back(tmp_path: Path) -> None:
+    (tmp_path / "talks.txt").write_text("M=Mila T=Tom\nM pizza with pineapple?\n--\nT pineapple pizza, yes or no?\n", encoding="utf-8")
+    run_trial(
+        tmp_path / "one", read_script(tmp_path / "talks.txt"), title="First", model=FakeModel("Pineapple on pizza is a crime."), mind=None,
+        count=Count(9), listener=Listens(pizza={"interest": 0.5}, pineapple={"interest": 0.5}),
+    )
+    talks = [event for event in read_trial(tmp_path, "one")["events"] if isinstance(event, Said)]
+    assert [one.earlier for one in talks] == [(), ("Pineapple on pizza is a crime.",)]

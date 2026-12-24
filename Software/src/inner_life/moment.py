@@ -82,6 +82,7 @@ from .own_mind import (
     talks_in_words,
 )
 from .own_time import Surroundings, about, after_own_words, after_unasked, take_turn, unasked, why_unsaid, with_side_talk
+from .own_words import OwnWords, earlier_in_words
 from .ports import Embedder, FormFiller, Group, Judge, LanguageModel, LifeStore, Listener, Messenger, ServiceError, World
 from .reasons import LINGERS_HOURS, ago, pull_of_words, quoted, reasons, straight
 from .recall import Relation, recall
@@ -272,6 +273,7 @@ class Life:
         self._judge = judge
         self._model = model
         self._embedder = embedder
+        self._own_words = OwnWords(store, embedder)
         self._seed = seed
         self._always_speaks = always_speaks
         self._listener = listener or RulesListener()
@@ -576,6 +578,7 @@ class Life:
         if self.state:
             after = gone.state(self.state)
             self.store.forget(gone, after)
+            self._own_words.renew()
             self.state = after
 
     def _is_plant(self, name: str | None) -> bool:
@@ -954,6 +957,7 @@ class Life:
         wants = impulses(heard, current(before), person, state, now, self.settings) if self._is_driven(heard, event) else None
         impulse = [read for one in wants[:1] for read in directions((one,), current(before), 0.5, with_length=False)] if wants else None
         notes = self._brought_up(event, heard, state, wants)
+        looked, ids = self._looks_up(event, heard, state, wants)
         reply = respond(
             situation, current(before) if self.switches.body or self.switches.reasoning else None, (),
             state.model_copy(update={"mood": before}),
@@ -961,7 +965,9 @@ class Life:
             is_overheard=self._is_overheard, beside=beside,
             impulses=impulse, **self._told_notes(notes),
             shows_itself=wants is None or heard.about_plant,
+            **looked,
         )
+        reply = reply.model_copy(update={"earlier": tuple(ids)}) if ids else reply
         reply = shaped(reply, manner, heard.language, who=state.talks_with, talk=state.talk)
         if not reply.text:
             return reply, state
@@ -1085,21 +1091,45 @@ class Life:
 
     def _brought_up(self, event: Event, heard: Heard | None, state: LifeState, wants: Sequence[Impulse] | None) -> BroughtUp:
         """Return what comes to mind of its own notes. Nothing does while somebody needs it, or when they go."""
-        if not self.switches.own_mind or wants is None or heard is None:
+        if heard is None or not self._has_views(event, heard, state, wants):
             return BroughtUp()
+        mind = fit_to_tell(state.own_mind, state.opinions, words_of_names(state.opinions))
+        return brought_up(
+            mind, event.message or "", lambda key: self._dice(f"{key} {event.time.isoformat()}"),
+            since=state.talk_began, is_about_it=heard.about_plant, is_open=self._leaves_it_open(event, heard),
+            asks_why=ASKS_WHY.search(event.message or "") is not None,
+        )
+
+    def _has_views(self, event: Event, heard: Heard, state: LifeState, wants: Sequence[Impulse] | None) -> bool:
+        """Tell whether this is a talk for views of its own: not while somebody needs it, nor when they go."""
+        if not self.switches.own_mind or wants is None:
+            return False
         is_open = self._leaves_it_open(event, heard)
         is_theirs = heard.needs_help or heard.may_need_help or heard.is_private or heard.their_mood <= SAD or heard.own_fault
         trouble = state.talked.trouble.get(key_of(state.talks_with))
         is_after_trouble = trouble is not None and event.time - trouble <= TROUBLE_LASTS
         cares = bool(wants) and wants[0].name in CARING
-        if any((heard.leaves, is_after_trouble, cares, is_theirs and not is_open)):
-            return BroughtUp()
-        mind = fit_to_tell(state.own_mind, state.opinions, words_of_names(state.opinions))
-        return brought_up(
-            mind, event.message or "", lambda key: self._dice(f"{key} {event.time.isoformat()}"),
-            since=state.talk_began, is_about_it=heard.about_plant, is_open=is_open,
-            asks_why=ASKS_WHY.search(event.message or "") is not None,
-        )
+        return not any((heard.leaves, is_after_trouble, cares, is_theirs and not is_open))
+
+    def _looks_up(
+        self, event: Event, heard: Heard, state: LifeState, wants: Sequence[Impulse] | None,
+    ) -> tuple[dict[str, Any], list[str]]:
+        """Return what `respond` is told of its earlier words, and a list of the moments that these are from, which it can add to."""
+        ids: list[str] = []
+        seen: list[str] = []
+        if event.message is None or WHY_THAT.fullmatch(straight(event.message)) or not self._has_views(event, heard, state, wants):
+            return {}, ids
+
+        def look_up(text: str, *, is_draft: bool = True) -> tuple[str, ...]:
+            found = self._own_words.about(
+                text, state, event.time, is_plant=self._is_plant, name=self.name,
+                who=None if self._is_overheard else event.who, without=ids, seen=" ".join(seen), is_draft=is_draft,
+            )
+            seen.extend((text, *(f"{one.asked} {one.answer}" for one in found)))
+            ids.extend(one.id for one in found)
+            return earlier_in_words(found, event.time)
+
+        return {"said": look_up(event.message, is_draft=False), "look_up": look_up}, ids
 
     @staticmethod
     def _told_notes(notes: BroughtUp) -> dict[str, Any]:
@@ -1147,6 +1177,7 @@ class Life:
 
         after = without_text(self.state)
         self.store.forget(Forgetting(key_of(who), times=times), after)
+        self._own_words.renew()
         self.state = after
         return without_text(state)
 
@@ -1574,6 +1605,7 @@ class Life:
             has_gone = person is not None and any(without(person, text)[1] for text in heard.forget)
             forgot = "gone" if has_gone else "unclear" if person and person.known else "unknown"
         driven = self._driven(situation, feeling, heard, state, manner, wants) if heard and wants is not None else {}
+        looked, ids = self._looks_up(situation.event, heard, state, wants) if heard else ({}, [])
         may_tell = driven.get("shows_itself", True) or not state.talk
         reply = respond(
             situation,
@@ -1597,7 +1629,9 @@ class Life:
             room=self._room_told(state, situation.event, heard, now, may_ask=manner is None or manner.may_ask),
             is_overheard=self._is_overheard,
             **driven,
+            **looked,
         )
+        reply = reply.model_copy(update={"earlier": tuple(ids)}) if ids else reply
         if driven and reply.text:
             reply = reply.model_copy(update={"text": fresh_start(calmed(reply.text, feeling), self._own_lines(situation.event, state))})
         reply = shaped(reply, manner, heard.language if heard else None, who=state.talks_with, talk=state.talk)

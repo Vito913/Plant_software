@@ -145,6 +145,7 @@ function driveOf(event) {
   const parts = [];
   if (event.impulses.length) parts.push(`What drove it: ${event.impulses.join(", ")}.`);
   if (event.notes.length) parts.push(`Its own note on ${event.notes.join(" and ")} came to mind.`);
+  if (event.earlier?.length) parts.push(`It looked up what it said before: ${event.earlier.map((one) => `“${one}”`).join(" ")}`);
   if (event.marks.includes("private")) parts.push("It took this as private.");
   if (event.marks.includes("facts")) parts.push("It learned something about them.");
   parts.push(...event.marks.filter((mark) => mark.startsWith("problem")).map((mark) => `A ${mark}.`));

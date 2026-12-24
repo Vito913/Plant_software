@@ -100,6 +100,11 @@ it what to think changes nothing at once. The notes come up in its answers when 
 with why, and what it thought before. A view that it cannot justify from what it is, lived through or was convinced of is not kept. They hold no names and nothing that somebody told about their life, and `/forget` takes out what tells it.
 Looking back costs one call a day, out of `own_calls_per_day`.
 
+**What it said before.** Before it answers, it looks up its own answers of the last three months on the same subject, so that it does not say the opposite as if
+it never had. It may still change its mind, but then it says so. That costs nothing. When its answer brings up a subject that nobody named, it looks that up
+too and goes over the answer once more, which is one more call: about one in eight answers when the recorded trials were replayed. Secrets, private matters
+and trouble do not come back like this, others do not get to hear what it said to somebody about their life, and `/forget` counts here too.
+
 **Things to use.** In `--dry` it has a lamp, a blind and two sips of water a day, which really change the simulated room.
 The real plant has nothing until you list devices under `things` in `configs/living.json`:
 

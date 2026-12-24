@@ -58,6 +58,7 @@ class Said(Shape):
         answer: None when it said nothing; `silent` tells why
         impulses: What made it answer like this, strongest first
         notes: The names of its own notes that came to mind
+        earlier: Its own answers from before that it looked up for this one
         marks: What else it took from the words, such as "private" or "facts"
     """
 
@@ -70,6 +71,7 @@ class Said(Shape):
     silent: str = ""
     impulses: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
+    earlier: tuple[str, ...] = ()
     marks: tuple[str, ...] = ()
 
 

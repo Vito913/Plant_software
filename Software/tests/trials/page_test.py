@@ -27,7 +27,8 @@ def test_the_trials_tab_shows_runs(tmp_path: Path) -> None:
         old.add(Finished(calls=4, mind=OwnMind(notes=(films,))))
     with Writer(tmp_path / "new", make_about("new", started=START + timedelta(days=1))) as new:
         new.add(make_said(0, "before", "yes"))
-        new.add(make_said(answer="<b>hi</b>", impulses=("play along", "say your view"), notes=("films",), marks=("private",)))
+        new.add(make_said(answer="<b>hi</b>", impulses=("play along", "say your view"), notes=("films",),
+                           earlier=("Slow ones.", "Only slow ones."), marks=("private",)))
         new.add(make_did())
         new.add(make_did(is_done=False, to="", text="", why="", result=REFUSED))
         app = make_trials_app(tmp_path)
@@ -47,7 +48,8 @@ def test_the_trials_tab_shows_runs(tmp_path: Path) -> None:
     assert "Trial old / finished, 2 days, 4 calls" in told["list"]
     assert "Compare with  / Trial old" in told["head"]
     assert "Jan" in told["head"]  # a weekday alone says nothing a week later
-    drive = "What drove it: play along, say your view. Its own note on films came to mind. It took this as private."
+    drive = "What drove it: play along, say your view. Its own note on films came to mind. "
+    drive += "It looked up what it said before: “Slow ones.” “Only slow ones.” It took this as private."
     assert f"Tom: hello / Ian: <b>hi</b> / {drive}" in told["trial"]
     assert "Wrote in its own notes about films: “I like slow films.” / Why: I am slow too." in told["trial"]
     assert REFUSED in told["trial"]

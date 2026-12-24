@@ -272,14 +272,15 @@ def talks_in_words(
     names = words_of_names(state.opinions)
     fit = [
         one for one in moments
-        if after < one.time <= until and not is_plant(one.situation.event.who) and _is_for_notes(one, people, names)
-        and not _is_beside_trouble(one, moments)
+        if after < one.time <= until and not is_plant(one.situation.event.who) and is_for_notes(one, people, names)
+        and not is_beside_trouble(one, moments)
     ]
     told = sorted(sorted(fit, key=_liveliness, reverse=True)[:TALKS_TOLD], key=lambda one: one.time)
     return tuple(_exchange(one, moments) for one in told)
 
 
-def _is_for_notes(moment: Moment, people: Sequence[Opinion], names: frozenset[str]) -> bool:
+def is_for_notes(moment: Moment, people: Sequence[Opinion], names: frozenset[str]) -> bool:
+    """Tell whether an exchange holds nothing of anybody's own life or trouble, so that it may be told to others."""
     message, heard, reply = moment.situation.event.message, moment.heard, moment.reply
     if not (message and heard and reply and reply.text) or FORGOTTEN in {message, reply.text}:
         return False
@@ -292,7 +293,7 @@ def _is_for_notes(moment: Moment, people: Sequence[Opinion], names: frozenset[st
     return not is_theirs and not any(gives_away(text, one, names) for one in people for text in (message, reply.text))
 
 
-def _is_beside_trouble(moment: Moment, moments: Sequence[Moment]) -> bool:
+def is_beside_trouble(moment: Moment, moments: Sequence[Moment]) -> bool:
     """Tell whether the same person was in trouble or told something private just before, or called it a secret right after."""
     who = key_of(moment.situation.event.who)
     for one in moments:

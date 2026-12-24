@@ -465,6 +465,7 @@ class Reply(Shape):
         text: None when it stayed silent; `reason` says why
         is_personal: It was said with facts about the person's own life at hand, so it can tell something of them
         kind: Why it stayed silent, for code to read: "hurt" or "wants_quiet"; "says_wants_quiet" is the notice before that
+        earlier: The ids of the moments whose answers it looked up for this one, see `own_words`
     """
 
     text: str | None
@@ -472,6 +473,7 @@ class Reply(Shape):
     model: str | None = None
     is_personal: bool = False
     kind: Literal["hurt", "wants_quiet", "says_wants_quiet"] | None = None
+    earlier: tuple[str, ...] = ()
 
 
 class Reflection(Shape):

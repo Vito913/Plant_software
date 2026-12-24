@@ -105,7 +105,7 @@ def about_words(text: str) -> frozenset[str]:
     return frozenset(word for word in re.findall(r"[^\W_]+", text.casefold()) if (len(word) > 2 or word.isdigit()) and word not in COMMON)
 
 
-def _is_alike(one: str, other: str) -> bool:
+def is_alike(one: str, other: str) -> bool:
     """Tell whether two words are forms of the same: "exam" and "exams", "pregnant" and "pregnancy"."""
     if one == other:
         return True
@@ -118,7 +118,7 @@ def _is_alike(one: str, other: str) -> bool:
 
 def shares(words: Iterable[str], text: str) -> bool:
     """Tell whether a text has one of these words, in any form."""
-    return any(_is_alike(word, other) for other in about_words(text) for word in words)
+    return any(is_alike(word, other) for other in about_words(text) for word in words)
 
 
 def is_named(text: str, names: Iterable[str]) -> bool:
@@ -150,8 +150,8 @@ def gives_away(text: str, person: Opinion, names: frozenset[str] = frozenset(), 
     held_by, others = about_words(plain) - names, about_words(of_people)
     for one in person.known:
         about = about_words(one.text) - names
-        held = [word for word in about if any(_is_alike(word, other) and (other in others or not _is_own(other)) for other in held_by)]
-        is_of_her = bool(_SHE.search(of_people)) and any(_is_alike(word, other) and not _is_own(other) for word in held for other in others)
+        held = [word for word in about if any(is_alike(word, other) and (other in others or not _is_own(other)) for other in held_by)]
+        is_of_her = bool(_SHE.search(of_people)) and any(is_alike(word, other) and not _is_own(other) for word in held for other in others)
         if len(held) >= (1 if is_about_them or is_of_her or SOMEBODY.search(plain) else 2):
             return True
         if not about and is_about_them and _holds_all(one.text, of_people):  # "they love Carl"
@@ -173,7 +173,7 @@ def parts_of_name(name: str) -> set[str]:
 
 def _holds_all(fact: str, text: str) -> bool:
     wanted = {word for word in words_in(fact) if word not in {"they", "them", "their", "that", "with", "have"}}
-    return bool(wanted) and all(any(_is_alike(word, other) for other in words_in(text)) for word in wanted)
+    return bool(wanted) and all(any(is_alike(word, other) for other in words_in(text)) for word in wanted)
 
 
 def _is_own(word: str) -> bool:
