@@ -506,6 +506,7 @@ def test_a_new_note_waits_after_the_last_one_but_a_change_does_not() -> None:
 @pytest.mark.parametrize("text", [
     "I dislike pineapple, because it tastes too sharp to me.", "I have eaten better pizza.", "I like it more than what I've played before.",
     "I watched too many slow ones.", "When I play ranked games, losing stings.", "Het smaakt mij te zuur.",
+    "I find slow films hard to sit through, since nothing happens.", "Films bore me, because I just watch.",
 ])
 def test_a_note_claims_no_experience_that_it_cannot_have(text: str) -> None:
     given = FakeMind({"changes": [change("pizza", text)]})
@@ -516,6 +517,7 @@ def test_a_note_claims_no_experience_that_it_cannot_have(text: str) -> None:
 
 @pytest.mark.parametrize("text", [
     "I dislike pineapple on pizza, because sweet on salty sounds like a quarrel.", "I have never eaten, and food talk still draws me in.",
+    "I watch the light move, and that is enough.", "Slow films are hard to sit through for people in a hurry.",
     "I like how people talk about games they played.", "I see why people watch the same film twice.",
 ])
 def test_a_view_without_a_claim_is_kept(text: str) -> None:

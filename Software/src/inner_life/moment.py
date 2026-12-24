@@ -82,7 +82,7 @@ from .own_mind import (
     talks_in_words,
 )
 from .own_time import Surroundings, about, after_own_words, after_unasked, take_turn, unasked, why_unsaid, with_side_talk
-from .own_words import OwnWords, earlier_in_words
+from .own_words import TELLS_WHAT_IT_SAID, OwnWords, earlier_in_words
 from .ports import Embedder, FormFiller, Group, Judge, LanguageModel, LifeStore, Listener, Messenger, ServiceError, World
 from .reasons import LINGERS_HOURS, ago, pull_of_words, quoted, reasons, straight
 from .recall import Relation, recall
@@ -1129,7 +1129,8 @@ class Life:
             ids.extend(one.id for one in found)
             return earlier_in_words(found, event.time)
 
-        return {"said": look_up(event.message, is_draft=False), "look_up": look_up}, ids
+        is_claimed = TELLS_WHAT_IT_SAID.search(straight(event.message)) is not None
+        return {"said": look_up(event.message, is_draft=False), "look_up": look_up, "is_claimed": is_claimed}, ids
 
     @staticmethod
     def _told_notes(notes: BroughtUp) -> dict[str, Any]:

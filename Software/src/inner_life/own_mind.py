@@ -57,6 +57,8 @@ _DID: Final = r"eaten|ate|tasted|drunk|drank|watched|played|visited|travell?ed|s
 CLAIMS_TO_HAVE: Final = re.compile(
     rf"\bi(?:'ve| have| had)?(?: (?:once|just|already|often|always|even|really))? (?:{_DID})\b|"
     r"\b(?:when|whenever|if|after|before) i (?:eat|taste|drink|watch|play|smell|cook|travel|swim)\b|"
+    r"\bi (?:just|only|mostly|usually) (?:eat|drink|watch|play)\b|"
+    r"\bi find\b[^.;]{0,40}\b(?:hard|easy|easier|harder) to (?:sit through|watch|play|eat|drink)\b|"
     r"\b(?:tastes?|smells?)\b[^.;]{0,30}\b(?:to|for) me\b|\b(?:smaakt|ruikt|proeft) (?:me|mij|voor mij)\b|"
     r"\bik (?:heb|had)\b[^.;]{0,30}\b(?:gegeten|geproefd|gedronken|gespeeld|gekookt)\b",
     re.IGNORECASE,

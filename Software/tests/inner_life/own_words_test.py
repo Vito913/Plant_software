@@ -240,3 +240,17 @@ def test_where_others_read_along_what_was_between_them_stays_out() -> None:
 def test_a_bare_why_is_about_the_talk_and_not_about_earlier_ones(text: str) -> None:
     life = talked(answer="That one is interesting.", oh=CHAT)
     assert life.hear(text, NOON, "Tom").reply.earlier == ()
+
+
+# ---------- when they say what it said ----------
+
+
+@pytest.mark.parametrize(("text", "is_told"), [
+    ("you say slow things are better, but slow food is the worst", True), ("didn't you say pineapple was fine?", True),
+    ("je zei dat pizza kunst is", True), ("you told me you hate mondays", True),
+    ("what do you say to that", False), ("tom said you are slow", False), ("would you say so", False), ("sushi or tacos", False),
+])
+def test_what_they_say_that_it_said_is_checked(text: str, *, is_told: bool) -> None:
+    life = talked(**{text.split(maxsplit=1)[0].partition("'")[0]: CHAT})
+    life.hear(text, NOON, "Sam")
+    assert (subject.CLAIMED in prompts(life)[0]) is is_told

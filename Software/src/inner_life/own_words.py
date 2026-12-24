@@ -16,10 +16,10 @@ from .opinions import key_of
 from .own_mind import TO_THEM, TROUBLE_LASTS, is_beside_trouble, is_for_notes
 from .ports import Embedder, LifeStore, ServiceError
 from .reasons import ago, quoted, straight
-from .response import CHECK, SAID
+from .response import CHECK, CLAIMED, SAID
 from .types import LifeState, Moment, MoodState, Opinion
 
-__all__ = ["CHECK", "MOST", "SAID", "Earlier", "OwnWords", "earlier_in_words"]
+__all__ = ["CHECK", "CLAIMED", "MOST", "SAID", "Earlier", "OwnWords", "earlier_in_words"]
 
 MOST: Final = 4  # earlier answers that are told
 DAYS: Final = 90
@@ -29,6 +29,12 @@ ALIKE: Final = 0.5  # how alike texts are that are about the same without sharin
 ALIKE_WITH_WORD: Final = 0.33  # and with a word that they share
 ALIKE_DRAFT: Final = 0.45  # what a draft needs, together with such a word, because another call costs money
 LINE: Final = 200  # characters
+# They tell what it said before, which can be wrong
+TELLS_WHAT_IT_SAID: Final = re.compile(
+    r"(?<!do )(?<!would )(?<!could )(?<!can )(?<!what )\byou (?:always |once |just |also )?(?:say|said|told|claimed|promised|called)\b"
+    r"(?! (?:to )?(?:that|this|so)?\W*$)|\b(?:je|jij) (?:zei|zegt|vertelde|beloofde|noemde)\b|\b(?:zei|vertelde|beloofde) (?:je|jij)\b",
+    re.IGNORECASE,
+)
 # Words of any talk that `about_words` lets through
 FILLER: Final = frozenset(
     """

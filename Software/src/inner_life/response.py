@@ -83,6 +83,10 @@ type Beside = Literal["now", "later"]  # it joins in with others: at once, or wi
 BACKGROUND: Final = "What you notice now. It is background, so leave it out unless they ask about it or it just changed:"
 OWN_VIEWS: Final = "Where you stand on this yourself, from your own notes:"
 SAID: Final = "What you said about this in earlier talks, oldest first. The last one is where you stood most recently:"
+CLAIMED: Final = (
+    "They tell you what you said before. Check that against your own words here. If it is not there, you do not remember saying it: "
+    "say so, and do not explain what you meant by it."
+)
 CHECK: Final = (
     "You were about to say the words below. They touch on something that you talked about before; what you said then stands above them. "
     "If they fit with that, give the same words again. If they do not, stay with what you said, or say openly that you see it "
@@ -183,6 +187,7 @@ def respond(
     meant: str | None = None,
     said: Sequence[str] = (),
     look_up: Callable[[str], Sequence[str]] | None = None,
+    is_claimed: bool = False,
 ) -> Reply:
     """Let the plant say something about this moment.
 
@@ -212,6 +217,7 @@ def respond(
         views: What it thinks about the subject by itself
         way: How it wants to talk, from what it found out about that by itself
         said: What it said about the subject in earlier talks
+        is_claimed: They tell what it said before, which can be wrong
         look_up: Finds more of that for a draft, which is then gone over once
         meant: Its own earlier words that they ask about with a short "why"
         shows_itself: False leaves out its body, its feeling and where that comes from, since the talk is about something else
@@ -246,6 +252,7 @@ def respond(
         prompt += f"\n\n{_words_now(situation.event, state, beside)}"
     if meant:
         prompt += f" They ask about what you said yourself just before: {quoted(meant, LINE_KEPT)} {YOUR_OWN_WORDS}"
+    prompt += f" {CLAIMED}" if is_claimed else ""
     prompt += f" Answer in {language}." if language else ""
     prompt += f"\n\n{WANTS} {' '.join(impulses)}" if impulses else ""
     prompt += f"\n\n{' '.join(manner)}" if manner else ""

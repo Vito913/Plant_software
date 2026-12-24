@@ -536,6 +536,9 @@ text model, with what was asked and with question and answer together; the highe
 0.45 and with a shared subject only. If that finds anything, it goes over the draft once, and that is one more call. In the replay 31 of 168 messages brought
 earlier answers back and 22 drafts would have been gone over. That it then contradicts itself less is not shown by this.
 
+When they tell what it said ("you say slow things are better"), it is told to check that, and to say so when it does not remember it
+(`TELLS_WHAT_IT_SAID`). In the paid trial of that day it had explained what it "meant" by words that it never said.
+
 **What stays out.** What is still in the talk; whatever is secret, private, about trouble or beside it, as in 9k; all of it while somebody feels bad or leaves,
 and at a bare "why". Whoever asks may be told of their own talks with it, unless others read along. Others are told an answer only if it shares nothing with
 a known fact (`gives_away`, 9b) and, when it was said to somebody whose life it knows, holds no "you".
