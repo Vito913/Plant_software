@@ -183,7 +183,8 @@ class Writer:
         if (old.script, old.model, old.plant) != (self.about.script, self.about.model, self.about.plant):
             msg = f"{self.folder.name} was begun with another script, model or plant; choose another name"
             raise TrialError(msg)
-        self.about = old
+        self.about = old.model_copy(update={"most_calls": self.about.most_calls})
+        (self.folder / ABOUT).write_text(self.about.model_dump_json(indent=1), encoding="utf-8")
         last = max((index for index, event in enumerate(events) if isinstance(event, DayDone)), default=-1)
         whole = events[: last + 1]
         self.done_days = whole[-1].day if whole else 0
