@@ -6,6 +6,7 @@
   <title>The plant</title>
   <link rel="stylesheet" href="/page/page.css">
   <script src="/page/page.js" defer></script>
+  <script src="/page/trials.js" defer></script>
 </head>
 <body>
   <header>
@@ -19,115 +20,139 @@
     <button>Open</button>
   </form>
 
+  <nav aria-label="Parts of the page">
+    <a id="tab-talk" href="#talk">Talk</a>
+    <a id="tab-mind" href="#mind">Its mind</a>
+    <a id="tab-trials" href="#trials">Trials</a>
+  </nav>
+
   <main>
-    <section class="wide" aria-labelledby="overview-title">
-      <h2 id="overview-title">All it can do and has done</h2>
-      <button id="show-overview" type="button">Show</button>
-      <div id="overview" hidden>
-        <h3>Can do</h3>
-        <ul id="can" class="columns"></ul>
-        <h3>Has done</h3>
-        <p id="since" class="quiet"></p>
-        <ul id="done" class="columns"></ul>
-        <h3>By itself</h3>
-        <ul id="acts" class="columns"></ul>
-        <h3>Its prompts</h3>
-        <p class="quiet">The instructions that its language model gets, word for word. You can read them here; they are changed in the files named below.</p>
-        <div id="prompts"></div>
-      </div>
-    </section>
+    <div id="view-talk" class="view">
+      <section aria-labelledby="talk-title">
+        <h2 id="talk-title">Talk</h2>
+        <p id="voice" class="note" hidden></p>
+        <p id="pace" class="quiet" hidden></p>
+        <ol id="lines" aria-live="polite"></ol>
+        <form id="talk-form">
+          <label for="name">Your name, if you want to be known</label>
+          <input id="name" maxlength="30" autocomplete="off">
+          <label for="message">Say something (Shift+Enter for a new line)</label>
+          <textarea id="message" rows="2" maxlength="1000"></textarea>
+          <label for="photo">Show it a photo, if you like</label>
+          <input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+          <div class="row">
+            <button id="send">Send</button>
+            <button id="dictate" type="button" aria-pressed="false" hidden>Dictate</button>
+            <button id="water" type="button" hidden>Give water</button>
+          </div>
+        </form>
+        <p id="talk-note" role="status"></p>
+        <p id="photo-note" class="quiet">A photo is made smaller here, which also drops where and when it was taken, and is then sent to Anthropic. It is not kept; what it showed is remembered in words.</p>
+        <label id="speak-line" class="switch" hidden><input id="speak" type="checkbox"> Speak aloud</label>
+        <label id="notify-line" class="switch" hidden><input id="notify" type="checkbox"> Tell me when it speaks first, while this page is open</label>
+        <p id="sound-note" class="quiet" hidden>Your browser may send what you dictate, and with some voices what it reads aloud, to its maker.</p>
+      </section>
 
-    <section aria-labelledby="talk-title">
-      <h2 id="talk-title">Talk</h2>
-      <p id="voice" class="note" hidden></p>
-      <p id="pace" class="quiet" hidden></p>
-      <ol id="lines" aria-live="polite"></ol>
-      <form id="talk-form">
-        <label for="name">Your name, if you want to be known</label>
-        <input id="name" maxlength="30" autocomplete="off">
-        <label for="message">Say something (Shift+Enter for a new line)</label>
-        <textarea id="message" rows="2" maxlength="1000"></textarea>
-        <label for="photo">Show it a photo, if you like</label>
-        <input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
-        <div class="row">
-          <button id="send">Send</button>
-          <button id="dictate" type="button" aria-pressed="false" hidden>Dictate</button>
-          <button id="water" type="button" hidden>Give water</button>
+      <section aria-labelledby="feeling-title">
+        <h2 id="feeling-title">Feels now</h2>
+        <p id="feeling" class="large"></p>
+        <ul id="because"></ul>
+      </section>
+    </div>
+
+    <div id="view-mind" class="view" hidden>
+      <section aria-labelledby="mind-title">
+        <h2 id="mind-title">What it thinks itself</h2>
+        <p id="mind-note" class="quiet"></p>
+        <ul id="mind"></ul>
+        <details>
+          <summary>What it let go of</summary>
+          <ul id="mind-gone"></ul>
+        </details>
+      </section>
+
+      <section aria-labelledby="own-title">
+        <h2 id="own-title">By itself</h2>
+        <p id="talking"></p>
+        <h3>What it wants now</h3>
+        <ul id="wants"></ul>
+        <p id="wakes" class="quiet"></p>
+        <ol id="turns"></ol>
+        <details>
+          <summary>What it wrote down for itself</summary>
+          <ol id="diary"></ol>
+        </details>
+      </section>
+
+      <section aria-labelledby="opinions-title">
+        <h2 id="opinions-title">What it thinks of others</h2>
+        <ul id="opinions"></ul>
+      </section>
+
+      <section aria-labelledby="character-title">
+        <h2 id="character-title">What life has made of it</h2>
+        <ul id="changes"></ul>
+        <details>
+          <summary>What the last night changed</summary>
+          <ul id="night-steps"></ul>
+        </details>
+      </section>
+
+      <section aria-labelledby="body-title">
+        <h2 id="body-title">Body</h2>
+        <p id="body-time" class="quiet"></p>
+        <table><tbody id="needs"></tbody></table>
+        <ul id="facts"></ul>
+      </section>
+
+      <section aria-labelledby="room-title">
+        <h2 id="room-title">How it pictures its room</h2>
+        <p class="quiet">Guessed from light, warmth, air, soil and touch over many days. It has never seen the room.</p>
+        <ul id="room"></ul>
+      </section>
+
+      <section aria-labelledby="moments-title">
+        <h2 id="moments-title">Recent moments</h2>
+        <ol id="moments"></ol>
+      </section>
+
+      <section aria-labelledby="memories-title">
+        <h2 id="memories-title">Memories</h2>
+        <button id="show-memories" type="button">Show the newest</button>
+        <ol id="memories"></ol>
+      </section>
+
+      <section class="wide" aria-labelledby="overview-title">
+        <h2 id="overview-title">All it can do and has done</h2>
+        <button id="show-overview" type="button">Show</button>
+        <div id="overview" hidden>
+          <h3>Can do</h3>
+          <ul id="can" class="columns"></ul>
+          <h3>Has done</h3>
+          <p id="since" class="quiet"></p>
+          <ul id="done" class="columns"></ul>
+          <h3>By itself</h3>
+          <ul id="acts" class="columns"></ul>
+          <h3>Its prompts</h3>
+          <p class="quiet">The instructions that its language model gets, word for word. You can read them here; they are changed in the files named below.</p>
+          <div id="prompts"></div>
         </div>
-      </form>
-      <p id="talk-note" role="status"></p>
-      <p id="photo-note" class="quiet">A photo is made smaller here, which also drops where and when it was taken, and is then sent to Anthropic. It is not kept; what it showed is remembered in words.</p>
-      <label id="speak-line" class="switch" hidden><input id="speak" type="checkbox"> Speak aloud</label>
-      <label id="notify-line" class="switch" hidden><input id="notify" type="checkbox"> Tell me when it speaks first, while this page is open</label>
-      <p id="sound-note" class="quiet" hidden>Your browser may send what you dictate, and with some voices what it reads aloud, to its maker.</p>
-    </section>
+      </section>
+    </div>
 
-    <section aria-labelledby="feeling-title">
-      <h2 id="feeling-title">Feels now</h2>
-      <p id="feeling" class="large"></p>
-      <ul id="because"></ul>
-    </section>
+    <div id="view-trials" class="view" hidden>
+      <section class="wide" aria-labelledby="trials-title">
+        <h2 id="trials-title">Trials</h2>
+        <p class="quiet">Made-up friends talk with a plant of their own for simulated days, to test how it answers. None of it is in the memory of the real plant.</p>
+        <ul id="trials"></ul>
+      </section>
 
-    <section aria-labelledby="own-title">
-      <h2 id="own-title">By itself</h2>
-      <p id="talking"></p>
-      <h3>What it wants now</h3>
-      <ul id="wants"></ul>
-      <p id="wakes" class="quiet"></p>
-      <ol id="turns"></ol>
-      <details>
-        <summary>What it wrote down for itself</summary>
-        <ol id="diary"></ol>
-      </details>
-    </section>
-
-    <section aria-labelledby="mind-title">
-      <h2 id="mind-title">What it thinks itself</h2>
-      <p id="mind-note" class="quiet"></p>
-      <ul id="mind"></ul>
-      <details>
-        <summary>What it let go of</summary>
-        <ul id="mind-gone"></ul>
-      </details>
-    </section>
-
-    <section aria-labelledby="opinions-title">
-      <h2 id="opinions-title">What it thinks of others</h2>
-      <ul id="opinions"></ul>
-    </section>
-
-    <section aria-labelledby="character-title">
-      <h2 id="character-title">What life has made of it</h2>
-      <ul id="changes"></ul>
-      <details>
-        <summary>What the last night changed</summary>
-        <ul id="night-steps"></ul>
-      </details>
-    </section>
-
-    <section aria-labelledby="body-title">
-      <h2 id="body-title">Body</h2>
-      <p id="body-time" class="quiet"></p>
-      <table><tbody id="needs"></tbody></table>
-      <ul id="facts"></ul>
-    </section>
-
-    <section aria-labelledby="room-title">
-      <h2 id="room-title">How it pictures its room</h2>
-      <p class="quiet">Guessed from light, warmth, air, soil and touch over many days. It has never seen the room.</p>
-      <ul id="room"></ul>
-    </section>
-
-    <section aria-labelledby="moments-title">
-      <h2 id="moments-title">Recent moments</h2>
-      <ol id="moments"></ol>
-    </section>
-
-    <section aria-labelledby="memories-title">
-      <h2 id="memories-title">Memories</h2>
-      <button id="show-memories" type="button">Show the newest</button>
-      <ol id="memories"></ol>
-    </section>
+      <section id="trial" class="wide" aria-labelledby="trial-title" hidden>
+        <h2 id="trial-title"></h2>
+        <div id="trial-head"></div>
+        <div id="trial-days"></div>
+      </section>
+    </div>
   </main>
 
   <dialog id="why" aria-labelledby="why-title">

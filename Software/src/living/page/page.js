@@ -149,6 +149,30 @@ function momentItem(moment) {
   return item;
 }
 
+// ---------- tabs: the address says which is open, so that a reload and the back button keep it ----------
+
+const TABS = ["talk", "mind", "trials"];
+let onlyTrials = false;
+
+function showTab() {
+  const [asked, ...rest] = location.hash.slice(1).split("/");
+  const open = onlyTrials ? "trials" : TABS.includes(asked) ? asked : "talk";
+  for (const tab of TABS) {
+    at(`view-${tab}`).hidden = tab !== open;
+    at(`tab-${tab}`).hidden = onlyTrials && tab !== "trials";
+    at(`tab-${tab}`).setAttribute("aria-current", tab === open ? "page" : "false");
+  }
+  if (open === "trials") openTrials(...rest);
+}
+
+function showOnlyTrials() {
+  onlyTrials = true;
+  at("title").textContent = document.title = "Trials";
+  at("health").textContent = "Only the trials are shown. No plant lives here, and looking costs nothing.";
+  at("health").className = "quiet";
+  showTab();
+}
+
 const DID = { look: "Looked around", remember: "Tried to remember", think_of: "Thought of", make_up_mind: "Made up its mind about", write: "Wrote", say: "Said", use: "Used", sleep: "Went to sleep", look_back: "Looked back at its talks", change_mind: "Wrote in its own notes about", let_go_of: "Let go of its note on" };
 const NOTE_KINDS = { thing: "Things", belief: "Beliefs", way: "Ways of talking", self: "Itself" };
 
@@ -447,6 +471,7 @@ async function refresh() {
   clearTimeout(timer);
   try {
     const health = await ask("/health");
+    if (health.only_trials) return showOnlyTrials(); // there is no plant to ask about
     showHealth(health);
     showVoice(health);
     showName(health);
