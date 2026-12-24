@@ -501,3 +501,32 @@ def test_a_new_note_waits_after_the_last_one_but_a_change_does_not() -> None:
     assert [(one.name, one.text) for one in after.own_mind.notes] == [("rain", "Rain is dull.")]
     after, _ = subject.look_back(state, ["x"], None, NOON + timedelta(days=2), model=given, settings=Settings(), name="Ian")
     assert [one.name for one in after.own_mind.notes] == ["rain", "jazz"]
+
+
+@pytest.mark.parametrize("text", [
+    "I dislike pineapple, because it tastes too sharp to me.", "I have eaten better pizza.", "I like it more than what I've played before.",
+    "I watched too many slow ones.", "When I play ranked games, losing stings.", "Het smaakt mij te zuur.",
+])
+def test_a_note_claims_no_experience_that_it_cannot_have(text: str) -> None:
+    given = FakeMind({"changes": [change("pizza", text)]})
+    after, acts = subject.look_back(with_anna(), ["x"], None, NOON, model=given, settings=SETTINGS, name="Ian")
+    assert after.own_mind.notes == ()
+    assert "never did" in acts[0].result
+
+
+@pytest.mark.parametrize("text", [
+    "I dislike pineapple on pizza, because sweet on salty sounds like a quarrel.", "I have never eaten, and food talk still draws me in.",
+    "I like how people talk about games they played.", "I see why people watch the same film twice.",
+])
+def test_a_view_without_a_claim_is_kept(text: str) -> None:
+    given = FakeMind({"changes": [change("pizza", text)]})
+    after, _ = subject.look_back(with_anna(), ["x"], None, NOON, model=given, settings=SETTINGS, name="Ian")
+    assert [one.text for one in after.own_mind.notes] == [text]
+
+
+def test_it_knows_beforehand_when_a_new_note_has_to_wait() -> None:
+    state = with_anna().model_copy(update={"own_mind": OwnMind(notes=(note("rain"),))})
+    for days, is_told in ((1, True), (2, False)):
+        mind = FakeMind({"changes": []})
+        subject.look_back(state, ["x"], None, NOON + timedelta(days=days), model=mind, settings=Settings(), name="Ian")
+        assert (subject.NO_NEW_NOTE in mind.prompts[0][1]) is is_told

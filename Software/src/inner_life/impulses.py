@@ -13,7 +13,7 @@ from typing import Final, NamedTuple
 from .config import Settings
 from .opinions import cares_about, key_of, soreness, trust_in
 from .response import read_prompt
-from .types import Heard, LifeState, Opinion, Pad
+from .types import Heard, LifeState, Opinion, Pad, Talked
 
 # How good or bad words are for it
 KINDNESS: Final = 0.5  # the judge feels kind and harsh words too, and what it feels lasts for hours
@@ -49,6 +49,12 @@ CARING: Final = frozenset({"stay close", "make up for it"})
 AT_GOODBYE: Final = CARING | {"take it in"}  # nothing that goes on with a talk which they end
 CARES_ON: Final = 0.4  # how much it still wants to stay close after neutral words
 CARES_HALF_MINUTES: Final = 15.0
+# What it can do once too often in a row. Caring and standing its ground are not among them
+WEARS_OFF: Final = frozenset({"dig in", "say your view", "play along", "tease back"})
+ROW_LASTS: Final = timedelta(minutes=30)
+MOST_TIRED: Final = 3  # times in a row, from which it does not wear off any more
+OPEN_ENDED: Final = re.compile(r"\W*(?:(?:it|that|dat|het) )?(?:(?:all |really )?depends\b|hangt er ?van af\b|ligt eraan\b)", re.IGNORECASE)
+TAKE_A_SIDE: Final = "You said lately that it depends. Do not say so again: tell which way you lean, and what decides it for you."
 SAD: Final = -0.2  # their mood from which it keeps its own views out
 
 
@@ -109,11 +115,13 @@ def used_to(person: Opinion, heard: Heard, liked: float, settings: Settings) -> 
 
 def impulses(
     heard: Heard, feeling: Pad, person: Opinion | None, state: LifeState, now: datetime, settings: Settings, *, rested: float = 1.0,
+    is_asked: bool = False,
 ) -> tuple[Impulse, ...]:
     """Work out what it wants to do with words, strongest first: one impulse, or two when they are about as strong.
 
     Somebody in trouble comes before its own mood, and so does what it did wrong. When nobody can tell whether they are upset or
-    joking there is none, because `talking` has directions of its own for that.
+    joking there is none, because `talking` has directions of its own for that. `is_asked` is for a question: who asks wants its
+    view first, and digging into the question instead sounds like dodging it.
     """
     if heard.needs_help:
         return (Impulse("stay close", 1.0),)
@@ -131,7 +139,8 @@ def impulses(
         "tease back": heard.tease * (0.35 + 0.6 * liked + 0.3 * good + 0.2 * stirred - 0.6 * low),
         "play along": heard.fun * (0.55 + 0.4 * good + 0.2 * stirred - 0.6 * low),
         "dig in": heard.interest * (0.5 + 0.4 * stirred + 0.1 * liked - 0.4 * low),
-        "say your view": 0.08 + 0.45 * heard.interest * (0.6 + 0.4 * good) + 0.15 * max(0.0, feeling.dominance) - 0.3 * low,
+        "say your view": 0.08 + 0.45 * heard.interest * (0.6 + 0.4 * good) + 0.15 * max(0.0, feeling.dominance) - 0.3 * low
+        + settings.impulse_asked * is_asked,
         "push back": 1.1 * heard.offence + 0.6 * max(0.0, -heard.regard) + 0.6 * heard.tease * (1 - liked) + 0.3 * low * stirred,
         "be glad with them": 0.75 * max(0.0, heard.their_mood) * (0.3 + 0.7 * liked),
         "take it in": 0.9 * is_nice * (0.4 + 0.6 * liked) if heard.effect >= 0.3 else 0.0,  # a greeting is no compliment
@@ -139,18 +148,26 @@ def impulses(
         "let it go": 0.2 + 0.5 * low + 0.35 * drained + 0.5 * tired - 0.25 * max(heard.interest, heard.fun, is_nice),
     }
     before = state.talked
+    row = _row(before, now) if before.impulse in WEARS_OFF else 0
     if before.impulse in pulls and before.impulse_at and before.impulse_to == key_of(state.talks_with):
         lasted = max(0.0, (now - before.impulse_at) / timedelta(minutes=1))
         if before.impulse == "stay close" and heard.their_mood <= 0 and not heard.offence and heard.fun < WORTH_FUN:
             pulls["stay close"] += CARES_ON * 0.5 ** (lasted / CARES_HALF_MINUTES)  # "yeah" after bad news does not end that
         # Others only go on when these words give them something too
         elif pulls[before.impulse] > 0:
-            pulls[before.impulse] += settings.impulse_lasts * 0.5 ** (lasted / settings.impulse_half_life_minutes)
+            pulls[before.impulse] += settings.impulse_lasts * 0.5 ** (lasted / settings.impulse_half_life_minutes) * (row < 2)
+    if row >= 2:
+        pulls[before.impulse] *= 1 - settings.impulse_tires * (min(row, MOST_TIRED) - 1)
     found = sorted((Impulse(name, pull) for name, pull in pulls.items() if pull >= settings.impulse_floor), key=lambda one: -one.pull)
     if not found:
         return ()
     near = [one for one in found[1:2] if found[0].pull - one.pull <= settings.impulse_near and not _clash(found[0].name, one.name)]
     return (found[0], *near)
+
+
+def _row(before: Talked, now: datetime) -> int:
+    """Return how many times in a row it wanted the same in the talk that goes on now."""
+    return before.impulse_row if before.impulse_at and now - before.impulse_at <= ROW_LASTS else 0
 
 
 def _clash(first: str, second: str) -> bool:
@@ -162,7 +179,11 @@ def _clash(first: str, second: str) -> bool:
 def with_impulse(state: LifeState, found: tuple[Impulse, ...], now: datetime) -> LifeState:
     """Keep what it wanted, because that goes on into the next words."""
     name = found[0].name if found else None
-    changes = {"impulse": name, "impulse_at": now if name else None, "impulse_to": key_of(state.talks_with) if name else ""}
+    row = (_row(state.talked, now) if name == state.talked.impulse else 0) + 1
+    changes = {
+        "impulse": name, "impulse_at": now if name else None, "impulse_to": key_of(state.talks_with) if name else "",
+        "impulse_row": row if name else 0,
+    }
     return state.model_copy(update={"talked": state.talked.model_copy(update=changes)})
 
 
@@ -174,11 +195,13 @@ def asks_times(found: tuple[Impulse, ...], *, has_just_asked: bool) -> float:
 # ---------- how it shows ----------
 
 
-def directions(found: tuple[Impulse, ...], feeling: Pad, chance: float, *, with_length: bool = True) -> tuple[str, ...]:
+def directions(
+    found: tuple[Impulse, ...], feeling: Pad, chance: float, *, with_length: bool = True, earlier: Sequence[str] = (),
+) -> tuple[str, ...]:
     """Put impulses in words for the model, and how much it has to say, without naming a feeling.
 
     `chance`, from 0 to 1, lets lengths differ from line to line, as they do between people. `with_length` is off when
-    something else sets how long the answer is.
+    something else sets how long the answer is. `earlier` holds its own lines of this talk, so that it does not leave everything open.
     """
     if not found:
         return ()
@@ -190,7 +213,10 @@ def directions(found: tuple[Impulse, ...], feeling: Pad, chance: float, *, with_
     length = SHORT if chance < short else LONG if chance > 1 - long else PLAIN
     if found[0].name in CARING | {"say how it is"} and length == SHORT:
         length = PLAIN  # its own mood is no reason to be short with somebody who feels bad
-    return (*wanted, *([length] if with_length else []), *([NO_CHEER] if feeling.pleasure <= LOW else []))
+    is_open = found[0].name in {"dig in", "say your view"} and any(OPEN_ENDED.match(line) for line in earlier[-OPENERS_KEPT:])
+    return (
+        *wanted, *([TAKE_A_SIDE] if is_open else []), *([length] if with_length else []), *([NO_CHEER] if feeling.pleasure <= LOW else []),
+    )
 
 
 def calmed(text: str, feeling: Pad) -> str:

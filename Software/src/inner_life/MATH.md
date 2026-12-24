@@ -480,9 +480,17 @@ give it something too; staying close to somebody also goes on through neutral wo
 gives "stay close" alone, and a question how it is gives "say how it is" alone. When it cannot be told whether they are upset, there is
 no impulse. At a goodbye nothing is told that would go on with the talk.
 
+A question adds 0.2 to telling its view, since who asks wants that first; a bare "why" does not. What it wanted twice in a row, whoever it was
+for, loses its bonus and pulls 0.7 times as much, and 0.4 times after three (`WEARS_OFF`: digging in, its view, playing along, teasing), until
+30 minutes pass or it wants something else. Replayed over the 168 messages of the two trials of 24 December 2026, with every person as a
+stranger: digging in came first in 40 instead of 97, its view in 77 instead of 4. That says what it wants to do, not that its answers are better.
+
 **How it shows.** Shorter lines in a low mood and longer ones in a high mood, by chance, so that lengths differ; no exclamation marks below
 $P = -0.12$ (Hancock 2007). It asks something back 1.2 times as often as in 9f when it is curious or close, and just after a question or
 otherwise 0.3 times: bots ask about twice as often as people (Seshadri 2026).
+
+When one of its last 4 lines in the talk began with "it depends", it is told to take a side. A bare "why" comes with the words of its own that
+it is about: the last line of all if that was its own, else its last one to whoever asks.
 
 **What the model is told.** The impulse, never the name of the feeling. Body, feeling and its reasons are left out unless the words are about the
 plant, or a need is urgent and it has not spoken in this talk yet, because a model uses whatever facts it is given (Shin 2026).
@@ -499,6 +507,8 @@ that may be told. It is one call, over at most the 30 liveliest exchanges of the
 secret" can still follow. It changes at most 3 notes, of which 1 is new, at least 1.5 days after the last new one, so it needs weeks to
 build up a view of the world. A note without a reason is not kept, nor one whose reason only tells that it came up in a talk (`NO_REASON`),
 nor one whose reason shares 5 words in a row with that of another note: one reason for everything explains nothing.
+Nor is one that claims what a body in a pot cannot have done, such as "it tastes too sharp to me" (`CLAIMS_TO_HAVE`). That finds plain claims
+only; the prompt has to do the rest. While a new note has to wait, it is told so beforehand.
 Words that fit any talk, such as "people", bring up nothing. A view keeps its last 6 versions.
 
 **What is left out.** Whatever is personal, private, secret, about trouble or told in a bad mood ($m \le -0.2$), and what shares its words with a

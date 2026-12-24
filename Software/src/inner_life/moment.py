@@ -199,6 +199,18 @@ ASKS_WHY: Final = re.compile(r"\b(?:why|how come|how so|what makes you|waarom|ho
 ONLY_WHY: Final = re.compile(
     r"\W*(?:(?:but|and|oh|maar|en) )?(?:why(?:'s that| is that| though)?|how come|waarom|hoezo|hoe komt dat)(?: dan)?\W*", re.IGNORECASE,
 )
+# People often leave the question mark out of a chat
+ASKS_SOMETHING: Final = re.compile(
+    r"\?\W*$|^\W*(?:what'?s?|which|who|how|is|are|do|does|did|can|could|would|should|will|wat|welke?|wie|hoe|zijn|zou|kun|vind)\b|"
+    r"^\W*(?:\w+ ){0,2}\w+ (?:or|of) (?:\w+ ?){1,3}\W*$",
+    re.IGNORECASE,
+)
+# A "why" that says nothing of its own, so that it can only be about what was said just before
+WHY_THAT: Final = re.compile(
+    r"\W*(?:[\w' ]{1,30}[,.] ?)?(?:(?:but|and|oh|maar|en) )?(?:why(?:'s that| is that| though| not| (?:that|this)(?: \w+)?"
+    r"| do you (?:think|say) (?:that|so))?|how come|waarom|hoezo|hoe komt dat)(?: dan)?\W*",
+    re.IGNORECASE,
+)
 TEASED: Final = 0.5
 TOLD_TO_OTHERS: Final = "(something private, told to others)"  # in place of such words, which are kept nowhere
 BEFORE_A_NAME: Final = frozenset({"of", "about", "know", "like", "van", "je", "jij"})  # then the name is what is asked about
@@ -991,7 +1003,9 @@ class Life:
         if self._asks_how_it_is(event, heard, state):
             heard = heard.model_copy(update={"asks_how_it_is": True})
         rested = chances(state, person, feeling.pleasure, event.time, self.settings).rested if self.switches.talking else 1.0
-        return impulses(heard, feeling, person, state, event.time, self.settings, rested=rested)
+        words = straight(event.message or "")
+        is_asked = ASKS_SOMETHING.search(words) is not None and not WHY_THAT.fullmatch(words)
+        return impulses(heard, feeling, person, state, event.time, self.settings, rested=rested, is_asked=is_asked)
 
     def _leaves_it_open(self, event: Event, heard: Heard) -> bool:
         """Tell whether they leave it to the plant what to talk about."""
@@ -1046,10 +1060,24 @@ class Life:
         is_tale = not cares and bool(ASKS_FOR_A_TALE.search(event.message or ""))  # it has a length and a wish of its own
         chance = self._dice(f"length {event.time.isoformat()}")
         return {
-            "impulses": () if is_tale else directions(wants, feeling, chance, with_length=is_plain),
+            "impulses": () if is_tale else directions(
+                wants, feeling, chance, with_length=is_plain, earlier=self._own_lines(event, state),
+            ),
+            "meant": self._meant(event, state),
             **self._told_notes(self._brought_up(event, heard, state, wants)),
             "shows_itself": self._shows_itself(situation, heard, state),
         }
+
+    @staticmethod
+    def _meant(event: Event, state: LifeState) -> str | None:
+        """Return its own words that a short "why" is about: the last line of all if that was its own, else its last one to them."""
+        if not WHY_THAT.fullmatch(straight(event.message or "")):
+            return None
+        talk = for_ears_of(event.who, state.talk)
+        own = [
+            line.text for line in talk if line.speaker == "plant" and (line is talk[-1] or key_of(line.who) == key_of(event.who))
+        ]
+        return own[-1] if own else None
 
     @staticmethod
     def _own_lines(event: Event, state: LifeState) -> list[str]:

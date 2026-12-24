@@ -52,6 +52,16 @@ NO_REASON: Final = re.compile(
     r"(?:somebody|someone) (?:asked|told me|said|mentioned|brought))\b|^asked\b",
     re.IGNORECASE,
 )
+# What a body in a pot cannot have done. "I have never eaten" is true and may stay
+_DID: Final = r"eaten|ate|tasted|drunk|drank|watched|played|visited|travell?ed|smelled|smelt|cooked|swum"
+CLAIMS_TO_HAVE: Final = re.compile(
+    rf"\bi(?:'ve| have| had)?(?: (?:once|just|already|often|always|even|really))? (?:{_DID})\b|"
+    r"\b(?:when|whenever|if|after|before) i (?:eat|taste|drink|watch|play|smell|cook|travel|swim)\b|"
+    r"\b(?:tastes?|smells?)\b[^.;]{0,30}\b(?:to|for) me\b|\b(?:smaakt|ruikt|proeft) (?:me|mij|voor mij)\b|"
+    r"\bik (?:heb|had)\b[^.;]{0,30}\b(?:gegeten|geproefd|gedronken|gespeeld|gekookt)\b",
+    re.IGNORECASE,
+)
+NO_NEW_NOTE: Final = "You wrote a new note lately, so write no new one now: it would not be kept. You can still change or drop one."
 # Words that are in talks about anything, so that they would bring up a note all the time
 TOO_GENERAL: Final = frozenset(
     """
@@ -340,10 +350,12 @@ def look_back(
     mind = _without_faded(state.own_mind, now, settings)
     before = {key_of(one.name) for one in mind.notes}
     lines = [f"{one.name} ({one.kind}): {one.text}{_links(one)} You wrote why: {one.why}" for one in mind.notes]
+    has_new = any(now - one.first < timedelta(days=settings.new_note_days) for one in mind.notes)
     blocks = [
         "\n- ".join(["Your notes now:", *lines]) if lines else "You have no notes yet.",
         "\n- ".join(["Said in your talks since you last looked back, oldest first:", *talks]),
         f"What you feel now: {feeling}." if feeling else "",
+        NO_NEW_NOTE if has_new else "",
         "What do you want to change in your notes, if anything?",
     ]
     called_so = f"\n\nPeople call you {name}." if name else ""
@@ -411,14 +423,23 @@ class _Wish(NamedTuple):
         )
 
 
-def why_not(wish: _Wish, state: LifeState, name: str | None = None) -> str | None:
-    """Tell why a note may not be kept, None when it may. This is about whom it could harm, never about what it thinks."""
+def _why_unfit(wish: _Wish) -> str | None:
+    """Tell what is wrong with a note by itself, whoever it knows."""
     if not (wish.name and wish.text and wish.why):
         return "it needs a name, a view and a reason"
     if len(wish.name) > NAME_LONGEST or len(wish.text) > TEXT_LONGEST or len(wish.why) > WHY_LONGEST:
         return "it has to be shorter"
     if len(wish.why.split()) < WHY_FEWEST or NO_REASON.search(straight(wish.why)):
         return "that tells how it came up, not why you think so"
+    if CLAIMS_TO_HAVE.search(straight(f"{wish.text} . {wish.why}")):
+        return "it tells of something that you never did, such as eating or playing. Say what draws you in or puts you off without that"
+    return None
+
+
+def why_not(wish: _Wish, state: LifeState, name: str | None = None) -> str | None:
+    """Tell why a note may not be kept, None when it may. This is about whom it could harm, never about what it thinks."""
+    if why := _why_unfit(wish):
+        return why
     whole = " . ".join([wish.name, wish.text, wish.why, *wish.words, *(f"{one.how} {one.to}" for one in wish.links)])
     own = parts_of_name(name) if name else set()
     others = [one for one in state.opinions if one.kind in {"person", "plant"} and not (name and key_of(one.name) == key_of(name))]

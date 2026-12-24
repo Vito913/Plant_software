@@ -888,6 +888,7 @@ class Talked(Shape):
         impulse: What it last wanted to do in a talk, see `impulses`; it goes on for a while
         impulse_at: When that was
         impulse_to: Towards whom, by the key of their name
+        impulse_row: How many times in a row it wanted that, whoever it was for
         trouble: When somebody last was, or perhaps was, in trouble or felt bad in a talk with it, by the key of their name
     """
 
@@ -900,6 +901,7 @@ class Talked(Shape):
     impulse: str | None = None
     impulse_at: AwareDatetime | None = None
     impulse_to: str = ""
+    impulse_row: Annotated[int, Field(ge=0)] = 0
     trouble: dict[str, AwareDatetime] = {}
 
 

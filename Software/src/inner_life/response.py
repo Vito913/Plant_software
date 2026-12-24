@@ -82,6 +82,7 @@ type Forgot = Literal["gone", "unknown", "unclear"]
 type Beside = Literal["now", "later"]  # it joins in with others: at once, or with a question to everybody that nobody answered
 BACKGROUND: Final = "What you notice now. It is background, so leave it out unless they ask about it or it just changed:"
 OWN_VIEWS: Final = "Where you stand on this yourself, from your own notes:"
+YOUR_OWN_WORDS: Final = "Those were your words, not theirs. Give your own reason for them, or say that you have none."
 OWN_WAY: Final = "How you have come to want to talk, when it fits here:"
 WANTS: Final = "What you want to do now, in answer to them:"
 UNCHANGED: Final = "Nothing has clearly changed yet. That takes weeks or months."
@@ -173,6 +174,7 @@ def respond(
     views: Sequence[str] = (),
     way: str | None = None,
     shows_itself: bool = True,
+    meant: str | None = None,
 ) -> Reply:
     """Let the plant say something about this moment.
 
@@ -201,6 +203,7 @@ def respond(
         impulses: What it wants to do with the words, as directions; None when it is told only what it feels
         views: What it thinks about the subject by itself
         way: How it wants to talk, from what it found out about that by itself
+        meant: Its own earlier words that they ask about with a short "why"
         shows_itself: False leaves out its body, its feeling and where that comes from, since the talk is about something else
 
     Returns:
@@ -229,6 +232,8 @@ def respond(
     prompt += f"\n\n{OWN_WAY} {way}" if way else ""
     if situation.event.message is not None:
         prompt += f"\n\n{_words_now(situation.event, state, beside)}"
+    if meant:
+        prompt += f" They ask about what you said yourself just before: {quoted(meant, LINE_KEPT)} {YOUR_OWN_WORDS}"
     prompt += f" Answer in {language}." if language else ""
     prompt += f"\n\n{WANTS} {' '.join(impulses)}" if impulses else ""
     prompt += f"\n\n{' '.join(manner)}" if manner else ""

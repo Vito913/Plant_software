@@ -392,3 +392,88 @@ def test_insults_are_no_part_of_a_drought() -> None:
 
 def test_marks_beside_a_question_leave_no_stray_period() -> None:
     assert "?." not in calmed("Ha! Really?! No way!", Pad())
+
+
+# ---------- not always the same ----------
+
+
+def in_a_row(name: str, times: int, *, minutes_ago: float = 1) -> LifeState:
+    state = LifeState.newborn(NOON).model_copy(update={"talks_with": "Anna"})
+    for place in range(times, 0, -1):
+        state = subject.with_impulse(state, (subject.Impulse(name, 1.0),), NOON - timedelta(minutes=minutes_ago * place))
+    return state
+
+
+def test_what_it_did_twice_in_a_row_gives_way_to_something_else() -> None:
+    line = {"interest": 0.5}
+    assert wants(line, state=in_a_row("dig in", 1)) == ["dig in"]
+    assert wants(line, state=in_a_row("dig in", 2))[0] == "say your view"
+    assert wants(line, state=in_a_row("dig in", 2).model_copy(update={"talks_with": "Ben"}))[0] == "say your view"  # whoever it was for
+    assert wants(line, state=in_a_row("dig in", 2, minutes_ago=60))[0] == "dig in"  # another talk
+
+
+def test_what_grips_it_goes_on_all_the_same() -> None:
+    assert wants({"interest": 1.0}, Pad(arousal=0.5), state=in_a_row("dig in", 2))[0] == "dig in"
+
+
+def test_caring_does_not_wear_off() -> None:
+    assert wants(SAD, who=FRIEND, state=in_a_row("stay close", 5)) == ["stay close"]
+    assert wants({"offence": 0.8, "effect": -0.5}, state=in_a_row("push back", 5))[0] == "push back"
+
+
+@pytest.mark.parametrize(("earlier", "is_told"), [
+    (["Depends on the film."], True),
+    (["it depends, really", "a", "b", "c"], True),
+    (["Dat hangt ervan af."], True),
+    (["it depends", "a", "b", "c", "d"], False),
+    (["I never depend on it."], False),
+])
+def test_it_does_not_leave_everything_open(earlier: list[str], *, is_told: bool) -> None:
+    told = directions((subject.Impulse("dig in", 1.0),), Pad(), 0.5, earlier=earlier)
+    assert (subject.TAKE_A_SIDE in told) is is_told
+
+
+def test_who_is_upset_is_not_told_to_get_a_side() -> None:
+    assert subject.TAKE_A_SIDE not in directions((subject.Impulse("stay close", 1.0),), Pad(), 0.5, earlier=["Depends."])
+
+
+# ---------- whose words they ask about ----------
+
+
+@pytest.mark.parametrize("why", ["why?", "why that one", "why do you think that", "oh thats interesting, why?", "waarom dan?"])
+def test_a_short_why_is_about_its_own_last_words(why: str) -> None:
+    life = alive(film=STORY, why=STORY, oh=STORY, waarom=STORY, model=FakeModel("A slow one."))
+    life.hear("film tonight?", NOON, "Tom")
+    life.hear(why, NOON + timedelta(minutes=1), "Sam")  # who asks about what it said to somebody else
+    assert 'what you said yourself just before: "A slow one."' in life._model.prompts[-1][1]
+
+
+def test_a_why_about_something_else_is_left_as_it_is() -> None:
+    life = alive(film=STORY, why=STORY)
+    life.hear("why?", NOON, "Tom")
+    assert "what you said yourself" not in life._model.prompts[-1][1]  # it has said nothing yet
+    life.hear("why do people like sad songs so much", NOON + timedelta(minutes=1), "Tom")
+    assert "what you said yourself" not in life._model.prompts[-1][1]
+
+
+# ---------- asked what it thinks ----------
+
+
+@pytest.mark.parametrize("text", [
+    "is silence awkward or nice", "do books beat movies?", "autumn or spring", "whats the most overrated thing in the world",
+    "is stilte fijn?",
+])
+def test_a_question_gets_its_view(text: str) -> None:
+    life = alive(**{text.partition(" ")[0]: {"interest": 0.5, "about_plant": False}})
+    assert life.hear(text, NOON, "Sam").impulses[0] == "say your view"
+
+
+@pytest.mark.parametrize(("text", "meaning", "first"), [
+    ("people decide first and find reasons later", {"interest": 0.7}, "dig in"),  # nothing is asked
+    ("knock knock, who is it?", {"fun": 0.8, "interest": 0.2}, "play along"),
+    ("what do i do now?", {"their_mood": -0.7, "interest": 0.3}, "stay close"),
+    ("are you stupid?", {"offence": 0.8, "effect": -0.6}, "push back"),
+])
+def test_a_question_does_not_always_ask_for_a_view(text: str, meaning: dict[str, object], first: str) -> None:
+    life = alive(**{re.split(r"\W", text)[0]: {"about_plant": False, **meaning}})
+    assert life.hear(text, NOON, "Sam").impulses[0] == first

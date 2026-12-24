@@ -120,6 +120,8 @@ class Settings(Shape):
     impulse_near: Unit = 0.08  # a second one this close to the first is told too
     impulse_lasts: Unit = 0.2  # what an impulse from just before adds to the same one now
     impulse_half_life_minutes: Positive = 6.0
+    impulse_asked: Unit = 0.2  # what a question adds to telling its view
+    impulse_tires: Unit = 0.3  # what it wanted twice in a row pulls this much less, and as much less again after three times
 
     # reflection
     reflection_limit_pleasure: Unit = 0.05
