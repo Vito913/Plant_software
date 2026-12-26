@@ -94,13 +94,16 @@ RIDDLES: Final[tuple[Riddle, ...]] = (
     _riddle("What has keys but cannot open a single lock?", "piano, keyboard"),
     _riddle("What has hands but cannot clap?", "clock, watch", "Wat heeft wijzers maar kan niets aanwijzen?", "klok, horloge"),
     _riddle("What has one eye but cannot see?", "needle", "Wat heeft één oog maar kan niet zien?", "naald"),
-    _riddle("What has a neck but no head?", "bottle", "Wat heeft een hals maar geen hoofd?", "fles"),
-    _riddle("What has many teeth but cannot bite?", "comb", "Wat heeft veel tanden maar kan niet bijten?", "kam"),
+    _riddle("What has a neck but no head?", "bottle, guitar, shirt, sweater",
+            "Wat heeft een hals maar geen hoofd?", "fles, gitaar, shirt, trui"),
+    _riddle("What has many teeth but cannot bite?", "comb, saw, zipper, zip, gear, rake",
+            "Wat heeft veel tanden maar kan niet bijten?", "kam, zaag, rits, tandwiel, hark"),
     _riddle(
         "What can travel around the world while staying in a corner?", "stamp, postage stamp",
         "Wat reist de hele wereld rond en blijft toch in een hoekje?", "postzegel",
     ),
-    _riddle("What goes up but never comes down?", "age", "Wat gaat altijd omhoog en nooit omlaag?", "leeftijd"),
+    _riddle("What goes up but never comes down?", "age, your age, my age",
+            "Wat gaat altijd omhoog en nooit omlaag?", "leeftijd, je leeftijd, mijn leeftijd"),
     _riddle(
         "The more you take, the more you leave behind. What are they?", "footsteps, footstep, steps, footprints, footprint",
         "Hoe meer je er zet, hoe meer je er achterlaat. Wat zijn het?", "voetstappen, voetstap, stappen, voetafdrukken",
@@ -108,8 +111,8 @@ RIDDLES: Final[tuple[Riddle, ...]] = (
     _riddle(
         "What can you catch but never throw?", "cold, flu", "Wat kun je wel vatten maar niet gooien?", "kou, verkoudheid, koutje",
     ),
-    _riddle("What belongs to you, but other people use it more than you do?", "name", "Wat is van jou, maar gebruiken anderen vaker?",
-            "naam"),
+    _riddle("What belongs to you, but other people use it more than you do?", "name, your name, my name",
+            "Wat is van jou, maar gebruiken anderen vaker?", "naam, je naam, mijn naam"),
     _riddle(
         "What has cities but no houses, forests but no trees, and rivers but no water?", "map, atlas",
         "Wat heeft steden zonder huizen, bossen zonder bomen en rivieren zonder water?", "kaart, landkaart, atlas, wereldkaart",

@@ -29,6 +29,12 @@ CAT = ("cat", "kitten", "kat", "poes")
     ("I played a game yesterday", None), ("good game", None), ("i want to play a game with my brother", None), ("nice riddle!", None),
     ("that was a good riddle", None), ("i have 20 questions for my exam", None), ("the game last night was amazing", None),
     ("what game are you playing", None), ("i'm thinking of something sad", None), ("tell me a joke", None), ("vertel een verhaaltje", None),
+    ("I'm bored. Give me a riddle!", "riddle"), ("hahaha! give me a riddle", "riddle"), ("no, give me a riddle", "riddle"),
+    ("20 questions, you think of something and I guess", "it thinks"), ("ik denk aan iets, jij raadt", "they think"),
+    ("I need a gift for my mom. Can you think of something?", None), ("I'm bored, can you think of something?", None),
+    ("Ik verveel me, bedenk iets", None), ("I'm thinking of something, maybe moving to Utrecht", None),
+    ("I'll think of something", None), ("No 20 questions please", None), ("no would you rather please", None),
+    ("nee geen raadsel", None), ("my exam has 40 pages, 20 questions", None), ("what about the game?", None),
     ("you guess", None), ("i have a riddle for you", None), ("he is such a riddle to me", None), ("i'm thinking of moving", None),
 ])
 def test_who_asks_for_which_game(message: str, game: str | None) -> None:
@@ -44,10 +50,53 @@ def test_who_asks_for_which_game(message: str, game: str | None) -> None:
     ("is it bigger than a cat?", False), ("is it like a cat?", False), ("does it eat cats?", False), ("not a cat", False),
     ("it's not a cat", False),
     ("is it a cat toy?", False), ("is it a dog?", False), ("my cat is asleep", False), ("does a cat like it?", False),
-    ("groter dan een kat?", False),
+    ("groter dan een kat?", False), ("@Ian is it a cat?", True), ("Ian is it a cat?", True), ("isn't it a cat?", True),
+    ("sorry, my cat", False),
 ])
 def test_a_right_guess_is_told_from_a_comparison(message: str, *, is_so: bool) -> None:
-    assert is_guessed(message, CAT) is is_so
+    assert is_guessed(message, CAT, "Ian") is is_so
+
+
+@pytest.mark.parametrize(("message", "names", "is_so"), [
+    ("Morgen!", ("future", "tomorrow", "toekomst", "morgen"), False), ("goede morgen", ("future", "tomorrow", "morgen"), False),
+    ("ok tomorrow then", ("future", "tomorrow", "morgen"), False), ("is it tomorrow?", ("future", "tomorrow", "morgen"), True),
+    ("tomorrow", ("future", "tomorrow", "morgen"), True), ("it's cold today", ("cold", "kou"), False), ("so cold!", ("cold", "kou"), False),
+    ("a cold", ("cold", "kou"), True), ("ben weg", ("road", "weg"), False), ("sorry, moet weg", ("road", "weg"), False),
+    ("een weg", ("road", "weg"), True), ("is het een weg?", ("road", "weg"), True), ("what's your name", ("name", "naam"), False),
+    ("your name?", ("name", "your name"), True), ("hold on, my phone", ("telephone", "phone"), False),
+    ("a phone?", ("telephone", "phone"), True),
+])
+def test_a_greeting_or_a_remark_with_an_everyday_word_is_no_guess(message: str, names: tuple[str, ...], *, is_so: bool) -> None:
+    assert is_guessed(message, names) is is_so
+
+
+@pytest.mark.parametrize(("key", "text", "is_so"), [
+    ("thing: bee", "Nee, daar hoort het niet bij.", False), ("thing: bee", "Ja, vooral bij mooi weer.", False),
+    ("thing: bee", "No, it has never been in a house.", False), ("thing: bee", "Ja, het is een bij.", True),
+    ("thing: bee", "Bijen zijn het.", False), ("thing: bee", "Yes, bees do.", True), ("thing: bee", "Ja, hommels wel.", True),
+    ("riddle: glove", "Nee, want dat zou raar zijn.", False), ("riddle: glove", "Warm, een want!", True),
+    ("riddle: light", "Een klein licht hintje: buiten.", False), ("riddle: future", "Misschien morgen.", False),
+    ("thing: cat", "Yes, cats are.", True),
+])
+def test_everyday_words_in_an_answer_do_not_give_it_away(key: str, text: str, *, is_so: bool) -> None:
+    assert subject._mentions(text, subject._names(subject._find(key))) is is_so
+
+
+@pytest.mark.parametrize(("message", "is_so"), [
+    ("stop het spel", True), ("stop met het spel", True), ("stop game", True), ("let's not play anymore", True), ("stop", True),
+    ("no, stop", True), ("ik wil niet meer spelen", True), ("stop maar", True), ("i want to stop playing", True),
+    ("haha stop, I'm laughing so hard", False), ("never mind, is it alive?", False), ("don't stop", False), ("does it stop?", False),
+])
+def test_only_words_that_ask_for_it_stop_a_game(message: str, *, is_so: bool) -> None:
+    assert subject._is_said(subject.STOP, message, subject._parts(message)) is is_so
+
+
+@pytest.mark.parametrize(("message", "is_so"), [
+    ("i give up", True), ("ok, tell me", True), ("I give up, what is it?", True), ("I give up on this one, tell me the answer", True),
+    ("Tell me, is it alive?", False), ("ok tell me: can it fly?", False), ("i give up. is it a dog?", False),
+])
+def test_a_question_beside_it_goes_before_giving_up(message: str, *, is_so: bool) -> None:
+    assert subject._is_said(subject.GIVES_UP, message, subject._parts(message)) is is_so
 
 
 @pytest.mark.parametrize(("message", "is_so"), [
@@ -57,6 +106,7 @@ def test_a_right_guess_is_told_from_a_comparison(message: str, *, is_so: bool) -
     ("how are you?", False), ("why?", False), ("really?", False), ("is anna coming tonight?", False), ("can you repeat it?", False),
     ("is it raining there?", False), ("lol", False), ("you ok?", False), ("hmm let me think", False), ("ok?", False),
     ("my exam went well, it was hard", False), ("is it ok if i go on tomorrow", False),
+    ("are they coming tonight?", False), ("did you see that?", False), ("it's a nice day", False), ("I think it's a good idea", False),
 ])
 def test_a_question_for_yes_or_no_is_counted_and_other_words_are_not(message: str, *, is_so: bool) -> None:
     assert subject._is_counted(message, subject._parts(message, "Ian")) is is_so
@@ -66,7 +116,8 @@ def test_a_question_for_yes_or_no_is_counted_and_other_words_are_not(message: st
     ("yes", True), ("nope", True), ("sort of", True), ("no but it's close", True), ("nee", True), ("soms wel", True),
     ("i don't know", True),
     ("only in summer", True), ("you got it!", True), ("how are you?", False), ("my exam went well", False), ("why do you ask", False),
-    ("i failed my test", False),
+    ("i failed my test", False), ("brb", False), ("one sec", False), ("it's my birthday tomorrow!", False), ("it's yellow", True),
+    ("no way, did Ben really say that?", False),
 ])
 def test_an_answer_is_told_from_talk(message: str, *, is_so: bool) -> None:
     assert subject._is_answer(subject._parts(message), message) is is_so
@@ -104,6 +155,7 @@ def test_no_riddle_gives_its_answer_away_and_nothing_in_the_lists_has_a_digit() 
 def test_every_thing_and_riddle_can_be_guessed_by_every_name_in_both_languages() -> None:
     for names in [(*one.english, *one.dutch) for one in THINGS] + [(*one.answers, *one.dutch_answers) for one in RIDDLES]:
         for name in names:
-            assert is_guessed(f"is it a {name}?", names), name
-            assert is_guessed(f"het is een {name}", names), name
-            assert is_guessed(name.upper(), names), name
+            is_whose = name.split()[0] in {"your", "my", "je", "mijn"}  # "your name" takes no article
+            assert is_guessed(f"is it {name}?" if is_whose else f"is it a {name}?", names), name
+            assert is_guessed(f"het is {name}" if is_whose else f"het is een {name}", names), name
+            assert is_guessed(name.upper(), names) or name in subject.GREETS, name  # "Morgen!" says hello

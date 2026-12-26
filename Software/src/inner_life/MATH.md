@@ -619,8 +619,17 @@ Homes: `games.py` with `game_lists.py`, and `photos.py`. All numbers are our own
 What it thinks of and which riddle it takes is one even draw from those not used lately. Code finds the right guess, so another name for the same thing
 counts only if the model begins with "You got it". An answer that was replaced by the fixed line does not use up a question. Giving up
 counts for the plant, stopping for nobody. A move sets aside whether it wants to talk, how long it answers and what it wants to bring up (9e, 9f, 9j), but
-no game begins while it wants quiet. Any sign of need, a very low mood (-0.5), an offence, a goodbye or a secret goes before the game. "Is it a
-bomb?" is a guess only in a running game, as a short question about "it" and without words of real danger.
+no game begins while it wants quiet.
+
+Any sign of need, a mood of -0.4 or lower (the line at which trouble is kept), one of -0.2 or lower about their own life, an offence, a goodbye or a secret
+goes before the game. Below 0, only a plain guess, question or answer is a move, and a kind answer is never replaced by a question of the game. In a group,
+games neither go on nor begin for 30 minutes after anybody there was in trouble. "Is it a bomb?" is no cry for help only when a player asks it right after
+the plant's move, before anybody else spoke, and the thing is on a short list of objects. Illness, violence, fire and loss always stay serious.
+
+A game begins only when the words ask for it: not at "can you think of something?", and never at a refusal. It ends when somebody asks to stop or gives up
+and asks nothing beside it. In a group, words that were not said to the plant are a move only when they are plainly one: a short question about "it", the right
+guess, giving up, or a bare yes or no to its question. A name that is also an everyday word ("bij", "want", "morgen") counts as named only with an article,
+behind "it is", or alone.
 
 **Photos.** A photo counts as one of itself when the words say so, or when it shows one potted plant and neither words nor photo name another. In doubt it does not.
 Kept are 12 looks of at most 400 characters, only the sentences about the plant. A second photo within an hour replaces the first. When there are too
