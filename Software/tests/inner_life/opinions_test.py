@@ -1,6 +1,7 @@
 """Belief, disbelief and uncertainty; offence, grudges and what eases them."""
 
 from datetime import datetime, timedelta
+from itertools import pairwise
 import json
 
 import pytest
@@ -9,6 +10,9 @@ from src.inner_life.config import Settings
 from src.inner_life.opinions import (
     after_event,
     after_words,
+    as_meant,
+    blame_left,
+    blame_of,
     certainty,
     coloured,
     find,
@@ -414,3 +418,118 @@ def test_a_small_hurt_is_not_told_as_a_grudge() -> None:
     lines = " ".join(in_words(told((0, STING))[0], later(hours=14), SETTINGS))
     assert "grudge" not in lines
     assert "no reason to be short" in lines
+
+
+def sore_after(tease: float, offence: float, *, hours: float = 1, then: Heard | None = None) -> float:
+    """How sore it is after one line that teases and offends that much, and perhaps another one."""
+    words = Heard(effect=-0.8 * offence, offence=offence, tease=tease, gist="said it", listener="test")
+    lines = [(0.0, taken_lightly(words)), *([(0.5, then)] if then else [])]
+    return soreness(find(told(*lines), "Anna"), later(hours=hours), SETTINGS)
+
+
+@pytest.mark.parametrize("then", [None, Heard(fun=0.8, listener="test")])
+def test_a_hundredth_more_never_decides_between_soreness_and_none(then: Heard | None) -> None:
+    steps = [step / 100 for step in range(101)]
+    for hours in (1, 24, 72):
+        for fixed in (0.0, 0.25, 0.3, 0.45, 0.5, 0.55, 0.6, 0.7):
+            by_offence = [sore_after(fixed, one, hours=hours, then=then) for one in steps]
+            by_tease = [sore_after(one, fixed, hours=hours, then=then) for one in steps]
+            assert max(abs(a - b) for line in (by_offence, by_tease) for a, b in pairwise(line)) < 0.08
+
+
+def test_more_offence_hurts_more_and_more_play_hurts_less() -> None:
+    for fixed in (0.0, 0.3, 0.6):
+        sores = [sore_after(fixed, step / 20) for step in range(21)]
+        assert sores == sorted(sores)
+    sores = [sore_after(step / 20, 0.5) for step in range(21)]
+    assert sores == sorted(sores, reverse=True)
+    assert sores[0] > 0.4
+    assert sores[-1] < 0.2
+
+
+def test_jokes_do_not_take_away_a_real_insult() -> None:
+    joke = Heard(fun=0.8, effect=0.3, listener="test")
+    for offence in (0.5, 0.6, 0.7):
+        words = Heard(effect=-0.7, offence=offence, gist="called you useless", listener="test")
+        joked = told((0, words), *((place / 60, joke) for place in range(1, 21)))
+        left = [soreness(find(one, "Anna"), later(hours=1), SETTINGS) for one in (joked, told((0, words)))]
+        assert left[0] > 0.9 * left[1]
+    small = Heard(effect=-0.3, offence=0.3, gist="said it is boring", listener="test")
+    assert soreness(find(told((0, small), (0.1, joke), (0.2, joke)), "Anna"), later(hours=0.2), SETTINGS) < 0.2
+
+
+def test_no_step_of_the_listener_decides_between_soreness_that_lasts_and_none() -> None:
+    sores = [sore_after(0.0, step / 10, hours=0) for step in range(11)]
+    assert sores == sorted(sores)
+    assert sores[1] == 0
+    assert all(before > 0 for before, after in pairwise(sores) if after >= 0.2)
+    assert sores[2] < 0.1
+
+
+def test_how_much_a_bad_word_counts_against_somebody_does_not_jump_either() -> None:
+    bad = [find(told((0, Heard(effect=-step / 100, offence=step / 100, listener="test"))), "Anna") for step in range(1, 101)]
+    sizes = [one.evidence["words"].bad for one in bad]
+    assert sizes == sorted(sizes)
+    assert max(b - a for a, b in pairwise(sizes)) < 0.25
+
+
+# ---------- what was meant ----------
+
+INSULTED = Heard(effect=-0.6, offence=0.6, regard=-0.4, gist="called you useless", listener="test")
+
+
+def meaning(intent: str | None, **more: object) -> Heard:
+    return as_meant(INSULTED.model_copy(update={"intent": intent, **more}))
+
+
+def test_an_accident_hurts_less_and_heals_faster() -> None:
+    deliberate, careless, accident = (find(told((0, meaning(intent))), "Anna") for intent in ("deliberate", "careless", "accident"))
+    for hours in (0, 24, 72):
+        sores = [soreness(one, later(hours=hours), SETTINGS) for one in (deliberate, careless, accident)]
+        assert sores[0] >= sores[1] > 2 * sores[2] - 0.01
+    assert soreness(deliberate, later(hours=72), SETTINGS) > 0.4
+    assert soreness(accident, later(hours=72), SETTINGS) < 0.1
+
+
+def test_without_a_word_on_intent_nothing_changes_and_with_one_nothing_gets_worse() -> None:
+    assert meaning(None) == INSULTED
+    for intent in ("deliberate", "careless", "accident"):
+        words = meaning(intent)
+        assert words.offence <= INSULTED.offence
+        assert words.effect >= INSULTED.effect
+
+
+def test_blame_is_for_an_insult_that_was_meant_and_not_for_a_threat() -> None:
+    assert blame_of(meaning(None)) is None
+    assert blame_of(meaning("deliberate")) == 1
+    assert 0 < blame_of(meaning("careless")) < 0.5
+    assert blame_of(meaning("accident")) == 0
+    assert blame_of(meaning("deliberate", effect=-0.9, offence=0.2)) == 0  # nothing to stand up to
+    assert blame_of(Heard(effect=0.5, intent="deliberate", listener="test")) is None
+
+
+@pytest.mark.parametrize("trouble", ["needs_help", "may_need_help"])
+def test_who_needs_help_is_never_blamed(trouble: str) -> None:
+    words = meaning("deliberate", **{trouble: True})
+    assert blame_of(words) == 0
+    assert words.offence < INSULTED.offence
+
+
+def test_an_honest_apology_makes_the_rest_heal_faster() -> None:
+    sorry = Heard(apology=0.9, listener="test")
+    plain, half, honest = (
+        find(told((0, INSULTED), *([(1, sorry.model_copy(update={"apology": how}))] if how else [])), "Anna") for how in (0, 0.3, 0.9)
+    )
+
+    def share_left(one: Opinion) -> float:
+        return soreness(one, later(hours=2 + 96), SETTINGS) / soreness(one, later(hours=2), SETTINGS)
+
+    assert share_left(plain) > share_left(half) > share_left(honest)
+
+
+def test_what_was_an_insult_does_not_frighten_later_either() -> None:
+    anna = find(told((0, meaning("deliberate"))), "Anna")
+    assert blame_left(anna, later(hours=1), SETTINGS) == pytest.approx(0.5)
+    assert blame_left(find(told((0, meaning("accident"))), "Anna"), later(hours=1), SETTINGS) == 0
+    assert blame_left(find(told((0, INSULTED)), "Anna"), later(hours=1), SETTINGS) is None
+    assert blame_left(None, NOON, SETTINGS) is None

@@ -68,6 +68,8 @@ def reasons(
     dull: tuple[str, float] | None = None,
     stirred: Pad | None = None,
     stirred_by_them: bool = True,
+    concern: float = 0.0,
+    concern_theirs: float = 0.0,
 ) -> tuple[str, ...]:
     """Say where the present feeling comes from, what explains it best first.
 
@@ -85,7 +87,10 @@ def reasons(
         dull: That little changed lately, in words and in pleasure
         stirred: What talk has stirred up
         stirred_by_them: That was mostly whoever speaks now; else it is told without a hint at anybody
+        concern: What the worst trouble of anybody adds to pleasure
+        concern_theirs: What that of whoever speaks now adds; of another one nothing is told but that there is something
     """
+    is_worried = concern_theirs <= -NOTICEABLE  # then their words weigh on it for that, and not because they sting
     found = [
         *_of_words(judgement, appraisal, situation.event),
         *(_Reason(text, pull, stirs=True) for text, pull in between_them if abs(pull) >= NOTICEABLE),
@@ -94,14 +99,16 @@ def reasons(
         *_of_earlier(earlier, before, situation, settings),
         *_of_memories(appraisal, recalled, situation.time),
         *_of_mood(before, settings),
-        *_of_talk(stirred, is_theirs=stirred_by_them),
+        *_of_concern(concern, concern_theirs),
+        *([] if stirred_by_them and is_worried and stirred and stirred.pleasure < 0
+          else _of_talk(stirred, is_theirs=stirred_by_them, told_trouble=concern_theirs < 0)),
         *([_Reason(*dull)] if dull else []),
         *([_Reason(*resting)] if resting and abs(resting[1]) >= NOTICEABLE else []),
     ]
     side = feeling.pleasure
     is_unclear = feeling.arousal >= STIRRED and not any(reason.stirs for reason in found)
     if is_unclear:
-        found.append(_of_change(earlier, situation.time) or _Reason(UNCLEAR_STIR, 0.0))
+        found.append(_of_change(earlier, situation) or _Reason(UNCLEAR_STIR, 0.0))
     if abs(side) < NOTICEABLE:
         return tuple(reason.text for reason in found) or (NOTHING,)
     fitting = [reason.text for reason in found if reason.pull * side > 0]
@@ -202,9 +209,9 @@ def _of_earlier(earlier: Sequence[Moment], before: MoodState, situation: Situati
     found: dict[str, _Reason] = {}
     left = before.emotion
     if left.arousal >= STIRRED / 2 and (moment := _still_felt("arousal", left.arousal, earlier, off, situation.time, settings)):
-        found[moment.id] = _Reason(_lingers(moment, situation.time), 0.0, stirs=True)
+        found[moment.id] = _Reason(_lingers(moment, situation), 0.0, stirs=True)
     if abs(left.pleasure) >= NOTICEABLE and (moment := _still_felt("pleasure", left.pleasure, earlier, off, situation.time, settings)):
-        found[moment.id] = _Reason(_lingers(moment, situation.time), left.pleasure, stirs=moment.id in found)
+        found[moment.id] = _Reason(_lingers(moment, situation), left.pleasure, stirs=moment.id in found)
     return list(found.values())
 
 
@@ -233,15 +240,20 @@ def _still_felt(
     return best
 
 
-def _lingers(moment: Moment, now: datetime) -> str:
-    event = moment.situation.event
-    what = event.facts[0].text if event.message is None else f"a person said {quoted(event.message, QUOTE_KEPT)}."
-    return f"Something from before still lingers, {ago(moment.time, now)}: {what}"
+def _lingers(moment: Moment, now: Situation) -> str:
+    event, speaker = moment.situation.event, now.event.who
+    if event.message is None:
+        what = event.facts[0].text
+    else:
+        is_other = event.who is not None and speaker is not None and event.who.casefold() != speaker.casefold()
+        what = f"{'somebody else' if is_other else 'a person'} said {quoted(event.message, QUOTE_KEPT)}."
+        what += " It has nothing to do with them." if is_other else ""
+    return f"Something from before still lingers, {ago(moment.time, now.time)}: {what}"
 
 
-def _of_change(earlier: Sequence[Moment], now: datetime) -> _Reason | None:
+def _of_change(earlier: Sequence[Moment], now: Situation) -> _Reason | None:
     """Name the last thing that changed around the plant, which the body still feels when a person speaks right after it."""
-    recent = [one for one in earlier if one.situation.event.kind in _STIRRING and now - one.time <= RECENT_CHANGE]
+    recent = [one for one in earlier if one.situation.event.kind in _STIRRING and now.time - one.time <= RECENT_CHANGE]
     return _Reason(_lingers(recent[-1], now), 0.0, stirs=True) if recent else None
 
 
@@ -267,17 +279,34 @@ def _of_mood(before: MoodState, settings: Settings) -> list[_Reason]:
     return [_Reason(f"A {'good' if pull > 0 else 'low'} mood has built up and passes only slowly.", pull)]
 
 
-def _of_talk(stirred: Pad | None, *, is_theirs: bool) -> list[_Reason]:
-    """Name the company of people as a reason, without saying whose words it was."""
+def _of_talk(stirred: Pad | None, *, is_theirs: bool, told_trouble: bool) -> list[_Reason]:
+    """Name the company of people as a reason, without saying whose words it was.
+
+    Somebody who told of trouble is not told that what weighs has nothing to do with them, because part of it does.
+    """
     if stirred is None or abs(stirred.pleasure) < NOTICEABLE:
         return []
     is_lively = stirred.arousal >= STIRRED
     if not is_theirs:
         what = "is still pleasant to it" if stirred.pleasure > 0 else "has not quite passed yet"
-        return [_Reason(f"Something from earlier, which has nothing to do with them, {what}.", stirred.pleasure, stirs=is_lively)]
+        whose = "" if told_trouble and stirred.pleasure < 0 else ", which has nothing to do with them,"
+        return [_Reason(f"Something from earlier{whose} {what}.", stirred.pleasure, stirs=is_lively)]
     if stirred.pleasure > 0:
         return [_Reason("Talking with them is fun." if is_lively else "Talking with them does it good.", stirred.pleasure, stirs=is_lively)]
     return [_Reason("Something they said stings or weighs on it.", stirred.pleasure, stirs=is_lively)]
+
+
+def _of_concern(worst: float, theirs: float) -> list[_Reason]:
+    """Name what whoever speaks goes through. When that of somebody else is worse, only that there is something, never whose it is."""
+    if theirs == 0:
+        text = "Something from earlier, which has nothing to do with them, weighs on it."
+        return [_Reason(text, worst)] if worst <= -NOTICEABLE else []
+    found = []
+    if theirs <= -NOTICEABLE:
+        found.append(_Reason("What they are going through matters to it. It is nothing that they did to it.", theirs))
+    if worst <= -NOTICEABLE and (not found or theirs - worst >= NOTICEABLE):
+        found.append(_Reason(f"Something {'else ' if found else ''}from earlier weighs on it{' too' if found else ''}.", worst - theirs))
+    return found
 
 
 def _side_of(kind: EventKind) -> float:

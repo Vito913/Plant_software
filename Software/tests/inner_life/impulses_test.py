@@ -1,15 +1,18 @@
 """What words stir up, what that makes the plant want to do, and what the language model is told of it."""
 
 from datetime import timedelta
+from itertools import pairwise
 import re
+from typing import Any
 
 import pytest
 
 from src.inner_life import impulses as subject
 from src.inner_life.config import Settings, Switches
-from src.inner_life.impulses import calmed, directions, impulses, liking, push_of, used_to
+from src.inner_life.emotions import describe
+from src.inner_life.impulses import calmed, directions, impulses, liking, push_of, used_to, worry_about
 from src.inner_life.moment import Life
-from src.inner_life.mood import current, faded, stirred
+from src.inner_life.mood import apart_from_concern, current, faded, stirred
 from src.inner_life.opinions import after_words, find
 from src.inner_life.response import read_prompt
 from src.inner_life.types import Heard, Hurt, LifeState, MoodState, Note, Opinion, OwnMind, Pad
@@ -25,6 +28,14 @@ SAD = {"about_plant": False, "their_mood": -0.7, "interest": 0.3}
 INSULT = {"about_plant": False, "effect": -0.7, "offence": 0.7, "gist": "called you useless"}
 SORRY = {"about_plant": False, "effect": 0.4, "apology": 0.9, "gist": "said sorry"}
 SMALL = {"about_plant": False}
+COMPLIMENT = {"about_plant": True, "effect": 0.7, "gist": "called you lovely"}
+
+
+def alive_again(life: Life) -> Life:
+    """The same life once more, so that two things can be tried on it."""
+    again = make_life(life._listener, store=FakeStore([make_reading()]), dice=lambda _: 0.5)
+    again.switches, again.state = life.switches, life.state
+    return again
 
 
 def heard(**meaning: object) -> Heard:
@@ -80,6 +91,47 @@ def test_what_is_better_than_usual_does_most_and_less_fun_than_usual_is_no_harm(
     assert push_of(heard(fun=0.1), used, NOON, SETTINGS).pleasure == 0
     for usual in (-1.0, 1.0):  # harsh words always hurt, also from somebody who is always harsh
         assert push_of(heard(effect=-0.8), person(usual=usual), NOON, SETTINGS).pleasure < -0.05
+
+
+def test_what_the_judge_has_felt_a_talk_does_not_stir_up_again() -> None:
+    insult, praise = heard(**INSULT), heard(effect=0.8)
+    whole, half = (dict.fromkeys(subject.FELT_BY_JUDGE, share) for share in (1.0, 0.5))
+    for words in (insult, praise):
+        assert push_of(words, None, NOON, SETTINGS).pleasure != 0
+        assert push_of(words, None, NOON, SETTINGS, counted=whole) == Pad()
+        halved = push_of(words, None, NOON, SETTINGS, counted=half).pleasure
+        assert halved == pytest.approx(0.5 * push_of(words, None, NOON, SETTINGS).pleasure)
+    both, joke = heard(**JOKE | {"effect": 0.8}), heard(**JOKE)
+    assert push_of(both, None, NOON, SETTINGS, counted=whole) == push_of(joke, None, NOON, SETTINGS)
+    assert used_to(person(), insult, 0.5, SETTINGS, counted=whole).usual == 0
+
+
+def test_in_a_whole_life_an_insult_and_praise_are_felt_once() -> None:
+    life = alive(useless=INSULT, love=COMPLIMENT)
+    assert life.hear("useless", NOON, "Anna").mood_after.talk.pleasure == 0
+    assert life.hear("love you", NOON + timedelta(minutes=1), "Ben").mood_after.talk.pleasure == 0
+
+
+def test_a_little_harshness_or_kindness_is_felt_a_little_and_more_of_it_more() -> None:
+    def moved(effect: float) -> float:
+        words = {"about_plant": False, "interest": 0.2, "effect": effect, "offence": max(0.0, -0.8 * effect) * (effect < -0.2)}
+        life = alive(friendly={"effect": 0.4, "fun": 0.4, "about_plant": False}, words=words, plain=words | {"effect": 0, "offence": 0})
+        for hour in range(4):
+            life.hear("friendly", NOON + timedelta(hours=hour), "Anna")
+        after, plain = (alive_again(life).hear(text, NOON + timedelta(hours=4), "Anna").feeling.pleasure for text in ("words", "plain"))
+        return after - plain
+
+    steps = [moved(step / 10) for step in range(-9, 10)]
+    assert moved(-0.2) < -0.06
+    assert moved(-0.3) < -0.09
+    assert moved(0.2) > 0.03
+    assert all(after >= before - 0.01 for before, after in pairwise(steps))
+
+
+def test_a_flood_of_insults_does_not_fill_the_whole_scale() -> None:
+    life = alive(useless=INSULT)
+    felt = [life.hear("useless", NOON + timedelta(minutes=minute), "Anna").feeling.pleasure for minute in range(5)]
+    assert -0.8 < felt[-1] <= felt[0] < -0.25
 
 
 def test_a_tease_is_play_from_a_friend_and_stings_from_somebody_it_does_not_like() -> None:
@@ -523,3 +575,313 @@ def test_first_words_can_bring_up_its_own_day_once() -> None:
     assert "Something from your own day" in model.prompts[-1][1]
     life.hear("back", NOON + timedelta(minutes=1), "Anna")
     assert "Something from your own day" not in model.prompts[-1][1]
+
+
+# ---------- anger, and what it is never for ----------
+
+
+def names_felt(meaning: dict[str, object], text: str = "useless") -> tuple[str, Any]:
+    moment = alive(**{text: meaning}).hear(text, NOON, "Anna")
+    return describe(moment.feeling), moment
+
+
+def test_a_deliberate_insult_makes_it_angry_and_not_afraid() -> None:
+    words, moment = names_felt(INSULT | {"intent": "deliberate", "effect": -0.7, "offence": 0.7})
+    assert "angry" in words
+    assert "frightened" not in words
+    assert moment.judgement.cause == "person"
+    assert moment.feeling.dominance > 0
+    assert moment.impulses[0] == "push back"
+
+
+def test_an_accident_or_a_threat_does_not_make_it_angry() -> None:
+    hard = INSULT | {"effect": -0.8, "offence": 0.8}
+    for meaning in (hard | {"intent": "accident"}, INSULT | {"intent": "deliberate", "effect": -1.0, "offence": 0.3}):
+        words, moment = names_felt(meaning)
+        assert "angry" not in words
+        assert "violent" not in words
+        assert moment.feeling.dominance < 0.05
+
+
+def test_it_is_never_angry_at_somebody_who_needs_help() -> None:
+    trouble = INSULT | {"intent": "deliberate", "effect": -0.9, "offence": 0.9, "needs_help": True}
+    words, moment = names_felt(trouble, "help")
+    assert "angry" not in words
+    assert moment.impulses == ("stay close",)
+    # Nor when it still is because of them
+    life = alive(useless=INSULT | {"intent": "deliberate", "effect": -0.9, "offence": 0.9}, help={"needs_help": True, "about_plant": True})
+    life.hear("useless", NOON, "Anna")
+    life.hear("help, I want to die", NOON + timedelta(minutes=1), "Anna")
+    assert "angry" not in life._model.prompts[-1][1].split("The talk")[0]
+
+
+def test_after_insults_a_plain_word_of_theirs_does_not_frighten_it() -> None:
+    life = alive(useless=INSULT | {"intent": "deliberate"}, ok=SMALL)
+    for minute in range(3):
+        life.hear("useless", NOON + timedelta(minutes=minute), "Anna")
+    words = describe(life.hear("ok", NOON + timedelta(minutes=4), "Anna").feeling)
+    assert "frightened" not in words
+    assert "puzzled" not in words
+
+
+def test_in_thirst_an_insult_is_nothing_to_stand_up_to() -> None:
+    meant = INSULT | {"intent": "deliberate", "effect": -0.7, "offence": 0.7}
+    life = alive(useless=meant)
+    for hour in range(1, 5):
+        life.sense(make_reading(NOON + timedelta(hours=hour), soil_moisture=1))
+        life.tick(NOON + timedelta(hours=hour))
+    dry = life.hear("useless", NOON + timedelta(hours=4, minutes=1), "Anna").judgement
+    assert dry.blame < 0.3 < names_felt(meant)[1].judgement.blame
+
+
+# ---------- bad news of somebody ----------
+
+GRIEF = {"about_plant": False, "trouble": 1.0, "their_mood": -0.8, "interest": 0.3}
+BREAK_UP = {"about_plant": False, "trouble": 0.7, "their_mood": -0.6, "interest": 0.3}
+LATE_BUS = {"about_plant": False, "trouble": 0.1, "their_mood": -0.2}
+
+
+def cared_for(meaning: dict[str, object], *, minutes: float = 0, who: str = "Anna", **more: dict[str, object]) -> Any:
+    """What the last moment was like: bad news, and perhaps a plain question after it."""
+    life = alive(news=meaning, small=SMALL, **more)
+    moment = life.hear("news", NOON, "Anna")
+    return life.hear("small thing", NOON + timedelta(minutes=minutes), who) if minutes else moment
+
+
+def test_bad_news_of_somebody_weighs_for_hours_and_more_so_the_worse_it_is() -> None:
+    felt = [current(faded(cared_for(news).mood_after, NOON + timedelta(hours=3), SETTINGS)).pleasure for news in (GRIEF, BREAK_UP, SMALL)]
+    assert felt[0] < felt[1] - 0.05 < felt[2] - 0.1
+    grief = cared_for(GRIEF)
+    assert "sad" in describe(grief.feeling)
+    assert grief.impulses == ("stay close",)
+
+
+def test_a_small_grumble_stays_small() -> None:
+    grumble, plain = cared_for(LATE_BUS), cared_for({key: value for key, value in LATE_BUS.items() if key != "trouble"})
+    assert abs(grumble.feeling.pleasure - plain.feeling.pleasure) < 0.01
+    assert grumble.impulses == plain.impulses
+
+
+def test_caring_hardly_depends_on_liking() -> None:
+    assert worry_about(heard(**GRIEF), 0.0) > 0.75 * worry_about(heard(**GRIEF), 1.0) > 0.7
+
+
+def test_worry_grows_with_the_trouble_and_not_with_an_attack_or_its_own_fault() -> None:
+    sizes = [worry_about(heard(trouble=step / 10), 0.5) for step in range(11)]
+    assert sizes == sorted(sizes)
+    assert sizes[1] < 0.02
+    assert worry_about(heard(trouble=1.0, offence=1.0), 0.5) == worry_about(heard(trouble=1.0, own_fault=1.0), 0.5) == 0
+    assert worry_about(heard(needs_help=True), 0.5) > 0.6
+    assert worry_about(heard(may_need_help=True, trouble=0.9), 0.5) == 0
+
+
+def test_the_same_bad_news_again_is_not_twice_as_bad() -> None:
+    life = alive(news=GRIEF)
+    felt = [life.hear("news", NOON + timedelta(minutes=minute), "Anna").mood_after.concern for minute in range(5)]
+    assert felt == [pytest.approx(felt[0], abs=0.01)] * 5
+
+
+def test_it_stays_close_to_them_for_hours_and_not_for_a_day() -> None:
+    assert cared_for(GRIEF, minutes=90).impulses[0] == "stay close"
+    assert cared_for(GRIEF, minutes=24 * 60).impulses[0] != "stay close"
+    assert cared_for(LATE_BUS, minutes=90).impulses[0] != "stay close"
+
+
+def first_wishes(news: dict[str, object], then: dict[str, object], *, gap: int, hours: float, text: str = "then") -> list[str]:
+    """What it wants first with each of the messages after bad news, `gap` minutes apart."""
+    life = alive(news=news, then=then)
+    life.hear("news", NOON, "Anna")
+    times = range(gap, round(60 * hours) + 1, gap)
+    return [(life.hear(text, NOON + timedelta(minutes=minute), "Anna").impulses or ("",))[0] for minute in times]
+
+
+OTHER_TALK = {"about_plant": False, "interest": 0.4, "surprise": 0.1}
+
+
+@pytest.mark.parametrize("gap", [3, 10, 30])
+@pytest.mark.parametrize("news", [GRIEF, BREAK_UP, SAD])
+def test_it_goes_along_as_soon_as_they_turn_to_something_else(news: dict[str, object], gap: int) -> None:
+    for interest in (0.3, 0.4, 0.7):
+        assert "stay close" not in first_wishes(news, OTHER_TALK | {"interest": interest}, gap=gap, hours=2)
+    small_question = OTHER_TALK | {"interest": 0.2}
+    assert "stay close" not in first_wishes(news, small_question, gap=gap, hours=2, text="then what did you see today?")
+
+
+@pytest.mark.parametrize("gap", [3, 10, 30])
+def test_it_stays_while_they_say_next_to_nothing_or_talk_about_it_but_not_forever(gap: int) -> None:
+    about_it = {"about_plant": False, "interest": 0.5, "trouble": 0.7, "their_mood": -0.4}
+    assert set(first_wishes(GRIEF, about_it, gap=gap, hours=4)) == {"stay close"}
+    for words in (SMALL, SMALL | {"interest": 0.2}):
+        after_grief, after_break_up = (4, 1) if gap > 3 else (1.5, 0.75)  # so many words in a row make it tired
+        assert set(first_wishes(GRIEF, words, gap=gap, hours=after_grief)) == {"stay close"}
+        assert set(first_wishes(BREAK_UP, words, gap=gap, hours=after_break_up)) == {"stay close"}
+        assert "stay close" not in first_wishes(GRIEF, words, gap=gap, hours=14)[-60 // gap :]
+        assert "stay close" not in first_wishes(BREAK_UP, words, gap=gap, hours=6)[-60 // gap :]
+        assert "stay close" not in first_wishes(SAD, words, gap=gap, hours=2)[-60 // gap :]  # it does not keep itself going
+
+
+def test_it_follows_them_when_they_joke_again() -> None:
+    life = alive(news=BREAK_UP, haha=JOKE)
+    life.hear("news", NOON, "Anna")
+    assert life.hear("haha a joke", NOON + timedelta(hours=1), "Anna").impulses[0] == "play along"
+
+
+def test_somebody_elses_grief_changes_nothing_in_how_it_treats_others_and_is_not_told_them() -> None:
+    life = alive(news=GRIEF, small=SMALL, how={"asks_how_it_is": True})
+    life.hear("news", NOON, "Anna")
+    other, plain = life.hear("small thing", NOON + timedelta(minutes=5), "Ben"), alive().hear("small thing", NOON, "Ben")
+    assert other.impulses == plain.impulses
+    assert "exclamation" not in life._model.prompts[-1][1]
+    asked = life.hear("how are you", NOON + timedelta(minutes=6), "Ben")
+    assert "Anna" not in " ".join(asked.reasons)
+    assert "nothing to do with them" in " ".join(asked.reasons)
+    assert "trouble" not in " ".join(asked.reasons)
+
+
+def both_in_grief(*, apart: float = 20, first: dict[str, object] = GRIEF, then: dict[str, object] = GRIEF) -> Life:
+    """Anna tells bad news, and Ben does some minutes later."""
+    how = {"asks_how_it_is": True, "about_plant": True}
+    life = alive(news=first, mine=then, small=SMALL, how=how, better={"their_mood": 1.0, "about_plant": False})
+    life.hear("news", NOON, "Anna")
+    life.hear("mine too", NOON + timedelta(minutes=apart), "Ben")
+    return life
+
+
+@pytest.mark.parametrize(("first", "then"), [(GRIEF, GRIEF), (BREAK_UP, GRIEF), (GRIEF, BREAK_UP), (BREAK_UP, BREAK_UP)])
+def test_two_people_in_trouble_each_get_their_own_and_neither_is_told_it_is_not_theirs(
+    first: dict[str, object], then: dict[str, object],
+) -> None:
+    for minutes, (who, other) in ((22, ("Ben", "Anna")), (70, ("Anna", "Ben")), (70, ("Ben", "Anna"))):
+        life = both_in_grief(first=first, then=then)
+        small = life.hear("small thing", NOON + timedelta(minutes=minutes), who)
+        assert small.impulses[0] == "stay close"
+        asked = life.hear("how are you", NOON + timedelta(minutes=minutes + 1), who)
+        told = " ".join(asked.reasons)
+        assert "nothing to do with them" not in told
+        assert "What they are going through matters to it" in told
+        assert other not in told
+        assert "nothing to do with them" not in life._model.prompts[-1][1]
+
+
+def test_of_two_troubles_a_far_worse_one_is_named_without_whose_it_is() -> None:
+    life = both_in_grief(then=BREAK_UP | {"trouble": 0.6})
+    told = " ".join(life.hear("how are you", NOON + timedelta(minutes=21), "Ben").reasons)
+    assert "Something else from earlier weighs on it too." in told
+    assert "nothing to do with them" not in told
+    assert "Anna" not in told
+
+
+def test_when_one_of_two_is_well_again_the_other_still_weighs() -> None:
+    life = both_in_grief()
+    after = life.hear("better now", NOON + timedelta(minutes=30), "Ben").mood_after
+    assert after.concern_for("ben") == 0
+    assert after.concern_for("anna") > 0.7
+    assert life.hear("small thing", NOON + timedelta(minutes=31), "Anna").impulses[0] == "stay close"
+
+
+def test_bad_news_told_before_the_name_belongs_to_the_name() -> None:
+    how = {"asks_how_it_is": True, "about_plant": True}
+    life = alive(news=GRIEF, called=SMALL | {"name": "Zoe"}, how=how)
+    life.hear("news", NOON, None)
+    named = life.hear("called Zoe", NOON + timedelta(minutes=2), None)
+    assert named.impulses[0] == "stay close"
+    assert "nothing to do with them" not in " ".join(named.reasons)
+    assert set(life.state.mood.concerns) == {"zoe"}
+    assert "What they are going through" in " ".join(life.hear("how are you", NOON + timedelta(minutes=3), "Zoe").reasons)
+
+
+def test_its_reason_is_their_trouble_and_never_something_they_did() -> None:
+    reasons = " ".join(cared_for(GRIEF).reasons)
+    assert "matters to it" in reasons
+    assert "stings" not in reasons
+
+
+def test_that_they_are_well_again_takes_it_away() -> None:
+    life = alive(news=GRIEF, better={"their_mood": 0.9, "about_plant": False})
+    sad = life.hear("news", NOON, "Anna").mood_after.concern
+    assert life.hear("better news", NOON + timedelta(minutes=30), "Ben").mood_after.concern == pytest.approx(sad, abs=0.06)
+    assert life.hear("better now", NOON + timedelta(minutes=31), "Anna").mood_after.concern < 0.3 * sad
+
+
+def test_grief_is_no_reason_to_want_quiet_or_to_hold_them() -> None:
+    life = alive(news=GRIEF, bye={"leaves": True, "about_plant": False})
+    before = apart_from_concern(life.hear("news", NOON, "Anna").mood_after).pleasure
+    assert before > -0.2
+    life.hear("bye now", NOON + timedelta(minutes=2), "Anna")
+    prompt = life._model.prompts[-1][1]
+    assert "stings" not in prompt
+    assert "clearly sad" not in prompt
+
+
+def test_words_that_were_not_for_it_or_that_no_listener_understood_worry_it_as_before() -> None:
+    beside = alive(news=GRIEF | {"is_for_plant": False}).hear("news", NOON, "Anna", is_addressed=False, is_overheard=True)
+    assert beside.mood_after.concern == 0
+    assert cared_for(SAD).mood_after.concern == 0
+
+
+def test_what_they_want_forgotten_no_longer_weighs() -> None:
+    fact = "their father died"
+    life = alive(news=GRIEF | {"facts": ({"text": fact},)}, sad=GRIEF, forget={"asks_to_forget": True, "forget": (fact,)})
+    assert life.hear("news", NOON, "Anna").mood_after.concern > 0.5
+    life.hear("so sad", NOON + timedelta(minutes=1), "Anna")
+    life.hear("news too", NOON + timedelta(minutes=1), "Ben")
+    life.hear("forget that", NOON + timedelta(minutes=2), "Anna")
+    assert set(life.state.mood.concerns) == {"ben"}
+
+
+def test_a_grief_told_in_many_words_goes_with_the_first_of_them() -> None:
+    fact = "their father died"
+    life = alive(news=GRIEF | {"facts": ({"text": fact},)}, sad=GRIEF, forget={"asks_to_forget": True, "forget": (fact,)})
+    life.hear("news", NOON, "Anna")
+    for minute in range(1, 7):
+        life.hear("so sad", NOON + timedelta(minutes=minute), "Anna")
+    life.hear("forget that", NOON + timedelta(minutes=8), "Anna")
+    assert not life.state.mood.concerns
+
+
+def test_a_small_trouble_among_many_words_of_grief_is_no_part_of_it() -> None:
+    exam = "they failed an exam"
+    life = alive(
+        news=GRIEF, sad=GRIEF, exam=BREAK_UP | {"trouble": 0.4, "facts": ({"text": exam},)},
+        forget={"asks_to_forget": True, "forget": (exam,)},
+    )
+    for minute, words in enumerate(("news", "exam went badly", *["so sad"] * 5, "forget the test")):
+        life.hear(words, NOON + timedelta(minutes=minute), "Anna")
+    assert life.state.mood.concern_for("anna") > 0.7
+
+
+def test_to_forget_a_later_smaller_trouble_leaves_the_older_grief() -> None:
+    exam = "they failed an exam"
+    life = alive(
+        news=GRIEF, exam=BREAK_UP | {"trouble": 0.4, "facts": ({"text": exam},)}, forget={"asks_to_forget": True, "forget": (exam,)},
+    )
+    life.hear("news", NOON, "Anna")
+    life.hear("exam went badly", NOON + timedelta(hours=14), "Anna")
+    life.hear("forget the test", NOON + timedelta(hours=14, minutes=1), "Anna")
+    assert [one.time for one in life.state.mood.concerns["anna"]] == [NOON]
+
+
+@pytest.mark.parametrize("name", ["dig in", "take it lightly"])
+def test_it_is_not_curt_with_whoever_told_of_trouble(name: str) -> None:
+    found, low = (subject.Impulse(name, 1.0),), Pad(pleasure=-0.4, arousal=0.0, dominance=0.0)
+    assert subject.SHORT in subject.directions(found, low, 0.0)
+    assert subject.SHORT not in subject.directions(found, low, 0.0, concern=0.3)
+
+
+def test_to_forget_something_else_does_not_end_the_grief() -> None:
+    exam = "they failed an exam"
+    life = alive(
+        news=GRIEF, exam=BREAK_UP | {"trouble": 0.4, "facts": ({"text": exam},)}, haha=JOKE,
+        please={"asks_to_forget": True}, forget={"asks_to_forget": True, "forget": (exam,)},
+    )
+    life.hear("news", NOON, "Anna")
+    life.hear("exam went badly", NOON + timedelta(minutes=1), "Anna")
+    life.hear("haha a joke", NOON + timedelta(minutes=2), "Anna")
+    for minute, words in ((3, "please forget that joke"), (4, "forget the test")):
+        life.hear(words, NOON + timedelta(minutes=minute), "Anna")
+        assert life.state.mood.concern_for("anna") > 0.7
+    assert len(life.state.mood.concerns["anna"]) == 1
+    life.hear("forget everything about me", NOON + timedelta(minutes=5), "Ben")
+    assert life.state.mood.concern_for("anna") > 0.7
+    assert life.forget_everything("Anna")
+    assert not life.state.mood.concerns

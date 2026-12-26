@@ -285,6 +285,7 @@ class Judgement(Shape):
         relief: 0 no relief in sight to 1 relief is certain or not needed
         matters: 0 not at all to 1 more than almost anything
         cause: What brought it about
+        blame: How far somebody is to blame whom the plant can stand up to, 0 not at all to 1; None when that is not known
         emotion: Closest name in `emotions.EMOTIONS`; for logs only
         judge: Exact name and version of the judge
         raw: The judge's answer as received
@@ -295,6 +296,7 @@ class Judgement(Shape):
     relief: Unit
     matters: Unit
     cause: Literal["nature", "person", "unknown"]
+    blame: Unit | None = None
     emotion: str
     judge: str
     raw: dict = {}
@@ -353,6 +355,15 @@ class Episode(Shape):
     importance: Unit
 
 
+class Concern(Shape):
+    """How much something bad that somebody told of themselves weighs on it, 1 for a death in their family."""
+
+    size: Unit
+    time: AwareDatetime  # when they told it
+    told: Unit = 0.0  # its size then
+    also: tuple[AwareDatetime, ...] = ()  # when they told more of it that is not kept by itself, so that forgetting finds it
+
+
 class MoodState(Shape):
     """What a talk stirs up, on top of emotion that passes in hours, on top of mood that passes in days, all as of `updated`."""
 
@@ -360,8 +371,20 @@ class MoodState(Shape):
     talk: Pad = NEUTRAL
     talk_by: str = ""  # the key of the name of whoever stirred that up most
     emotion: Pad = NEUTRAL
+    concerns: dict[str, tuple[Concern, ...]] = {}  # what people told of their own trouble, by the key of their name
+    held: Pad = NEUTRAL  # what a need that is still unmet holds the emotion at; it fades to this instead of to nothing
+    held_until: AwareDatetime | None = None  # unless the body tells of it again before
     mood: Pad = NEUTRAL
     episodes: tuple[Episode, ...] = ()  # open ones only
+
+    @property
+    def concern(self) -> float:
+        """How much the trouble of others weighs on it: the worst of all counts, and not the sum."""
+        return max(map(self.concern_for, self.concerns), default=0.0)
+
+    def concern_for(self, key: str) -> float:
+        """Return how much the trouble of one person weighs on it, 0 when they told of none. `key` is that of their name."""
+        return max((one.size for one in self.concerns.get(key, ())), default=0.0)
 
 
 # ---------- character ----------
@@ -526,11 +549,15 @@ class Told(Shape):
     due_hours: Annotated[float, Field(ge=0)] | None = None
 
 
+Intent = Literal["deliberate", "careless", "accident"]
+
+
 class Heard(Shape):
     """What a person's words mean to the plant.
 
     Attributes:
         effect: -1 very hurtful to 1 very kind
+        intent: How much harm was meant by what hurts: on purpose, through carelessness or not at all. None when it cannot be told
         offence: How insulting they were
         apology: How sincerely they said sorry
         regard: -1 looks down on the plant or doubts it to 1 trusts and values it
@@ -564,10 +591,12 @@ class Heard(Shape):
         tease: How much they tease the plant, as friends do
         surprise: How unexpected they are in this talk
         their_mood: How the person seems to feel, -1 very bad to 1 very good
+        trouble: How bad something is that happened to them or to somebody close to them, 0 nothing to 1 a death
         problem: Why a simpler listener had to answer
     """
 
     effect: Signed = 0.0
+    intent: Intent | None = None
     offence: Unit = 0.0
     apology: Unit = 0.0
     regard: Signed = 0.0
@@ -602,6 +631,7 @@ class Heard(Shape):
     tease: Unit = 0.0
     surprise: Unit = 0.0
     their_mood: Signed = 0.0
+    trouble: Unit = 0.0
     listener: str
     problem: str | None = None
 
@@ -660,6 +690,7 @@ class Hurt(Shape):
         eased_by: How large that apology was
         eased_from: What `apologised` was before it, so that a larger one soon after adds only the difference
         told: The plant has said that this hurt
+        blame: How far they were to blame for it; None when that was not known
     """
 
     time: AwareDatetime
@@ -673,6 +704,7 @@ class Hurt(Shape):
     eased_by: Unit = 0.0
     eased_from: Unit = 0.0
     told: bool = False
+    blame: Unit | None = None
 
 
 class Regret(Shape):

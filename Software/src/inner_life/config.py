@@ -114,6 +114,7 @@ class Settings(Shape):
     usual_share: Unit = 0.2  # of the way to each new message, by which it gets used to how somebody is
     usual_weight: Unit = 0.6  # how much of what is usual is no longer felt
     contagion: Unit = 0.24  # share of somebody's own mood that passes to it, when it likes them fully
+    concern_half_life_hours: Positive = 6.0  # of what somebody's trouble does to it; longer than a talk, shorter than a hurt
 
     # what it wants to do in a talk
     impulse_floor: Unit = 0.15  # weaker ones are not told

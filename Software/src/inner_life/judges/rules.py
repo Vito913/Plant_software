@@ -96,7 +96,8 @@ class RulesJudge:
             helps=helps,
             relief=relief,
             matters=matters,
-            cause=_cause(given, facts, harm),
+            cause=given.caused_by or _cause(given, facts, harm),
+            blame=None if given.blame is None else given.blame * (1 - harm),  # who suffers has no strength to be angry
             emotion=_emotion(helps, unexpected, relief, matters),
             judge=self.name,
             raw={"harm": harm, "ease": ease, "words": words},
@@ -118,9 +119,9 @@ class RulesJudge:
             return 0.1
         known = {NUMBER.sub("", fact) for fact in given.recent}
         for signs, new, again in ((SUDDEN, 0.8, 0.4), (TOUCHED, 0.6, 0.3)):
-            if found := [fact for fact in given.facts if _says(signs, fact.lower())]:
+            if found := [fact for fact in given.facts if says(signs, fact.lower())]:
                 return again if all(NUMBER.sub("", fact) in known for fact in found) else new
-        return 0.3 if _says(WATERED, facts) or given.message else 0.2
+        return 0.3 if says(WATERED, facts) or given.message else 0.2
 
 
 def weight_of_words(message: str) -> float:
@@ -193,9 +194,9 @@ def _distance(usual: re.Match[str], value: float) -> float:
 
 
 def _cause(given: JudgeInput, facts: str, harm: float) -> Literal["nature", "person", "unknown"]:
-    if given.message or _says(WATERED, facts):
+    if given.message or says(WATERED, facts):
         return "person"
-    if _says(TOUCHED, facts) or not (given.needs or harm):  # wind or a cat can move a pot too
+    if says(TOUCHED, facts) or not (given.needs or harm):  # wind or a cat can move a pot too
         return "unknown"
     return "nature"
 
@@ -226,7 +227,8 @@ def _count(signs: re.Pattern[str], text: str, *, turned: int, inside: bool = Fal
     return total
 
 
-def _says(signs: re.Pattern[str], text: str) -> bool:
+def says(signs: re.Pattern[str], text: str) -> bool:
+    """Tell whether a text holds a sign that no negation just before it turns around."""
     return _count(signs, text, turned=0) > 0
 
 

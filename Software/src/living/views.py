@@ -25,6 +25,7 @@ HOW_SURE: Final = {
     "has a feeling": "It has a feeling that this is so",
 }
 NAMELESS: Final = "somebody without a name"  # how the page calls them
+WEIGHS: Final = 0.2  # somebody's trouble from which the page says so, without a name
 MOMENT_TIME: Final = re.compile(r"(\S+?[+-]\d\d:\d\d)-[a-z_]+(?:-\d+)?")  # a moment's id begins with its time
 
 
@@ -39,6 +40,7 @@ def feeling_now(life: Life, store: SqliteStore, now: datetime) -> dict[str, Any]
     last = find_moment(store, state.last_moment) if state.last_moment else None
     because = [f"{episode.cause}, since {episode.started.astimezone(now.tzinfo):%A %H:%M}" for episode in mood.episodes]
     because += [f"the need for {need['name']} is {need['state']}" for need in _needs(body) if need["is_unmet"]]
+    because += ["what somebody is going through"] if mood.concern >= WEIGHS else []
     if last:
         because += [f"last moment: {text}" for text in _happened(last)[:2]]
     if feeling.size > 0.01:

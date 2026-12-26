@@ -385,7 +385,7 @@ def may_nod(event: Event, heard: Heard | None, person: Opinion | None, state: Li
     if heard.may_need_help and not asked_if_well(state, state.talks_with):
         return False
     on_room = heard.room_told or heard.room_right or heard.room_wrong
-    is_more = heard.facts or heard.offence or heard.is_secret or heard.waters_within_hours or on_room
+    is_more = heard.facts or heard.trouble or heard.offence or heard.is_secret or heard.waters_within_hours or on_room
     return not is_more and not waiting(state, event.time) and cannot_wait(heard, person, message, event.time, settings) is None
 
 

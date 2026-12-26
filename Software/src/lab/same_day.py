@@ -47,6 +47,10 @@ class SameDayStore:
             newborn = newborn.model_copy(update={"character": state.character})
         return newborn.model_copy(update={"last_night_memory": self._since})  # its last night is already remembered
 
+    def save_state(self, state: LifeState) -> None:
+        """Save a state that changed between moments."""
+        self._store.save_state(state)
+
     def add_reading(self, reading: Reading) -> bool:
         """Store a reading."""
         return self._store.add_reading(reading)

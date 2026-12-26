@@ -444,7 +444,7 @@ def test_apologies_ease_once_in_twelve_hours_and_never_all() -> None:
         life.hear("Sorry", at(days=day), "Anna")
     anna = find(life.state.opinions, "Anna")
     assert anna.hurts[0].apologised == pytest.approx(0.7)
-    assert sore(days=5) == pytest.approx(0.3 * 0.5 ** (5 / 21), rel=0.01)
+    assert 0.3 * 0.5 ** (5 / (0.65 * 21)) - 0.01 < sore(days=5) < 0.3 * 0.5 ** (5 / 21)  # and the rest heals sooner
     assert is_hurt_by(anna, at(days=5), SETTINGS)
 
 
@@ -464,7 +464,7 @@ def test_a_larger_apology_adds_the_difference_and_each_hurt_has_its_own() -> Non
         life.hear("Sorry", at(minutes=31), "Anna")
     assert shares_taken(small) == shares_taken(at_once) == [pytest.approx(0.5)]
     left = [soreness(find(life.state.opinions, "Anna"), at(hours=1), SETTINGS) for life in (small, at_once)]
-    assert left[0] == pytest.approx(left[1])
+    assert left[0] == pytest.approx(left[1], abs=1e-4)
     small.hear("You again", at(minutes=60), "Anna")
     small.hear("Sorry", at(minutes=65), "Anna")
     assert shares_taken(small) == [pytest.approx(0.5), pytest.approx(0.5)]

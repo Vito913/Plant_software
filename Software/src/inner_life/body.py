@@ -556,6 +556,11 @@ def _discomfort(comforts: dict[Need, float], sensitivity: Mapping[Need, float]) 
     return 1 - left
 
 
+def discomfort_of(body: BodyState) -> float:
+    """Return how much the needs that are known hurt together, 0 to 1, as a plant feels them that is not more sensitive than others."""
+    return _discomfort({one.need: one.comfort for one in body.needs if one.reliable and one.comfort is not None}, {})
+
+
 def _relief(now: dict[Need, float], scene: _Scene, previous: BodyState | None, sensitivity: Mapping[Need, float]) -> float:
     """Return how much discomfort went away: since half an hour ago, since the last look, or slowly in the last hours."""
     recently: dict[Need, float] = {}

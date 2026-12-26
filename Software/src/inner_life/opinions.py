@@ -9,7 +9,7 @@ person tells about another counts by how often that teller was right, as in Yolu
 What people told about themselves, and what the plant regrets, is in `knowing`. Formulas: MATH.md.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from functools import lru_cache
 import math
@@ -28,6 +28,7 @@ from .types import (
     Heard,
     Hearsay,
     Hurt,
+    Intent,
     Need,
     Opinion,
     OpinionKind,
@@ -55,6 +56,20 @@ NOTABLE: Final = 0.15
 OFFENCE: Final = 0.25  # from which something hurts and is remembered as such
 GRAVE: Final = 0.5  # an offence from which it is no small thing any more
 PLAYFUL: Final = 0.3  # tease from which words that sting a little were meant as play
+# How far around these things change little by little: the listener scores in steps of a tenth, so no single step may decide between
+# a hurt of days and none. Words begin to sting a little below `OFFENCE`, so that a sting of hours lies between the two
+STINGS: Final = 0.225
+AROUND_STINGS: Final = 0.075
+AROUND_GRAVE: Final = 0.2
+AROUND_SMALL: Final = 0.1  # below `GRAVE`, so that jokes take nothing from a hurt that is grave
+AROUND_PLAYFUL: Final = 0.2
+APOLOGY_HEALS: Final = 0.5  # how much sooner the rest of a hurt halves, for a hurt that apologies took away wholly
+ACCIDENT_STINGS: Final = 0.5  # share of a sting that is left when nobody meant it
+BLAMED: Final[dict[Intent, float]] = {"deliberate": 1.0, "careless": 0.4, "accident": 0.0}
+OLD_BLAME: Final = 0.5  # share of the blame that is left in what an old hurt adds to later words
+# The share of insult in what hurts from which it can be answered. The rest is a threat, and that one cannot stand up to
+ANSWERABLE: Final = 0.65
+AROUND_ANSWERABLE: Final = 0.15
 SORE: Final = 0.2  # soreness from which it shows
 FRIENDLY: Final = 0.2  # effect, or
 AS_FUN: Final = 0.5  # fun, of words that show that all is well again
@@ -195,18 +210,56 @@ def soreness(opinion: Opinion | None, now: datetime, settings: Settings) -> floa
     return min(1.0, sum(_left(hurt.left, hurt.updated, now, _hurt_half_life(hurt, settings)) for hurt in opinion.hurts))
 
 
+def _above(value: float, middle: float, around: float) -> float:
+    """Return how far a value is past a limit that is no sharp line: 0 until `around` before it, 1 from `around` after it."""
+    return min(1.0, max(0.0, round((value - middle + around) / (2 * around), 6)))
+
+
 def _hurt_half_life(hurt: Hurt, settings: Settings) -> float:
-    return settings.hurt_half_life_days * hurt.size**2  # a small thing passes in a day or two, a grave one takes weeks
+    # A small thing passes in a day or two and a grave one takes weeks, less so after an honest apology
+    return settings.hurt_half_life_days * hurt.size**2 * (1 - APOLOGY_HEALS * hurt.apologised)
+
+
+def _intent(heard: Heard) -> Intent | None:
+    """Return how much harm was meant. Nobody who may be in trouble is held to what they say then."""
+    return "accident" if heard.needs_help or heard.may_need_help else heard.intent
+
+
+def as_meant(heard: Heard) -> Heard:
+    """Return words with half of their sting when no harm was meant. That also makes what they leave behind heal faster."""
+    return _milder(heard, ACCIDENT_STINGS) if _intent(heard) == "accident" else heard
+
+
+def blame_of(heard: Heard) -> float | None:
+    """Return how much of the harm in words is somebody's fault and can be answered, None when there is none or nobody can tell."""
+    harm, intent = max(-heard.effect, heard.offence), _intent(heard)
+    if harm <= 0 or intent is None:
+        return None
+    return BLAMED[intent] * _above(heard.offence / harm, ANSWERABLE, AROUND_ANSWERABLE)
+
+
+def blame_left(opinion: Opinion | None, now: datetime, settings: Settings) -> float | None:
+    """Return how far somebody is to blame for what still hurts, None when nothing does or it is not known of any of it."""
+    left = [(_left(one.left, one.updated, now, _hurt_half_life(one, settings)), one.blame) for one in opinion.hurts] if opinion else []
+    known = [(size, blame) for size, blame in left if blame is not None and size > 0]
+    return OLD_BLAME * sum(size * blame for size, blame in known) / sum(size for size, _ in known) if known else None
+
+
+def _milder(heard: Heard, left: float) -> Heard:
+    return heard.model_copy(update={
+        "offence": left * heard.offence,
+        "effect": heard.effect if heard.effect > 0 else left * heard.effect,
+        "regard": heard.regard if heard.regard > 0 else left * heard.regard,
+    })
 
 
 def taken_lightly(heard: Heard) -> Heard:
     """Return words as a friend takes them. "Boring answer, try again" teases; it is no insult and leaves nothing behind.
 
-    What is grave stays as it is, also when it comes with a laugh.
+    What is grave stays as it is, also when it comes with a laugh. In between, part of the sting is left.
     """
-    if heard.tease < PLAYFUL or heard.offence >= GRAVE:
-        return heard
-    return heard.model_copy(update={"offence": 0.0, "effect": max(0.0, heard.effect), "regard": max(0.0, heard.regard)})
+    play = _above(heard.tease, PLAYFUL, AROUND_PLAYFUL) * (1 - _above(heard.offence, GRAVE, AROUND_GRAVE))
+    return _milder(heard, 1 - play) if play else heard
 
 
 # ---------- who it is about ----------
@@ -325,24 +378,24 @@ def _add(opinion: Opinion, aspect: Aspect, good: float, what: str, now: datetime
     return opinion.model_copy(update={"evidence": {**opinion.evidence, aspect: evidence}, "experiences": lived}), added
 
 
-def _eased(opinion: Opinion, share: float, now: datetime, settings: Settings) -> Opinion:
-    """Let every hurt lose a share of what is left of it."""
-    hurts = (
-        hurt.model_copy(update={"left": _left(hurt.left, hurt.updated, now, _hurt_half_life(hurt, settings)) * (1 - share), "updated": now})
-        for hurt in opinion.hurts
-    )
+def _eased(opinion: Opinion, share: float | Callable[[Hurt], float], now: datetime, settings: Settings) -> Opinion:
+    """Let every hurt lose a share of what is left of it, the same for all or one that depends on the hurt."""
+
+    def left(hurt: Hurt) -> float:
+        taken = share(hurt) if callable(share) else share
+        return _left(hurt.left, hurt.updated, now, _hurt_half_life(hurt, settings)) * (1 - taken)
+
+    hurts = (hurt.model_copy(update={"left": left(hurt), "updated": now}) for hurt in opinion.hurts)
     return opinion.model_copy(update={"hurts": tuple(hurt for hurt in hurts if hurt.left >= FADED)})
 
 
 def _mended(opinion: Opinion, now: datetime, settings: Settings) -> Opinion:
     """Let small hurts pass sooner when they are friendly or joke along. What was grave needs more than that."""
-    small = [hurt for hurt in opinion.hurts if hurt.size < GRAVE]
-    if not small:
-        return opinion
-    after = _eased(opinion.model_copy(update={"hurts": tuple(small)}), settings.small_hurt_eases, now, settings)
-    eased = {hurt.time: hurt for hurt in after.hurts}
-    kept = (hurt if hurt.size >= GRAVE else eased.get(hurt.time) for hurt in opinion.hurts)
-    return opinion.model_copy(update={"hurts": tuple(hurt for hurt in kept if hurt)})
+
+    def share(hurt: Hurt) -> float:
+        return settings.small_hurt_eases * (1 - _above(hurt.size, GRAVE - AROUND_SMALL, AROUND_SMALL))
+
+    return _eased(opinion, share, now, settings)
 
 
 def _after_apology(opinion: Opinion, share: float, now: datetime, settings: Settings) -> Opinion:
@@ -368,8 +421,8 @@ def _after_apology(opinion: Opinion, share: float, now: datetime, settings: Sett
     return opinion.model_copy(update={"hurts": tuple(hurt for hurt in hurts if hurt.left >= FADED)})
 
 
-def _hurt(opinion: Opinion, size: float, what: str, now: datetime) -> Opinion:
-    hurts = sorted((*opinion.hurts, Hurt(time=now, what=what, size=size, left=size, updated=now)), key=lambda one: one.left)
+def _hurt(opinion: Opinion, size: float, what: str, now: datetime, *, blame: float | None = None) -> Opinion:
+    hurts = sorted((*opinion.hurts, Hurt(time=now, what=what, size=size, left=size, updated=now, blame=blame)), key=lambda one: one.left)
     return opinion.model_copy(update={"hurts": tuple(sorted(hurts[-HURTS_KEPT:], key=lambda one: one.time))})
 
 
@@ -406,14 +459,14 @@ def after_words(
     if heard.facts or heard.is_personal or tells:  # because this can come up when somebody else asks about them
         what = "told you something about themselves" if not is_insult else HURTFUL if tells else what
     change = 0.0
-    if is_insult:
-        speaker, change = _add(speaker, "words", -BAD_COUNTS * heard.offence, what, now, settings)
-        speaker = _hurt(speaker, heard.offence, what, now)
-    elif heard.effect > 0:
-        speaker, change = _add(speaker, "words", heard.effect, what, now, settings)
+    insulting = _above(heard.offence, STINGS, AROUND_STINGS)
+    # The more of an insult it is, the more its offence counts instead of how kind or harsh it was
+    if good := (1 - insulting) * heard.effect - insulting * BAD_COUNTS * heard.offence:
+        speaker, change = _add(speaker, "words", good, what, now, settings)
+    if insulting:
+        speaker = _hurt(speaker, insulting * heard.offence, what, now, blame=blame_of(heard))
+    elif change > 0:
         speaker = _eased(speaker, settings.kindness_eases * change, now, settings)  # so a day of flattery eases little too
-    elif heard.effect < 0:
-        speaker, change = _add(speaker, "words", heard.effect, what, now, settings)
     if not is_insult and (heard.effect >= FRIENDLY or heard.fun >= AS_FUN):
         speaker = _mended(speaker, now, settings)
     if heard.apology and speaker.hurts and not is_insult:

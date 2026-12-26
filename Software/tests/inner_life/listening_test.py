@@ -9,6 +9,8 @@ from tests.inner_life.fakes import NOON, FakeMind
 
 FORM = {
     "about_plant": False,
+    "intent": "careless",
+    "trouble": 1.7,
     "fun": 0.8,
     "interest": 2,
     "tease": 0.5,
@@ -138,6 +140,46 @@ def test_without_a_model_only_plain_questions_are_for_everybody(message: str, *,
 def test_without_a_model_words_to_somebody_else_are_not_for_the_plant() -> None:
     talk = [Exchange(time=NOON, speaker="plant", text="Hm.")]
     assert not RulesListener().listen("what do you think?", talk, "Anna", to="Ben").is_for_plant
+
+
+def test_how_bad_their_trouble_is_is_read_and_is_nothing_by_default() -> None:
+    assert ModelListener(FakeMind(FORM)).listen("my dad died", (), "Anna").trouble == 1
+    without = {key: value for key, value in FORM.items() if key != "trouble"}
+    assert ModelListener(FakeMind(without)).listen("my dad died", (), "Anna").trouble == 0
+
+
+@pytest.mark.parametrize(("given", "read"), [
+    ("deliberate", "deliberate"), ("careless", "careless"), ("accident", "accident"), ("no harm", None), ("on purpose", None),
+])
+def test_how_much_harm_was_meant_is_read_and_is_unknown_by_default(given: str, read: str | None) -> None:
+    heard = ModelListener(FakeMind(FORM | {"intent": given})).listen("you weed", (), "Anna")
+    assert (heard.intent, heard.problem) == (read, None)
+    without = {key: value for key, value in FORM.items() if key != "intent"}
+    assert ModelListener(FakeMind(without)).listen("you weed", (), "Anna").intent is None
+
+
+@pytest.mark.parametrize(("message", "intent"), [
+    ("you are useless", "deliberate"),
+    ("sorry, I did not mean it", "accident"),
+    ("oops, I knocked your pot over", "accident"),
+    ("per ongeluk omgestoten", "accident"),
+    ("I forgot to water you", "careless"),
+    ("vergeten je water te geven", "careless"),
+    ("I will kill you", None),  # a threat, which nobody stands up to
+    ("this was no accident, i hate you stupid plant", "deliberate"),
+    ("it was not an accident. you are useless", "deliberate"),
+    ("I did not do it by mistake, you are ugly", "deliberate"),
+    ("my friend had an accident. you are a stupid plant", "deliberate"),
+    ("het was niet per ongeluk, stupid plant", "deliberate"),
+    ("I forgot my keys. you are useless", "deliberate"),
+    ("that was no accident", None),
+    ("you are useless. I didn't mean that", "accident"),
+    ("oops, stupid plant, that was an accident", "accident"),
+    ("I hate my job", None),
+    ("nice day", None),
+])
+def test_the_word_rules_guess_what_was_meant(message: str, intent: str | None) -> None:
+    assert RulesListener().listen(message, (), "Anna").intent == intent
 
 
 def test_the_listener_reads_who_said_what_to_whom() -> None:

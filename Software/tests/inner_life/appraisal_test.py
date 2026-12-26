@@ -51,12 +51,32 @@ def feel(
 
 
 def test_relief_in_sight_turns_fear_into_anger() -> None:
-    hopeless = reasoned(judged(helps=-1, matters=1, relief=0, unexpected=0.8))
-    hopeful = reasoned(judged(helps=-1, matters=1, relief=1, unexpected=0.8))
+    hopeless = reasoned(judged(helps=-1, matters=1, relief=0, unexpected=0.8, cause="person"))
+    hopeful = reasoned(judged(helps=-1, matters=1, relief=1, unexpected=0.8, cause="person"))
     assert closest_emotion(hopeless) == "frightened"
     assert closest_emotion(hopeful) == "angry"
     assert hopeful.pleasure == hopeless.pleasure
     assert hopeful.dominance > 0 > hopeless.dominance
+
+
+def test_an_insult_that_it_can_stand_up_to_angers_and_does_not_frighten() -> None:
+    insult = {"helps": -0.6, "matters": 0.6, "relief": 0.4, "unexpected": 0.3, "cause": "person"}
+    before, blamed, accident = (reasoned(judged(**insult, blame=blame)) for blame in (None, 1.0, 0.0))
+    assert closest_emotion(blamed) == "angry"
+    assert blamed.dominance > 0 > before.dominance
+    assert blamed.pleasure == before.pleasure == accident.pleasure  # it hurts no more for that
+    assert closest_emotion(accident) != "angry"
+    assert accident.arousal <= before.arousal
+
+
+@pytest.mark.parametrize("blame", [None, 0.0])
+@pytest.mark.parametrize("relief", [0.0, 0.4, 0.7, 1.0])
+@pytest.mark.parametrize("unexpected", [0.0, 0.5, 1.0])
+def test_a_storm_angers_it_at_nobody(blame: float | None, relief: float, unexpected: float) -> None:
+    for cause in ("nature", "unknown"):
+        storm = reasoned(judged(helps=-0.9, matters=1, relief=relief, unexpected=unexpected, cause=cause, blame=blame))
+        assert closest_emotion(storm) not in {"angry", "violent"}
+        assert storm.dominance < 0
 
 
 def test_expected_harm_without_relief_is_sad() -> None:
