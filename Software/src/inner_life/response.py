@@ -324,18 +324,12 @@ def respond(  # noqa: PLR0914 - one value for each thing that an answer is held 
             return Reply(text=None, reason=why, model=answer.model, kind=kind)
         wrong = claims.found(text) if claims and text else ()
         more = look_up(text) if text and look_up and not (leaves or needs_help) else ()
-        if more or wrong:
-            answer, text = _gone_over(model, system, prompt, more, wrong, answer, text)
         checked = without_names(text, names, typed)
-        is_bad = beside is None and forbidden.search(checked) is not None
-        if again := _what_is_wrong(text, checked if is_bad else None, guard, leaves=leaves, is_asked=is_asked):
-            try:
-                answer = model.write(system, f"{prompt}\n\n{again}\n{quoted(text)}")
-                text = _bare(answer.text)
-            except ServiceError:
-                if guard is None:
-                    raise
-                text = ""  # its fixed line is said then
+        is_bad = forbidden.search(checked) is not None and (beside is None or bool(more or wrong))  # no call for a remark's numbers alone
+        again = _what_is_wrong(text, checked if is_bad else None, guard, leaves=leaves, is_asked=is_asked)
+        draft = text
+        if more or wrong or again:  # everything in one request, since each one takes time and money. After it words are only cut
+            answer, text = _gone_over(model, system, prompt, more, wrong, again, answer, text)
     except ServiceError as error:
         return without_words(str(error))
     fixed = ""
@@ -344,13 +338,16 @@ def respond(  # noqa: PLR0914 - one value for each thing that an answer is held 
     if not text:
         return without_words("the model answered with nothing", answer.model)
     if forbidden.search(without_names(text, names, typed)):
-        sentences = re.split(r"(?<=[.!?])\s+", text)
-        text = " ".join(one for one in sentences if not forbidden.search(without_names(one, names, typed)))
+
+        def allowed(words: str) -> str:
+            return " ".join(one for one in re.split(r"(?<=[.!?])\s+", words) if not forbidden.search(without_names(one, names, typed)))
+
+        text = allowed(text) or allowed(draft)  # what was fine the first time, before nothing at all
         why = "words that it may not say" if not is_asked else "numbers, code or talk of being a program"
         if leaves:
             return Reply(text=text or in_need or GOODBYE, reason="words that would hold somebody back left out", model=answer.model)
         if not text:
-            return without_words(f"twice {why}", answer.model)
+            return without_words(f"only {why}", answer.model)
         return _taken_back(Reply(text=text, reason=f"sentences with {why} left out", model=answer.model), claims, wrong)
     return _taken_back(Reply(text=text, reason=fixed, model=answer.model), claims, wrong)
 
@@ -474,18 +471,22 @@ def _share_after(hours: float, half_hours: float) -> float:
 
 
 def _gone_over(
-    model: LanguageModel, system: str, prompt: str, more: Sequence[str], wrong: Sequence[made_up.Claim], answer: ModelReply, text: str,
+    model: LanguageModel, system: str, prompt: str, more: Sequence[str], wrong: Sequence[made_up.Claim], again: str | None,
+    answer: ModelReply, text: str,
 ) -> tuple[ModelReply, str]:
-    """Let it go over a draft with what it said before at hand, or without what it made up. The draft stays when nothing comes of that."""
+    """Let it go over a draft once: with what it said before at hand, without what it made up, and without forbidden words.
+
+    `again` is how to ask for the last. The draft stays when nothing comes of that, so whoever calls this has to check it still.
+    """
     rules = f"\n\n{read_prompt('persona.md', 'with what it said before')}" if more and SAID not in prompt else ""
-    asked = f"{_listed(SAID, more)}\n\n{CHECK}" if more else made_up.ONE_IS_WRONG
+    asked = "\n\n".join(filter(None, (f"{_listed(SAID, more)}\n\n{CHECK}" if more else None, again))) or made_up.ONE_IS_WRONG
     without = f"\n\n{made_up.in_words(wrong)}" if wrong else ""
     try:
-        again = model.write(f"{system}{rules}", f"{prompt}\n\n{asked}\n{quoted(text)}{without}")
+        second = model.write(f"{system}{rules}", f"{prompt}\n\n{asked}\n{quoted(text)}{without}")
     except ServiceError:
         return answer, text
-    after = _bare(again.text)
-    return (again, after) if after and not SILENCE.match(after) else (answer, text)
+    after = _bare(second.text)
+    return (second, after) if after and not SILENCE.match(after) else (answer, text)
 
 
 def _moment_in_words(

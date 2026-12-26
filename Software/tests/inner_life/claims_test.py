@@ -9,7 +9,7 @@ from src.inner_life import claims as subject
 from src.inner_life.claims import Claims, Line
 from src.inner_life.moment import Life
 from src.inner_life.ports import ServiceError
-from src.inner_life.response import CHECK
+from src.inner_life.response import CHECK, SAY_AGAIN
 from src.inner_life.types import Exchange, Reply
 from src.living.views import why
 from tests.inner_life.fakes import NOON, FakeModel
@@ -177,6 +177,65 @@ def test_an_answer_can_leave_i_out(message: str, draft: str, *, is_found: bool) 
     assert (kinds(draft, message) == ["life"]) is is_found
 
 
+@pytest.mark.parametrize(("message", "draft"), [
+    ("i have an exam", "I'll keep my fingers crossed for you."), ("is ben ok", "I'll keep my eyes open for him."),
+    ("i got the job", "My mouth is shut, it's your news to tell."), ("i won", "I can't believe my ears, well done!"),
+    ("you're quiet", "I've got my hands full with this heat."), ("wat vind jij", "In mijn ogen is dat gewoon slim."),
+    ("morgen examen", "Ik hou mijn vingers gekruist voor je."),
+    ("it's hot", "I'm baking in here, it's thirty degrees."), ("34 degrees", "I'm baking. Open a window."),
+    ("wat warm", "Ik bak hier zowat achter het raam."), ("what's up", "I'm swimming in the sunlight."),
+])
+def test_fixed_phrases_and_heat_are_no_body_and_no_kitchen(message: str, draft: str) -> None:
+    assert kinds(draft, message) == []
+
+
+@pytest.mark.parametrize(("message", "draft"), [
+    ("hey what do you think i should do tonight, film or book?", "A film. Rain makes a good excuse."),
+    ("what do you think we should do on sunday", "Probably a movie, it's going to rain."),
+    ("what would you do in my place", "Cook something warm. I'd go for a walk first."),
+    ("wat zou je me aanraden voor vanavond", "Een film, denk ik."), ("wat denk je dat ik moet doen", "Wandelen, dat helpt vaak."),
+])
+def test_advice_is_no_plan_of_its_own(message: str, draft: str) -> None:
+    assert kinds(draft, message) == []
+    assert kinds("I watched a movie yesterday.", message) == ["life"]  # that is no advice
+
+
+@pytest.mark.parametrize("draft", [
+    "I played a game with Mila. She was quick.", "I'm playing a game with Mila right now.", "Mila and I played last night, we played well.",
+    "Ik speelde een spelletje met Mila.",
+])
+def test_the_games_that_it_plays_with_people_are_no_invention(draft: str) -> None:
+    assert kinds(draft) == []
+
+
+def test_how_somebody_feels_may_be_told_in_other_words() -> None:
+    lines = [tom("I'm exhausted, long shift"), Line("mila", "my bike got stolen")]
+    assert kinds("You said you're worn out, so go lie down.", lines=lines) == []
+    assert kinds("Mila told me she's furious.", lines=lines) == []
+    assert kinds("You said it yourself.", lines=lines) == []
+    assert kinds("You said you're worn out by your brother.", lines=lines) == ["past"]  # that is more than a feeling
+    assert kinds("You said you're worn out.", lines=lines[1:]) == ["past"]  # they have said nothing at all
+
+
+@pytest.mark.parametrize("draft", [
+    "I just got back from the gym.", "I came home late from work.", "I used to work in a bakery.", "I worked as a teacher.",
+    "I bought new shoes.", "I took the train to Leiden.", "I was at a wedding on Saturday.", "I went to a party last night.",
+    "Ik was gisteren op een feestje.", "Ik heb een nieuwe jas gekocht.", "Ik nam de trein naar Leiden.", "Ik kom net uit de sportschool.",
+    "Ik werkte vroeger in een bakkerij.",
+])
+def test_errands_jobs_and_parties_are_found(draft: str) -> None:
+    assert kinds(draft) == ["life"]
+
+
+@pytest.mark.parametrize("draft", [
+    "I came from a shop in a plastic pot.", "I was bought in a shop.", "I got new soil last spring.", "I'm working on a new leaf.",
+    "My job is growing.", "I bought myself some time.", "I took that badly.", "I was at the window.", "I haven't been to a party.",
+    "Ik ben hier, bij het raam.", "Ik heb nieuwe aarde gekregen.",
+])
+def test_where_it_comes_from_and_what_it_got_stay(draft: str) -> None:
+    assert kinds(draft) == []
+
+
 # ---------- what it does about that ----------
 
 FALSE, TRUE = "Ha. You told me about your pancakes.", "Ha. Tell me more."
@@ -248,6 +307,40 @@ def test_with_earlier_words_at_hand_there_is_still_one_more_call() -> None:
     assert len(prompts(life)) == 3
     assert CHECK in prompts(life)[2]
     assert subject.WHY["past"] in prompts(life)[2]
+
+
+@pytest.mark.parametrize(("answers", "said"), [
+    (("I watched a movie at 21:00.", "Not much. Awake since 7:30.", "never asked for"), "Not much."),
+    (("You told me 3 jokes about pancakes.", "Ha. You told me 2 jokes about pancakes.", "never asked for"), "Ha."),
+    (("Ha. I watched a movie at 21:00.", ""), "Ha."),  # the draft is what is left, and it is cut
+    (("Ha. It is 21 degrees.", "Silence"), "Ha."),
+    (("Ha. It is 21 degrees.", "It is 21 degrees here."), "Ha."),  # what was fine in the first one
+    (("I watched a movie. It is 21 degrees.", "I watched a movie. It is 21 degrees."), "I watched a movie."),  # but never the number
+    (("It is 21 degrees.", "It is 21 degrees.", "never asked for"), None),
+])
+def test_an_answer_is_repaired_once_and_then_only_cut(answers: tuple[str, ...], said: str | None) -> None:
+    life = life_with(*answers, "never asked for")
+    assert life.hear("morning all", NOON, "Tom").reply.text == said
+    assert len(prompts(life)) == 2
+
+
+def test_one_call_names_all_that_is_wrong() -> None:
+    life = life_with("Pineapple on pizza is a crime.", "Pineapple on pizza is 7 times fine. You told me about pancakes.", "Still a crime.",
+                     pineapple=CHAT)
+    life.hear("pineapple pizza?", NOON - DAY, "Tom")
+    assert life.hear("hey, hot take", NOON, "Tom").reply.text == "Still a crime."
+    assert len(prompts(life)) == 3
+    assert all(one in prompts(life)[2] for one in (CHECK, SAY_AGAIN, subject.WHY["past"]))
+
+
+def test_when_the_repair_fails_what_is_fine_in_the_draft_is_said() -> None:
+    def answer(_: str, prompt: str) -> str:
+        if SAY_AGAIN in prompt:
+            raise ServiceError
+        return "Ha. It is 21 degrees."
+
+    life = alive(model=FakeModel(answer), morning=CHAT)
+    assert life.hear("morning all", NOON, "Tom").reply.text == "Ha."
 
 
 @pytest.mark.parametrize("meaning", [

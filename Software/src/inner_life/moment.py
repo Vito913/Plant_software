@@ -743,7 +743,7 @@ class Life:
         if heard is None or self._is_plant(event.who) or not self._minds_people():
             return state
         message = event.message or ""
-        return after_words_on_jokes(after_words_on_later(state, message, heard, now), message, heard, now)
+        return after_words_on_jokes(after_words_on_later(state, message, heard, now, name=self.name), message, heard, now)
 
     def _after_answering(
         self, state: LifeState, event: Event, heard: Heard | None, wants: tuple[Impulse, ...] | None, reply: Reply | None,

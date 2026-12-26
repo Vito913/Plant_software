@@ -27,6 +27,16 @@ ONCE_IN: Final = timedelta(days=1)  # for each person
 TROUBLE_RESTS: Final = timedelta(hours=3)
 GOES_ON: Final = timedelta(minutes=15)  # so long a "thanks" leaves open what they told just before
 SMALL: Final = 5  # words
+# "Thanks", "haha ok" and "👍" leave what they told before as it was; any other short line can close it
+NODS: Final = frozenset(
+    """
+    thanks thank thx ty you so very much ok okay k oké oke yes yeah yep yup ya ja jep haha hahaha hehe lol cool nice sweet great true right
+    aw aww dank dankje bedankt je jij u wel leuk fijn mooi top prima mm mhm hm
+    """.split(),  # noqa: SIM905
+)
+AGAINST: Final = frozenset("👎🛑✋🤐🤫")
+# "All done now" settles what they told, and is nothing to come back to itself
+SETTLED: Final = re.compile(r"\b(?:done|solved|sorted|settled|fixed|over with|opgelost|geregeld|klaar)\b", re.IGNORECASE)
 TELLS_FROM: Final = 0.4  # interest of what they tell about their own life
 GRIPS_FROM: Final = 0.6  # interest of what it wanted to go into
 QUOTED: Final = 200  # characters
@@ -43,12 +53,17 @@ WHY: Final[dict[str, str]] = {
     "sign": "You gave them only a sign.",
     "gripped": "It held you, and you did not answer.",
 }
-# Whoever says so is left alone for a day
+# Whoever says so, or closes the subject, is left alone for a day
 ASKS_FOR_REST: Final = re.compile(
     r"\b(?:leave (?:me|us) (?:alone|be)|(?:be|keep|stay) quiet|shut up|stop (?:writing|messaging|asking|talking|bothering|it)|"
     r"don'?t (?:write|message|bother)|not now|(?:need|want|get|going to|some) (?:some |a |to )?(?:rest|sleep|nap|bed|peace)|"
     r"laat (?:me|mij|ons) (?:met rust|alleen)|met rust|wees stil|hou (?:je mond|op)|stop met|niet nu|"
-    r"(?:ga|wil|moet) (?:nu |even |zo )?(?:slapen|rusten|naar bed))\b",
+    r"(?:ga|wil|moet) (?:nu |even |zo )?(?:slapen|rusten|naar bed)|"
+    r"drop (?:it|that|this|the (?:subject|topic))|never ?mind|"
+    r"(?<!n't )(?<!not )(?<!never )forget (?:it|this|that|about (?:it|this|that)|what i|i (?:said|asked|told|mentioned))|"
+    r"(?:not|stop|never|\w+n'?t(?: (?:want|wanna|need)(?: to)?)?) (?:talk(?:ing)?|speak|discuss) (?:about|it|this|that)|change the subject|"
+    r"laat (?:het )?maar(?! (?:weten|horen|zien))|vergeet (?:het|dat|maar)|hou (?:er)?over op|hou daar(?:over)? (?:over )?(?:mee )?op|"
+    r"ander onderwerp|(?:er|hier|daar)(?:over)?\b[^.?!]{0,20}\bniet\b[^.?!]{0,12}\b(?:praten|hebben)|niet meer over (?:praten|hebben))\b",
     re.IGNORECASE,
 )
 
@@ -74,13 +89,24 @@ def _is_grave(heard: Heard) -> bool:
 # ---------- while somebody talks ----------
 
 
-def after_words(state: LifeState, message: str, heard: Heard, now: datetime) -> LifeState:
-    """Let go of what was open with whoever just spoke. A "thanks" keeps open what they told just before."""
+def _is_nod(message: str, name: str | None) -> bool:
+    """Tell whether words are only thanks, a laugh, a yes or a sign, perhaps with the name of the plant."""
+    words = re.findall(r"[^\W_]+", message.casefold())
+    known = NODS.union(re.findall(r"[^\W_]+", (name or "").casefold()))
+    is_nod = all(word in known or re.fullmatch(r"(?:a?ha|he|hi){2,}h?", word) for word in words)
+    return is_nod and len(words) <= SMALL and "?" not in message and not AGAINST.intersection(message)
+
+
+def after_words(state: LifeState, message: str, heard: Heard, now: datetime, *, name: str | None = None) -> LifeState:
+    """Let go of what was open with whoever just spoke. Only a "thanks" or a nod keeps open what they told just before.
+
+    `name` is what people call the plant.
+    """
     if not state.later.left_open and not ASKS_FOR_REST.search(straight(message)):
         return state
     key = key_of(state.talks_with)
     is_grave, wants_rest = _is_grave(heard), ASKS_FOR_REST.search(straight(message)) is not None
-    is_small = len(message.split()) <= SMALL and "?" not in message and not is_grave and not wants_rest
+    is_small = _is_nod(message, name) and not is_grave and not wants_rest
 
     def stays(one: LeftOpen) -> bool:
         if key_of(one.who) != key and key != key_of(None):  # somebody without a name can be anybody
@@ -114,6 +140,8 @@ def after_answer(
 def _why_open(event: Event, heard: Heard, wants: Sequence[Impulse], reply: Reply | None) -> Literal["told", "sign", "gripped"] | None:
     message, names = event.message or "", [one.name for one in wants]
     if _is_grave(heard) or not heard.is_for_plant or reply is None or event.seen or not subjects(message):
+        return None
+    if SETTLED.search(message) and len(message.split()) <= SMALL:
         return None
     if any(one.due_hours is not None for one in heard.facts):
         return None  # it asks about that when it is due, see `knowing`

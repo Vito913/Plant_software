@@ -541,7 +541,7 @@ text model, with what was asked and with question and answer together; the highe
 0.5 without. The newest that fits is always told, because that is where it stands, with the 3 closest others. Without the text model, a shared subject does.
 
 **The draft.** What it is about to say is looked up as well, for subjects that were neither in the message nor in what was found for it, from
-0.45 and with a shared subject only. If that finds anything, it goes over the draft once, and that is one more call. In the replay 31 of 168 messages brought
+0.45 and with a shared subject only. If that finds anything, it goes over the draft once, and that is one more call (9m). In the replay 31 of 168 messages brought
 earlier answers back and 22 drafts would have been gone over. That it then contradicts itself less is not shown by this.
 
 When they tell what it said ("you say slow things are better"), it is told to check that, and to say so when it does not remember it
@@ -559,28 +559,37 @@ Home: `claims.py`, on together with its own mind. Word rules in English and Dutc
 subjects (9l, without words for choosing and adverbs) are looked for in the talk, their message, recalled memories, known facts, what else the prompt told, and
 then in all talks of 90 days that the ears may know. One word has to be there, two when the claim has four or more. What *you* said counts only from them, with
 its own words of this talk; what *I* said only from itself; a joke or story only from people or this talk, so that its own bread is not their pun. A quote has to
-be literal, and for a "last" question from their last 2 lines. A claim without a subject is let through.
+be literal, and for a "last" question from their last 2 lines. A claim without a subject is let through, and so is one that only tells how somebody feels
+("you said you're worn out") when they have said anything: it can be a fair way to put "I'm exhausted", which no word rule can see. "We played" names no subject.
 
-**A life.** Walking, travelling, meals, coffee, films, books, games, hands, eyes and possessions, said of itself. When they ask what it does, "I" can be left out.
-Let through: `if I`, wishes, dreams, "no" before it, its own food (light, water), opinions. The rules for notes (9k) are stricter and stay apart.
+**A life.** Walking, travelling, trains, meals, coffee, films, books, video games, errands, jobs, parties, hands, eyes and possessions, said of itself. When they ask
+what it does, "I" can be left out, but not when they ask what to do themselves: "a film, then bed" is advice then. Let through: `if I`, wishes, dreams, "no" before
+it, its own food (light, water), opinions, the games that it plays with people, fixed phrases ("fingers crossed", "keep my eyes open", "in mijn ogen") and baking or
+cooking in the heat. The rules for notes (9k) are stricter and stay apart.
 
-**What follows.** One more call that names the sentence, the same call as the one of 9l when both are due. If a claim is left, its sentence goes; if that would
-leave nothing, the draft stays. The reason of the reply says that it happened, never what, because `/forget` does not read it. Nothing else is kept.
+**What follows.** One more call that names the sentence. An answer has at most one: the first draft is held against everything at once, and its claims, the earlier
+words of 9l, forbidden words (numbers, code) and what a game asks for go into one request. If that call fails or gives nothing, the first draft goes on. After it
+words are only cut. A sentence with a forbidden word always goes; when none is left, the fine ones of the first draft are said, and else nothing, or the fixed line
+at a goodbye, in need or in a game. If a claim is left, its sentence goes; if that would leave nothing, it stays. The reason of the reply says that it happened, never what, because `/forget` does not read it. Nothing else is kept.
 
 **Steps aside** when they need help or may, from their mood $-0.2$ down, for 30 minutes after trouble, at an offence or own fault from 0.25, a goodbye, a secret,
 a private matter, a request to forget, and when they ask for a story.
 
 **Tried** without a model on 353 recorded answers with the talks so far as support. The rules were made on the first 185: 5 flagged, all invented (a first version flagged one good answer too). The other 168 were
-looked at once; 3 were flagged wrongly, and the rules were changed for these, so the 0 of now is no independent result.
+looked at once; 3 were flagged wrongly, and the rules were changed for these, so the 0 of now is no independent result. A later review wrote 66 honest and 30 invented lines, difficult on purpose: 19 and 20 were flagged,
+and 3 and 26 after a change of the rules. On 48 honest and 22 invented lines that no rule had been made for, 1 and 19 were flagged, before the change 7 and 12.
+What is still missed: rarer lives ("I grew up in Ohio"), a feeling that they did not tell, and a game with somebody with whom it played none.
 
 ## 9n. Coming back later
 
 Home: `later.py`, on together with impulses and wants for talk. All numbers here are our own choice.
 
 **What is open.** The last words of somebody with a name, when they told of their own life (interest from 0.4, with a fact or an impulse to turn to them),
-when a line with a subject got only a sign, or when words that it wanted to go into (interest from 0.6) got no answer. A short "thanks" within 15 minutes
-leaves the first of these open; any other word of theirs closes it. Not open is what has a time at which it asks anyway (9e), and whatever is sad ($m \le -0.2$),
-private, secret, unkind, a goodbye or near trouble (3 h). Whoever asks for rest is not come back to for a day.
+when a line with a subject got only a sign, or when words that it wanted to go into (interest from 0.6) got no answer. Plain thanks, a laugh,
+a yes or a sign (at most 5 words, all from one list) within 15 minutes leaves the first of these open; any other word of theirs closes it. A short "all done" or
+"solved" opens nothing itself. Not open is what has a time at which it asks anyway (9e), and whatever is sad ($m \le -0.2$),
+private, secret, unkind, a goodbye or near trouble (3 h). Whoever asks for rest, or closes a subject ("drop it", "let's not talk
+about it", "never mind", "laat maar", "forget I said that"), is not come back to for a day.
 
 **When.** Twenty minutes after their last words one chance of 0.4 (`come_back_chance`) decides, and if so, a time between 40 minutes and 3 hours after those words.
 A time in the night is no time. There is one plan at a time, and one return a day for each person. The plan lasts an hour beyond its time. It wakes the plant only when
