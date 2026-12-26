@@ -907,6 +907,75 @@ class Talked(Shape):
     trouble: dict[str, AwareDatetime] = {}
 
 
+# ---------- between it and people ----------
+
+
+class LeftOpen(Shape):
+    """Something in a talk that was left open, to which the plant may come back once.
+
+    Attributes:
+        what: What they said, in their own words
+        why: They told something of their life, got only a sign, or got no answer to what held the plant
+        time: When they said that
+        last: When they last said anything
+        at: When it means to come back to it; None while that is not decided
+        is_open: Others could read those words too
+    """
+
+    who: str
+    what: str
+    why: Literal["told", "sign", "gripped"]
+    time: AwareDatetime
+    last: AwareDatetime
+    at: AwareDatetime | None = None
+    is_open: bool = False
+
+
+class Later(Shape):
+    """What the plant may come back to. `rests` tells when it last did so, or was asked not to, by the key of a name."""
+
+    left_open: tuple[LeftOpen, ...] = ()
+    rests: dict[str, AwareDatetime] = {}
+
+
+class Joke(Shape):
+    """Something about which the plant and somebody laugh.
+
+    Attributes:
+        who: Whose joke it is
+        theirs: What they said
+        mine: What the plant said to that
+        about: The words that say what it is about; fewer once it came back
+        time: When it began
+        last: When they last laughed at it or brought it up
+        laughs: How many times they laughed
+        came_back: In how many talks they brought it up themselves
+        told: When it was last given to the model to play on
+        used: How many times the plant did play on it
+        awaits: It just did, and nobody has reacted yet
+        misses: How many times in a row nobody laughed then
+        is_open: It was said where others could read it
+        is_personal: It touches on their own life, so nobody else gets to hear of it
+        there: The keys of the others who were there
+    """
+
+    who: str
+    theirs: str
+    mine: str = ""
+    about: tuple[str, ...]
+    time: AwareDatetime
+    last: AwareDatetime
+    laughs: Annotated[int, Field(ge=0)] = 0
+    came_back: Annotated[int, Field(ge=0)] = 0
+    told: AwareDatetime | None = None
+    used: Annotated[int, Field(ge=0)] = 0
+    awaits: bool = False
+    misses: Annotated[int, Field(ge=0)] = 0
+    is_open: bool = False
+    is_personal: bool = False
+    there: tuple[str, ...] = ()
+
+
 # ---------- the room ----------
 
 type RoomTopic = Literal["sun", "light", "early lamp", "late lamp", "nights", "heating", "airing", "watering", "touches"]
@@ -1100,6 +1169,8 @@ class LifeState(Shape):
         gaps: The last times in which it did not live, because the program was off
         room: How it pictures the room it lives in
         own_mind: What it thinks by itself
+        later: What it may come back to in its own time
+        jokes: What it laughs about with people
     """
 
     mood: MoodState
@@ -1135,6 +1206,8 @@ class LifeState(Shape):
     gaps: tuple[Span, ...] = ()
     room: RoomPicture = RoomPicture()
     own_mind: OwnMind = OwnMind()
+    later: Later = Later()
+    jokes: tuple[Joke, ...] = ()
 
     @classmethod
     def newborn(cls, now: datetime, temperament: Pad = NEUTRAL) -> Self:

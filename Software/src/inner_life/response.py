@@ -211,6 +211,7 @@ def respond(
     look_up: Callable[[str], Sequence[str]] | None = None,
     is_claimed: bool = False,
     of_its_day: str | None = None,
+    joke: str | None = None,
 ) -> Reply:
     """Let the plant say something about this moment.
 
@@ -243,6 +244,7 @@ def respond(
         is_claimed: They tell what it said before, which can be wrong
         look_up: Finds more of that for a draft, which is then gone over once
         of_its_day: Something that happened to it since they last talked, which it may mention
+        joke: Something that they laugh about together, on which it may play
         meant: Its own earlier words that they ask about with a short "why"
         shows_itself: False leaves out its body, its feeling and where that comes from, since the talk is about something else
 
@@ -272,6 +274,7 @@ def respond(
     prompt += f"\n\n{_listed(OWN_VIEWS, views)}" if views else ""
     prompt += f"\n\n{OWN_WAY} {way}" if way else ""
     prompt += f"\n\n{OF_ITS_DAY}\n- {of_its_day}" if of_its_day else ""
+    prompt += f"\n\n{joke}" if joke else ""
     prompt += f"\n\n{_listed(SAID, said)}" if said else ""
     if situation.event.message is not None:
         prompt += f"\n\n{_words_now(situation.event, state, beside, is_quoted=bool(impulses) and not meant)}"
