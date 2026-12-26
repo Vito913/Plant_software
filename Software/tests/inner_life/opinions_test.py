@@ -11,6 +11,7 @@ from src.inner_life.opinions import (
     after_event,
     after_words,
     as_meant,
+    blame_left,
     blame_of,
     certainty,
     coloured,
@@ -505,3 +506,11 @@ def test_an_honest_apology_makes_the_rest_heal_faster() -> None:
         return soreness(one, later(hours=2 + 96), SETTINGS) / soreness(one, later(hours=2), SETTINGS)
 
     assert share_left(plain) > share_left(half) > share_left(honest)
+
+
+def test_what_was_an_insult_does_not_frighten_later_either() -> None:
+    anna = find(told((0, meaning("deliberate"))), "Anna")
+    assert blame_left(anna, later(hours=1), SETTINGS) == pytest.approx(0.5)
+    assert blame_left(find(told((0, meaning("accident"))), "Anna"), later(hours=1), SETTINGS) == 0
+    assert blame_left(find(told((0, INSULTED)), "Anna"), later(hours=1), SETTINGS) is None
+    assert blame_left(None, NOON, SETTINGS) is None

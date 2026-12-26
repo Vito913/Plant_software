@@ -71,6 +71,7 @@ from .opinions import (
     after_talk,
     after_words,
     as_meant,
+    blame_left,
     blame_of,
     coloured,
     find,
@@ -1641,13 +1642,16 @@ class Life:
 
     def _colour(
         self, event: Event, heard: Heard | None, person: Opinion | None, state: LifeState, now: datetime,
-    ) -> tuple[float | None, float]:
-        """Return what the words do, None without words, and what an old hurt, a regret or earlier events like this add."""
+    ) -> tuple[float | None, float, float | None]:
+        """Return what the words do, None without words, what an old hurt, a regret or earlier events like this add, and the blame."""
         if heard:
             words, older = coloured(heard, person, now, self.settings)
             regret = self._new_regret(state, now)
-            return words, max(-1.0, older - (self.settings.regret_weight * regret.size if regret else 0.0))
-        return None, lean(state.opinions, event, now, self.settings) if self.switches.opinions else 0.0
+            blame = blame_of(heard)
+            if words >= 0 and not regret:  # then what hurts is only what they did before
+                blame = 0.0 if heard.needs_help or heard.may_need_help else blame_left(person, now, self.settings)
+            return words, max(-1.0, older - (self.settings.regret_weight * regret.size if regret else 0.0)), blame
+        return None, lean(state.opinions, event, now, self.settings) if self.switches.opinions else 0.0, None
 
     def _learned(self, event: Event, appraisal: Appraisal | None, state: LifeState, now: datetime) -> LifeState:
         """Let an event itself leave an opinion, and see which promises came true."""
@@ -1808,11 +1812,11 @@ class Life:
         reply: str | None,
         now: datetime,
         notes: list[str],
-        colour: tuple[float | None, float],
+        colour: tuple[float | None, float, float | None],
         heard: Heard | None = None,
     ) -> Judgement | None:
         given = judge_input(situation, recalled, self._recent(now))
-        blame = blame_of(heard) if heard else None
+        blame = colour[2]
         given = given.model_copy(update={
             "reply": reply, "words": colour[0], "lean": colour[1], "blame": blame,
             **({"caused_by": "person", "intent": heard.intent} if heard and blame is not None else {}),

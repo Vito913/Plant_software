@@ -184,8 +184,9 @@ def _take_in(state: MoodState, appraisal: Appraisal, situation: Situation, setti
     backed = min(1.0, SIZE_PER_STRENGTH * appraisal.strength / distance) if distance else 1.0
     goal = rest.towards(appraisal.feeling, backed)
 
-    if situation.event.kind in _NO_CAUSE and state.emotion.pleasure <= -SAME_KIND and goal.pleasure > now.pleasure:
-        return state  # that nothing happens heals nothing: what still hurts passes with time, as what still pleases does
+    left = state.emotion.pleasure
+    if situation.event.kind in _NO_CAUSE and abs(left) >= SAME_KIND and left * (goal.pleasure - now.pleasure) < 0:
+        return state  # that nothing happens takes nothing away: what still hurts or pleases passes with time
 
     own, present = _own_pleasure(appraisal) - rest.pleasure, now.pleasure - rest.pleasure
     is_same_kind = abs(own) >= SAME_KIND and own * present > 0

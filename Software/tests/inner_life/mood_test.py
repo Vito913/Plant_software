@@ -261,6 +261,8 @@ def test_quiet_does_not_wear_down_hurt_faster_than_pleasure(kind: EventKind, siz
     lost_hurt = current(felt(hurt, calm, situation, SETTINGS)).pleasure + size
     lost_joy = size - current(felt(glad, calm, situation, SETTINGS)).pleasure
     assert lost_hurt <= max(0.0, lost_joy) + 1e-9
+    if ease == 0.05:
+        assert lost_hurt == lost_joy == 0  # a calm hour takes nothing from either
 
 
 def test_quiet_still_brings_ease_when_nothing_hurts() -> None:

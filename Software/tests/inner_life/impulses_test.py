@@ -588,6 +588,15 @@ def test_it_is_never_angry_at_somebody_who_needs_help() -> None:
     assert "angry" not in life._model.prompts[-1][1].split("The talk")[0]
 
 
+def test_after_insults_a_plain_word_of_theirs_does_not_frighten_it() -> None:
+    life = alive(useless=INSULT | {"intent": "deliberate"}, ok=SMALL)
+    for minute in range(3):
+        life.hear("useless", NOON + timedelta(minutes=minute), "Anna")
+    words = describe(life.hear("ok", NOON + timedelta(minutes=4), "Anna").feeling)
+    assert "frightened" not in words
+    assert "puzzled" not in words
+
+
 def test_in_thirst_an_insult_is_nothing_to_stand_up_to() -> None:
     meant = INSULT | {"intent": "deliberate", "effect": -0.7, "offence": 0.7}
     life = alive(useless=meant)

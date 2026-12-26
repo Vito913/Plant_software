@@ -26,7 +26,8 @@ everything is as it was before there was blame.
 Blame comes from the listener (`blame_of`): 1 for deliberate, 0.4 for careless, 0 for an accident (`BLAMED`, design choices in the order that research
 gives), times how far the harm is an insult, $\rho(offence/harm)$ around $0.65 \pm 0.15$ (`ANSWERABLE`, a design choice). The rest is a threat, to which a
 plant has no answer, so that stays fear. The rules judge multiplies it by $1 - H$ (8), because a body in need has no strength to stand up.
-Somebody who needs help, or perhaps does, is never blamed. A neutral judgement gives exactly zero. The strength is
+Somebody who needs help, or perhaps does, is never blamed. When words do no harm themselves but an old hurt still does, half of the blame that was kept
+with that hurt counts (`OLD_BLAME`, a design choice): it does not make it angry anew, and does not frighten it either. A neutral judgement gives exactly zero. The strength is
 $s_J = w \max(|h|, 0.5u)$. When `raw["pad"]` holds a classifier's feeling, that is used, with its size
 (at most 1) as strength.
 
@@ -100,9 +101,9 @@ carry a big feeling. The grip is $k = \min(1, 2s)$. Per axis, seen from $T$:
 event is neither good nor bad. In a bad mood, a need that is met and a watering are never bad news, although other
 trouble still hurts: they count as "anything else", so the relief is felt.
 
-**Quiet heals nothing.** Quiet, nightfall and daybreak have no cause. While $E$ is unpleasant ($E_P \le -0.05$) and their goal is more
-pleasant, they leave the feeling alone. They used to take a quarter of a hurt and a sixth of a joy. Now a hurt only
-passes with time.
+**Quiet takes nothing away.** Quiet, nightfall and daybreak have no cause. While $E$ is unpleasant or pleasant ($|E_P| \ge 0.05$) and
+their goal lies the other way, they leave the feeling alone. They used to take a quarter of a hurt and a sixth of a joy. Now both only
+pass with time.
 
 Mood moves towards $F'$ by at most $0.15 |C_{new} - C|$, a share of the *change*, not of the feeling.
 Sixty equal events in an hour change the current feeling once, plus the little that faded in between, so

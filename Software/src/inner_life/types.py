@@ -673,6 +673,7 @@ class Hurt(Shape):
         eased_by: How large that apology was
         eased_from: What `apologised` was before it, so that a larger one soon after adds only the difference
         told: The plant has said that this hurt
+        blame: How far they were to blame for it; None when that was not known
     """
 
     time: AwareDatetime
@@ -686,6 +687,7 @@ class Hurt(Shape):
     eased_by: Unit = 0.0
     eased_from: Unit = 0.0
     told: bool = False
+    blame: Unit | None = None
 
 
 class Regret(Shape):
