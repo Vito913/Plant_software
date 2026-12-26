@@ -335,7 +335,8 @@ the old agent, start only this service and point `mqtt` at the old broker.
 Ask "let's play a game", "20 questions", "give me a riddle" or "would you rather" ("zullen we een spel doen", "raadsel"). In twenty questions it thinks of something, or you
 do ("I'm thinking of something"). Say "I give up" or "stop" at any time. Other talk may come in between; after an hour the game is over
 without a word. On Discord everybody in the channel can join in, and a game in a private talk stays there. "What's the score" tells who won how often, and
-"forget my score" removes yours. It proposes no games itself. Limits: section 9p of [MATH](../src/inner_life/MATH.md).
+"forget my score" removes yours. It proposes no games itself, and games in the
+channel rest for half an hour after anybody there was in trouble. Limits: section 9p of [MATH](../src/inner_life/MATH.md).
 
 ## When it wants quiet
 

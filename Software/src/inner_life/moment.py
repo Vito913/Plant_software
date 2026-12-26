@@ -993,7 +993,9 @@ class Life:
             state = (after_own_words(state, {state.talks_with: True}, reply.text, now, self.settings) if is_answer
                      else after_unasked(state, "", reply.text, now, self.settings, is_need=is_need))
         state = self._after_answering(
-            self._after_reply(state, manner, reply, event, heard), event, heard, None if game else wants, reply,  # a move is no joke
+            # A move is no joke; but words that begin a game can hold a laugh at what was said before it
+            self._after_reply(state, manner, reply, event, heard), event, heard,
+            None if game and game.before else wants, None if game else reply,
             self._joke(event, heard, felt_state, manner, wants), now,
         )
         if switches.reasoning and self._judge.reads == "reply" and reply and reply.text:
@@ -1452,7 +1454,7 @@ class Life:
             **({"room": guesses} if guesses else {}),
             **({"to": event.to} if event.to else {}),
         )
-        heard = taken_lightly(as_a_guess(heard, event.message, event.who, state, now, is_open=self._is_overheard))
+        heard = taken_lightly(as_a_guess(heard, event.message, event.who, state, now, is_open=self._is_overheard, name=self.name))
         if heard.problem:
             notes.append(f"heard by {heard.listener}, because {heard.problem}")
         if heard.name and (self._is_plant(heard.name) or key_of(heard.name) == key_of(self.name)):

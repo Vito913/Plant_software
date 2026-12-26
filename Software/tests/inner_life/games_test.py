@@ -63,6 +63,16 @@ def test_a_choice_can_be_made_in_few_words(words: str, name: str) -> None:
     assert game_of(life).name == name
 
 
+@pytest.mark.parametrize("words", [
+    "yeah no thanks", "no one has time for that", "sure, maybe later", "yes but not now", "two minutes, brb", "not the riddle",
+    "nee dank je, laatste tijd geen zin",
+])
+def test_a_refusal_of_the_offer_starts_nothing(words: str) -> None:
+    life = alive()
+    play(life, "lets play a game", words)
+    assert game_of(life).name == "choice"
+
+
 def test_an_offer_that_names_no_game_is_replaced_by_a_fixed_line_in_their_language() -> None:
     assert play(alive(), "lets play a game") == subject.OFFER["English"]
     assert play(alive(zullen={"language": "Dutch"}), "zullen we een spel doen") == subject.OFFER["Dutch"]
@@ -167,6 +177,24 @@ def test_nothing_happens_in_a_game_when_the_model_gives_no_words() -> None:
 # ---------- drifting ----------
 
 
+def test_the_name_of_the_plant_before_the_last_guess_does_not_make_it_wrong() -> None:
+    life = alive(FakeModel("No."))
+    play(life, "20 questions", *["is it red?"] * 20)
+    play(life, "@Ian is it a cat?", start=21)
+    assert life.state.games.scores == (Score(who="Anna", wins=1),)
+
+
+def test_what_is_thought_of_can_be_an_everyday_word_in_dutch() -> None:
+    dutch = {"language": "Dutch"}
+    bee = [one.english[0] for one in THINGS].index("bee")
+    life = alive(FakeModel("Ja."), dice=lambda _: (bee + 0.5) / len(THINGS), twintig=dutch, **{"is": dutch})
+    play(life, "twintig vragen")
+    assert subject._find(game_of(life).secret) == THINGS[bee]
+    life._model.text = "Nee, daar hoort het niet bij."
+    assert play(life, "is het een huisdier?", start=1) == "Nee, daar hoort het niet bij."
+    assert game_of(life).asked == 1
+
+
 def test_other_talk_lets_the_game_wait_and_it_goes_on_after_that() -> None:
     life = alive(FakeModel("Yes."), my={"their_mood": 0.3})
     play(life, "20 questions", "is it alive?", "my sister got a new job in another town")
@@ -211,6 +239,22 @@ def test_it_wins_with_a_guess_that_they_confirm_and_a_yes_to_a_question_is_no_wi
     life._model.text = "Ha, knew it."
     assert play(life, "yes!", start=3) == "Ha, knew it."
     assert (game_of(life), life.state.games.scores) == (None, (Score(who="Anna", losses=1),))
+
+
+@pytest.mark.parametrize("words", ["yeah almost", "yes but not quite", "right idea but no", "ja bijna"])
+def test_nearly_right_is_no_win(words: str) -> None:
+    life = alive(FakeModel("My guess: is it a horse?"))
+    play(life, "i'm thinking of something", words)
+    assert (game_of(life).asked, life.state.games.scores) == (2, ())
+
+
+def test_that_is_it_for_today_is_no_win() -> None:
+    life = alive(FakeModel("Is it red?"))
+    play(life, "i'm thinking of something", "that's it for today, thanks")
+    assert (game_of(life).asked, life.state.games.scores) == (1, ())
+    life = alive(FakeModel("Is it red?"))
+    play(life, "i'm thinking of something", "that's it!")
+    assert life.state.games.scores == (Score(who="Anna", losses=1),)
 
 
 def test_after_twenty_questions_without_finding_it_they_win() -> None:
@@ -270,6 +314,14 @@ def test_in_that_game_a_question_of_theirs_is_answered() -> None:
     assert "now they put one to you" in said(life)
 
 
+@pytest.mark.parametrize("words", ["did Ben write to you today?", "can you help me with something?", "brb"])
+def test_in_that_game_other_words_are_answered_as_ever(words: str) -> None:
+    life = alive()
+    play(life, "would you rather", words)
+    assert not life.store.moments()[-1].is_game
+    assert game_of(life).asked == 1
+
+
 # ---------- limits of talking ----------
 
 
@@ -320,6 +372,64 @@ def test_a_guess_that_sounds_like_danger_is_a_guess_but_a_cry_for_help_wins() ->
     assert game_of(life).asked == 1
 
 
+@pytest.mark.parametrize("words", [
+    "it's a heart attack", "is it a panic attack?", "it's an abusive relationship", "it's a fire", "is it a miscarriage?", "it's a stroke",
+    "it's a gun", "is it a gun? help me",
+])
+@pytest.mark.parametrize(("who", "is_overheard"), [("Ben", True), ("Anna", True), ("Anna", False)])
+def test_illness_violence_fire_and_loss_are_never_a_guess(words: str, who: str, *, is_overheard: bool) -> None:
+    life = alive(FakeModel("No."), **{words.split(maxsplit=1)[0]: {"needs_help": True, "their_mood": -0.8}})
+    play(life, "20 questions", is_overheard=is_overheard)
+    assert life.hear(words, at(minutes=1), who, is_overheard=is_overheard).heard.needs_help
+    assert game_of(life).asked == 0
+    assert life.state.talked.trouble
+
+
+def test_danger_is_a_guess_only_from_a_player_right_after_the_move() -> None:
+    danger = {"is": {"needs_help": True, "their_mood": -0.8}}
+    life = alive(FakeModel("No."), **danger)
+    play(life, "20 questions", is_overheard=True)
+    assert life.hear("is it a bomb?", at(minutes=1), "Ben", is_overheard=True).heard.needs_help  # he does not play
+    life = alive(FakeModel("No."), nice={"is_for_plant": False}, **danger)
+    play(life, "20 questions", is_overheard=True)
+    life.hear("nice weather today", at(minutes=1), "Ben", is_overheard=True, is_addressed=False)
+    assert life.hear("is it a bomb?", at(minutes=2), "Anna", is_overheard=True).heard.needs_help
+
+
+@pytest.mark.parametrize("meaning", [
+    {"their_mood": -0.4}, {"their_mood": -0.25, "is_personal": True}, {"their_mood": -0.25, "facts": [{"text": "their dog is ill"}]},
+    {"their_mood": -0.1},
+])
+def test_sad_news_in_an_answer_gets_the_kind_answer(meaning: dict[str, object]) -> None:
+    life = alive(FakeModel("Is it alive?"), no=meaning)
+    play(life, "i'm thinking of something")
+    life._model.text = "Oh no, I am so sorry about your dog."
+    news = "no. sorry, my dog is really ill"
+    assert play(life, news, start=1) == "Oh no, I am so sorry about your dog."
+
+
+@pytest.mark.parametrize("begins", ["20 questions", "give me a riddle", "would you rather"])
+def test_sad_words_that_are_no_plain_move_are_talk(begins: str) -> None:
+    life = alive(cat={"their_mood": -0.2})
+    play(life, begins)
+    before = game_of(life)
+    life._model.text = "Oh no, your poor cat."
+    assert play(life, "cat died today", start=1) == "Oh no, your poor cat."
+    assert game_of(life) == before
+
+
+def test_trouble_of_anybody_who_reads_along_puts_the_games_there_to_rest() -> None:
+    life = alive(FakeModel("Yes."), i={"needs_help": True, "their_mood": -0.9})
+    play(life, "20 questions", "is it an animal?", who="Ben", is_overheard=True)
+    life.hear("i want to die", at(minutes=2), "Anna", is_overheard=True)
+    for minute, words in ((3, "is it a cat?"), (4, "give me a riddle"), (5, "back to the game")):
+        assert not life.hear(words, at(minutes=minute), "Ben", is_overheard=True).is_game
+        assert IN_GAME not in life._model.prompts[-1][0]
+    assert life.state.games.scores == ()
+    life.hear("give me a riddle", at(minutes=40), "Ben", is_overheard=True)
+    assert game_of(life).name == "riddle"
+
+
 def test_outside_a_game_such_words_stay_what_they_are() -> None:
     life = alive(**{"is": {"needs_help": True}})
     assert life.hear("is it a bomb?", NOON, "Anna").heard.needs_help
@@ -355,6 +465,34 @@ def test_a_move_that_was_said_to_nobody_in_particular_is_for_the_plant() -> None
     assert life.hear("is it alive?", at(minutes=1), "Ben", **how).reply.text == "Yes."
     assert life.hear("is it far?", at(minutes=2), "Ben", to="Carl", **how).reply.text is None
     assert life.hear("nice weather today", at(minutes=3), "Ben", **how).reply.text is None
+
+
+@pytest.mark.parametrize("words", [
+    "did you see that?", "I think it's a good idea", "are they coming tonight?", "is it still raining over there?", "a bit tired",
+])
+def test_people_who_talk_with_each_other_during_a_game_are_not_answered(words: str) -> None:
+    life = alive(FakeModel("Yes."), **{words.split(maxsplit=1)[0].lower(): {"is_for_plant": False, "about_plant": False}})
+    play(life, "20 questions", is_overheard=True)
+    assert life.hear(words, at(minutes=1), "Ben", is_overheard=True, is_addressed=False).reply.text is None
+    assert game_of(life).asked == 0
+
+
+@pytest.mark.parametrize(("words", "is_answer"), [
+    ("brb", False), ("coming, one sec", False), ("yeah see you there Ben, save me a seat", False), ("yes", True), ("not really", True),
+])
+def test_only_a_plain_yes_or_no_said_to_nobody_answers_its_question(words: str, *, is_answer: bool) -> None:
+    life = alive(FakeModel("Is it red?"), **{words.split(maxsplit=1)[0].strip(","): {"is_for_plant": False, "about_plant": False}})
+    play(life, "i'm thinking of something", is_overheard=True)
+    life.hear(words, at(minutes=1), "Anna", is_overheard=True, is_addressed=False)
+    assert game_of(life).asked == 1 + is_answer
+
+
+def test_a_laugh_before_asking_for_a_game_still_counts_for_the_joke_before_it() -> None:
+    life = alive(FakeModel("tacos. sushi is cold rice in a coat"), hahaha={"about_plant": False, "fun": 0.6})
+    play(life, "sushi or tacos", "hahaha! give me a riddle")
+    assert game_of(life).name == "riddle"
+    joke, = life.state.jokes
+    assert (joke.theirs, joke.laughs) == ("sushi or tacos", 1)
 
 
 def test_a_game_in_private_stays_there() -> None:
