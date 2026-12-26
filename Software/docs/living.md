@@ -291,7 +291,8 @@ private matter of somebody else.
 Give a name on the page, or say it, and it keeps an opinion of you. A name that you say is put in the empty name field, because
 the plant itself carries no name over to the next message. The opinion is belief, disbelief and uncertainty, what hurt, and what you
 promised. It trusts you apart as company, with its care and to keep your word. It also keeps up to 25 facts that you tell about yourself, and asks once how it went when something was due. A tease leaves nothing, and something small that stung is over in a day or two, sooner after a friendly word or a joke. A real insult offends; after half a day that is a grudge, which fades over weeks and faster after an apology,
-kindness or a kept promise. When hurt it may choose not to answer, but never when you apologise or need help. On the page a name is
+kindness or a kept promise. What you meant counts too: an insult on purpose makes it hurt or angry, firm but never cruel; a slip or an accident stings
+half as much and is over in a quarter of the time; a threat, or trouble that is nobody's fault, can worry it but not anger it. When hurt it may choose not to answer, but never when you apologise or need help, and it is never angry at somebody who needs help. On the page a name is
 not checked: anybody can give yours. How it works: [MATH.md](../src/inner_life/MATH.md).
 
 ## The real plant

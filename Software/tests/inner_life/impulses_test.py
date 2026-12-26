@@ -2,11 +2,13 @@
 
 from datetime import timedelta
 import re
+from typing import Any
 
 import pytest
 
 from src.inner_life import impulses as subject
 from src.inner_life.config import Settings, Switches
+from src.inner_life.emotions import describe
 from src.inner_life.impulses import calmed, directions, impulses, liking, push_of, used_to
 from src.inner_life.moment import Life
 from src.inner_life.mood import current, faded, stirred
@@ -546,3 +548,51 @@ def test_first_words_can_bring_up_its_own_day_once() -> None:
     assert "Something from your own day" in model.prompts[-1][1]
     life.hear("back", NOON + timedelta(minutes=1), "Anna")
     assert "Something from your own day" not in model.prompts[-1][1]
+
+
+# ---------- anger, and what it is never for ----------
+
+
+def names_felt(meaning: dict[str, object], text: str = "useless") -> tuple[str, Any]:
+    moment = alive(**{text: meaning}).hear(text, NOON, "Anna")
+    return describe(moment.feeling), moment
+
+
+def test_a_deliberate_insult_makes_it_angry_and_not_afraid() -> None:
+    words, moment = names_felt(INSULT | {"intent": "deliberate", "effect": -0.7, "offence": 0.7})
+    assert "angry" in words
+    assert "frightened" not in words
+    assert moment.judgement.cause == "person"
+    assert moment.feeling.dominance > 0
+    assert moment.impulses[0] == "push back"
+
+
+def test_an_accident_or_a_threat_does_not_make_it_angry() -> None:
+    hard = INSULT | {"effect": -0.8, "offence": 0.8}
+    for meaning in (hard | {"intent": "accident"}, INSULT | {"intent": "deliberate", "effect": -1.0, "offence": 0.3}):
+        words, moment = names_felt(meaning)
+        assert "angry" not in words
+        assert "violent" not in words
+        assert moment.feeling.dominance < 0.05
+
+
+def test_it_is_never_angry_at_somebody_who_needs_help() -> None:
+    trouble = INSULT | {"intent": "deliberate", "effect": -0.9, "offence": 0.9, "needs_help": True}
+    words, moment = names_felt(trouble, "help")
+    assert "angry" not in words
+    assert moment.impulses == ("stay close",)
+    # Nor when it still is because of them
+    life = alive(useless=INSULT | {"intent": "deliberate", "effect": -0.9, "offence": 0.9}, help={"needs_help": True, "about_plant": True})
+    life.hear("useless", NOON, "Anna")
+    life.hear("help, I want to die", NOON + timedelta(minutes=1), "Anna")
+    assert "angry" not in life._model.prompts[-1][1].split("The talk")[0]
+
+
+def test_in_thirst_an_insult_is_nothing_to_stand_up_to() -> None:
+    meant = INSULT | {"intent": "deliberate", "effect": -0.7, "offence": 0.7}
+    life = alive(useless=meant)
+    for hour in range(1, 5):
+        life.sense(make_reading(NOON + timedelta(hours=hour), soil_moisture=1))
+        life.tick(NOON + timedelta(hours=hour))
+    dry = life.hear("useless", NOON + timedelta(hours=4, minutes=1), "Anna").judgement
+    assert dry.blame < 0.3 < names_felt(meant)[1].judgement.blame

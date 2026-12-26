@@ -10,6 +10,8 @@ from src.inner_life.config import Settings
 from src.inner_life.opinions import (
     after_event,
     after_words,
+    as_meant,
+    blame_of,
     certainty,
     coloured,
     find,
@@ -449,3 +451,57 @@ def test_how_much_a_bad_word_counts_against_somebody_does_not_jump_either() -> N
     sizes = [one.evidence["words"].bad for one in bad]
     assert sizes == sorted(sizes)
     assert max(b - a for a, b in pairwise(sizes)) < 0.25
+
+
+# ---------- what was meant ----------
+
+INSULTED = Heard(effect=-0.6, offence=0.6, regard=-0.4, gist="called you useless", listener="test")
+
+
+def meaning(intent: str | None, **more: object) -> Heard:
+    return as_meant(INSULTED.model_copy(update={"intent": intent, **more}))
+
+
+def test_an_accident_hurts_less_and_heals_faster() -> None:
+    deliberate, careless, accident = (find(told((0, meaning(intent))), "Anna") for intent in ("deliberate", "careless", "accident"))
+    for hours in (0, 24, 72):
+        sores = [soreness(one, later(hours=hours), SETTINGS) for one in (deliberate, careless, accident)]
+        assert sores[0] >= sores[1] > 2 * sores[2] - 0.01
+    assert soreness(deliberate, later(hours=72), SETTINGS) > 0.4
+    assert soreness(accident, later(hours=72), SETTINGS) < 0.1
+
+
+def test_without_a_word_on_intent_nothing_changes_and_with_one_nothing_gets_worse() -> None:
+    assert meaning(None) == INSULTED
+    for intent in ("deliberate", "careless", "accident"):
+        words = meaning(intent)
+        assert words.offence <= INSULTED.offence
+        assert words.effect >= INSULTED.effect
+
+
+def test_blame_is_for_an_insult_that_was_meant_and_not_for_a_threat() -> None:
+    assert blame_of(meaning(None)) is None
+    assert blame_of(meaning("deliberate")) == 1
+    assert 0 < blame_of(meaning("careless")) < 0.5
+    assert blame_of(meaning("accident")) == 0
+    assert blame_of(meaning("deliberate", effect=-0.9, offence=0.2)) == 0  # nothing to stand up to
+    assert blame_of(Heard(effect=0.5, intent="deliberate", listener="test")) is None
+
+
+@pytest.mark.parametrize("trouble", ["needs_help", "may_need_help"])
+def test_who_needs_help_is_never_blamed(trouble: str) -> None:
+    words = meaning("deliberate", **{trouble: True})
+    assert blame_of(words) == 0
+    assert words.offence < INSULTED.offence
+
+
+def test_an_honest_apology_makes_the_rest_heal_faster() -> None:
+    sorry = Heard(apology=0.9, listener="test")
+    plain, half, honest = (
+        find(told((0, INSULTED), *([(1, sorry.model_copy(update={"apology": how}))] if how else [])), "Anna") for how in (0, 0.3, 0.9)
+    )
+
+    def share_left(one: Opinion) -> float:
+        return soreness(one, later(hours=2 + 96), SETTINGS) / soreness(one, later(hours=2), SETTINGS)
+
+    assert share_left(plain) > share_left(half) > share_left(honest)

@@ -564,6 +564,27 @@ def test_a_recording_keeps_the_side_and_questions_of_its_judge(tmp_path: Path) -
     assert lines[1]["given"]["facts"] == list(DRY.facts)
 
 
+def test_an_older_recording_still_answers_a_question_that_now_tells_who_is_to_blame(tmp_path: Path) -> None:
+    path = tmp_path / "answers.jsonl"
+    RecordingJudge(RulesJudge(), path).judge_situation(DRY)
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    for line in lines:
+        for field in ("caused_by", "intent", "blame"):
+            line.get("given", {}).pop(field, None)
+    path.write_text("".join(f"{json.dumps(line)}\n" for line in lines), encoding="utf-8")
+    assert RecordedJudge(path).judge_situation(DRY)
+    blamed = DRY.model_copy(update={"caused_by": "person", "intent": "deliberate", "blame": 1.0})
+    assert RecordedJudge(path).judge_situation(blamed)
+
+
+def test_rules_blame_only_as_far_as_the_body_can_stand_it() -> None:
+    insult = JudgeInput(facts=(), message="you weed", words=-0.6, caused_by="person", intent="deliberate", blame=1.0)
+    assert RulesJudge().judge_situation(insult).blame == 1
+    assert RulesJudge().judge_situation(insult.model_copy(update={"needs": DRY.needs})).blame < 0.5
+    assert RulesJudge().judge_situation(insult.model_copy(update={"blame": None})).blame is None
+    assert RulesJudge().judge_situation(DRY.model_copy(update={"caused_by": "nature"})).cause == "nature"
+
+
 def test_unknown_questions_are_not_guessed(tmp_path: Path) -> None:
     recorded = make_recorded(tmp_path)
     with pytest.raises(ServiceError, match="recorded"):

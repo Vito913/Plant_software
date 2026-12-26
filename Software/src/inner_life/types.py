@@ -285,6 +285,7 @@ class Judgement(Shape):
         relief: 0 no relief in sight to 1 relief is certain or not needed
         matters: 0 not at all to 1 more than almost anything
         cause: What brought it about
+        blame: How far somebody is to blame whom the plant can stand up to, 0 not at all to 1; None when that is not known
         emotion: Closest name in `emotions.EMOTIONS`; for logs only
         judge: Exact name and version of the judge
         raw: The judge's answer as received
@@ -295,6 +296,7 @@ class Judgement(Shape):
     relief: Unit
     matters: Unit
     cause: Literal["nature", "person", "unknown"]
+    blame: Unit | None = None
     emotion: str
     judge: str
     raw: dict = {}
@@ -528,11 +530,15 @@ class Told(Shape):
     due_hours: Annotated[float, Field(ge=0)] | None = None
 
 
+Intent = Literal["deliberate", "careless", "accident"]
+
+
 class Heard(Shape):
     """What a person's words mean to the plant.
 
     Attributes:
         effect: -1 very hurtful to 1 very kind
+        intent: How much harm was meant by what hurts: on purpose, through carelessness or not at all. None when it cannot be told
         offence: How insulting they were
         apology: How sincerely they said sorry
         regard: -1 looks down on the plant or doubts it to 1 trusts and values it
@@ -570,6 +576,7 @@ class Heard(Shape):
     """
 
     effect: Signed = 0.0
+    intent: Intent | None = None
     offence: Unit = 0.0
     apology: Unit = 0.0
     regard: Signed = 0.0

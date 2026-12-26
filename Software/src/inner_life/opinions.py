@@ -28,6 +28,7 @@ from .types import (
     Heard,
     Hearsay,
     Hurt,
+    Intent,
     Need,
     Opinion,
     OpinionKind,
@@ -60,6 +61,12 @@ PLAYFUL: Final = 0.3  # tease from which words that sting a little were meant as
 AROUND_OFFENCE: Final = 0.05
 AROUND_GRAVE: Final = 0.2
 AROUND_PLAYFUL: Final = 0.2
+APOLOGY_HEALS: Final = 0.5  # how much sooner the rest of a hurt halves, for a hurt that apologies took away wholly
+ACCIDENT_STINGS: Final = 0.5  # share of a sting that is left when nobody meant it
+BLAMED: Final[dict[Intent, float]] = {"deliberate": 1.0, "careless": 0.4, "accident": 0.0}
+# The share of insult in what hurts from which it can be answered. The rest is a threat, and that one cannot stand up to
+ANSWERABLE: Final = 0.65
+AROUND_ANSWERABLE: Final = 0.15
 SORE: Final = 0.2  # soreness from which it shows
 FRIENDLY: Final = 0.2  # effect, or
 AS_FUN: Final = 0.5  # fun, of words that show that all is well again
@@ -206,7 +213,34 @@ def _above(value: float, middle: float, around: float) -> float:
 
 
 def _hurt_half_life(hurt: Hurt, settings: Settings) -> float:
-    return settings.hurt_half_life_days * hurt.size**2  # a small thing passes in a day or two, a grave one takes weeks
+    # A small thing passes in a day or two and a grave one takes weeks, less so after an honest apology
+    return settings.hurt_half_life_days * hurt.size**2 * (1 - APOLOGY_HEALS * hurt.apologised)
+
+
+def _intent(heard: Heard) -> Intent | None:
+    """Return how much harm was meant. Nobody who may be in trouble is held to what they say then."""
+    return "accident" if heard.needs_help or heard.may_need_help else heard.intent
+
+
+def as_meant(heard: Heard) -> Heard:
+    """Return words with half of their sting when no harm was meant. That also makes what they leave behind heal faster."""
+    return _milder(heard, ACCIDENT_STINGS) if _intent(heard) == "accident" else heard
+
+
+def blame_of(heard: Heard) -> float | None:
+    """Return how much of the harm in words is somebody's fault and can be answered, None when there is none or nobody can tell."""
+    harm, intent = max(-heard.effect, heard.offence), _intent(heard)
+    if harm <= 0 or intent is None:
+        return None
+    return BLAMED[intent] * _above(heard.offence / harm, ANSWERABLE, AROUND_ANSWERABLE)
+
+
+def _milder(heard: Heard, left: float) -> Heard:
+    return heard.model_copy(update={
+        "offence": left * heard.offence,
+        "effect": heard.effect if heard.effect > 0 else left * heard.effect,
+        "regard": heard.regard if heard.regard > 0 else left * heard.regard,
+    })
 
 
 def taken_lightly(heard: Heard) -> Heard:
@@ -215,14 +249,7 @@ def taken_lightly(heard: Heard) -> Heard:
     What is grave stays as it is, also when it comes with a laugh. In between, part of the sting is left.
     """
     play = _above(heard.tease, PLAYFUL, AROUND_PLAYFUL) * (1 - _above(heard.offence, GRAVE, AROUND_GRAVE))
-    if not play:
-        return heard
-    left = 1 - play
-    return heard.model_copy(update={
-        "offence": left * heard.offence,
-        "effect": heard.effect if heard.effect > 0 else left * heard.effect,
-        "regard": heard.regard if heard.regard > 0 else left * heard.regard,
-    })
+    return _milder(heard, 1 - play) if play else heard
 
 
 # ---------- who it is about ----------

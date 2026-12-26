@@ -69,6 +69,8 @@ from .opinions import (
     after_sign,
     after_talk,
     after_words,
+    as_meant,
+    blame_of,
     coloured,
     find,
     in_words,
@@ -997,7 +999,7 @@ class Life:
         colour = self._colour(event, heard, person, state, now)
         judgement = None
         if switches.reasoning and self._judge.reads == "situation":
-            judgement = self._judged(situation, recalled, None, now, notes, colour)
+            judgement = self._judged(situation, recalled, None, now, notes, colour, heard)
         push, counted = self._push(event, heard, person, judgement, state, now)
         appraisal, mood = self._felt(situation, judgement, recalled, before, push)
 
@@ -1034,7 +1036,7 @@ class Life:
         )
         if switches.reasoning and self._judge.reads == "reply" and reply and reply.text:
             # Such a judge hears the feeling in the words, so the moment is felt again, now with reasoning
-            judgement = self._judged(situation, recalled, reply.text, now, notes, colour)
+            judgement = self._judged(situation, recalled, reply.text, now, notes, colour, heard)
             appraisal, mood = self._felt(situation, judgement, recalled, before, push)
         reflection = self._heard_itself(situation, appraisal, reply, notes)
         if reflection:
@@ -1235,12 +1237,14 @@ class Life:
     def _shows_itself(self, situation: Situation, heard: Heard, state: LifeState) -> bool:
         """Tell whether its body and feeling belong in this answer: they talk about it, or a need is urgent and it has not said so yet."""
         event = situation.event
+        if heard.needs_help or heard.may_need_help:
+            return self._asks_how_it_is(event, heard, state)  # what it feels itself is nothing to bring up now
         if heard.about_plant or self._asks_how_it_is(event, heard, state) or is_asked(situation, state.talk):
             return True
         has_spoken = any(line.speaker == "plant" for line in for_ears_of(event.who, state.talk))
         needs = situation.body.needs if situation.body else ()
         is_bad = any(one.reliable and one.comfort is not None and one.comfort < self.settings.urgent_comfort for one in needs)
-        return is_bad and not has_spoken and not (heard.needs_help or heard.may_need_help)
+        return is_bad and not has_spoken
 
     def _driven(
         self, situation: Situation, feeling: Pad, heard: Heard, state: LifeState, manner: Manner | None, wants: tuple[Impulse, ...],
@@ -1488,7 +1492,8 @@ class Life:
             **({"room": guesses} if guesses else {}),
             **({"to": event.to} if event.to else {}),
         )
-        heard = taken_lightly(as_a_guess(heard, event.message, event.who, state, now, is_open=self._is_overheard, name=self.name))
+        heard = as_a_guess(heard, event.message, event.who, state, now, is_open=self._is_overheard, name=self.name)
+        heard = taken_lightly(as_meant(heard))
         if heard.problem:
             notes.append(f"heard by {heard.listener}, because {heard.problem}")
         if heard.name and (self._is_plant(heard.name) or key_of(heard.name) == key_of(self.name)):
@@ -1787,9 +1792,14 @@ class Life:
         now: datetime,
         notes: list[str],
         colour: tuple[float | None, float],
+        heard: Heard | None = None,
     ) -> Judgement | None:
         given = judge_input(situation, recalled, self._recent(now))
-        given = given.model_copy(update={"reply": reply, "words": colour[0], "lean": colour[1]})
+        blame = blame_of(heard) if heard else None
+        given = given.model_copy(update={
+            "reply": reply, "words": colour[0], "lean": colour[1], "blame": blame,
+            **({"caused_by": "person", "intent": heard.intent} if heard and blame is not None else {}),
+        })
         try:
             judgement = self._judge.judge_situation(given)
         except ServiceError as error:
@@ -1797,7 +1807,8 @@ class Life:
             return None
         if problem := getattr(self._judge, "last_problem", None):
             notes.append(f"judged by {judgement.judge}, because {problem}")
-        return judgement
+        # Of a judge that knows no blame, what the listener found counts
+        return judgement if judgement.blame is not None else judgement.model_copy(update={"blame": blame})
 
     def _recent(self, now: datetime) -> tuple[str, ...]:
         """Return what happened in the last days, newest first, without measurements. What differs only in numbers is given once."""
@@ -2273,6 +2284,7 @@ def _said_to_others(heard: Heard, to: str | None) -> Heard:
         joining=heard.joining,
         asks_everybody=heard.asks_everybody and to is None,
         effect=heard.effect,
+        intent=heard.intent,
         offence=heard.offence,
         may_need_help=heard.may_need_help,
         leaves=heard.leaves,

@@ -96,7 +96,8 @@ class RulesJudge:
             helps=helps,
             relief=relief,
             matters=matters,
-            cause=_cause(given, facts, harm),
+            cause=given.caused_by or _cause(given, facts, harm),
+            blame=None if given.blame is None else given.blame * (1 - harm),  # who suffers has no strength to be angry
             emotion=_emotion(helps, unexpected, relief, matters),
             judge=self.name,
             raw={"harm": harm, "ease": ease, "words": words},

@@ -14,7 +14,19 @@ P = 0.8g - 0.65b \qquad A = 0.7wu + (0.45r - 0.2)b + 0.15g \qquad D = (1.05r - 0
 $$
 
 Relief decides what harm feels like: without it dominance is negative (sad, or frightened when unexpected);
-with it dominance and arousal rise (worry, anger). A neutral judgement gives exactly zero. The strength is
+with it dominance and arousal rise (worry).
+
+**Blame $\beta$** (0 to 1, or unknown) makes harm by a person into anger: it adds $0.5\,\beta b$ to $A$ and $0.6\,\beta b$ to $D$
+(`AROUSAL_BLAME`, `DOMINANCE_BLAME`), and nothing to $P$, so it hurts no more for that. That blame and hostile intent belong to anger is
+found again and again (Van Mechelen and Hennes 2009; no part alone is needed or enough, Kuppens 2003); the two sizes are design choices that
+bring a full insult near the place of "angry" ($D = 0.25$). When $\beta = 0$, or the cause is no person, the factor of $b$ in $D$ is at most
+$-0.2$ (`DOMINANCE_BLAMELESS`, a design choice): a storm or an accident can worry it, but makes it angry at nobody. When $\beta$ is unknown,
+everything is as it was before there was blame.
+
+Blame comes from the listener (`blame_of`): 1 for deliberate, 0.4 for careless, 0 for an accident (`BLAMED`, design choices in the order that research
+gives), times how far the harm is an insult, $\rho(offence/harm)$ around $0.65 \pm 0.15$ (`ANSWERABLE`, a design choice). The rest is a threat, to which a
+plant has no answer, so that stays fear. The rules judge multiplies it by $1 - H$ (8), because a body in need has no strength to stand up.
+Somebody who needs help, or perhaps does, is never blamed. A neutral judgement gives exactly zero. The strength is
 $s_J = w \max(|h|, 0.5u)$. When `raw["pad"]` holds a classifier's feeling, that is used, with its size
 (at most 1) as strength.
 
@@ -260,6 +272,13 @@ smaller one. All together take at most 0.7 of a hurt, and an apology inside an i
 day, a kept promise 0.3. With 0.2 or more left it is offended, after 12 hours it holds a grudge. Such words as "grudge" are
 conclusions from what happened, never stored, as the abstractions in
 [Erdogan, Dignum, Verbrugge and Yolum, JAIR 2025](https://webspace.science.uu.nl/~yolum001/papers/toma-2025.pdf).
+
+**What was meant.** Intent goes with unforgiveness more than anything else about the deed ($r = -0.49$ with forgiveness, $-0.31$ for real events:
+Fehr, Gelfand and Nag 2010). An accident leaves half of the offence, the harm and the disregard (`ACCIDENT_STINGS`, a design choice), and as the
+half-life goes with the square of the size, a quarter of the time. The same holds for what somebody says who may need help. Deliberate and careless
+words sting as they did before, and so do words of which the listener cannot tell. After apologies took the share $q$ of a hurt, the rest halves in
+$21\,size^2(1 - 0.5q)$ days: people forgive sooner after amends, but not by much (0.11, against 0.22 for closeness), so the 0.5 (`APOLOGY_HEALS`) is a design
+choice on the modest side.
 
 In a moment, kind words count for less from somebody it is hurt by; harsh words hurt up to 1.3 times as much from somebody it
 believes in. What still hurts adds `-0.5 * hurt`. When the person needs help, that is left out the first time; after `n` other times

@@ -4,7 +4,22 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
-from .types import Exchange, Heard, Judgement, LifeState, Memory, ModelReply, Moment, OwnTurn, Reading, ReplyJudgement, Sensor, Shape, Tone
+from .types import (
+    Exchange,
+    Heard,
+    Intent,
+    Judgement,
+    LifeState,
+    Memory,
+    ModelReply,
+    Moment,
+    OwnTurn,
+    Reading,
+    ReplyJudgement,
+    Sensor,
+    Shape,
+    Tone,
+)
 
 if TYPE_CHECKING:
     from .forgetting import Forgetting
@@ -26,6 +41,9 @@ class JudgeInput(Shape):
         reply: The plant's reply; only given to a judge with `reads = "reply"`
         words: What the message does to the plant, -1 to 1, when a listener has already found out
         lean: What an older hurt or earlier events like this add to that
+        caused_by: Who or what brought it about, when that is known; a judge finds it out by itself otherwise
+        intent: How much harm somebody meant
+        blame: How much of the harm is somebody's fault and can be answered, 0 to 1
     """
 
     facts: tuple[str, ...]
@@ -36,6 +54,9 @@ class JudgeInput(Shape):
     reply: str | None = None
     words: float | None = None
     lean: float = 0.0
+    caused_by: Literal["person", "nature", "unknown"] | None = None
+    intent: Intent | None = None
+    blame: float | None = None
 
 
 class Judge(Protocol):

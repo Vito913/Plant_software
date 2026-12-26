@@ -18,6 +18,10 @@ AROUSAL_HELP: Final = 0.15
 DOMINANCE_HARM: Final = -0.7  # harm without relief
 DOMINANCE_RELIEF: Final = 1.05  # what certain relief adds to it
 DOMINANCE_HELP: Final = 0.3
+# Harm that somebody is to blame for, and that it can answer, is anger: these bring it near the place of "angry"
+AROUSAL_BLAME: Final = 0.5
+DOMINANCE_BLAME: Final = 0.6
+DOMINANCE_BLAMELESS: Final = -0.2  # harm that is nobody's fault gives at least this much powerlessness: worry, not anger
 STRENGTH_UNEXPECTED: Final = 0.5  # surprise alone is at most half as strong as harm
 
 END_SHARE: Final = 0.5  # a past moment counts half as it was at its peak, half as it ended
@@ -36,7 +40,8 @@ def _exact_feeling(judgement: Judgement) -> Pad | None:
 def reasoned(judgement: Judgement) -> Pad:
     """Turn the four scores into a feeling with a fixed table.
 
-    The same harm feels like anger or worry when relief is in sight, and like fear or sadness when it is not.
+    The same harm feels like worry when relief is in sight, and like fear or sadness when it is not. It is anger only at a person,
+    the more so the more they are to blame.
     An exact feeling in `judgement.raw["pad"]` is used as it is.
     """
     if (exact := _exact_feeling(judgement)) is not None:
@@ -44,14 +49,18 @@ def reasoned(judgement: Judgement) -> Pad:
     weight = _weight(judgement)
     harm = weight * max(0.0, -judgement.helps)
     good = weight * max(0.0, judgement.helps)
+    blame = judgement.blame or 0.0
+    dominance = DOMINANCE_HARM + DOMINANCE_RELIEF * judgement.relief + DOMINANCE_BLAME * blame
+    if judgement.cause != "person" or judgement.blame == 0:
+        dominance = min(DOMINANCE_BLAMELESS, dominance)
     return Pad.clipped(
         pleasure=PLEASURE_HELP * good - PLEASURE_HARM * harm,
         arousal=(
             AROUSAL_UNEXPECTED * weight * judgement.unexpected
-            + (AROUSAL_HARM + AROUSAL_RELIEF * judgement.relief) * harm
+            + (AROUSAL_HARM + AROUSAL_RELIEF * judgement.relief + AROUSAL_BLAME * blame) * harm
             + AROUSAL_HELP * good
         ),
-        dominance=(DOMINANCE_HARM + DOMINANCE_RELIEF * judgement.relief) * harm + DOMINANCE_HELP * good,
+        dominance=dominance * harm + DOMINANCE_HELP * good,
     )
 
 

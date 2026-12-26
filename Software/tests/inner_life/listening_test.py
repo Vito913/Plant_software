@@ -9,6 +9,7 @@ from tests.inner_life.fakes import NOON, FakeMind
 
 FORM = {
     "about_plant": False,
+    "intent": "careless",
     "fun": 0.8,
     "interest": 2,
     "tease": 0.5,
@@ -138,6 +139,31 @@ def test_without_a_model_only_plain_questions_are_for_everybody(message: str, *,
 def test_without_a_model_words_to_somebody_else_are_not_for_the_plant() -> None:
     talk = [Exchange(time=NOON, speaker="plant", text="Hm.")]
     assert not RulesListener().listen("what do you think?", talk, "Anna", to="Ben").is_for_plant
+
+
+@pytest.mark.parametrize(("given", "read"), [
+    ("deliberate", "deliberate"), ("careless", "careless"), ("accident", "accident"), ("no harm", None), ("on purpose", None),
+])
+def test_how_much_harm_was_meant_is_read_and_is_unknown_by_default(given: str, read: str | None) -> None:
+    heard = ModelListener(FakeMind(FORM | {"intent": given})).listen("you weed", (), "Anna")
+    assert (heard.intent, heard.problem) == (read, None)
+    without = {key: value for key, value in FORM.items() if key != "intent"}
+    assert ModelListener(FakeMind(without)).listen("you weed", (), "Anna").intent is None
+
+
+@pytest.mark.parametrize(("message", "intent"), [
+    ("you are useless", "deliberate"),
+    ("sorry, I did not mean it", "accident"),
+    ("oops, I knocked your pot over", "accident"),
+    ("per ongeluk omgestoten", "accident"),
+    ("I forgot to water you", "careless"),
+    ("vergeten je water te geven", "careless"),
+    ("I will kill you", None),  # a threat, which nobody stands up to
+    ("I hate my job", None),
+    ("nice day", None),
+])
+def test_the_word_rules_guess_what_was_meant(message: str, intent: str | None) -> None:
+    assert RulesListener().listen(message, (), "Anna").intent == intent
 
 
 def test_the_listener_reads_who_said_what_to_whom() -> None:

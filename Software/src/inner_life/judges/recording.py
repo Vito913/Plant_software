@@ -9,13 +9,15 @@ from collections.abc import Callable
 import json
 import logging
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 from src.inner_life.ports import Judge, JudgeInput, ServiceError
 from src.inner_life.types import Judgement, ReplyJudgement, Tone
 from src.utils.logging_config import get_component_logger
 
 from .questions import QUESTIONS, QuestionKind
+
+ADDED: Final = frozenset({"caused_by", "intent", "blame"})  # parts of a question that older recordings do not hold
 
 
 class RecordingJudge:
@@ -101,7 +103,7 @@ class RecordedJudge:
         return self._replay("tone", text, Tone)
 
     def _replay[T: (Judgement, ReplyJudgement, Tone)](self, kind: QuestionKind, given: object, shape: type[T]) -> T:
-        lines = self._answers.get(_key(kind, given))
+        lines = self._answers.get(_key(kind, given)) or self._answers.get(_key(kind, _as_before(given)))
         if not lines:
             msg = f"no answer was recorded for this {kind}"
             raise ServiceError(msg)
@@ -113,6 +115,11 @@ class RecordedJudge:
         except ValueError as e:
             msg = f"the recorded answer for this {kind} does not fit"
             raise ServiceError(msg) from e
+
+
+def _as_before(given: object) -> object:
+    """Return a question without what older recordings did not hold yet."""
+    return {name: value for name, value in given.items() if name not in ADDED} if isinstance(given, dict) else given
 
 
 def _key(kind: str, given: object) -> str:
