@@ -65,6 +65,7 @@ memory off this step is skipped and every other number is identical.
 |---|---|---|---|
 | `mood` $M$ | a feeling in its own right | $T$ | $T$ |
 | `emotion` $E$ | what the moment adds to the mood, a difference | 0 | 0 |
+| `concern` $c$ | how much the trouble of somebody weighs on it, 0 to 1, with the key of their name (9j) | 0 | - |
 | `held` $H$ | what an unmet need holds the emotion at, for at most two rounds of `repeat_hours` | 0 | 0 |
 | `end` of an open episode | that episode's own feeling | $T$ | - |
 
@@ -521,6 +522,27 @@ $\Delta D = 0.12\,regard - 0.25\max(o, offence)$.
 **Talk layer** $K$, beside emotion and mood: $C = M + E + K$. A push counts times $1 - |K|/0.6$ when it goes the same way, so $K$ stays within 0.6.
 Pleasure halves in 40 minutes, displeasure in 90 (sadness lasted longest of 27 emotions, Verduyn 2015, used only as an order; hurt was not among them, so that it lasts as long is a design choice), arousal in 12. The body
 does not touch $K$, nor does $K$ count for the peak and end of an episode, or a joke would count as part of a drought. If the body did, feeling well would wipe out a joke or a sting between two messages. Of each move 2% settles into mood.
+
+**Caring** (`worry_about`, `cared`). Somebody's own bad news is an event that matters to it, apart from the contagion above: feeling bad oneself
+moves people to relieve themselves, concern moves them to help the other (Batson, Fultz and Schoenrade 1987). From the trouble $b$ that the
+listener reads (at least 0.9 when they need help, none when it cannot be told whether they are upset):
+
+$$
+c \leftarrow \max\big(c,\; b^2 (1 - \max(offence, o)) (0.8 + 0.2\,l)\big) \qquad c(t) = c_0\, 2^{-t/6}
+$$
+
+It adds $c$ times the feeling "sad" to $C$. Every number here is a design choice, since research gives only the direction:
+
+- The square keeps a small grumble small: a late bus (0.1) weighs 0.01, a failed exam (0.4) 0.15, a break-up (0.7) 0.45, a death (1) 0.9.
+- `CARE_FOR_ANYBODY` 0.8: need asks for no merit, so liking changes a fifth at most.
+- `concern_half_life_hours` 6: twice an emotion, because sadness lasts longest (Verduyn 2015, used only as an order), and gone within a day or so.
+- The largest counts and not the sum, so telling it again makes nothing worse. An attack, or what the plant did wrong itself, is no such trouble: that is
+  offence and regret.
+- When that person is well again (their mood $m > 0$), $1 - m^2$ of it is left. Nothing else touches it: no water, no joke of somebody else.
+
+It never makes the plant cooler: impulses, how much it feels like talking, episodes and the resting mood all use the feeling without it, and it sets the tone
+only towards that person. What it does is "stay close", with a pull of $1.4\,c$ for the news itself and $0.55\,c$ (`CONCERN_PULLS`) for as long as it lasts, through plain and
+sad words but not when they joke or are glad. Others are told of it only as something that has nothing to do with them. Help in danger (`HELP`) still comes first.
 
 **Impulses** (Frijda 2014, Scherer and Moors 2019, EMA 2009). Each has a pull from the words, the feeling, liking, soreness and tiredness;
 the table is in `impulses()`. The same one from just before, towards the same person, adds $0.2 \cdot 0.5^{minutes/6}$ when these words

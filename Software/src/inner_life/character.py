@@ -21,7 +21,7 @@ import re
 from typing import Final, NamedTuple
 
 from .config import Settings
-from .mood import CLEARLY_UNMET, NEED_MET, current, faded
+from .mood import CLEARLY_UNMET, NEED_MET, apart_from_concern, faded
 from .reasons import pull_of_words
 from .talk import is_moving
 from .types import (
@@ -298,8 +298,8 @@ def _whole_day(day: Sequence[Moment], now: datetime, settings: Settings) -> list
         time = start + (now - start) * ((sample + 0.5) / SAMPLES)
         while place + 1 < len(day) and day[place + 1].time <= time:
             place += 1
-        felt = current(faded(day[place].mood_after, time, settings)).values
-        left = current(faded(untouched, time, settings)).values  # if nothing had happened since
+        felt = apart_from_concern(faded(day[place].mood_after, time, settings)).values
+        left = apart_from_concern(faded(untouched, time, settings)).values  # if nothing had happened since
         distances.append([value - rest for value, rest in zip(felt, settings.temperament.values, strict=True)])
         brought.append([value - rest for value, rest in zip(felt, left, strict=True)])
     means = ([sum(axis) / SAMPLES for axis in zip(*rows, strict=True)] for rows in (distances, brought))

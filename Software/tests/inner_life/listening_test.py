@@ -10,6 +10,7 @@ from tests.inner_life.fakes import NOON, FakeMind
 FORM = {
     "about_plant": False,
     "intent": "careless",
+    "trouble": 1.7,
     "fun": 0.8,
     "interest": 2,
     "tease": 0.5,
@@ -139,6 +140,12 @@ def test_without_a_model_only_plain_questions_are_for_everybody(message: str, *,
 def test_without_a_model_words_to_somebody_else_are_not_for_the_plant() -> None:
     talk = [Exchange(time=NOON, speaker="plant", text="Hm.")]
     assert not RulesListener().listen("what do you think?", talk, "Anna", to="Ben").is_for_plant
+
+
+def test_how_bad_their_trouble_is_is_read_and_is_nothing_by_default() -> None:
+    assert ModelListener(FakeMind(FORM)).listen("my dad died", (), "Anna").trouble == 1
+    without = {key: value for key, value in FORM.items() if key != "trouble"}
+    assert ModelListener(FakeMind(without)).listen("my dad died", (), "Anna").trouble == 0
 
 
 @pytest.mark.parametrize(("given", "read"), [

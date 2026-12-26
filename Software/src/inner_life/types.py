@@ -362,6 +362,8 @@ class MoodState(Shape):
     talk: Pad = NEUTRAL
     talk_by: str = ""  # the key of the name of whoever stirred that up most
     emotion: Pad = NEUTRAL
+    concern: Unit = 0.0  # how much somebody's own trouble weighs on it, 1 for a death in their family
+    concern_for: str = ""  # the key of their name
     held: Pad = NEUTRAL  # what a need that is still unmet holds the emotion at; it fades to this instead of to nothing
     held_until: AwareDatetime | None = None  # unless the body tells of it again before
     mood: Pad = NEUTRAL
@@ -572,6 +574,7 @@ class Heard(Shape):
         tease: How much they tease the plant, as friends do
         surprise: How unexpected they are in this talk
         their_mood: How the person seems to feel, -1 very bad to 1 very good
+        trouble: How bad something is that happened to them or to somebody close to them, 0 nothing to 1 a death
         problem: Why a simpler listener had to answer
     """
 
@@ -611,6 +614,7 @@ class Heard(Shape):
     tease: Unit = 0.0
     surprise: Unit = 0.0
     their_mood: Signed = 0.0
+    trouble: Unit = 0.0
     listener: str
     problem: str | None = None
 

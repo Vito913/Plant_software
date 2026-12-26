@@ -7,7 +7,7 @@ import pytest
 
 from src.inner_life.appraisal import appraise
 from src.inner_life.config import Settings, Switches
-from src.inner_life.mood import close_episodes, current, faded, felt, reflected
+from src.inner_life.mood import apart_from_concern, cared, close_episodes, current, faded, felt, lasting, reflected
 from src.inner_life.types import (
     NEUTRAL,
     Appraisal,
@@ -489,3 +489,33 @@ def test_worked_example_2_of_math_md() -> None:
     state = felt(state, feeling(Pad(pleasure=0.4), strength=0.25), chat(3), SETTINGS)
     assert current(state).pleasure == pytest.approx(0.0294, abs=1e-4)
     assert state.mood.pleasure == pytest.approx(-0.0306, abs=1e-4)
+
+
+# ---------- caring about somebody ----------
+
+
+def test_caring_fades_by_itself_and_is_no_part_of_what_the_body_or_the_day_felt_like() -> None:
+    state = cared(NEWBORN, 0.8, "anna")
+    assert (state.concern, state.concern_for) == (0.8, "anna")
+    assert lasting(state) == lasting(NEWBORN) == apart_from_concern(state)
+    assert current(state).pleasure < -0.25
+    whole = faded(state, later(6), SETTINGS)
+    assert whole.concern == pytest.approx(0.4)
+    halfway = faded(faded(state, later(2), SETTINGS), later(6), SETTINGS)
+    assert halfway.concern == pytest.approx(0.4)
+    assert felt(state, feeling(Pad(pleasure=0.5)), dry(0, kind=EventKind.WATERED, comfort=0.9), SETTINGS).concern == 0.8
+
+
+def test_the_worst_trouble_counts_and_only_they_can_take_it_away() -> None:
+    state = cared(cared(NEWBORN, 0.8, "anna"), 0.3, "ben")
+    assert (state.concern, state.concern_for) == (0.8, "anna")
+    assert cared(state, -1.0, "ben") == state
+    assert not cared(state, -1.0, "anna").concern_for
+    assert cared(state, 0.9, "ben").concern_for == "ben"
+
+
+def test_a_life_that_was_saved_before_there_was_caring_still_loads() -> None:
+    saved = NEWBORN.model_dump(mode="json")
+    for name in ("concern", "concern_for", "held", "held_until"):
+        saved.pop(name)
+    assert MoodState.model_validate(saved) == NEWBORN

@@ -3,6 +3,7 @@
 What `MoodState` holds:
 - `mood` is a feeling in its own right. It rests at the temperament; a newborn has exactly that.
 - `emotion` is what the moment adds to the mood, a difference. It rests at zero; a newborn has zero.
+- `concern` is how much the trouble of somebody weighs on it. It is theirs, so neither the body nor a joke of others touches it.
 - `held` is where a need that stays unmet keeps the emotion. Until it is met, the emotion fades to that instead of to zero.
 - `talk` is what words stir up, a difference too. Nothing but words and time moves it, so a comfortable body cannot
   wash away a joke or a sting between two messages.
@@ -17,6 +18,7 @@ from typing import Final
 
 from .body import NEED_NAMES, SENSOR_OF
 from .config import Settings
+from .emotions import EMOTIONS
 from .types import NEUTRAL, Appraisal, BodyState, Episode, EventKind, MoodState, Need, NeedState, Pad, Reflection, Situation
 
 FULL_GRIP: Final = 0.5  # a feeling this strong takes over at once; weaker ones in proportion
@@ -25,6 +27,8 @@ SAME_KIND: Final = 0.05  # own pleasure or displeasure from which an event is go
 WORDS_REACH: Final = 0.5  # the plant's own words alone make no feeling stronger than this
 NEED_MET: Final = 0.9  # comfort from which a need counts as met
 HOLDS_ROUNDS: Final = 2.0  # times `repeat_hours`: a body that has not told of an unmet need for this long holds nothing any more
+CONCERN: Final = EMOTIONS["sad"]  # what the worst trouble of somebody adds to the feeling
+CONCERN_GONE: Final = 0.02
 CLEARLY_UNMET: Final = 0.5  # comfort up to which a need can be what hurts in a moment about something else
 
 # What an unmet need is called: too little, too much
@@ -77,12 +81,15 @@ def faded(state: MoodState, now: datetime, settings: Settings) -> MoodState:
         return state
     emotion_gone = 1 - 0.5 ** (hours / settings.emotion_half_life_hours)
     emotion, is_held = _emotion_faded(state, hours, settings), state.held_until is not None and now < state.held_until
+    concern = state.concern * 0.5 ** (hours / settings.concern_half_life_hours)
     mood_gone = 1 - 0.5 ** (hours / settings.mood_half_life_hours)
     rest = settings.temperament
     return MoodState(
         updated=now,
         talk=_talk_faded(state.talk, 60 * hours, settings),
         talk_by=state.talk_by,
+        concern=concern if concern >= CONCERN_GONE else 0.0,
+        concern_for=state.concern_for if concern >= CONCERN_GONE else "",
         emotion=emotion,
         held=state.held if is_held else NEUTRAL,
         held_until=state.held_until if is_held else None,
@@ -113,14 +120,19 @@ def _talk_faded(talk: Pad, minutes: float, settings: Settings) -> Pad:
 
 
 def current(state: MoodState) -> Pad:
-    """Return the one current feeling: the mood plus what the moment and the talk add to it."""
-    parts = zip(state.mood.values, state.emotion.values, state.talk.values, strict=True)
-    return Pad.clipped(*(mood + emotion + talk for mood, emotion, talk in parts))
+    """Return the one current feeling: the mood plus what the moment, the talk and somebody's trouble add to it."""
+    parts = zip(state.mood.values, state.emotion.values, state.talk.values, CONCERN.values, strict=True)
+    return Pad.clipped(*(mood + emotion + talk + state.concern * sad for mood, emotion, talk, sad in parts))
+
+
+def apart_from_concern(state: MoodState) -> Pad:
+    """Return the feeling without somebody's trouble. That one goes by, as being sad for them makes it no less willing or warm."""
+    return current(state.model_copy(update={"concern": 0.0}))
 
 
 def lasting(state: MoodState) -> Pad:
-    """Return the feeling without what a talk stirred up. That passes in minutes, so it is no part of what a drought felt like."""
-    return current(state.model_copy(update={"talk": NEUTRAL}))
+    """Return the feeling without what a talk stirred up and without somebody's trouble, which are no part of what a drought felt like."""
+    return current(state.model_copy(update={"talk": NEUTRAL, "concern": 0.0}))
 
 
 def stirred(state: MoodState, push: Pad, settings: Settings, by: str = "") -> MoodState:
@@ -136,6 +148,20 @@ def stirred(state: MoodState, push: Pad, settings: Settings, by: str = "") -> Mo
              for mood, new, at in zip(state.mood.values, talk.values, state.talk.values, strict=True))
     by = by if abs(push.pleasure) >= abs(state.talk.pleasure) else state.talk_by
     return state.model_copy(update={"talk": talk, "talk_by": by, "mood": Pad.clipped(*moved)})
+
+
+def cared(state: MoodState, worry: float, by: str) -> MoodState:
+    """Let somebody's trouble weigh on it, or less so when they are well again: `worry` below 0 takes that share away.
+
+    The worst trouble counts, so telling of it again adds nothing.
+    """
+    if worry < 0 and state.concern_for == by:
+        left = state.concern * (1 + max(-1.0, worry))
+        is_left = left >= CONCERN_GONE
+        return state.model_copy(update={"concern": left if is_left else 0.0, "concern_for": by if is_left else ""})
+    if worry < CONCERN_GONE or worry <= state.concern:
+        return state
+    return state.model_copy(update={"concern": min(1.0, worry), "concern_for": by})
 
 
 # ---------- taking in a feeling ----------

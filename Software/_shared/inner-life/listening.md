@@ -44,3 +44,4 @@ Several people can be in the talk, and they speak with each other too. When it i
 - tease: how much they tease the plant or make fun of it as friends do, from 0 to 1. "You are literally a houseplant lol" is 0.7. Contempt is offence instead.
 - surprise: how unexpected they are after this talk, from 0 to 1. Mostly 0 to 0.3.
 - their_mood: how the person seems to feel, from -1 (very bad) through 0 (it does not show) to 1 (very happy). Play and exaggeration are not a bad mood. When they are glad and worried at once, give the worry, about -0.3.
+- trouble: how bad something is that really happened, or is about to, to this person or to somebody close to them, told in the last words, from 0 to 1. A late bus or a dull day is 0.1, a failed exam 0.4, a break-up, a lost job or a sick parent 0.7, a death or a grave illness 1. 0 for a mood without a cause, play, exaggeration, films, news from far away, and for what the plant itself said or did.

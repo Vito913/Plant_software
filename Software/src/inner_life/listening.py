@@ -213,6 +213,7 @@ FORM: Final[dict[str, Any]] = {
         "tease": _NUMBER,
         "surprise": _NUMBER,
         "their_mood": _NUMBER,
+        "trouble": _NUMBER,
     },
     "additionalProperties": False,
 }
@@ -339,6 +340,7 @@ class ModelListener:
             tease=_within(given.get("tease", 0), 0),
             surprise=_within(given.get("surprise", 0), 0),
             their_mood=_within(given.get("their_mood", 0), -1),
+            trouble=_within(given.get("trouble", 0), 0),
             is_for_plant=bool(given.get("is_for_plant", True)),
             joining=joining if (joining := given.get("joining")) in {"could", "good moment"} else "stay out",
             asks_everybody=bool(given.get("asks_everybody")),

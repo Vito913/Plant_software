@@ -68,6 +68,8 @@ def reasons(
     dull: tuple[str, float] | None = None,
     stirred: Pad | None = None,
     stirred_by_them: bool = True,
+    concern: float = 0.0,
+    concern_is_theirs: bool = True,
 ) -> tuple[str, ...]:
     """Say where the present feeling comes from, what explains it best first.
 
@@ -85,7 +87,10 @@ def reasons(
         dull: That little changed lately, in words and in pleasure
         stirred: What talk has stirred up
         stirred_by_them: That was mostly whoever speaks now; else it is told without a hint at anybody
+        concern: What somebody's trouble adds to pleasure
+        concern_is_theirs: It is the trouble of whoever speaks now; else nothing is told of it
     """
+    is_worried = concern_is_theirs and concern <= -NOTICEABLE  # then their words weigh on it for that, and not because they sting
     found = [
         *_of_words(judgement, appraisal, situation.event),
         *(_Reason(text, pull, stirs=True) for text, pull in between_them if abs(pull) >= NOTICEABLE),
@@ -94,7 +99,8 @@ def reasons(
         *_of_earlier(earlier, before, situation, settings),
         *_of_memories(appraisal, recalled, situation.time),
         *_of_mood(before, settings),
-        *_of_talk(stirred, is_theirs=stirred_by_them),
+        *_of_concern(concern, is_theirs=concern_is_theirs),
+        *([] if stirred_by_them and is_worried and stirred and stirred.pleasure < 0 else _of_talk(stirred, is_theirs=stirred_by_them)),
         *([_Reason(*dull)] if dull else []),
         *([_Reason(*resting)] if resting and abs(resting[1]) >= NOTICEABLE else []),
     ]
@@ -283,6 +289,14 @@ def _of_talk(stirred: Pad | None, *, is_theirs: bool) -> list[_Reason]:
     if stirred.pleasure > 0:
         return [_Reason("Talking with them is fun." if is_lively else "Talking with them does it good.", stirred.pleasure, stirs=is_lively)]
     return [_Reason("Something they said stings or weighs on it.", stirred.pleasure, stirs=is_lively)]
+
+
+def _of_concern(pull: float, *, is_theirs: bool) -> list[_Reason]:
+    if abs(pull) < NOTICEABLE:
+        return []
+    if is_theirs:
+        return [_Reason("What they are going through matters to it. It is nothing that they did to it.", pull)]
+    return [_Reason("Something from earlier, which has nothing to do with them, weighs on it.", pull)]
 
 
 def _side_of(kind: EventKind) -> float:

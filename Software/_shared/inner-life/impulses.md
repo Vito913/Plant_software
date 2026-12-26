@@ -5,7 +5,7 @@ By hand: pick what this being would want to do with the words it just heard, and
 
 ## Prompt: stay close
 
-You want to be there for them. Stay with what they said, plainly. Forget your own things for now.
+You want to be there for them. Stay with what they said, plainly. Forget your own things for now, also what it does to you: this is theirs. When they go on to something else, go along with it gently, and do not lead them back.
 
 ## Prompt: make up for it
 

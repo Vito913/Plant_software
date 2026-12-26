@@ -292,8 +292,14 @@ Give a name on the page, or say it, and it keeps an opinion of you. A name that 
 the plant itself carries no name over to the next message. The opinion is belief, disbelief and uncertainty, what hurt, and what you
 promised. It trusts you apart as company, with its care and to keep your word. It also keeps up to 25 facts that you tell about yourself, and asks once how it went when something was due. A tease leaves nothing, and something small that stung is over in a day or two, sooner after a friendly word or a joke. A real insult offends; after half a day that is a grudge, which fades over weeks and faster after an apology,
 kindness or a kept promise. What you meant counts too: an insult on purpose makes it hurt or angry, firm but never cruel; a slip or an accident stings
-half as much and is over in a quarter of the time; a threat, or trouble that is nobody's fault, can worry it but not anger it. When hurt it may choose not to answer, but never when you apologise or need help, and it is never angry at somebody who needs help. On the page a name is
-not checked: anybody can give yours. How it works: [MATH.md](../src/inner_life/MATH.md).
+half as much and is over in a quarter of the time; a threat, or trouble that is nobody's fault, can worry it but not anger it. When hurt it may choose not to answer, but never when you apologise or need help, and it is never angry at somebody who needs help.
+
+When something bad happened to you, that matters to it, also when it hardly knows you. The worse it is, the more it weighs, for hours; a late bus
+does nothing. It shows as staying close to you, also a while later, until you are better or talk about something fun. It does not make this about
+itself, it does not get cooler to others by it, and it does not tell them about it. The page only says that "what somebody is going through"
+is part of how it feels. `/forget` takes this away too.
+
+On the page a name is not checked: anybody can give yours. How it works: [MATH.md](../src/inner_life/MATH.md).
 
 ## The real plant
 

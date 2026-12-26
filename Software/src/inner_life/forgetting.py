@@ -382,6 +382,8 @@ class Forgetting(NamedTuple):
             facts = tuple(fact for fact in episode.facts if not (fact.startswith(PHOTO) and self._tells_unowned(fact)))
             return episode if facts == episode.facts else episode.model_copy(update={"facts": facts})
 
+        if mood.concern_for == self.name and self.times:
+            mood = mood.model_copy(update={"concern": 0.0, "concern_for": ""})
         episodes = tuple(map(cleaned, mood.episodes))
         return mood if episodes == mood.episodes else mood.model_copy(update={"episodes": episodes})
 

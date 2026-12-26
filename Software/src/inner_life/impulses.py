@@ -52,6 +52,10 @@ CARING: Final = frozenset({"stay close", "make up for it"})
 AT_GOODBYE: Final = CARING | {"take it in"}  # nothing that goes on with a talk which they end
 CARES_ON: Final = 0.4  # how much it still wants to stay close after neutral words
 CARES_HALF_MINUTES: Final = 15.0
+CONCERN_PULLS: Final = 0.55  # how much it still wants that hours later, for the worst trouble
+# How much somebody's trouble depends on whether it likes them: little, because need asks for no merit
+CARE_FOR_ANYBODY: Final = 0.8
+IN_NEED: Final = 0.9  # trouble that needing help stands for at least
 # What it can do once too often in a row. Caring and standing its ground are not among them
 WEARS_OFF: Final = frozenset({"dig in", "say your view", "play along", "tease back", "take it lightly", "turn to them"})
 ROW_LASTS: Final = timedelta(minutes=30)
@@ -120,6 +124,20 @@ def used_to(person: Opinion, heard: Heard, liked: float, settings: Settings, *, 
     return person.model_copy(update={"usual": person.usual + settings.usual_share * (good - person.usual)})
 
 
+def worry_about(heard: Heard, liked: float) -> float:
+    """Return how much their own trouble weighs on it, 0 to 1, or below 0 what share of that goes because they are well again.
+
+    It grows with the square, so that a small grumble stays small. What they blame the plant for, or say to hurt it, is no
+    such trouble: those have a feeling of their own. When nobody can tell whether they are upset, there is none either.
+    """
+    if heard.may_need_help:
+        return 0.0
+    trouble = max(heard.trouble, IN_NEED * heard.needs_help)
+    if not trouble:
+        return -max(0.0, heard.their_mood) ** 2
+    return trouble**2 * (1 - max(heard.offence, heard.own_fault)) * (CARE_FOR_ANYBODY + (1 - CARE_FOR_ANYBODY) * liked)
+
+
 # ---------- what it wants to do ----------
 
 
@@ -145,7 +163,7 @@ def impulses(
     sore, tired = soreness(person, now, settings), 1 - rested
     is_nice = max(0.0, heard.effect)
     pulls = {
-        "stay close": 1.4 * max(0.0, -heard.their_mood) * (0.5 + 0.5 * liked),
+        "stay close": 1.4 * max(max(0.0, -heard.their_mood) * (0.5 + 0.5 * liked), worry_about(heard, liked)),
         "make up for it": 1.5 * heard.own_fault,
         "tease back": heard.tease * (0.35 + 0.6 * liked + 0.3 * good + 0.2 * stirred - 0.6 * low),
         "play along": heard.fun * (0.55 + 0.4 * good + 0.2 * stirred - 0.6 * low),
@@ -162,11 +180,14 @@ def impulses(
         "keep your distance": 0.9 * sore * (sore >= SORE) * (1 - 0.5 * heard.fun) + 0.5 * heard.offence * low,
         "let it go": 0.2 + 0.5 * low + 0.35 * drained + 0.5 * tired - 0.25 * max(heard.interest, heard.fun, is_nice),
     }
+    goes_on = heard.their_mood <= 0 and not heard.offence and heard.fun < WORTH_FUN
+    if goes_on and state.mood.concern_for == key_of(state.talks_with):
+        pulls["stay close"] = max(pulls["stay close"], CONCERN_PULLS * state.mood.concern)
     before = state.talked
     row = _row(before, now) if before.impulse in WEARS_OFF else 0
     if before.impulse in pulls and before.impulse_at and before.impulse_to == key_of(state.talks_with):
         lasted = max(0.0, (now - before.impulse_at) / timedelta(minutes=1))
-        if before.impulse == "stay close" and heard.their_mood <= 0 and not heard.offence and heard.fun < WORTH_FUN:
+        if before.impulse == "stay close" and goes_on:
             pulls["stay close"] += CARES_ON * 0.5 ** (lasted / CARES_HALF_MINUTES)  # "yeah" after bad news does not end that
         # Others only go on when these words give them something too
         elif pulls[before.impulse] > 0:
