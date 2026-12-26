@@ -10,7 +10,9 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from typing import Final, NamedTuple, Self
 
+from .jokes import without as without_jokes
 from .knowing import FORGOTTEN, about_words, is_named, same, shares
+from .later import without as without_left_open
 from .opinions import SOMEONE, key_of
 from .own_mind import without as without_notes
 from .reasons import quoted
@@ -216,8 +218,16 @@ class Forgetting(NamedTuple):
             "mood": self._mood(state.mood),
             "opinions": tuple(map(self._opinion, state.opinions)),
             "own_mind": without_notes(state.own_mind, self._tells_unowned),
+            "later": without_left_open(state.later, self._is_told_with),
+            "jokes": without_jokes(state.jokes, self._is_told_with),
             "room": without_told(state.room, lambda one: key_of(one.by) == self.name and (one.time in self.times or self._tells(one.text))),
         })
+
+    def _is_told_with(self, who: str, times: Sequence[datetime], words: str) -> bool:
+        """Tell whether something that is kept as somebody's words tells it."""
+        if key_of(who) == self.name:
+            return any(time.astimezone(UTC) in self.times for time in times) or self._tells(words)
+        return self._tells_of_them(words)
 
     def _lines(self, lines: Sequence[Exchange]) -> tuple[Exchange, ...]:
         """Leave out the messages that tell it, with their answers, which have the same time."""

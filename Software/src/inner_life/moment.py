@@ -45,8 +45,18 @@ from .impulses import (
     used_to,
     with_impulse,
 )
+from .jokes import Offered, after_answer as after_joking, after_words as after_words_on_jokes, offered
 from .judges import judge_input
 from .knowing import FAULT, FORGOTTEN, JUST_SAID, about_words, facts_in_words, is_named, shares, without, words_of_names
+from .later import (
+    SAID_IT,
+    after_answer as after_leaving_open,
+    after_turn as after_coming_back,
+    after_words as after_words_on_later,
+    due as due_later,
+    planned,
+    woken,
+)
 from .listening import ASKS_VIEW, RulesListener, is_name
 from .mood import close_episodes, current, faded, felt, reflected, stirred
 from .opinions import (
@@ -145,6 +155,7 @@ from .types import (
     Heard,
     Judgement,
     Known,
+    LeftOpen,
     LifeState,
     Memory,
     Moment,
@@ -355,6 +366,10 @@ class Life:
                 )):
                     # Not saved before the next moment, like `sleep_until`
                     self.state = woken_by(state, want, now)
+            if event is None and state is self.state and self._minds_people():
+                self.state = planned(state, now, dice=self._dice, settings=self.settings, is_night=self._is_night_at)
+                if self._left_open(self.state, now):
+                    self.state = woken(self.state, now)
             return self._live(self._with_giver(event, state, now), state, now) if event else None
 
     def _with_giver(self, event: Event, state: LifeState, now: datetime) -> Event:
@@ -643,6 +658,11 @@ class Life:
                 own_notes=lambda state: by_itself(state.own_mind) if self.switches.own_mind else (),
                 made_up=lambda state, name, text: self._made_up(state, name, text, now),
             )
+            if left_open := self._left_open(state, now, in_channel=group is not None):
+                answers_open = state.unanswered
+                around = around._replace(left_open=left_open, may_write=lambda state, name: (
+                    (False, SAID_IT) if state.unanswered > answers_open else self._may_write(state, name, now)
+                ))
             earlier = self.store.turns(3)
             if looked_back and not may_go_on():  # somebody waits, and that was a call already
                 return self._short_turn(looked_back, state, now)
@@ -655,6 +675,7 @@ class Life:
                     raise
                 return self._short_turn(looked_back, state, now)
             turn = turn.model_copy(update={"acts": (*looked_back, *turn.acts)})
+            after = after_coming_back(after, left_open, now)
             if self.switches.talking:
                 turn, after = self._after_talking(turn, after, now)
             self.store.save_turn(turn, after)
@@ -673,6 +694,68 @@ class Life:
         self.store.save_turn(turn, state)
         self.state = state
         return turn
+
+    # ---------- coming back later, and jokes ----------
+
+    def _minds_people(self) -> bool:
+        """Tell whether it comes back to what was left open and keeps jokes: on together with what it wants to do in a talk."""
+        return self.switches.talking and self.switches.impulses
+
+    def _is_night_at(self, time: datetime) -> bool:
+        return self._is_night(time.astimezone(self._zone))
+
+    def _left_open(self, state: LifeState, now: datetime, *, in_channel: bool = False) -> LeftOpen | None:
+        """Return what it may come back to now."""
+        if not state.later.left_open or not self._minds_people():
+            return None
+        return due_later(
+            state, now, settings=self.settings, is_night=self._is_night_at(now), in_channel=in_channel,
+            may_write=lambda name: self._may_write(state, name, now)[0],
+        )
+
+    def _after_hearing(self, state: LifeState, event: Event, heard: Heard | None, now: datetime) -> LifeState:
+        """Let go of what was open with whoever speaks, and of jokes that they take back."""
+        if heard is None or self._is_plant(event.who) or not self._minds_people():
+            return state
+        message = event.message or ""
+        return after_words_on_jokes(after_words_on_later(state, message, heard, now), message, heard, now)
+
+    def _after_answering(
+        self, state: LifeState, event: Event, heard: Heard | None, wants: tuple[Impulse, ...] | None, reply: Reply | None,
+        joke: Offered | None, now: datetime,
+    ) -> LifeState:
+        """Keep what this moment leaves open, and what they laugh about."""
+        if heard is None or wants is None or not self._minds_people():
+            return state
+        state = after_leaving_open(state, event, heard, wants, reply, now, self.settings, is_open=self._is_overheard)
+
+        def moment_at(time: datetime) -> Moment | None:
+            return next((one for one in self.store.moments(time, time) if one.situation.event.message is not None), None)
+
+        return after_joking(
+            state, event, heard, reply.text if reply else None, now, self.settings,
+            told=joke, moment_at=moment_at, is_open=self._is_overheard, name=self.name,
+        )
+
+    def _joke(
+        self, event: Event, heard: Heard | None, state: LifeState, manner: Manner | None, wants: tuple[Impulse, ...] | None,
+    ) -> Offered | None:
+        """Return a joke on which it may play in this answer. It gives the same one each time for the same words."""
+        is_limited = manner is not None and (manner.does != "answers" or manner.words is not None or manner.is_free)
+        if heard is None or wants is None or is_limited or not self._minds_people():
+            return None
+        is_first = not any(line.speaker == "plant" for line in for_ears_of(event.who, state.talk))
+
+        def chance() -> float:
+            found, day = self._dice(f"joke {event.time.isoformat()}"), self._dice(f"of its day {event.time.isoformat()}")
+            if not is_first:
+                return found
+            return 1.0 if day < TELLS_OF_ITS_DAY else found * (1 - TELLS_OF_ITS_DAY)  # never with news of its day, as often as ever
+
+        return offered(
+            state, event, heard, now=event.time, settings=self.settings, chance=chance, impulse=wants[0].name if wants else None,
+            is_first=is_first, is_open=self._is_overheard, name=self.name,
+        )
 
     # ---------- how much it feels like talking ----------
 
@@ -903,7 +986,10 @@ class Life:
             is_need = event.kind == EventKind.NEED_UNMET
             state = (after_own_words(state, {state.talks_with: True}, reply.text, now, self.settings) if is_answer
                      else after_unasked(state, "", reply.text, now, self.settings, is_need=is_need))
-        state = self._after_reply(state, manner, reply, event, heard)
+        state = self._after_answering(
+            self._after_reply(state, manner, reply, event, heard), event, heard, wants, reply,
+            self._joke(event, heard, felt_state, manner, wants), now,
+        )
         if switches.reasoning and self._judge.reads == "reply" and reply and reply.text:
             # Such a judge hears the feeling in the words, so the moment is felt again, now with reasoning
             judgement = self._judged(situation, recalled, reply.text, now, notes, colour)
@@ -1083,7 +1169,9 @@ class Life:
         cares = bool(wants) and wants[0].name in CARING
         is_tale = not cares and bool(ASKS_FOR_A_TALE.search(event.message or ""))  # it has a length and a wish of its own
         chance = self._dice(f"length {event.time.isoformat()}")
+        joke = self._joke(event, heard, state, manner, wants)
         return {
+            "joke": joke.text if joke else None,
             "impulses": () if is_tale else directions(
                 wants, feeling, chance, with_length=is_plain, earlier=self._own_lines(event, state),
             ),
@@ -1369,7 +1457,7 @@ class Life:
         }
         if state.talked.to_answer:
             after["talked"] = state.talked.model_copy(update={"to_answer": kept(state.talked.to_answer)})
-        return heard, before, state.model_copy(update=after)
+        return heard, before, self._after_hearing(state.model_copy(update=after), event, heard, now)
 
     def _is_for_it(self, event: Event, heard: Heard, state: LifeState) -> bool:
         """Tell whether words are meant for the plant, or cannot be left without an answer."""

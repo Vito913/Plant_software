@@ -573,6 +573,35 @@ a private matter, a request to forget, and when they ask for a story.
 **Tried** without a model on 353 recorded answers with the talks so far as support. The rules were made on the first 185: 5 flagged, all invented (a first version flagged one good answer too). The other 168 were
 looked at once; 3 were flagged wrongly, and the rules were changed for these, so the 0 of now is no independent result.
 
+## 9n. Coming back later
+
+Home: `later.py`, on together with impulses and wants for talk. All numbers here are our own choice.
+
+**What is open.** The last words of somebody with a name, when they told of their own life (interest from 0.4, with a fact or an impulse to turn to them),
+when a line with a subject got only a sign, or when words that it wanted to go into (interest from 0.6) got no answer. A short "thanks" within 15 minutes
+leaves the first of these open; any other word of theirs closes it. Not open is what has a time at which it asks anyway (9e), and whatever is sad ($m \le -0.2$),
+private, secret, unkind, a goodbye or near trouble (3 h). Whoever asks for rest is not come back to for a day.
+
+**When.** Twenty minutes after their last words one chance of 0.4 (`come_back_chance`) decides, and if so, a time between 40 minutes and 3 hours after those words.
+A time in the night is no time. There is one plan at a time, and one return a day for each person. The plan lasts an hour beyond its time. It wakes the plant only when
+it may write to them (night, `reach_out_per_day`, a goodbye, quiet, 9f), nothing that it said is unanswered, nobody spoke in the last 10 minutes and nobody was in trouble in the
+last 30. Since 9f decides as well, it comes back less often than 0.4. In that turn it can say one line to people, or let it go.
+
+## 9o. Jokes
+
+Home: `jokes.py`, on together with 9n. All numbers here are our own choice.
+
+**What is kept.** The exchange just before somebody laughs (a "haha" that comes first, "got me", 😂, or fun from 0.6 that names nothing new), within 10 minutes. And playful lines
+of theirs (fun or teasing from 0.4): once is no joke yet, but a second time, at least an hour later, on a shared word is; the joke is then only about the words that came back.
+Six jokes and three of such lines for each person; the weakest, laughs plus returns minus misses, goes first, then the oldest. They fade after 60 and 21 days.
+
+**When one comes back.** In light talk (nothing sad, unkind, private or secret, no trouble in 30 minutes, nobody who hurt it, not when tired) and when their words share a word with it, or are the first of
+a talk and no more than a hello. Then by chance 0.25 (`joke_chance`), at the first words never together with news of its day. After that every joke with them rests 20 hours,
+used or not. When nobody laughs within 10 minutes, that joke rests 4 days; the second time in a row it is dropped, and at once when it hurt.
+
+Replayed over the 84 messages of two recorded trials with a guess of what each one meant, it came up 0 to 2 times in a trial, each time when Tom brought up his pineapple himself.
+That it is funny is not shown by this.
+
 ## 10. Worked examples
 
 Both are checked in `tests/inner_life/`.

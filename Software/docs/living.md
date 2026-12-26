@@ -111,6 +111,14 @@ that, which is one more call, shared with the one above when both are needed. If
 so with "Note" under "Speaking", without the claim itself. In 353 recorded answers it found five, all made up; it does not find every one. It leaves this alone when
 somebody is upset, hurt, leaving or tells a secret, and in a story that they asked for. Unasked words with such a claim are not said.
 
+**Coming back later.** When you told it something of your life, or got only an emoji or no answer to something good, it may come back to that by itself, 40 minutes to 3 hours after
+you went quiet, with one short line. At most once a day for each person, never at night, and not after a goodbye, a secret, trouble or a wish for rest. It has forgotten about it as
+soon as you speak again. It wakes up for this, which costs a turn of its own out of `own_calls_per_day`; without own time it never happens. `come_back_chance` in `Settings` is how often, 0 is never.
+
+**Jokes.** It remembers what made you laugh, and playful things that you keep bringing up, up to six for each person. Now and then, in light talk that touches on one or
+after a mere hello, it may play on it, and then leaves jokes alone for a day. One at which you do not laugh twice is dropped. A joke stays between you, except in the channel with whoever was there.
+`/forget` and "forget the ..." take it out. This costs nothing extra. `joke_chance` in `Settings` is how often, 0 is never.
+
 **Things to use.** In `--dry` it has a lamp, a blind and two sips of water a day, which really change the simulated room.
 The real plant has nothing until you list devices under `things` in `configs/living.json`:
 

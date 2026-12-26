@@ -184,6 +184,12 @@ class Settings(Shape):
     want_wakes_every_hours: Positive = 24.0
     reach_out_per_day: Annotated[int, Field(ge=0)] = 8  # outside a talk
 
+    # coming back later, and jokes
+    come_back_chance: Unit = 0.4  # that it means to come back to what a talk left open; the limits above stay on top
+    come_back_after_minutes: Positive = 40.0  # at the earliest, after their last words
+    come_back_within_hours: Positive = 3.0
+    joke_chance: Unit = 0.25  # that it is reminded of a joke that fits
+
     # speaking
     exchanges_kept: Annotated[int, Field(ge=0)] = 4  # things noticed, and said unasked
     talk_lines_kept: Annotated[int, Field(ge=2)] = 40  # words of a person and answers, kept apart from the above
