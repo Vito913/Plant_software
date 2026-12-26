@@ -541,7 +541,7 @@ text model, with what was asked and with question and answer together; the highe
 0.5 without. The newest that fits is always told, because that is where it stands, with the 3 closest others. Without the text model, a shared subject does.
 
 **The draft.** What it is about to say is looked up as well, for subjects that were neither in the message nor in what was found for it, from
-0.45 and with a shared subject only. If that finds anything, it goes over the draft once, and that is one more call. In the replay 31 of 168 messages brought
+0.45 and with a shared subject only. If that finds anything, it goes over the draft once, and that is one more call (9m). In the replay 31 of 168 messages brought
 earlier answers back and 22 drafts would have been gone over. That it then contradicts itself less is not shown by this.
 
 When they tell what it said ("you say slow things are better"), it is told to check that, and to say so when it does not remember it
@@ -567,8 +567,10 @@ what it does, "I" can be left out, but not when they ask what to do themselves: 
 it, its own food (light, water), opinions, the games that it plays with people, fixed phrases ("fingers crossed", "keep my eyes open", "in mijn ogen") and baking or
 cooking in the heat. The rules for notes (9k) are stricter and stay apart.
 
-**What follows.** One more call that names the sentence, the same call as the one of 9l when both are due. If a claim is left, its sentence goes; if that would
-leave nothing, the draft stays. The reason of the reply says that it happened, never what, because `/forget` does not read it. Nothing else is kept.
+**What follows.** One more call that names the sentence. An answer has at most one: the first draft is held against everything at once, and its claims, the earlier
+words of 9l, forbidden words (numbers, code) and what a game asks for go into one request. If that call fails or gives nothing, the first draft goes on. After it
+words are only cut. A sentence with a forbidden word always goes; when none is left, the fine ones of the first draft are said, and else nothing, or the fixed line
+at a goodbye, in need or in a game. If a claim is left, its sentence goes; if that would leave nothing, it stays. The reason of the reply says that it happened, never what, because `/forget` does not read it. Nothing else is kept.
 
 **Steps aside** when they need help or may, from their mood $-0.2$ down, for 30 minutes after trouble, at an offence or own fault from 0.25, a goodbye, a secret,
 a private matter, a request to forget, and when they ask for a story.
@@ -583,9 +585,11 @@ What is still missed: rarer lives ("I grew up in Ohio"), a feeling that they did
 Home: `later.py`, on together with impulses and wants for talk. All numbers here are our own choice.
 
 **What is open.** The last words of somebody with a name, when they told of their own life (interest from 0.4, with a fact or an impulse to turn to them),
-when a line with a subject got only a sign, or when words that it wanted to go into (interest from 0.6) got no answer. A short "thanks" within 15 minutes
-leaves the first of these open; any other word of theirs closes it. Not open is what has a time at which it asks anyway (9e), and whatever is sad ($m \le -0.2$),
-private, secret, unkind, a goodbye or near trouble (3 h). Whoever asks for rest is not come back to for a day.
+when a line with a subject got only a sign, or when words that it wanted to go into (interest from 0.6) got no answer. Plain thanks, a laugh,
+a yes or a sign (at most 5 words, all from one list) within 15 minutes leaves the first of these open; any other word of theirs closes it. A short "all done" or
+"solved" opens nothing itself. Not open is what has a time at which it asks anyway (9e), and whatever is sad ($m \le -0.2$),
+private, secret, unkind, a goodbye or near trouble (3 h). Whoever asks for rest, or closes a subject ("drop it", "let's not talk
+about it", "never mind", "laat maar", "forget I said that"), is not come back to for a day.
 
 **When.** Twenty minutes after their last words one chance of 0.4 (`come_back_chance`) decides, and if so, a time between 40 minutes and 3 hours after those words.
 A time in the night is no time. There is one plan at a time, and one return a day for each person. The plan lasts an hour beyond its time. It wakes the plant only when

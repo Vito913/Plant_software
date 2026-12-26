@@ -107,12 +107,12 @@ and trouble do not come back like this, others do not get to hear what it said t
 
 **No made-up claims.** Before it answers, it checks its words for two things: something that was said or done before of which nothing is known ("the one
 about the bread had me"), and a life that a plant cannot have ("then I walk somewhere"). Jokes, wishes and tastes may stay. If it finds one, it says it again without
-that, which is one more call, shared with the one above when both are needed. If the second try is wrong too, that sentence is left out. The page tells
+that, which is one more call. An answer never takes more than one: earlier words, claims and forbidden numbers share it. If the second try is wrong too, that sentence is left out. The page tells
 so with "Note" under "Speaking", without the claim itself. In 353 recorded answers it found five, all made up; it does not find every one. It leaves this alone when
 somebody is upset, hurt, leaving or tells a secret, and in a story that they asked for. Unasked words with such a claim are not said.
 
 **Coming back later.** When you told it something of your life, or got only an emoji or no answer to something good, it may come back to that by itself, 40 minutes to 3 hours after
-you went quiet, with one short line. At most once a day for each person, never at night, and not after a goodbye, a secret, trouble or a wish for rest. It has forgotten about it as
+you went quiet, with one short line. At most once a day for each person, never at night, and not after a goodbye, a secret, trouble or a wish for rest or to drop the subject. It has forgotten about it as
 soon as you speak again. It wakes up for this, which costs a turn of its own out of `own_calls_per_day`; without own time it never happens. `come_back_chance` in `Settings` is how often, 0 is never.
 
 **Jokes.** It remembers what made you laugh, and playful things that you keep bringing up, up to six for each person. Now and then, in light talk that touches on one or

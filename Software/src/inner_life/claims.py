@@ -171,13 +171,16 @@ _MOVES: Final = (
     r"dr(?:ive|ove|iven|iving)(?! (?:you|me|people|every\w+|\w+ (?:crazy|mad|nuts|insane)))|"
     r"sw(?:im|am|um|imming)(?! in (?:it|(?:the |this )?\w*(?:light|sun\w*|heat))\b)|"
     r"cycl(?:e|ed|ing)|visit(?:ed|ing)?|"
-    r"(?:go|going|went|gone) (?:out (?:for|to|with|tonight|yesterday|last)|shopping|swimming|hiking|running|dancing|home|for (?:a |an )?(?:\w+ )?(?:walk|run|swim|drive|hike|ride|coffee|drink)|on (?:a |an )?(?:\w+ )?(?:trip|holiday|vacation|date|hike)|"
+    r"(?:go|going|went|gone) (?:out (?:for|to|with|tonight|yesterday|last)|shopping|swimming|hiking|running|dancing|home|"
+    r"for (?:a |an )?(?:\w+ )?(?:walk|run|swim|drive|hike|ride|coffee|drink)|on (?:a |an )?(?:\w+ )?(?:trip|holiday|vacation|date|hike)|"
     rf"to (?:the |a |my )?{_PLACE}))"
 )
 # Only as something that happened: "I'd take the train" can be a taste. It did come from a shop, and may have stood in one
 _BEEN: Final = (
-    rf"(?:(?:(?:got|get|getting|came|come|coming) )?(?:back|home) (?:\w+ )?from (?:the |a |my )?{_PLACE}|work(?:ed|ing)? (?:in|at|for) (?:the|a|an|my) {_PLACE}|worked as an?|"
-    rf"(?:used to|been|was) work(?:ing)? as an?|(?:at|to) an? (?!shop|store){_PLACE}|"
+    rf"(?:(?:(?:got|get|getting|came|come|coming) )?(?:back|home) (?:\w+ )?from (?:the |a |my )?{_PLACE}|"
+    rf"work(?:ed|ing)? (?:in|at|for) (?:the|a|an|my) {_PLACE}|worked as an?|"
+    r"(?:used to|been|was) work(?:ing)? as an?|"
+    rf"(?:at|to) an? (?!shop|store){_PLACE}|"
     r"(?:at|to) the (?:gym|beach|cinema|movies|dentist|doctor)|"
     r"(?:bought|sold|ordered) (?:myself )?(?:a|an|my|new|some)(?! (?:bit of |little |more )?time)|"
     r"(?:took|taken|caught|missed) (?:the|a|my) (?:\w+ )?(?:train|bus|tram|taxi|cab|metro|subway|plane|flight|ferry))"

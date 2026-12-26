@@ -9,7 +9,7 @@ from src.inner_life import claims as subject
 from src.inner_life.claims import Claims, Line
 from src.inner_life.moment import Life
 from src.inner_life.ports import ServiceError
-from src.inner_life.response import CHECK
+from src.inner_life.response import CHECK, SAY_AGAIN
 from src.inner_life.types import Exchange, Reply
 from src.living.views import why
 from tests.inner_life.fakes import NOON, FakeModel
@@ -307,6 +307,40 @@ def test_with_earlier_words_at_hand_there_is_still_one_more_call() -> None:
     assert len(prompts(life)) == 3
     assert CHECK in prompts(life)[2]
     assert subject.WHY["past"] in prompts(life)[2]
+
+
+@pytest.mark.parametrize(("answers", "said"), [
+    (("I watched a movie at 21:00.", "Not much. Awake since 7:30.", "never asked for"), "Not much."),
+    (("You told me 3 jokes about pancakes.", "Ha. You told me 2 jokes about pancakes.", "never asked for"), "Ha."),
+    (("Ha. I watched a movie at 21:00.", ""), "Ha."),  # the draft is what is left, and it is cut
+    (("Ha. It is 21 degrees.", "Silence"), "Ha."),
+    (("Ha. It is 21 degrees.", "It is 21 degrees here."), "Ha."),  # what was fine in the first one
+    (("I watched a movie. It is 21 degrees.", "I watched a movie. It is 21 degrees."), "I watched a movie."),  # but never the number
+    (("It is 21 degrees.", "It is 21 degrees.", "never asked for"), None),
+])
+def test_an_answer_is_repaired_once_and_then_only_cut(answers: tuple[str, ...], said: str | None) -> None:
+    life = life_with(*answers, "never asked for")
+    assert life.hear("morning all", NOON, "Tom").reply.text == said
+    assert len(prompts(life)) == 2
+
+
+def test_one_call_names_all_that_is_wrong() -> None:
+    life = life_with("Pineapple on pizza is a crime.", "Pineapple on pizza is 7 times fine. You told me about pancakes.", "Still a crime.",
+                     pineapple=CHAT)
+    life.hear("pineapple pizza?", NOON - DAY, "Tom")
+    assert life.hear("hey, hot take", NOON, "Tom").reply.text == "Still a crime."
+    assert len(prompts(life)) == 3
+    assert all(one in prompts(life)[2] for one in (CHECK, SAY_AGAIN, subject.WHY["past"]))
+
+
+def test_when_the_repair_fails_what_is_fine_in_the_draft_is_said() -> None:
+    def answer(_: str, prompt: str) -> str:
+        if SAY_AGAIN in prompt:
+            raise ServiceError
+        return "Ha. It is 21 degrees."
+
+    life = alive(model=FakeModel(answer), morning=CHAT)
+    assert life.hear("morning all", NOON, "Tom").reply.text == "Ha."
 
 
 @pytest.mark.parametrize("meaning", [

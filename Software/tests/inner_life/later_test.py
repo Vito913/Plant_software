@@ -171,6 +171,41 @@ def test_a_small_thanks_keeps_it_open_and_somebody_else_does_too() -> None:
     assert [(one.who, one.what, one.last) for one in life.state.later.left_open] == [("Anna", TOLD, at(minutes=5))]
 
 
+@pytest.mark.parametrize("words", [
+    "ok thanks!", "Thank you so much", "haha", "Hahahaha yes", "👍", "yeah", "Thanks Ian", "dank je wel", "oké", "ja haha",
+])
+def test_only_thanks_and_nods_keep_it_open(words: str) -> None:
+    life = living(**{words.split(maxsplit=1)[0].strip("!").lower(): SMALL})
+    life.name = "Ian"
+    life.hear(TOLD, NOON, "Anna")
+    life.hear(words, at(minutes=1), "Anna")
+    assert [one.what for one in life.state.later.left_open] == [TOLD]
+
+
+@pytest.mark.parametrize("can_nod", [False, True])
+@pytest.mark.parametrize("words", [
+    "drop it", "let's not talk about it", "whatever, never mind", "nevermind", "laat maar", "forget I said that", "hou erover op",
+    "ok solved it already", "all done now, looks great", "it's opgelost hoor", "no", "👎",
+])
+def test_what_somebody_closed_is_not_brought_up_again(words: str, can_nod: bool) -> None:
+    life = living(dice=lambda _: 0.0, **{words.split(maxsplit=1)[0].strip(",").lower(): SMALL})
+    life.hear(TOLD, NOON, "Anna")
+    life.hear(words, at(minutes=1), "Anna", can_nod=can_nod)
+    assert life.state.later.left_open == ()
+    goes_quiet(life)
+    assert not is_woken(life, at(minutes=43))
+
+
+@pytest.mark.parametrize("words", ["drop it", "never mind", "I'd rather not talk about it, sorry", "laat maar zitten", "vergeet het",
+                                   "daar wil ik niet over praten"])
+def test_whoever_closes_a_subject_is_left_alone_for_a_day(words: str) -> None:
+    life = living(**{words.split(maxsplit=1)[0].lower(): SMALL})
+    life.hear(words, NOON, "Anna")
+    life.hear(TOLD, at(minutes=5), "Anna")
+    life.tick(at(minutes=30))
+    assert life.state.later.left_open == ()
+
+
 def test_whoever_asks_for_rest_is_left_alone_for_a_day() -> None:
     life = living(leave=SMALL)
     life.hear("Leave me alone please", NOON, "Anna")
