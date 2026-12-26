@@ -178,6 +178,16 @@ def test_what_still_breaks_the_rules_is_never_said() -> None:
     assert silent.reason
 
 
+def test_a_person_gets_a_last_try_rather_than_no_answer() -> None:
+    drafts = iter(["It is 3%.", "It is 4%.", "Quite dry."])
+    asked = make_situation(kind=EventKind.CHAT, message="how is your soil?")
+    model = FakeModel(lambda *_: next(drafts))
+    assert respond(asked, AFRAID, (), BORN, model=model, settings=SETTINGS).text == "Quite dry."
+    stubborn = FakeModel("It is 3%.")
+    assert respond(asked, AFRAID, (), BORN, model=stubborn, settings=SETTINGS).text is None
+    assert len(stubborn.prompts) == 3
+
+
 def test_a_person_who_asks_what_it_is_gets_an_honest_answer() -> None:
     honest = "My body is a plant. An AI does my reasoning."
     asked = make_situation(kind=EventKind.CHAT, message="Are you an AI?")

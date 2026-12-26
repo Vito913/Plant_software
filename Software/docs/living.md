@@ -107,7 +107,7 @@ and trouble do not come back like this, others do not get to hear what it said t
 
 **No made-up claims.** Before it answers, it checks its words for two things: something that was said or done before of which nothing is known ("the one
 about the bread had me"), and a life that a plant cannot have ("then I walk somewhere"). Jokes, wishes and tastes may stay. If it finds one, it says it again without
-that, which is one more call. An answer never takes more than one: earlier words, claims and forbidden numbers share it. If the second try is wrong too, that sentence is left out. The page tells
+that, which is one more call. An answer takes one at most: earlier words, claims and forbidden numbers share it. Only when nothing at all could be said does it get a last try. If the second try is wrong too, that sentence is left out. The page tells
 so with "Note" under "Speaking", without the claim itself. In 353 recorded answers it found five, all made up; it does not find every one. It leaves this alone when
 somebody is upset, hurt, leaving or tells a secret, and in a story that they asked for. Unasked words with such a claim are not said.
 

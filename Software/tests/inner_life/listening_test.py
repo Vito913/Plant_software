@@ -90,6 +90,9 @@ def test_every_field_of_the_form_is_asked_for() -> None:
         ("Ik ga slapen, doei", "leaves"),
         ("don't tell anyone, but I am tired", "is_secret"),
         ("forget everything about me", "asks_to_forget"),
+        ("can you forget that joke", "asks_to_forget"),
+        ("forget about the sushi joke pls", "asks_to_forget"),
+        ("vergeet die foto's", "asks_to_forget"),
         ("I can't today, I will water you tomorrow instead", "postpones"),
     ],
 )

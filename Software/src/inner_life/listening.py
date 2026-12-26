@@ -94,7 +94,10 @@ FORGET_ALL: Final = re.compile(
     r"\bforget (?:everything|all)\b.{0,30}\b(?:me|i)\b|\bvergeet alles\b.{0,30}\b(?:mij|me|ik)\b", re.IGNORECASE,
 )
 FORGET: Final = re.compile(
-    r"\b(?:please forget (?:that|what|about)|forget (?:that i|what i|(?:about )?my)|vergeet (?:dat ik|wat ik|mijn))\b", re.IGNORECASE,
+    r"\b(?:please forget (?:that|what|about)|forget (?:that i|what i|(?:about )?my)|vergeet (?:dat ik|wat ik|mijn)|"
+    r"forget (?:about )?(?:that|the|those|our|this|all) (?:\w+ )?(?:jokes?|photos?|pictures?|scores?)|"
+    r"vergeet (?:die|dat|de|onze|deze|alle) (?:\w+ )?(?:grap(?:pen|je|jes)?|foto'?s?|scores?|stand))\b",
+    re.IGNORECASE,
 )
 NOT_FORGET: Final = re.compile(r"\b(?:don'?t|not|never|did you|didn'?t you|have you)(?: \w+)? forget\b", re.IGNORECASE)
 # Words that tell the plant what to do, which no fact about somebody's life needs

@@ -343,6 +343,8 @@ def respond(  # noqa: PLR0914 - one value for each thing that an answer is held 
             return " ".join(one for one in re.split(r"(?<=[.!?])\s+", words) if not forbidden.search(without_names(one, names, typed)))
 
         text = allowed(text) or allowed(draft)  # what was fine the first time, before nothing at all
+        if not text and is_asked and beside is None and not (leaves or needs_help):  # rare, and worse than a third call: no answer
+            text = allowed(_gone_over(model, system, prompt, (), wrong, SAY_AGAIN, answer, draft)[1])
         why = "words that it may not say" if not is_asked else "numbers, code or talk of being a program"
         if leaves:
             return Reply(text=text or in_need or GOODBYE, reason="words that would hold somebody back left out", model=answer.model)

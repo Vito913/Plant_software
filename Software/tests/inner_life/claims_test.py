@@ -316,12 +316,17 @@ def test_with_earlier_words_at_hand_there_is_still_one_more_call() -> None:
     (("Ha. It is 21 degrees.", "Silence"), "Ha."),
     (("Ha. It is 21 degrees.", "It is 21 degrees here."), "Ha."),  # what was fine in the first one
     (("I watched a movie. It is 21 degrees.", "I watched a movie. It is 21 degrees."), "I watched a movie."),  # but never the number
-    (("It is 21 degrees.", "It is 21 degrees.", "never asked for"), None),
 ])
 def test_an_answer_is_repaired_once_and_then_only_cut(answers: tuple[str, ...], said: str | None) -> None:
     life = life_with(*answers, "never asked for")
     assert life.hear("morning all", NOON, "Tom").reply.text == said
     assert len(prompts(life)) == 2
+
+
+def test_only_when_nothing_could_be_said_is_there_a_last_try() -> None:
+    life = life_with("It is 21 degrees.", "It is 22 degrees.", "Nice and warm.")
+    assert life.hear("morning all", NOON, "Tom").reply.text == "Nice and warm."
+    assert len(prompts(life)) == 3
 
 
 def test_one_call_names_all_that_is_wrong() -> None:

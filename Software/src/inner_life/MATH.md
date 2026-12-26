@@ -569,8 +569,8 @@ cooking in the heat. The rules for notes (9k) are stricter and stay apart.
 
 **What follows.** One more call that names the sentence. An answer has at most one: the first draft is held against everything at once, and its claims, the earlier
 words of 9l, forbidden words (numbers, code) and what a game asks for go into one request. If that call fails or gives nothing, the first draft goes on. After it
-words are only cut. A sentence with a forbidden word always goes; when none is left, the fine ones of the first draft are said, and else nothing, or the fixed line
-at a goodbye, in need or in a game. If a claim is left, its sentence goes; if that would leave nothing, it stays. The reason of the reply says that it happened, never what, because `/forget` does not read it. Nothing else is kept.
+words are only cut. A sentence with a forbidden word always goes; when none is left, the fine ones of the first draft are said, and else the fixed line at a goodbye,
+in need or in a game. A person who would get no answer at all gets one last try, which is the only third call. If a claim is left, its sentence goes; if that would leave nothing, it stays. The reason of the reply says that it happened, never what, because `/forget` does not read it. Nothing else is kept.
 
 **Steps aside** when they need help or may, from their mood $-0.2$ down, for 30 minutes after trouble, at an offence or own fault from 0.25, a goodbye, a secret,
 a private matter, a request to forget, and when they ask for a story.
