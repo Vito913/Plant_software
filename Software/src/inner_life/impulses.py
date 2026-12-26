@@ -16,7 +16,7 @@ from .response import read_prompt
 from .types import Heard, LifeState, Opinion, Pad, Talked
 
 # How good or bad words are for it
-KINDNESS: Final = 0.5  # the judge feels kind and harsh words too, and what it feels lasts for hours
+KINDNESS: Final = 0.5  # only when no judge felt it: see `counted`
 FUN: Final = 0.45
 INTEREST: Final = 0.3
 TEASE_LIKED: Final = 0.35  # from somebody it likes fully
@@ -31,6 +31,9 @@ SAD_QUIETS: Final = -0.15
 # What makes it feel strong or small
 REGARD: Final = 0.12
 SMALL: Final = -0.25  # after its own fault, or an insult
+
+# The judge gives kind and harsh words a feeling that lasts for hours. What it has felt, a talk does not stir up once more
+FELT_BY_JUDGE: Final = frozenset({"effect", "offence"})
 
 LOW: Final = -0.12  # pleasure from which it writes shorter and without exclamation marks
 HIGH: Final = 0.2
@@ -84,19 +87,25 @@ def outcome(heard: Heard, liked: float) -> float:
     return max(-1.0, min(1.0, good))
 
 
-def push_of(heard: Heard, person: Opinion | None, now: datetime, settings: Settings) -> Pad:
-    """Return how words move the feeling.
+def _without(heard: Heard, counted: frozenset[str]) -> Heard:
+    return heard.model_copy(update=dict.fromkeys(counted, 0.0)) if counted else heard
+
+
+def push_of(
+    heard: Heard, person: Opinion | None, now: datetime, settings: Settings, *, counted: frozenset[str] = frozenset(),
+) -> Pad:
+    """Return how words move the feeling. `counted` names the scores that a judge has felt already, which are left out.
 
     What is as good as always hardly does, and what is better than expected does most. That somebody is less fun than usual is no
     harm in itself. Part of how the other feels passes over too, the more the plant likes them.
     """
-    liked = liking(person, now, settings)
+    is_dull = not (heard.fun or heard.interest or heard.tease or heard.surprise or heard.effect or heard.their_mood)
+    heard, liked = _without(heard, counted), liking(person, now, settings)
     good, usual = outcome(heard, liked), person.usual if person else 0.0
     if usual < 0 <= good:  # kind words from somebody harsh do more, empty ones still nothing
         usual *= min(1.0, good / CLEARLY_GOOD)
     felt = good - settings.usual_weight * usual
     felt = max(0.0, felt) if good >= 0 else min(good * (1 - settings.usual_weight), felt)
-    is_dull = not (heard.fun or heard.interest or heard.tease or heard.surprise or heard.effect or heard.their_mood)
     stirs = sum(weight * getattr(heard, name) for name, weight in AROUSAL.items())
     return Pad.clipped(
         pleasure=PLEASURE * felt + settings.contagion * liked * heard.their_mood,
@@ -105,9 +114,10 @@ def push_of(heard: Heard, person: Opinion | None, now: datetime, settings: Setti
     )
 
 
-def used_to(person: Opinion, heard: Heard, liked: float, settings: Settings) -> Opinion:
-    """Let it get used to how somebody talks with it."""
-    return person.model_copy(update={"usual": person.usual + settings.usual_share * (outcome(heard, liked) - person.usual)})
+def used_to(person: Opinion, heard: Heard, liked: float, settings: Settings, *, counted: frozenset[str] = frozenset()) -> Opinion:
+    """Let it get used to how somebody talks with it, in what a talk stirs up."""
+    good = outcome(_without(heard, counted), liked)
+    return person.model_copy(update={"usual": person.usual + settings.usual_share * (good - person.usual)})
 
 
 # ---------- what it wants to do ----------

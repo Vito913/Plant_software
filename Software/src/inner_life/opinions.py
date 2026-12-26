@@ -9,7 +9,7 @@ person tells about another counts by how often that teller was right, as in Yolu
 What people told about themselves, and what the plant regrets, is in `knowing`. Formulas: MATH.md.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from functools import lru_cache
 import math
@@ -55,6 +55,11 @@ NOTABLE: Final = 0.15
 OFFENCE: Final = 0.25  # from which something hurts and is remembered as such
 GRAVE: Final = 0.5  # an offence from which it is no small thing any more
 PLAYFUL: Final = 0.3  # tease from which words that sting a little were meant as play
+# How far around these three things change little by little: the listener scores in steps of a tenth, so no single step may
+# decide between a hurt of days and none
+AROUND_OFFENCE: Final = 0.05
+AROUND_GRAVE: Final = 0.2
+AROUND_PLAYFUL: Final = 0.2
 SORE: Final = 0.2  # soreness from which it shows
 FRIENDLY: Final = 0.2  # effect, or
 AS_FUN: Final = 0.5  # fun, of words that show that all is well again
@@ -195,6 +200,11 @@ def soreness(opinion: Opinion | None, now: datetime, settings: Settings) -> floa
     return min(1.0, sum(_left(hurt.left, hurt.updated, now, _hurt_half_life(hurt, settings)) for hurt in opinion.hurts))
 
 
+def _above(value: float, middle: float, around: float) -> float:
+    """Return how far a value is past a limit that is no sharp line: 0 until `around` before it, 1 from `around` after it."""
+    return min(1.0, max(0.0, round((value - middle + around) / (2 * around), 6)))
+
+
 def _hurt_half_life(hurt: Hurt, settings: Settings) -> float:
     return settings.hurt_half_life_days * hurt.size**2  # a small thing passes in a day or two, a grave one takes weeks
 
@@ -202,11 +212,17 @@ def _hurt_half_life(hurt: Hurt, settings: Settings) -> float:
 def taken_lightly(heard: Heard) -> Heard:
     """Return words as a friend takes them. "Boring answer, try again" teases; it is no insult and leaves nothing behind.
 
-    What is grave stays as it is, also when it comes with a laugh.
+    What is grave stays as it is, also when it comes with a laugh. In between, part of the sting is left.
     """
-    if heard.tease < PLAYFUL or heard.offence >= GRAVE:
+    play = _above(heard.tease, PLAYFUL, AROUND_PLAYFUL) * (1 - _above(heard.offence, GRAVE, AROUND_GRAVE))
+    if not play:
         return heard
-    return heard.model_copy(update={"offence": 0.0, "effect": max(0.0, heard.effect), "regard": max(0.0, heard.regard)})
+    left = 1 - play
+    return heard.model_copy(update={
+        "offence": left * heard.offence,
+        "effect": heard.effect if heard.effect > 0 else left * heard.effect,
+        "regard": heard.regard if heard.regard > 0 else left * heard.regard,
+    })
 
 
 # ---------- who it is about ----------
@@ -325,24 +341,20 @@ def _add(opinion: Opinion, aspect: Aspect, good: float, what: str, now: datetime
     return opinion.model_copy(update={"evidence": {**opinion.evidence, aspect: evidence}, "experiences": lived}), added
 
 
-def _eased(opinion: Opinion, share: float, now: datetime, settings: Settings) -> Opinion:
-    """Let every hurt lose a share of what is left of it."""
-    hurts = (
-        hurt.model_copy(update={"left": _left(hurt.left, hurt.updated, now, _hurt_half_life(hurt, settings)) * (1 - share), "updated": now})
-        for hurt in opinion.hurts
-    )
+def _eased(opinion: Opinion, share: float | Callable[[Hurt], float], now: datetime, settings: Settings) -> Opinion:
+    """Let every hurt lose a share of what is left of it, the same for all or one that depends on the hurt."""
+
+    def left(hurt: Hurt) -> float:
+        taken = share(hurt) if callable(share) else share
+        return _left(hurt.left, hurt.updated, now, _hurt_half_life(hurt, settings)) * (1 - taken)
+
+    hurts = (hurt.model_copy(update={"left": left(hurt), "updated": now}) for hurt in opinion.hurts)
     return opinion.model_copy(update={"hurts": tuple(hurt for hurt in hurts if hurt.left >= FADED)})
 
 
 def _mended(opinion: Opinion, now: datetime, settings: Settings) -> Opinion:
     """Let small hurts pass sooner when they are friendly or joke along. What was grave needs more than that."""
-    small = [hurt for hurt in opinion.hurts if hurt.size < GRAVE]
-    if not small:
-        return opinion
-    after = _eased(opinion.model_copy(update={"hurts": tuple(small)}), settings.small_hurt_eases, now, settings)
-    eased = {hurt.time: hurt for hurt in after.hurts}
-    kept = (hurt if hurt.size >= GRAVE else eased.get(hurt.time) for hurt in opinion.hurts)
-    return opinion.model_copy(update={"hurts": tuple(hurt for hurt in kept if hurt)})
+    return _eased(opinion, lambda hurt: settings.small_hurt_eases * (1 - _above(hurt.size, GRAVE, AROUND_GRAVE)), now, settings)
 
 
 def _after_apology(opinion: Opinion, share: float, now: datetime, settings: Settings) -> Opinion:
@@ -406,14 +418,14 @@ def after_words(
     if heard.facts or heard.is_personal or tells:  # because this can come up when somebody else asks about them
         what = "told you something about themselves" if not is_insult else HURTFUL if tells else what
     change = 0.0
-    if is_insult:
-        speaker, change = _add(speaker, "words", -BAD_COUNTS * heard.offence, what, now, settings)
-        speaker = _hurt(speaker, heard.offence, what, now)
-    elif heard.effect > 0:
-        speaker, change = _add(speaker, "words", heard.effect, what, now, settings)
+    insulting = _above(heard.offence, OFFENCE, AROUND_OFFENCE)
+    # The more of an insult it is, the more its offence counts instead of how kind or harsh it was
+    if good := (1 - insulting) * heard.effect - insulting * BAD_COUNTS * heard.offence:
+        speaker, change = _add(speaker, "words", good, what, now, settings)
+    if insulting:
+        speaker = _hurt(speaker, insulting * heard.offence, what, now)
+    elif change > 0:
         speaker = _eased(speaker, settings.kindness_eases * change, now, settings)  # so a day of flattery eases little too
-    elif heard.effect < 0:
-        speaker, change = _add(speaker, "words", heard.effect, what, now, settings)
     if not is_insult and (heard.effect >= FRIENDLY or heard.fun >= AS_FUN):
         speaker = _mended(speaker, now, settings)
     if heard.apology and speaker.hurts and not is_insult:

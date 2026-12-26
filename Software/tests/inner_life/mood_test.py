@@ -201,6 +201,74 @@ def test_a_met_need_is_felt_although_other_trouble_stays() -> None:
     assert current(felt(happy, feeling(Pad(pleasure=0.2)), met_in_a_drought(0), SETTINGS)).pleasure == pytest.approx(HAPPY.pleasure)
 
 
+# ---------- a trouble that stays, and a time in which nothing happens ----------
+
+THIRST = Pad(pleasure=-0.7, arousal=0.2, dominance=-0.4)
+
+
+def thirsty(rounds: int = 1, pad: Pad = THIRST) -> MoodState:
+    """Soil that stays as dry as it was, told anew every three hours."""
+    state = NEWBORN
+    for place in range(rounds):
+        state = felt(state, feeling(pad, strength=0.8), dry(3 * place), SETTINGS)
+    return state
+
+
+def test_a_need_that_stays_unmet_is_felt_evenly() -> None:
+    state, felt_then = NEWBORN, []
+    for place in range(8):
+        state = felt(state, feeling(THIRST, strength=0.8), dry(3 * place), SETTINGS)
+        felt_then += [current(faded(state, later(3 * place + step / 4), SETTINGS)).pleasure for step in range(13)]
+    assert max(felt_then) - min(felt_then) < 0.03
+
+
+def test_thirst_follows_the_body_down_and_up() -> None:
+    worse = felt(thirsty(2), feeling(Pad(pleasure=-0.9, arousal=0.2, dominance=-0.5), strength=0.9), dry(6), SETTINGS)
+    assert current(worse).pleasure == pytest.approx(-0.9)
+    milder = felt(thirsty(2), feeling(Pad(pleasure=-0.3, arousal=0.1, dominance=-0.2), strength=0.4), dry(6), SETTINGS)
+    assert current(faded(milder, later(9), SETTINGS)).pleasure > current(milder).pleasure + 0.1  # what is worse than the body fades
+
+
+def test_nothing_holds_a_feeling_once_the_need_is_met_or_nobody_can_tell() -> None:
+    watered = dry(3, kind=EventKind.WATERED, comfort=0.9)
+    for relieved in (felt(thirsty(), feeling(Pad(pleasure=0.3)), watered, SETTINGS), felt(thirsty(), feeling(Pad()), chat(1), SETTINGS)):
+        assert (relieved.held, relieved.held_until) == (NEUTRAL, None)
+    # Without a word from the body for two rounds it fades like anything else
+    assert abs(faded(thirsty(), later(3 + 24), SETTINGS).emotion.pleasure) < 0.05
+
+
+def test_a_held_feeling_fades_the_same_in_many_steps_as_in_one() -> None:
+    whole = state = felt(thirsty(), feeling(Pad(pleasure=-1, arousal=0.5), strength=1), chat(0.5, body=dry().body), SETTINGS)
+    for step in range(1, 60):
+        state = faded(state, later(0.5 + step / 4), SETTINGS)
+    assert_close(state.emotion, faded(whole, later(0.5 + 59 / 4), SETTINGS).emotion, 1e-6)
+
+
+def test_talk_in_a_drought_lifts_and_then_the_thirst_comes_back() -> None:
+    kind = felt(thirsty(), feeling(Pad(pleasure=0.4), strength=0.5), chat(1, body=dry(1).body), SETTINGS)
+    after = [current(faded(kind, later(1 + hours), SETTINGS)).pleasure for hours in (0, 1, 3)]
+    assert after == sorted(after, reverse=True)
+    assert after[0] > 0.2
+
+
+@pytest.mark.parametrize("kind", [EventKind.QUIET, EventKind.NIGHT_BEGAN, EventKind.NIGHT_ENDED])
+@pytest.mark.parametrize("size", [0.1, 0.2, 0.3, 0.6])
+@pytest.mark.parametrize("ease", [0.2, 0.05, -0.1])
+def test_quiet_does_not_wear_down_hurt_faster_than_pleasure(kind: EventKind, size: float, ease: float) -> None:
+    calm = feeling(Pad(pleasure=ease, arousal=-0.1, dominance=0.1), strength=0.1)
+    situation = make_situation("Nothing has happened.", kind=kind, time=NOON)
+    hurt, glad = (MoodState(updated=NOON, emotion=Pad(pleasure=sign * size)) for sign in (-1, 1))
+    lost_hurt = current(felt(hurt, calm, situation, SETTINGS)).pleasure + size
+    lost_joy = size - current(felt(glad, calm, situation, SETTINGS)).pleasure
+    assert lost_hurt <= max(0.0, lost_joy) + 1e-9
+
+
+def test_quiet_still_brings_ease_when_nothing_hurts() -> None:
+    calm = feeling(Pad(pleasure=0.2, arousal=-0.1, dominance=0.1), strength=0.1)
+    after = felt(NEWBORN, calm, make_situation("Nothing has happened.", kind=EventKind.QUIET), SETTINGS)
+    assert current(after).pleasure > 0.15
+
+
 # ---------- the loop of bad mood, sad memories, worse mood ----------
 
 

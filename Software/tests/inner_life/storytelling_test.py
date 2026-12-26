@@ -36,7 +36,7 @@ def test_the_prompt_holds_the_facts_and_the_whole_course_of_the_feeling() -> Non
     assert told(model, FakeJudge(tone=-0.6), end=HAPPY) == Story(text="It was dry.")
     system, prompt = model.prompts[0]
     assert all(fact in prompt for fact in FACTS)
-    assert prompt.index("calm, nothing in particular") < prompt.index("strongly frightened") < prompt.index("strongly happy")
+    assert prompt.index("calm, nothing in particular") < prompt.index("strongly frightened") < prompt.index("slightly happy")
     assert "0." not in prompt
     for rule in ("first person", "past tense", "silver lining", "One to four sentences"):
         assert rule in system

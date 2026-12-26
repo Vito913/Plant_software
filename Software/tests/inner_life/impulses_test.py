@@ -25,6 +25,7 @@ SAD = {"about_plant": False, "their_mood": -0.7, "interest": 0.3}
 INSULT = {"about_plant": False, "effect": -0.7, "offence": 0.7, "gist": "called you useless"}
 SORRY = {"about_plant": False, "effect": 0.4, "apology": 0.9, "gist": "said sorry"}
 SMALL = {"about_plant": False}
+COMPLIMENT = {"about_plant": True, "effect": 0.7, "gist": "called you lovely"}
 
 
 def heard(**meaning: object) -> Heard:
@@ -80,6 +81,28 @@ def test_what_is_better_than_usual_does_most_and_less_fun_than_usual_is_no_harm(
     assert push_of(heard(fun=0.1), used, NOON, SETTINGS).pleasure == 0
     for usual in (-1.0, 1.0):  # harsh words always hurt, also from somebody who is always harsh
         assert push_of(heard(effect=-0.8), person(usual=usual), NOON, SETTINGS).pleasure < -0.05
+
+
+def test_what_the_judge_has_felt_a_talk_does_not_stir_up_again() -> None:
+    insult, praise = heard(**INSULT), heard(effect=0.8)
+    for words in (insult, praise):
+        assert push_of(words, None, NOON, SETTINGS).pleasure != 0
+        assert push_of(words, None, NOON, SETTINGS, counted=subject.FELT_BY_JUDGE) == Pad()
+    both, joke = heard(**JOKE | {"effect": 0.8}), heard(**JOKE)
+    assert push_of(both, None, NOON, SETTINGS, counted=subject.FELT_BY_JUDGE) == push_of(joke, None, NOON, SETTINGS)
+    assert used_to(person(), insult, 0.5, SETTINGS, counted=subject.FELT_BY_JUDGE).usual == 0
+
+
+def test_in_a_whole_life_an_insult_and_praise_are_felt_once() -> None:
+    life = alive(useless=INSULT, love=COMPLIMENT)
+    assert life.hear("useless", NOON, "Anna").mood_after.talk.pleasure == 0
+    assert life.hear("love you", NOON + timedelta(minutes=1), "Ben").mood_after.talk.pleasure == 0
+
+
+def test_a_flood_of_insults_does_not_fill_the_whole_scale() -> None:
+    life = alive(useless=INSULT)
+    felt = [life.hear("useless", NOON + timedelta(minutes=minute), "Anna").feeling.pleasure for minute in range(5)]
+    assert -0.8 < felt[-1] <= felt[0] < -0.25
 
 
 def test_a_tease_is_play_from_a_friend_and_stings_from_somebody_it_does_not_like() -> None:

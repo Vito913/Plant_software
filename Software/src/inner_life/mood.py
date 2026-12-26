@@ -3,6 +3,7 @@
 What `MoodState` holds:
 - `mood` is a feeling in its own right. It rests at the temperament; a newborn has exactly that.
 - `emotion` is what the moment adds to the mood, a difference. It rests at zero; a newborn has zero.
+- `held` is where a need that stays unmet keeps the emotion. Until it is met, the emotion fades to that instead of to zero.
 - `talk` is what words stir up, a difference too. Nothing but words and time moves it, so a comfortable body cannot
   wash away a joke or a sting between two messages.
 - The one current feeling is the sum of the three.
@@ -23,6 +24,7 @@ SIZE_PER_STRENGTH: Final = 2.0  # largest feeling that a strength can back; 0.5 
 SAME_KIND: Final = 0.05  # own pleasure or displeasure from which an event is good or bad news
 WORDS_REACH: Final = 0.5  # the plant's own words alone make no feeling stronger than this
 NEED_MET: Final = 0.9  # comfort from which a need counts as met
+HOLDS_ROUNDS: Final = 2.0  # times `repeat_hours`: a body that has not told of an unmet need for this long holds nothing any more
 CLEARLY_UNMET: Final = 0.5  # comfort up to which a need can be what hurts in a moment about something else
 
 # What an unmet need is called: too little, too much
@@ -74,16 +76,29 @@ def faded(state: MoodState, now: datetime, settings: Settings) -> MoodState:
     if hours <= 0:
         return state
     emotion_gone = 1 - 0.5 ** (hours / settings.emotion_half_life_hours)
+    emotion, is_held = _emotion_faded(state, hours, settings), state.held_until is not None and now < state.held_until
     mood_gone = 1 - 0.5 ** (hours / settings.mood_half_life_hours)
     rest = settings.temperament
     return MoodState(
         updated=now,
         talk=_talk_faded(state.talk, 60 * hours, settings),
         talk_by=state.talk_by,
-        emotion=state.emotion.towards(NEUTRAL, emotion_gone),
+        emotion=emotion,
+        held=state.held if is_held else NEUTRAL,
+        held_until=state.held_until if is_held else None,
         mood=state.mood.towards(rest, mood_gone),
         episodes=tuple(episode.model_copy(update={"end": episode.end.towards(rest, emotion_gone)}) for episode in state.episodes),
     )
+
+
+def _emotion_faded(state: MoodState, hours: float, settings: Settings) -> Pad:
+    """Let an emotion fade: to what an unmet need holds it at, as long as that counts, and after that to nothing."""
+    held = 0.0
+    if state.held_until is not None:
+        held = min(hours, max(0.0, (state.held_until - state.updated) / timedelta(hours=1)))
+    half = settings.emotion_half_life_hours
+    emotion = state.emotion.towards(state.held, 1 - 0.5 ** (held / half)) if held else state.emotion
+    return emotion.towards(NEUTRAL, 1 - 0.5 ** ((hours - held) / half))
 
 
 def _talk_faded(talk: Pad, minutes: float, settings: Settings) -> Pad:
@@ -134,13 +149,17 @@ def _own_pleasure(appraisal: Appraisal) -> float:
     return (pleasure - share * appraisal.recalled.pleasure) / (1 - share) if share < 1 else 0.0
 
 
-def _take_in(state: MoodState, appraisal: Appraisal, settings: Settings, *, is_relief: bool) -> MoodState:
+def _take_in(state: MoodState, appraisal: Appraisal, situation: Situation, settings: Settings) -> MoodState:
     """Move the current feeling to the new one, and the mood by a share of that movement."""
+    is_relief = situation.event.kind in _RELIEVING
     rest, now = settings.temperament, lasting(state)
     grip = min(1.0, appraisal.strength / FULL_GRIP)
     distance = rest.distance(appraisal.feeling)
     backed = min(1.0, SIZE_PER_STRENGTH * appraisal.strength / distance) if distance else 1.0
     goal = rest.towards(appraisal.feeling, backed)
+
+    if situation.event.kind in _NO_CAUSE and state.emotion.pleasure <= -SAME_KIND and goal.pleasure > now.pleasure:
+        return state  # that nothing happens heals nothing: what still hurts passes with time, as what still pleases does
 
     own, present = _own_pleasure(appraisal) - rest.pleasure, now.pleasure - rest.pleasure
     is_same_kind = abs(own) >= SAME_KIND and own * present > 0
@@ -161,7 +180,29 @@ def _take_in(state: MoodState, appraisal: Appraisal, settings: Settings, *, is_r
         moved = mood + _limited(to - mood, settings.mood_uptake * abs(new - at))
         emotions.append(new - moved)
         moods.append(moved)
-    return state.model_copy(update={"emotion": Pad.clipped(*emotions), "mood": Pad.clipped(*moods)})
+    held = Pad.clipped(*(to - mood for to, mood in zip(goal.values, moods, strict=True))) if goal.pleasure < rest.pleasure else NEUTRAL
+    return _holding(state.model_copy(update={"emotion": Pad.clipped(*emotions), "mood": Pad.clipped(*moods)}), held, situation, settings)
+
+
+def _holding(state: MoodState, held: Pad, situation: Situation, settings: Settings) -> MoodState:
+    """Keep what the emotion fades to from now on: what the body told of an unmet need, until it is met.
+
+    Without this a thirst that stays the same would fade between two looks and come back with each, by the clock.
+    """
+    event, body = situation.event, situation.body
+    if event.kind == EventKind.NEED_UNMET and any(need != Need.CALM for need in event.needs):  # a touch is over at once
+        until = situation.time + timedelta(hours=HOLDS_ROUNDS * settings.repeat_hours)
+        return state.model_copy(update={"held": held, "held_until": until})
+    if event.kind in _RELIEVING or not _any_unmet(body):
+        return state.model_copy(update={"held": NEUTRAL, "held_until": None})
+    return state
+
+
+def released(state: MoodState, body: BodyState | None, now: datetime, settings: Settings) -> MoodState:
+    """Let go of what an unmet need held, once no need is unmet any more, also when that was no event of its own."""
+    if state.held_until is None or body is None or not any(_known(body, need) for need in Need) or _any_unmet(body):
+        return state
+    return faded(state, now, settings).model_copy(update={"held": NEUTRAL, "held_until": None})
 
 
 def felt(
@@ -177,7 +218,7 @@ def felt(
     `is_small_talk` says that a person's words did neither good nor harm, so that they are no cause of what is felt.
     """
     state = faded(state, situation.time, settings)
-    after = _take_in(state, appraisal, settings, is_relief=situation.event.kind in _RELIEVING)
+    after = _take_in(state, appraisal, situation, settings)
     episodes = _with_episode(state, lasting(after), appraisal, situation, settings, is_small_talk=is_small_talk)
     return after.model_copy(update={"episodes": episodes})
 
@@ -207,6 +248,10 @@ def _known(body: BodyState | None, need: Need) -> NeedState | None:
 
 def _is_met(state: NeedState) -> bool:
     return state.comfort is not None and state.comfort >= NEED_MET
+
+
+def _any_unmet(body: BodyState | None) -> bool:
+    return any((state := _known(body, need)) is not None and not _is_met(state) for need in Need)
 
 
 def _need_behind(situation: Situation, episodes: tuple[Episode, ...]) -> Need | None:

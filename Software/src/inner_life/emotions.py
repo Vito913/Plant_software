@@ -1,4 +1,9 @@
-"""Emotion names and the feeling each stands for, the same values as in the thesis."""
+"""Emotion names and the feeling each stands for, the same values as in the thesis.
+
+They come from two sources. "Angry", and within 0.01 "frightened", are ratings of 1977 as Guo and Choi (2021, table 4) give them.
+"Sad" and "disgusted" are not the ratings of those words, but the values for Distress and Disliking of the ALMA character engine
+(Gebhard 2005, table 2), which its author partly filled in by likeness. Where the other values come from could not be checked.
+"""
 
 from typing import Final
 
@@ -31,6 +36,10 @@ NEAR_NEUTRAL: Final = 0.1
 # Below this size a feeling gets no name. The names stand for strong feelings, and near the middle all of them are close
 # together, so a tiny change would turn "dignified" into "excited"
 MILD: Final = 0.45
+# How strong a feeling with a name is, on one scale for all of them. Measured against the size of its own name, "happy" would
+# be strong as soon as it had a name at all
+CLEAR: Final = 0.6
+STRONG: Final = 0.85
 # The two ends of pleasure, arousal and dominance in plain words
 SIDES: Final = (("unpleasant", "pleasant"), ("drained", "stirred up"), ("powerless", "in control"))
 CLEAR_SIDE: Final = 0.2
@@ -53,8 +62,7 @@ def describe(feeling: Pad) -> str:
     if feeling.size < MILD:
         return _mild(feeling)
     name = closest_emotion(feeling)
-    share = feeling.size / EMOTIONS[name].size
-    degree = "slightly" if share < 0.5 else "clearly" if share < 0.9 else "strongly"
+    degree = "slightly" if feeling.size < CLEAR else "clearly" if feeling.size < STRONG else "strongly"
     return f"{degree} {name}"
 
 

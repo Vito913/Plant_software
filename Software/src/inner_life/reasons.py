@@ -101,7 +101,7 @@ def reasons(
     side = feeling.pleasure
     is_unclear = feeling.arousal >= STIRRED and not any(reason.stirs for reason in found)
     if is_unclear:
-        found.append(_of_change(earlier, situation.time) or _Reason(UNCLEAR_STIR, 0.0))
+        found.append(_of_change(earlier, situation) or _Reason(UNCLEAR_STIR, 0.0))
     if abs(side) < NOTICEABLE:
         return tuple(reason.text for reason in found) or (NOTHING,)
     fitting = [reason.text for reason in found if reason.pull * side > 0]
@@ -202,9 +202,9 @@ def _of_earlier(earlier: Sequence[Moment], before: MoodState, situation: Situati
     found: dict[str, _Reason] = {}
     left = before.emotion
     if left.arousal >= STIRRED / 2 and (moment := _still_felt("arousal", left.arousal, earlier, off, situation.time, settings)):
-        found[moment.id] = _Reason(_lingers(moment, situation.time), 0.0, stirs=True)
+        found[moment.id] = _Reason(_lingers(moment, situation), 0.0, stirs=True)
     if abs(left.pleasure) >= NOTICEABLE and (moment := _still_felt("pleasure", left.pleasure, earlier, off, situation.time, settings)):
-        found[moment.id] = _Reason(_lingers(moment, situation.time), left.pleasure, stirs=moment.id in found)
+        found[moment.id] = _Reason(_lingers(moment, situation), left.pleasure, stirs=moment.id in found)
     return list(found.values())
 
 
@@ -233,15 +233,20 @@ def _still_felt(
     return best
 
 
-def _lingers(moment: Moment, now: datetime) -> str:
-    event = moment.situation.event
-    what = event.facts[0].text if event.message is None else f"a person said {quoted(event.message, QUOTE_KEPT)}."
-    return f"Something from before still lingers, {ago(moment.time, now)}: {what}"
+def _lingers(moment: Moment, now: Situation) -> str:
+    event, speaker = moment.situation.event, now.event.who
+    if event.message is None:
+        what = event.facts[0].text
+    else:
+        is_other = event.who is not None and speaker is not None and event.who.casefold() != speaker.casefold()
+        what = f"{'somebody else' if is_other else 'a person'} said {quoted(event.message, QUOTE_KEPT)}."
+        what += " It has nothing to do with them." if is_other else ""
+    return f"Something from before still lingers, {ago(moment.time, now.time)}: {what}"
 
 
-def _of_change(earlier: Sequence[Moment], now: datetime) -> _Reason | None:
+def _of_change(earlier: Sequence[Moment], now: Situation) -> _Reason | None:
     """Name the last thing that changed around the plant, which the body still feels when a person speaks right after it."""
-    recent = [one for one in earlier if one.situation.event.kind in _STIRRING and now - one.time <= RECENT_CHANGE]
+    recent = [one for one in earlier if one.situation.event.kind in _STIRRING and now.time - one.time <= RECENT_CHANGE]
     return _Reason(_lingers(recent[-1], now), 0.0, stirs=True) if recent else None
 
 

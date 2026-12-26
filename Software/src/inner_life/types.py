@@ -360,6 +360,8 @@ class MoodState(Shape):
     talk: Pad = NEUTRAL
     talk_by: str = ""  # the key of the name of whoever stirred that up most
     emotion: Pad = NEUTRAL
+    held: Pad = NEUTRAL  # what a need that is still unmet holds the emotion at; it fades to this instead of to nothing
+    held_until: AwareDatetime | None = None  # unless the body tells of it again before
     mood: Pad = NEUTRAL
     episodes: tuple[Episode, ...] = ()  # open ones only
 

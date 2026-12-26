@@ -1,6 +1,7 @@
 """Belief, disbelief and uncertainty; offence, grudges and what eases them."""
 
 from datetime import datetime, timedelta
+from itertools import pairwise
 import json
 
 import pytest
@@ -414,3 +415,37 @@ def test_a_small_hurt_is_not_told_as_a_grudge() -> None:
     lines = " ".join(in_words(told((0, STING))[0], later(hours=14), SETTINGS))
     assert "grudge" not in lines
     assert "no reason to be short" in lines
+
+
+def sore_after(tease: float, offence: float, *, hours: float = 1, then: Heard | None = None) -> float:
+    """How sore it is after one line that teases and offends that much, and perhaps another one."""
+    words = Heard(effect=-0.8 * offence, offence=offence, tease=tease, gist="said it", listener="test")
+    lines = [(0.0, taken_lightly(words)), *([(0.5, then)] if then else [])]
+    return soreness(find(told(*lines), "Anna"), later(hours=hours), SETTINGS)
+
+
+@pytest.mark.parametrize("then", [None, Heard(fun=0.8, listener="test")])
+def test_a_hundredth_more_never_decides_between_soreness_and_none(then: Heard | None) -> None:
+    steps = [step / 100 for step in range(101)]
+    for hours in (1, 24, 72):
+        for fixed in (0.0, 0.25, 0.3, 0.45, 0.5, 0.55, 0.6, 0.7):
+            by_offence = [sore_after(fixed, one, hours=hours, then=then) for one in steps]
+            by_tease = [sore_after(one, fixed, hours=hours, then=then) for one in steps]
+            assert max(abs(a - b) for line in (by_offence, by_tease) for a, b in pairwise(line)) < 0.08
+
+
+def test_more_offence_hurts_more_and_more_play_hurts_less() -> None:
+    for fixed in (0.0, 0.3, 0.6):
+        sores = [sore_after(fixed, step / 20) for step in range(21)]
+        assert sores == sorted(sores)
+    sores = [sore_after(step / 20, 0.5) for step in range(21)]
+    assert sores == sorted(sores, reverse=True)
+    assert sores[0] > 0.4
+    assert sores[-1] < 0.2
+
+
+def test_how_much_a_bad_word_counts_against_somebody_does_not_jump_either() -> None:
+    bad = [find(told((0, Heard(effect=-step / 100, offence=step / 100, listener="test"))), "Anna") for step in range(1, 101)]
+    sizes = [one.evidence["words"].bad for one in bad]
+    assert sizes == sorted(sizes)
+    assert max(b - a for a, b in pairwise(sizes)) < 0.25

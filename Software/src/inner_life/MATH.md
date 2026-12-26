@@ -53,6 +53,7 @@ memory off this step is skipped and every other number is identical.
 |---|---|---|---|
 | `mood` $M$ | a feeling in its own right | $T$ | $T$ |
 | `emotion` $E$ | what the moment adds to the mood, a difference | 0 | 0 |
+| `held` $H$ | what an unmet need holds the emotion at, for at most two rounds of `repeat_hours` | 0 | 0 |
 | `end` of an open episode | that episode's own feeling | $T$ | - |
 
 The one current feeling is $C = M + E$, limited to -1 to 1. As $E$ is a difference, `current` needs no
@@ -62,7 +63,14 @@ $$
 E(t) = E_0 \, 2^{-t/3} \qquad M(t) = T + (M_0 - T) \, 2^{-t/48}
 $$
 
-Powers multiply, so many steps equal one. An episode's `end` fades like an emotion.
+Powers multiply, so many steps equal one.
+
+**A need that stays unmet.** Each time the body tells of one, $H = F' - M$ is kept, and until the need is met
+$E(t) = H + (E_0 - H)\,2^{-t/3}$. Before this, thirst that stayed the same faded for three hours and came back with the next look, so
+the pleasure of a plant in dry soil swung by up to 0.22 with the clock. A milder $F'$ lowers $H$ at once and the feeling follows within
+hours; a met need, a watering, or a body without an unmet need clears it. When the body tells nothing for 6 hours
+(`HOLDS_ROUNDS` = 2 rounds of 3, a design choice: one look may be missed), $E$ fades to 0 again. As a steady feeling makes no new
+movement, a long drought also weighs less on mood $M$ than its many waves did. An episode's `end` fades like an emotion.
 
 ## 5. Taking in a feeling
 
@@ -78,6 +86,10 @@ carry a big feeling. The grip is $k = \min(1, 2s)$. Per axis, seen from $T$:
 "Same kind" compares the event's own pleasure, without its memories, with the current one; below 0.05 an
 event is neither good nor bad. In a bad mood, a need that is met and a watering are never bad news, although other
 trouble still hurts: they count as "anything else", so the relief is felt.
+
+**Quiet heals nothing.** Quiet, nightfall and daybreak have no cause. While $E$ is unpleasant ($E_P \le -0.05$) and their goal is more
+pleasant, they leave the feeling alone. They used to take a quarter of a hurt and a sixth of a joy. Now a hurt only
+passes with time.
 
 Mood moves towards $F'$ by at most $0.15 |C_{new} - C|$, a share of the *change*, not of the feeling.
 Sixty equal events in an hour change the current feeling once, plus the little that faded in between, so
@@ -114,6 +126,8 @@ not a spiral.
 ## 7b. Words for a feeling, and its reasons
 
 - A feeling smaller than 0.45 gets no emotion name, only its sides: pleasure from 0.1, arousal and dominance from 0.2.
+  A name is "slightly" so below 0.6 and "strongly" from 0.85 (`CLEAR`, `STRONG`: design choices), measured on the feeling itself. It
+  was a share of the size of the name, with which "slightly happy" could not occur and a feeling of 0.47 was "strongly happy".
   Names go by direction, and near the middle a change of 0.1 turns "dignified" into "excited".
 - `reasons.py` names what moved the feeling: a person's words from 0.15, the event, each need below comfort 0.9, a body
   at ease, the earlier moment whose change, halved every 3 hours, still counts most (from 0.08), memories from 0.04, and
@@ -238,9 +252,9 @@ spoken gain or lose by it, together at most 1 for each testimony. Tellers with l
 at most 0.5, all gossip as at most 1.5, and all of it is divided by 1 + own experience. It never hurts. This follows the referrals
 in [Yolum and Singh 2005](https://www.csc2.ncsu.edu/faculty/mpsingh/papers/mas/tsmc-05-yolum-singh.pdf).
 
-**Hurts.** An offence from 0.25 also leaves a hurt of that size. It halves in `21 * size^2` days, so one of 0.3 shows for about a day and one of 0.7 for weeks. Below 0.5 it is
+**Hurts.** An offence of about 0.25 or more also leaves a hurt of that size. It halves in `21 * size^2` days, so one of 0.3 shows for about a day and one of 0.7 for weeks. Below 0.5 it is
 small: friendly (0.2) or funny (0.5) words take 0.4 of what is left, and the plant is told that it is no reason to be short. Words that sting less
-than 0.5 and tease from 0.3 leave no hurt at all (`taken_lightly`). An apology takes `0.5 * sincerity` of
+than about 0.5 and tease more than about 0.3 leave little or no hurt (`taken_lightly`). An apology takes `0.5 * sincerity` of
 what is left, for each hurt once in 12 hours: until then a larger one adds only the difference, as if it had come instead of the
 smaller one. All together take at most 0.7 of a hurt, and an apology inside an insult takes nothing. A kindness takes 0.08 of what it added that
 day, a kept promise 0.3. With 0.2 or more left it is offended, after 12 hours it holds a grudge. Such words as "grudge" are
@@ -250,6 +264,13 @@ conclusions from what happened, never stored, as the abstractions in
 In a moment, kind words count for less from somebody it is hurt by; harsh words hurt up to 1.3 times as much from somebody it
 believes in. What still hurts adds `-0.5 * hurt`. When the person needs help, that is left out the first time; after `n` other times
 within 14 days, `n/(n+1)` of it stays. The weights are choices of this project, not measured values.
+
+**No sharp lines.** The listener scores in steps of a tenth, so none of these limits may decide by itself between days of soreness and
+none. Around each the effect grows evenly, $\rho(x) = (x - x_0 + w)/2w$ limited to 0 to 1: $x_0 = 0.25$ and $w = 0.05$ for what is an
+insult at all (`AROUND_OFFENCE`, narrow, so that nothing below 0.2 ever hurts), $x_0 = 0.5$, $w = 0.2$ for what is grave (`AROUND_GRAVE`), and
+$x_0 = 0.3$, $w = 0.2$ for what is play (`AROUND_PLAYFUL`). Play takes the share $\rho_{play}(1 - \rho_{grave})$ of offence, harm and
+disregard away; a hurt has size $\rho_{offence} \cdot offence$; and friendly words ease the share $0.4\,(1 - \rho_{grave}(size))$. A step of 0.01 changes soreness
+by less than 0.07. The widths are design choices.
 
 **Regrets** (`knowing.py`). Own words that hurt or were wrong, from 0.25, leave a regret of that size divided by 1 + the regrets of
 the last 7 days with this person; at most one in 12 hours, and none just after an insult of theirs. It adds `-0.5 * size` to the
@@ -461,19 +482,25 @@ $$
 g = 0.5e + 0.45f + 0.3i + t(0.35l - 0.45(1 - l)) - 0.35o
 $$
 
-So a tease is play from a friend and stings from somebody it does not like (Kruger 2006).
+So a tease is play from a friend and stings from somebody it does not like: people take teasing better from those they feel close to
+(Gorman and Jordan 2015). For its own teasing the other side counts: who is teased takes it worse than who teases means it (Kruger 2006).
+
+**Nothing twice.** The judge (8) already gives kind and harsh words a feeling that lasts for hours. So when a judge has answered, $e$ and the
+offence are left out of $g$, $\Delta A$ and $\Delta D$, and own fault too when it became a regret (`FELT_BY_JUDGE`). The talk layer then
+holds only what no judge looks at: fun, interest, teasing, surprise, and the other's mood. Counting both made one insult 1.5 times as bad.
 
 **Surprise.** What is usual for a person is $u \leftarrow u + 0.2(g - u)$. Felt is $g - 0.6u$, so a compliment from somebody who always teases
-does more than one from somebody who always gives them (after Rutledge 2014, whose exact formula is not certain). It stops at 0 when
-$g \ge 0$, because less fun than usual is no harm, and harsh words always keep 40% of $g$. A negative $u$ counts
+does more than one from somebody who always gives them. The form is that of Rutledge 2014, a published formula in which happiness is a fading
+sum of outcomes and of how far they beat expectation; the 0.6 is a choice. That it stops at 0 when $g \ge 0$, because less fun than usual is no
+harm, is a design choice as well and not in that formula, where a disappointment does lower happiness. Harsh words always keep 40% of $g$. A negative $u$ counts
 times $\min(1, g/0.3)$ for words that are not harsh, so that empty words of somebody harsh do not heal what they did.
 
-**Push.** $\Delta P = 0.4\,felt + 0.24\,l\,m$ with $m$ the other's own mood, a small contagion (Hancock 2008). $\Delta A$ is the sum of
+**Push.** $\Delta P = 0.4\,felt + 0.24\,l\,m$ with $m$ the other's own mood, a small contagion (that moods pass over in text: Hancock 2008; the 0.24 is a design choice). $\Delta A$ is the sum of
 0.2 surprise, 0.12 fun, 0.08 interest, 0.1 tease and 0.25 offence, less 0.06 for words with nothing in them and up to 0.15 for sad ones.
 $\Delta D = 0.12\,regard - 0.25\max(o, offence)$.
 
 **Talk layer** $K$, beside emotion and mood: $C = M + E + K$. A push counts times $1 - |K|/0.6$ when it goes the same way, so $K$ stays within 0.6.
-Pleasure halves in 40 minutes, displeasure in 90 (sadness and hurt last longest, Verduyn 2015, used only as an order), arousal in 12. The body
+Pleasure halves in 40 minutes, displeasure in 90 (sadness lasted longest of 27 emotions, Verduyn 2015, used only as an order; hurt was not among them, so that it lasts as long is a design choice), arousal in 12. The body
 does not touch $K$, nor does $K$ count for the peak and end of an episode, or a joke would count as part of a drought. If the body did, feeling well would wipe out a joke or a sting between two messages. Of each move 2% settles into mood.
 
 **Impulses** (Frijda 2014, Scherer and Moors 2019, EMA 2009). Each has a pull from the words, the feeling, liking, soreness and tiredness;
@@ -490,8 +517,9 @@ for, loses its bonus and pulls 0.6 times as much, and 0.2 times after three (`WE
 stranger: digging in came first in 40 instead of 97, its view in 77 instead of 4. That says what it wants to do, not that its answers are better.
 
 **How it shows.** Shorter lines in a low mood and longer ones in a high mood, by chance, so that lengths differ; no exclamation marks below
-$P = -0.12$ (Hancock 2007). It asks something back 1.2 times as often as in 9f when it is curious or close, and just after a question or
-otherwise 0.3 times: bots ask about twice as often as people (Seshadri 2026).
+$P = -0.12$ (Hancock 2007, where people acted the mood). It asks something back 1.2 times as often as in 9f when it is curious or close, and just after a question or
+otherwise 0.3 times. That 0.3 is a design choice. Seshadri 2026 is no measure for it: there *simulated customers* of a shop asked in 18.8% of
+their turns and real customers in 9.8%, which says nothing about a companion in small talk.
 
 When one of its last 4 lines in the talk began with "it depends", it is told to take a side. A bare "why" comes with the words of its own that
 it is about: the last line of all if that was its own, else its last one to whoever asks.

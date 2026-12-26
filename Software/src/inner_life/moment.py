@@ -34,6 +34,7 @@ from .gaps import after_gap, lived
 from .impulses import (
     AT_GOODBYE,
     CARING,
+    FELT_BY_JUDGE,
     SAD,
     Impulse,
     asks_times,
@@ -59,7 +60,7 @@ from .later import (
     woken,
 )
 from .listening import ASKS_VIEW, RulesListener, is_name
-from .mood import close_episodes, current, faded, felt, reflected, stirred
+from .mood import close_episodes, current, faded, felt, reflected, released, stirred
 from .opinions import (
     OFFENCE,
     SOMEONE,
@@ -361,6 +362,11 @@ class Life:
                 state = self._with_room(state, now)
             self._body = self._look(now)
             event = notice(now, self._body, state, self.store, comfort=self.comfort, settings=self.settings)
+            if event is None and state is self.state:
+                mood = released(state.mood, self._body, now.astimezone(self._zone), self.settings)
+                if mood is not state.mood:  # once, when a need has quietly passed
+                    self.state = state = state.model_copy(update={"mood": mood})
+                    self.store.save_state(state)
             if event is None and state is self.state and not self._is_night(now.astimezone(self._zone)):
                 want = calls(state, now, self.settings)
                 if want and (want.kind == "curiosity" or (
@@ -992,7 +998,7 @@ class Life:
         judgement = None
         if switches.reasoning and self._judge.reads == "situation":
             judgement = self._judged(situation, recalled, None, now, notes, colour)
-        push = push_of(heard, person, now, settings) if heard and self._is_driven(heard, event) else NEUTRAL
+        push, counted = self._push(event, heard, person, judgement, state, now)
         appraisal, mood = self._felt(situation, judgement, recalled, before, push)
 
         feeling = current(mood)
@@ -1012,7 +1018,7 @@ class Life:
             wants=wants, game=game,
         )
         state = self._after_game(self._after_notes(
-            self._used_to(state, heard, person, wants, now), reply,
+            self._used_to(state, heard, person, wants, now, counted), reply,
             BroughtUp() if game else self._brought_up(event, heard, felt_state, wants), now,
         ), game, reply, event, heard)
         if reply and reply.text:
@@ -1211,6 +1217,7 @@ class Life:
 
     def _used_to(
         self, state: LifeState, heard: Heard | None, before: Opinion | None, wants: tuple[Impulse, ...] | None, now: datetime,
+        counted: frozenset[str] = frozenset(),
     ) -> LifeState:
         """Keep what it wanted, and let it get used to how whoever speaks talks with it."""
         if heard is None:
@@ -1222,7 +1229,7 @@ class Life:
         speaker = find(state.opinions, state.talks_with)
         if speaker is None:
             return state
-        after = used_to(speaker, heard, liking(before, now, self.settings), self.settings)
+        after = used_to(speaker, heard, liking(before, now, self.settings), self.settings, counted=counted)
         return state.model_copy(update={"opinions": tuple(after if one is speaker else one for one in state.opinions)})
 
     def _shows_itself(self, situation: Situation, heard: Heard, state: LifeState) -> bool:
@@ -1595,6 +1602,20 @@ class Life:
         """Return what the plant has just come to regret."""
         speaker = find(state.opinions, state.talks_with)
         return next((one for one in speaker.regrets if one.time == now), None) if speaker else None
+
+    def _push(
+        self, event: Event, heard: Heard | None, person: Opinion | None, judgement: Judgement | None, state: LifeState, now: datetime,
+    ) -> tuple[Pad, frozenset[str]]:
+        """Return what words stir up, and which of their scores the judge had felt before that."""
+        counted = self._counted(judgement, state, now)
+        is_driven = heard is not None and self._is_driven(heard, event)
+        return push_of(heard, person, now, self.settings, counted=counted) if heard and is_driven else NEUTRAL, counted
+
+    def _counted(self, judgement: Judgement | None, state: LifeState, now: datetime) -> frozenset[str]:
+        """Return which scores of the words the judge has already felt, so that the talk does not make it feel them again."""
+        if judgement is None:
+            return frozenset()
+        return FELT_BY_JUDGE | {"own_fault"} if self._new_regret(state, now) else FELT_BY_JUDGE
 
     def _colour(
         self, event: Event, heard: Heard | None, person: Opinion | None, state: LifeState, now: datetime,
@@ -2393,7 +2414,10 @@ def _not_ahead(state: LifeState, now: datetime) -> LifeState:
     episodes = tuple(episode.model_copy(update={"started": at(episode.started)}) for episode in state.mood.episodes)
     return state.model_copy(
         update={
-            "mood": state.mood.model_copy(update={"updated": at(state.mood.updated), "episodes": episodes}),
+            # What a need holds is held anew when the body tells of it next
+            "mood": state.mood.model_copy(update={
+                "updated": at(state.mood.updated), "episodes": episodes, "held": NEUTRAL, "held_until": None,
+            }),
             "event_times": {key: at(time) for key, time in state.event_times.items()},
             "spoken_times": tuple(map(at, state.spoken_times)),
             "exchanges": tuple(line.model_copy(update={"time": at(line.time)}) for line in state.exchanges),
