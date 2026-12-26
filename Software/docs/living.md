@@ -60,6 +60,7 @@ settings are in `~/plant-life/`: put what only concerns you there, such as your 
 - **The page:** `ssh -N -L 8080:127.0.0.1:8080 user@pi`, then open <http://127.0.0.1:8080>. So nobody else on the network can open it.
 - **Go back:** `~/plant/Software` is a link to one of the versions in `~/plant/releases`, of which the last three stay. Point it at an older
   one with `ln -sfn ~/plant/releases/<version> ~/plant/Software`, then `sudo systemctl restart plant`.
+  Going back to an older version needs the copy of the life made before the update, because older code cannot open a life that newer code has saved.
 - **Look or stop:** `journalctl -u plant -f`, `sudo systemctl stop plant`.
 - **The stick** gets the daily copies too, in a folder `plant`; other files on it stay as they are. It may be exfat, vfat, ntfs, ext4,
   xfs, btrfs or f2fs. When it is not there `/health` says so.
@@ -295,9 +296,9 @@ kindness or a kept promise. What you meant counts too: an insult on purpose make
 half as much and is over in a quarter of the time; a threat, or trouble that is nobody's fault, can worry it but not anger it. When hurt it may choose not to answer, but never when you apologise or need help, and it is never angry at somebody who needs help.
 
 When something bad happened to you, that matters to it, also when it hardly knows you. The worse it is, the more it weighs, for hours; a late bus
-does nothing. It shows as staying close to you, also a while later, until you are better or talk about something fun. It does not make this about
-itself, it does not get cooler to others by it, and it does not tell them about it. The page only says that "what somebody is going through"
-is part of how it feels. `/forget` takes this away too.
+does nothing. It shows as staying close to you, for a few hours while you talk about it or say little; when you turn to something else, it goes along.
+It does not make this about itself, it does not get cooler to others by it, and it does not tell them about it. When several of you have trouble, each keeps their own. The page only says that "what somebody is going through"
+is part of how it feels. `/forget` of what you told takes this away too.
 
 On the page a name is not checked: anybody can give yours. How it works: [MATH.md](../src/inner_life/MATH.md).
 

@@ -447,6 +447,25 @@ def test_more_offence_hurts_more_and_more_play_hurts_less() -> None:
     assert sores[-1] < 0.2
 
 
+def test_jokes_do_not_take_away_a_real_insult() -> None:
+    joke = Heard(fun=0.8, effect=0.3, listener="test")
+    for offence in (0.5, 0.6, 0.7):
+        words = Heard(effect=-0.7, offence=offence, gist="called you useless", listener="test")
+        joked = told((0, words), *((place / 60, joke) for place in range(1, 21)))
+        left = [soreness(find(one, "Anna"), later(hours=1), SETTINGS) for one in (joked, told((0, words)))]
+        assert left[0] > 0.9 * left[1]
+    small = Heard(effect=-0.3, offence=0.3, gist="said it is boring", listener="test")
+    assert soreness(find(told((0, small), (0.1, joke), (0.2, joke)), "Anna"), later(hours=0.2), SETTINGS) < 0.2
+
+
+def test_no_step_of_the_listener_decides_between_soreness_that_lasts_and_none() -> None:
+    sores = [sore_after(0.0, step / 10, hours=0) for step in range(11)]
+    assert sores == sorted(sores)
+    assert sores[1] == 0
+    assert all(before > 0 for before, after in pairwise(sores) if after >= 0.2)
+    assert sores[2] < 0.1
+
+
 def test_how_much_a_bad_word_counts_against_somebody_does_not_jump_either() -> None:
     bad = [find(told((0, Heard(effect=-step / 100, offence=step / 100, listener="test"))), "Anna") for step in range(1, 101)]
     sizes = [one.evidence["words"].bad for one in bad]

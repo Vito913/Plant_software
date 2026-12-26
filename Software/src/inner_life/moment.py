@@ -9,7 +9,7 @@ the next moment on. When the judge or the language model cannot answer, the mome
 in its notes.
 """
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 import logging
 from random import Random
@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 from src.utils.logging_config import get_component_logger
 
-from .appraisal import appraise
+from .appraisal import appraise, reasoned_strength
 from .body import NEWS, event_keys, look, notice
 from .boredom import after_event as freshness_after, dullness, reason as boredom_in_words
 from .character import after_night, changes, is_asked, is_well, rest_in_words, settled, traits_of, trusting
@@ -35,6 +35,7 @@ from .impulses import (
     AT_GOODBYE,
     CARING,
     FELT_BY_JUDGE,
+    NOTHING_COUNTED,
     SAD,
     Impulse,
     asks_times,
@@ -61,7 +62,21 @@ from .later import (
     woken,
 )
 from .listening import ASKS_VIEW, RulesListener, is_name
-from .mood import CONCERN, apart_from_concern, cared, close_episodes, current, faded, felt, reflected, released, stirred
+from .mood import (
+    CONCERN,
+    apart_from_concern,
+    cared,
+    close_episodes,
+    concern_moved,
+    current,
+    faded,
+    felt,
+    grip_of,
+    reflected,
+    released,
+    stirred,
+    with_concern_for,
+)
 from .opinions import (
     OFFENCE,
     SOMEONE,
@@ -260,7 +275,7 @@ class _Stir(NamedTuple):
     push: Pad = NEUTRAL  # on the talk layer
     worry: float = 0.0  # how much the speaker's own trouble weighs on it, see `worry_about`
     by: str = ""  # the key of the speaker's name
-    counted: frozenset[str] = frozenset()  # scores that the judge had felt already
+    counted: Mapping[str, float] = NOTHING_COUNTED  # share of each score that the judge had felt already
 
 
 class Life:
@@ -1001,7 +1016,7 @@ class Life:
         heard, person, state = self._heard(event, state, now, notes)
         if event.message is not None and event.who != state.talks_with:
             event = event.model_copy(update={"who": state.talks_with})
-            situation = self._situation(event, local)
+            situation, before = self._situation(event, local), self._mood_before(state.mood, local)  # bad news of theirs moved too
         if heard is not None and not heard.is_for_plant:
             if heard.is_personal or heard.is_secret or heard.problem:  # the word rules cannot tell what is personal
                 event = event.model_copy(update={"message": TOLD_TO_OTHERS, "seen": None, "facts": ()})
@@ -1234,7 +1249,7 @@ class Life:
 
     def _used_to(
         self, state: LifeState, heard: Heard | None, before: Opinion | None, wants: tuple[Impulse, ...] | None, now: datetime,
-        counted: frozenset[str] = frozenset(),
+        counted: Mapping[str, float] = NOTHING_COUNTED,
     ) -> LifeState:
         """Keep what it wanted, and let it get used to how whoever speaks talks with it."""
         if heard is None:
@@ -1242,7 +1257,7 @@ class Life:
         state = _with_trouble(state, heard, now)  # also when no model could tell what the words mean
         if wants is None:
             return state
-        state = with_impulse(state, wants, now)
+        state = with_impulse(state, wants, now, heard)
         speaker = find(state.opinions, state.talks_with)
         if speaker is None:
             return state
@@ -1526,6 +1541,7 @@ class Life:
             if state.talk and state.talk_began:
                 opinions = spoke_nameless(opinions, who, state.talk_began, now)
             state = state.model_copy(update={
+                "mood": concern_moved(state.mood, key_of(None), key_of(who), state.talk_began) if state.talk_began else state.mood,
                 "talk": tuple(line if line.is_private else line.model_copy(update={"who": who}) for line in state.talk),
             })
         before = find(opinions, who)
@@ -1634,11 +1650,15 @@ class Life:
         push = push_of(heard, person, now, self.settings, counted=counted)
         return _Stir(push, worry_about(heard, liking(person, now, self.settings)), key_of(state.talks_with), counted)
 
-    def _counted(self, judgement: Judgement | None, state: LifeState, now: datetime) -> frozenset[str]:
-        """Return which scores of the words the judge has already felt, so that the talk does not make it feel them again."""
+    def _counted(self, judgement: Judgement | None, state: LifeState, now: datetime) -> Mapping[str, float]:
+        """Return what share of which scores the judge has already felt, so that the talk does not make it feel them again.
+
+        A weak feeling has little grip on the one before it, so of small kindness and harshness most is left for the talk.
+        """
         if judgement is None:
-            return frozenset()
-        return FELT_BY_JUDGE | {"own_fault"} if self._new_regret(state, now) else FELT_BY_JUDGE
+            return NOTHING_COUNTED
+        names = FELT_BY_JUDGE | {"own_fault"} if self._new_regret(state, now) else FELT_BY_JUDGE
+        return dict.fromkeys(names, grip_of(reasoned_strength(judgement)))
 
     def _colour(
         self, event: Event, heard: Heard | None, person: Opinion | None, state: LifeState, now: datetime,
@@ -1850,12 +1870,12 @@ class Life:
         counted_on = trusting(judgement, situation.body, self.traits, self._born) if judgement else None
         appraisal = appraise(situation, counted_on, recalled, settings=self.settings, switches=self.switches)
         if appraisal is None:
-            return None, cared(stirred(before, push, self.settings, by), stir.worry, stir.by)
+            return None, cared(stirred(before, push, self.settings, by), stir.worry, stir.by, situation.time)
         if judgement and counted_on and counted_on.relief != judgement.relief:
             appraisal = appraisal.model_copy(update={"expected_relief": counted_on.relief})
         is_small_talk = situation.event.message is not None and not is_moving(pull_of_words(judgement, appraisal))
         mood = felt(before, appraisal, situation, self.settings, is_small_talk=is_small_talk)
-        return appraisal, cared(stirred(mood, push, self.settings, by), stir.worry, stir.by)
+        return appraisal, cared(stirred(mood, push, self.settings, by), stir.worry, stir.by, situation.time)
 
     def _reasons(
         self,
@@ -1889,7 +1909,8 @@ class Life:
             stirred=mood.talk if mood else None,
             stirred_by_them=mood is None or mood.talk_by == key_of(situation.event.who),
             concern=mood.concern * CONCERN.pleasure if mood else 0.0,
-            concern_is_theirs=situation.event.message is not None and mood is not None and mood.concern_for == key_of(situation.event.who),
+            concern_theirs=mood.concern_for(key_of(situation.event.who)) * CONCERN.pleasure
+            if mood and situation.event.message is not None else 0.0,
         )
 
     def _reply(
@@ -2489,8 +2510,7 @@ def _lasted(time: timedelta) -> str:
 
 def _shown_to_them(state: LifeState) -> Pad:
     """Return the feeling that sets the tone towards whoever speaks. Somebody's trouble does so only towards that person."""
-    is_theirs = state.mood.concern_for == key_of(state.talks_with)
-    return current(state.mood) if is_theirs else apart_from_concern(state.mood)
+    return with_concern_for(state.mood, key_of(state.talks_with))
 
 
 def _with_trouble(state: LifeState, heard: Heard, now: datetime) -> LifeState:

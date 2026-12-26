@@ -5,9 +5,10 @@ the plant wants to do with the words it just heard: tease back, dig deeper, let 
 private state, for when somebody asks how it is. All of this is worked out by code, so no extra model is asked.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 import re
+from types import MappingProxyType
 from typing import Final, NamedTuple
 
 from .config import Settings
@@ -32,8 +33,9 @@ SAD_QUIETS: Final = -0.15
 REGARD: Final = 0.12
 SMALL: Final = -0.25  # after its own fault, or an insult
 
-# The judge gives kind and harsh words a feeling that lasts for hours. What it has felt, a talk does not stir up once more
+# The judge gives kind and harsh words a feeling that lasts for hours. The share that it has felt, a talk does not stir up once more
 FELT_BY_JUDGE: Final = frozenset({"effect", "offence"})
+NOTHING_COUNTED: Final[Mapping[str, float]] = MappingProxyType({})
 
 LOW: Final = -0.12  # pleasure from which it writes shorter and without exclamation marks
 HIGH: Final = 0.2
@@ -53,6 +55,12 @@ AT_GOODBYE: Final = CARING | {"take it in"}  # nothing that goes on with a talk 
 CARES_ON: Final = 0.4  # how much it still wants to stay close after neutral words
 CARES_HALF_MINUTES: Final = 15.0
 CONCERN_PULLS: Final = 0.55  # how much it still wants that hours later, for the worst trouble
+CONCERN_PULLS_HALF_HOURS: Final = 6.0  # that fades by itself besides the concern: being there takes hours, being sad for them longer
+TAKES_SERIOUSLY: Final = 0.5  # how much less it takes a mere "ok" lightly then, or lets it go
+# Interest, fun or teasing up to which words are nearly empty, and how much more there is in them when they turned to something else
+NEARLY_EMPTY: Final = 0.2
+SOMETHING_ELSE: Final = 0.1
+QUESTION_HOLDS: Final = 0.1  # a question asks for something, however small it is
 # How much somebody's trouble depends on whether it likes them: little, because need asks for no merit
 CARE_FOR_ANYBODY: Final = 0.8
 IN_NEED: Final = 0.9  # trouble that needing help stands for at least
@@ -91,14 +99,14 @@ def outcome(heard: Heard, liked: float) -> float:
     return max(-1.0, min(1.0, good))
 
 
-def _without(heard: Heard, counted: frozenset[str]) -> Heard:
-    return heard.model_copy(update=dict.fromkeys(counted, 0.0)) if counted else heard
+def _without(heard: Heard, counted: Mapping[str, float]) -> Heard:
+    return heard.model_copy(update={name: (1 - share) * getattr(heard, name) for name, share in counted.items()}) if counted else heard
 
 
 def push_of(
-    heard: Heard, person: Opinion | None, now: datetime, settings: Settings, *, counted: frozenset[str] = frozenset(),
+    heard: Heard, person: Opinion | None, now: datetime, settings: Settings, *, counted: Mapping[str, float] = NOTHING_COUNTED,
 ) -> Pad:
-    """Return how words move the feeling. `counted` names the scores that a judge has felt already, which are left out.
+    """Return how words move the feeling. `counted` names the scores that a judge has felt already, with the share of each that is left out.
 
     What is as good as always hardly does, and what is better than expected does most. That somebody is less fun than usual is no
     harm in itself. Part of how the other feels passes over too, the more the plant likes them.
@@ -118,7 +126,9 @@ def push_of(
     )
 
 
-def used_to(person: Opinion, heard: Heard, liked: float, settings: Settings, *, counted: frozenset[str] = frozenset()) -> Opinion:
+def used_to(
+    person: Opinion, heard: Heard, liked: float, settings: Settings, *, counted: Mapping[str, float] = NOTHING_COUNTED,
+) -> Opinion:
     """Let it get used to how somebody talks with it, in what a talk stirs up."""
     good = outcome(_without(heard, counted), liked)
     return person.model_copy(update={"usual": person.usual + settings.usual_share * (good - person.usual)})
@@ -139,6 +149,13 @@ def worry_about(heard: Heard, liked: float) -> float:
 
 
 # ---------- what it wants to do ----------
+
+
+def turned_away(heard: Heard, *, is_asked: bool) -> float:
+    """Return how far words of somebody in trouble went on to something else, 0 to 1. Nearly empty words did not."""
+    holds = max(heard.interest, heard.fun, heard.tease) + QUESTION_HOLDS * is_asked
+    is_about_it = min(1.0, 2 * max(heard.trouble, -heard.their_mood, 0.0))
+    return (1 - is_about_it) * max(0.0, min(1.0, (holds - NEARLY_EMPTY) / SOMETHING_ELSE))
 
 
 def impulses(
@@ -181,14 +198,18 @@ def impulses(
         "let it go": 0.2 + 0.5 * low + 0.35 * drained + 0.5 * tired - 0.25 * max(heard.interest, heard.fun, is_nice),
     }
     goes_on = heard.their_mood <= 0 and not heard.offence and heard.fun < WORTH_FUN
-    if goes_on and state.mood.concern_for == key_of(state.talks_with):
-        pulls["stay close"] = max(pulls["stay close"], CONCERN_PULLS * state.mood.concern)
+    # It is there for them as long as they are at it or say next to nothing, and goes along when they turn to something else
+    stays = goes_on * (1 - turned_away(heard, is_asked=is_asked))
+    theirs = stays * _still_pulls(state, now)
+    pulls["stay close"] = max(pulls["stay close"], CONCERN_PULLS * theirs)
+    pulls["take it lightly"] -= TAKES_SERIOUSLY * theirs
+    pulls["let it go"] -= TAKES_SERIOUSLY * theirs
     before = state.talked
     row = _row(before, now) if before.impulse in WEARS_OFF else 0
     if before.impulse in pulls and before.impulse_at and before.impulse_to == key_of(state.talks_with):
         lasted = max(0.0, (now - before.impulse_at) / timedelta(minutes=1))
-        if before.impulse == "stay close" and goes_on:
-            pulls["stay close"] += CARES_ON * 0.5 ** (lasted / CARES_HALF_MINUTES)  # "yeah" after bad news does not end that
+        if before.impulse == "stay close" and goes_on:  # "yeah" after bad news does not end that
+            pulls["stay close"] = max(pulls["stay close"], stays * CARES_ON * 0.5 ** (lasted / CARES_HALF_MINUTES))
         # Others only go on when these words give them something too
         elif pulls[before.impulse] > 0:
             pulls[before.impulse] += settings.impulse_lasts * 0.5 ** (lasted / settings.impulse_half_life_minutes) * (row < 2)
@@ -199,6 +220,13 @@ def impulses(
         return ()
     near = [one for one in found[1:2] if found[0].pull - one.pull <= settings.impulse_near and not _clash(found[0].name, one.name)]
     return (found[0], *near)
+
+
+def _still_pulls(state: LifeState, now: datetime) -> float:
+    """Return how much what whoever speaks told of their trouble still makes it want to be there for them, 0 to 1."""
+    told = state.mood.concerns.get(key_of(state.talks_with), ())
+    hours = (max(0.0, (now - one.time) / timedelta(hours=1)) for one in told)
+    return max((one.size * 0.5 ** (gone / CONCERN_PULLS_HALF_HOURS) for one, gone in zip(told, hours, strict=True)), default=0.0)
 
 
 def _row(before: Talked, now: datetime) -> int:
@@ -212,15 +240,25 @@ def _clash(first: str, second: str) -> bool:
     return (first in cool) != (second in cool)
 
 
-def with_impulse(state: LifeState, found: tuple[Impulse, ...], now: datetime) -> LifeState:
-    """Keep what it wanted, because that goes on into the next words."""
-    name = found[0].name if found else None
+def with_impulse(state: LifeState, found: tuple[Impulse, ...], now: datetime, heard: Heard | None = None) -> LifeState:
+    """Keep what it wanted, because that goes on into the next words.
+
+    Staying close goes on from the last words that gave a reason for it. Otherwise it would keep itself going.
+    """
+    name, since = found[0].name if found else None, now
+    is_to_them = state.talked.impulse_to == key_of(state.talks_with)
+    if heard and name == state.talked.impulse == "stay close" and is_to_them and not _is_sad_news(heard):
+        since = state.talked.impulse_at or now
     row = (_row(state.talked, now) if name == state.talked.impulse else 0) + 1
     changes = {
-        "impulse": name, "impulse_at": now if name else None, "impulse_to": key_of(state.talks_with) if name else "",
+        "impulse": name, "impulse_at": since if name else None, "impulse_to": key_of(state.talks_with) if name else "",
         "impulse_row": row if name else 0,
     }
     return state.model_copy(update={"talked": state.talked.model_copy(update=changes)})
+
+
+def _is_sad_news(heard: Heard) -> bool:
+    return heard.needs_help or heard.trouble > 0 or heard.their_mood < 0
 
 
 def asks_times(found: tuple[Impulse, ...], *, has_just_asked: bool) -> float:

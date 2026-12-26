@@ -355,6 +355,13 @@ class Episode(Shape):
     importance: Unit
 
 
+class Concern(Shape):
+    """How much something bad that somebody told of themselves weighs on it, 1 for a death in their family."""
+
+    size: Unit
+    time: AwareDatetime  # when they told it
+
+
 class MoodState(Shape):
     """What a talk stirs up, on top of emotion that passes in hours, on top of mood that passes in days, all as of `updated`."""
 
@@ -362,12 +369,20 @@ class MoodState(Shape):
     talk: Pad = NEUTRAL
     talk_by: str = ""  # the key of the name of whoever stirred that up most
     emotion: Pad = NEUTRAL
-    concern: Unit = 0.0  # how much somebody's own trouble weighs on it, 1 for a death in their family
-    concern_for: str = ""  # the key of their name
+    concerns: dict[str, tuple[Concern, ...]] = {}  # what people told of their own trouble, by the key of their name
     held: Pad = NEUTRAL  # what a need that is still unmet holds the emotion at; it fades to this instead of to nothing
     held_until: AwareDatetime | None = None  # unless the body tells of it again before
     mood: Pad = NEUTRAL
     episodes: tuple[Episode, ...] = ()  # open ones only
+
+    @property
+    def concern(self) -> float:
+        """How much the trouble of others weighs on it: the worst of all counts, and not the sum."""
+        return max(map(self.concern_for, self.concerns), default=0.0)
+
+    def concern_for(self, key: str) -> float:
+        """Return how much the trouble of one person weighs on it, 0 when they told of none. `key` is that of their name."""
+        return max((one.size for one in self.concerns.get(key, ())), default=0.0)
 
 
 # ---------- character ----------

@@ -5,7 +5,7 @@ from datetime import datetime
 import re
 from typing import Any, Final
 
-from .judges.rules import INSULT, PROMISE, weight_of_words
+from .judges.rules import INSULT, PROMISE, SENTENCES, says, weight_of_words
 from .knowing import about_words, shares
 from .opinions import SOMEONE
 from .ports import FormFiller, Listener, ServiceError
@@ -25,9 +25,10 @@ NAME: Final = re.compile(r"^[^\W\d_][\w '\u2019.-]{0,29}$")
 LANGUAGE: Final = re.compile(r"^[^\W\d_]{3,20}$")
 SORRY: Final = re.compile(r"\b(?:sorry|apologi[sz]e|forgive me|my bad|spijt me|vergeef me|excuses)\b", re.IGNORECASE)
 NOT_MEANT: Final = re.compile(
-    r"\b(?:accident(?:ally)?|by mistake|oops|whoops|(?:didn'?t|did not) (?:mean|want) (?:to|it|that)|per ongeluk|oeps|"
+    r"\b(?:accident(?:ally)?|by mistake|oops|whoops|(?:didn'?t|did not) (?:mean|want) (?:to|it|that)|(?<!niet )per ongeluk|oeps|"
     r"niet expres|niet (?:zo )?bedoeld)\b",
 )
+TAKEN_BACK: Final = re.compile(r"\b(?:didn'?t|did not) mean (?:it|that)\b|\bniet (?:zo )?bedoeld\b")  # also when it comes after
 CARELESS: Final = re.compile(r"\b(?:forgot(?:ten)?|vergeten)\b(?=.*\b(?:you|je|jou|water)\b)")
 THREAT: Final = re.compile(r"\b(?:die|dead|kill\w*|throw)\b")
 CALLED: Final = re.compile(r"\b(?:my name is|i am called|ik heet|mijn naam is) ([^\W\d_][\w'\u2019-]{0,29})", re.IGNORECASE)
@@ -371,9 +372,11 @@ class ModelListener:
 
 def _intent(plain: str, *, is_insult: bool) -> Intent | None:
     """Guess how much harm was meant. A threat gets no answer, because the plain words do not tell a joke from a real one."""
-    if NOT_MEANT.search(plain):
+    # An accident told beside an insult is not about it, and "this was no accident" is none
+    about = " ".join(one for one in SENTENCES.findall(plain) if INSULT.search(one)) if is_insult else plain
+    if says(NOT_MEANT, about) or TAKEN_BACK.search(plain):
         return "accident"
-    if CARELESS.search(plain):
+    if CARELESS.search(about):
         return "careless"
     return "deliberate" if is_insult and TO_PLANT.search(plain) and not THREAT.search(plain) else None
 

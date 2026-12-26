@@ -66,7 +66,7 @@ memory off this step is skipped and every other number is identical.
 |---|---|---|---|
 | `mood` $M$ | a feeling in its own right | $T$ | $T$ |
 | `emotion` $E$ | what the moment adds to the mood, a difference | 0 | 0 |
-| `concern` $c$ | how much the trouble of somebody weighs on it, 0 to 1, with the key of their name (9j) | 0 | - |
+| `concerns` $c_p$ | how much the trouble of each person $p$ weighs on it, 0 to 1, with the time at which they told it (9j) | 0 | - |
 | `held` $H$ | what an unmet need holds the emotion at, for at most two rounds of `repeat_hours` | 0 | 0 |
 | `end` of an open episode | that episode's own feeling | $T$ | - |
 
@@ -82,7 +82,8 @@ Powers multiply, so many steps equal one.
 **A need that stays unmet.** Each time the body tells of one, $H = F' - M$ is kept, and until the need is met
 $E(t) = H + (E_0 - H)\,2^{-t/3}$. Before this, thirst that stayed the same faded for three hours and came back with the next look, so
 the pleasure of a plant in dry soil swung by up to 0.22 with the clock. A milder $F'$ lowers $H$ at once and the feeling follows within
-hours; a met need, a watering, or a body without an unmet need clears it. When the body tells nothing for 6 hours
+hours; a body without an unmet need clears it. When one need is met or water comes while another need is still unmet, $H$ stays, but no
+larger than what is still off hurts by itself: $|H_P|$ is at most the discomfort of what is left (`discomfort_of`). When the body tells nothing for 6 hours
 (`HOLDS_ROUNDS` = 2 rounds of 3, a design choice: one look may be missed), $E$ fades to 0 again. As a steady feeling makes no new
 movement, a long drought also weighs less on mood $M$ than its many waves did. An episode's `end` fades like an emotion.
 
@@ -267,7 +268,8 @@ at most 0.5, all gossip as at most 1.5, and all of it is divided by 1 + own expe
 in [Yolum and Singh 2005](https://www.csc2.ncsu.edu/faculty/mpsingh/papers/mas/tsmc-05-yolum-singh.pdf).
 
 **Hurts.** An offence of about 0.25 or more also leaves a hurt of that size. It halves in `21 * size^2` days, so one of 0.3 shows for about a day and one of 0.7 for weeks. Below 0.5 it is
-small: friendly (0.2) or funny (0.5) words take 0.4 of what is left, and the plant is told that it is no reason to be short. Words that sting less
+small: friendly (0.2) or funny (0.5) words take up to 0.4 of what is left, and the plant is told that it is no reason to be short. From 0.5 on
+jokes take nothing: that needs an apology, a kept promise or time. Words that sting less
 than about 0.5 and tease more than about 0.3 leave little or no hurt (`taken_lightly`). An apology takes `0.5 * sincerity` of
 what is left, for each hurt once in 12 hours: until then a larger one adds only the difference, as if it had come instead of the
 smaller one. All together take at most 0.7 of a hurt, and an apology inside an insult takes nothing. A kindness takes 0.08 of what it added that
@@ -287,10 +289,12 @@ believes in. What still hurts adds `-0.5 * hurt`. When the person needs help, th
 within 14 days, `n/(n+1)` of it stays. The weights are choices of this project, not measured values.
 
 **No sharp lines.** The listener scores in steps of a tenth, so none of these limits may decide by itself between days of soreness and
-none. Around each the effect grows evenly, $\rho(x) = (x - x_0 + w)/2w$ limited to 0 to 1: $x_0 = 0.25$ and $w = 0.05$ for what is an
-insult at all (`AROUND_OFFENCE`, narrow, so that nothing below 0.2 ever hurts), $x_0 = 0.5$, $w = 0.2$ for what is grave (`AROUND_GRAVE`), and
+none. Around each the effect grows evenly, $\rho(x) = (x - x_0 + w)/2w$ limited to 0 to 1: $x_0 = 0.225$ and $w = 0.075$ for what
+stings at all (`STINGS`, `AROUND_STINGS`), so an offence of 0.1 leaves nothing, 0.2 a hurt of 0.07 that halves in about two hours, and 0.3 one
+of 0.3 that halves in about two days; $x_0 = 0.5$, $w = 0.2$ for what is grave (`AROUND_GRAVE`), and
 $x_0 = 0.3$, $w = 0.2$ for what is play (`AROUND_PLAYFUL`). Play takes the share $\rho_{play}(1 - \rho_{grave})$ of offence, harm and
-disregard away; a hurt has size $\rho_{offence} \cdot offence$; and friendly words ease the share $0.4\,(1 - \rho_{grave}(size))$. A step of 0.01 changes soreness
+disregard away; a hurt has size $\rho_{offence} \cdot offence$; and friendly words ease the share
+$0.4\,(1 - \rho_{small}(size))$ with $x_0 = 0.4$ and $w = 0.1$ (`AROUND_SMALL`), so nothing from size 0.5 on. A step of 0.01 changes soreness
 by less than 0.07. The widths are design choices.
 
 **Regrets** (`knowing.py`). Own words that hurt or were wrong, from 0.25, leave a regret of that size divided by 1 + the regrets of
@@ -506,9 +510,11 @@ $$
 So a tease is play from a friend and stings from somebody it does not like: people take teasing better from those they feel close to
 (Gorman and Jordan 2015). For its own teasing the other side counts: who is teased takes it worse than who teases means it (Kruger 2006).
 
-**Nothing twice.** The judge (8) already gives kind and harsh words a feeling that lasts for hours. So when a judge has answered, $e$ and the
-offence are left out of $g$, $\Delta A$ and $\Delta D$, and own fault too when it became a regret (`FELT_BY_JUDGE`). The talk layer then
-holds only what no judge looks at: fun, interest, teasing, surprise, and the other's mood. Counting both made one insult 1.5 times as bad.
+**Nothing twice.** The judge (8) already gives kind and harsh words a feeling that lasts for hours. So when a judge has answered, the
+share of $e$ and the offence that it took in is left out of $g$, $\Delta A$ and $\Delta D$, and of own fault too when it became a regret
+(`FELT_BY_JUDGE`). That share is the grip of its feeling, $\min(1, s/0.5)$ with $s$ its strength (5). For an insult it is all of it, because counting
+both made one insult 1.5 times as bad. For a small unkindness it is little, which would otherwise hardly be felt at all. The rest of the
+talk layer is what no judge looks at: fun, interest, teasing, surprise, and the other's mood.
 
 **Surprise.** What is usual for a person is $u \leftarrow u + 0.2(g - u)$. Felt is $g - 0.6u$, so a compliment from somebody who always teases
 does more than one from somebody who always gives them. The form is that of Rutledge 2014, a published formula in which happiness is a fading
@@ -529,25 +535,37 @@ moves people to relieve themselves, concern moves them to help the other (Batson
 listener reads (at least 0.9 when they need help, none when it cannot be told whether they are upset):
 
 $$
-c \leftarrow \max\big(c,\; b^2 (1 - \max(offence, o)) (0.8 + 0.2\,l)\big) \qquad c(t) = c_0\, 2^{-t/6}
+c_p \leftarrow \max\big(c_p,\; b^2 (1 - \max(offence, o)) (0.8 + 0.2\,l)\big) \qquad c_p(t) = c_0\, 2^{-t/6}
 $$
 
-It adds $c$ times the feeling "sad" to $C$. Every number here is a design choice, since research gives only the direction:
+Each person $p$ has their own, so the trouble of one neither hides nor ends that of another. The largest of all, $c$, times the feeling "sad"
+is added to $C$. The heaviest 3 tellings of a person are kept, and 8 people. What somebody told before they gave their name in the same
+talk moves to that name. Every number here is a design choice, since research gives only the direction:
 
 - The square keeps a small grumble small: a late bus (0.1) weighs 0.01, a failed exam (0.4) 0.15, a break-up (0.7) 0.45, a death (1) 0.9.
 - `CARE_FOR_ANYBODY` 0.8: need asks for no merit, so liking changes a fifth at most.
 - `concern_half_life_hours` 6: twice an emotion, because sadness lasts longest (Verduyn 2015, used only as an order), and gone within a day or so.
 - The largest counts and not the sum, so telling it again makes nothing worse. An attack, or what the plant did wrong itself, is no such trouble: that is
   offence and regret.
-- When that person is well again (their mood $m > 0$), $1 - m^2$ of it is left. Nothing else touches it: no water, no joke of somebody else.
+- When that person is well again (their mood $m > 0$), $1 - m^2$ of theirs is left. Nothing else touches it: no water, no joke of somebody else.
+- When they want something forgotten, a trouble goes if it was told at a time that goes, with whatever of theirs is at most twice as bad
+  (`SAME_TROUBLE`), because more that was said about it belongs to it. To forget a joke or a failed exam does not end a grief.
 
 It never makes the plant cooler: impulses, how much it feels like talking, episodes and the resting mood all use the feeling without it, and it sets the tone
-only towards that person. What it does is "stay close", with a pull of $1.4\,c$ for the news itself and $0.55\,c$ (`CONCERN_PULLS`) for as long as it lasts, through plain and
-sad words but not when they joke or are glad. Others are told of it only as something that has nothing to do with them. Help in danger (`HELP`) still comes first.
+only towards that person. What it does is "stay close", with a pull of $1.4\,c_p$ for the news itself. After that the pull is
+$0.55\,q$ (`CONCERN_PULLS`), with $q = c_p\,2^{-t/6}\,(1 - a)$ and $t$ the hours since they told it, so that it fades twice as fast as the sadness.
+Taking things lightly and letting them go lose $0.5\,q$ (`TAKES_SERIOUSLY`). How far they turned to something else is $a$ (`turned_away`):
+$(\max(interest, fun, tease) - 0.2 + 0.1\,asked)/0.1$, times $1 - 2\max(b, -m)$ because words about the trouble are no other subject, each within 0
+to 1. So through nearly empty words it stays close for about 5 hours after a death and about 2 after a break-up, and it goes along at once when
+they turn to something else, joke or are glad.
+
+Whoever speaks is told only their own trouble as a reason. When that of somebody else is clearly worse, they hear that "something else from
+earlier" weighs on it too, never whose. That it has nothing to do with them is said only to who told of no trouble. Help in danger (`HELP`) still comes first.
 
 **Impulses** (Frijda 2014, Scherer and Moors 2019, EMA 2009). Each has a pull from the words, the feeling, liking, soreness and tiredness;
 the table is in `impulses()`. The same one from just before, towards the same person, adds $0.2 \cdot 0.5^{minutes/6}$ when these words
-give it something too; staying close to somebody also goes on through neutral words. The strongest is told, with a second one within 0.08 unless one is warm and the other cool. Somebody in trouble always
+give it something too. Staying close goes on through nearly empty words with at least $0.4\,(1 - a)\,2^{-minutes/15}$, counted from their last sad words,
+so that it does not keep itself going. The strongest is told, with a second one within 0.08 unless one is warm and the other cool. Somebody in trouble always
 gives "stay close" alone, and a question how it is gives "say how it is" alone. When it cannot be told whether they are upset, there is
 no impulse. At a goodbye nothing is told that would go on with the talk.
 

@@ -166,6 +166,15 @@ def test_how_much_harm_was_meant_is_read_and_is_unknown_by_default(given: str, r
     ("I forgot to water you", "careless"),
     ("vergeten je water te geven", "careless"),
     ("I will kill you", None),  # a threat, which nobody stands up to
+    ("this was no accident, i hate you stupid plant", "deliberate"),
+    ("it was not an accident. you are useless", "deliberate"),
+    ("I did not do it by mistake, you are ugly", "deliberate"),
+    ("my friend had an accident. you are a stupid plant", "deliberate"),
+    ("het was niet per ongeluk, stupid plant", "deliberate"),
+    ("I forgot my keys. you are useless", "deliberate"),
+    ("that was no accident", None),
+    ("you are useless. I didn't mean that", "accident"),
+    ("oops, stupid plant, that was an accident", "accident"),
     ("I hate my job", None),
     ("nice day", None),
 ])

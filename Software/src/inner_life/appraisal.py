@@ -64,7 +64,7 @@ def reasoned(judgement: Judgement) -> Pad:
     )
 
 
-def _reasoned_strength(judgement: Judgement) -> float:
+def reasoned_strength(judgement: Judgement) -> float:
     """Return how firmly the reasoned feeling counts, 0 for a neutral judgement."""
     if (exact := _exact_feeling(judgement)) is not None:
         return min(1.0, exact.size)
@@ -113,7 +113,7 @@ def appraise(
 
     if body and judged:
         gut, thought = body.gut, reasoned(judged)
-        gut_strength, thought_strength = body.gut_strength, _reasoned_strength(judged)
+        gut_strength, thought_strength = body.gut_strength, reasoned_strength(judged)
         total = gut_strength + thought_strength
         feeling = gut.towards(thought, thought_strength / total if total else 0.5)
         strength, importance = max(gut_strength, thought_strength), max(gut_strength, judged.matters)
@@ -122,7 +122,7 @@ def appraise(
         feeling, strength, importance = gut, body.gut_strength, body.gut_strength
     elif judged:
         gut, thought = None, reasoned(judged)
-        feeling, strength, importance = thought, _reasoned_strength(judged), judged.matters
+        feeling, strength, importance = thought, reasoned_strength(judged), judged.matters
     else:
         return None
 

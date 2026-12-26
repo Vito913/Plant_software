@@ -9,7 +9,7 @@ What people had with the plant besides facts goes in the same way: jokes, photos
 See `asked_things` for which of those somebody means.
 """
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from datetime import UTC, datetime
 import re
 from typing import Final, NamedTuple, Self
@@ -24,11 +24,12 @@ from .photos import shown_by
 from .reasons import quoted, straight
 from .room import without_told
 from .talk import PHOTO, in_records, owner_of
-from .types import Act, Episode, Exchange, Joke, Known, LifeState, Look, Memory, Moment, MoodState, Opinion, OwnTurn, Span
+from .types import Act, Concern, Episode, Exchange, Joke, Known, LifeState, Look, Memory, Moment, MoodState, Opinion, OwnTurn, Span
 
 REQUEST: Final = "(asked for something to be forgotten)"
 GONE: Final = "It is forgotten."
 GONE_DUTCH: Final = "Het is vergeten."
+SAME_TROUBLE: Final = 2.0  # times as bad as a trouble that is forgotten, up to which another of theirs is taken as part of it
 COMPARED: Final = 100  # letters, because words are kept cut to different lengths
 # Everything that somebody had with the plant, but not "everything about my exam" or "everything Ben told you"
 ALL: Final = re.compile(
@@ -331,6 +332,7 @@ class Forgetting(NamedTuple):
     def state(self, state: LifeState) -> LifeState:
         """Return the state without it."""
         talk = self._lines(state.talk)
+        gone = {line.time for line in state.talk if line not in talk and line.speaker == "person"}
         return state.model_copy(update={
             "talk": talk,
             "talk_began": state.talk_began if talk else None,
@@ -340,7 +342,7 @@ class Forgetting(NamedTuple):
             "diary": tuple(line for line in state.diary if not self._tells_unowned(line.text)),
             "untold": tuple(line for line in state.untold if not self._tells_unowned(line.text)),
             "wakes_because": "" if self._tells_unowned(state.wakes_because) else state.wakes_because,
-            "mood": self._mood(state.mood),
+            "mood": self._mood(state.mood, gone),
             "opinions": tuple(map(self._opinion, state.opinions)),
             "looks": tuple(one for one in state.looks if not self._is_shown(one)),
             "games": cleaned_games(state.games, self._lines, self.name if self.has_score else None),
@@ -377,13 +379,23 @@ class Forgetting(NamedTuple):
 
         return tuple(line for line in lines if not is_gone(line))
 
-    def _mood(self, mood: MoodState) -> MoodState:
+    def _mood(self, mood: MoodState, gone: Collection[datetime] = ()) -> MoodState:
+        """Return a mood without what tells it, and without their trouble if they told it then. `gone` holds more such times."""
+
         def cleaned(episode: Episode) -> Episode:
             facts = tuple(fact for fact in episode.facts if not (fact.startswith(PHOTO) and self._tells_unowned(fact)))
             return episode if facts == episode.facts else episode.model_copy(update={"facts": facts})
 
-        if mood.concern_for == self.name and self.times:
-            mood = mood.model_copy(update={"concern": 0.0, "concern_for": ""})
+        def is_gone(one: Concern) -> bool:
+            return one.time.astimezone(UTC) in self.times or one.time in gone
+
+        theirs = mood.concerns.get(self.name, ())
+        if any(map(is_gone, theirs)):
+            # What they said more of it goes too, but not something far worse
+            most = SAME_TROUBLE * max(one.size for one in theirs if is_gone(one))
+            left = tuple(one for one in theirs if one.size > most)
+            others = {who: told for who, told in mood.concerns.items() if who != self.name}
+            mood = mood.model_copy(update={"concerns": others | ({self.name: left} if left else {})})
         episodes = tuple(map(cleaned, mood.episodes))
         return mood if episodes == mood.episodes else mood.model_copy(update={"episodes": episodes})
 

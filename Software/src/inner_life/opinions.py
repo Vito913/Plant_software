@@ -56,10 +56,12 @@ NOTABLE: Final = 0.15
 OFFENCE: Final = 0.25  # from which something hurts and is remembered as such
 GRAVE: Final = 0.5  # an offence from which it is no small thing any more
 PLAYFUL: Final = 0.3  # tease from which words that sting a little were meant as play
-# How far around these three things change little by little: the listener scores in steps of a tenth, so no single step may
-# decide between a hurt of days and none
-AROUND_OFFENCE: Final = 0.05
+# How far around these things change little by little: the listener scores in steps of a tenth, so no single step may decide between
+# a hurt of days and none. Words begin to sting a little below `OFFENCE`, so that a sting of hours lies between the two
+STINGS: Final = 0.225
+AROUND_STINGS: Final = 0.075
 AROUND_GRAVE: Final = 0.2
+AROUND_SMALL: Final = 0.1  # below `GRAVE`, so that jokes take nothing from a hurt that is grave
 AROUND_PLAYFUL: Final = 0.2
 APOLOGY_HEALS: Final = 0.5  # how much sooner the rest of a hurt halves, for a hurt that apologies took away wholly
 ACCIDENT_STINGS: Final = 0.5  # share of a sting that is left when nobody meant it
@@ -389,7 +391,11 @@ def _eased(opinion: Opinion, share: float | Callable[[Hurt], float], now: dateti
 
 def _mended(opinion: Opinion, now: datetime, settings: Settings) -> Opinion:
     """Let small hurts pass sooner when they are friendly or joke along. What was grave needs more than that."""
-    return _eased(opinion, lambda hurt: settings.small_hurt_eases * (1 - _above(hurt.size, GRAVE, AROUND_GRAVE)), now, settings)
+
+    def share(hurt: Hurt) -> float:
+        return settings.small_hurt_eases * (1 - _above(hurt.size, GRAVE - AROUND_SMALL, AROUND_SMALL))
+
+    return _eased(opinion, share, now, settings)
 
 
 def _after_apology(opinion: Opinion, share: float, now: datetime, settings: Settings) -> Opinion:
@@ -453,7 +459,7 @@ def after_words(
     if heard.facts or heard.is_personal or tells:  # because this can come up when somebody else asks about them
         what = "told you something about themselves" if not is_insult else HURTFUL if tells else what
     change = 0.0
-    insulting = _above(heard.offence, OFFENCE, AROUND_OFFENCE)
+    insulting = _above(heard.offence, STINGS, AROUND_STINGS)
     # The more of an insult it is, the more its offence counts instead of how kind or harsh it was
     if good := (1 - insulting) * heard.effect - insulting * BAD_COUNTS * heard.offence:
         speaker, change = _add(speaker, "words", good, what, now, settings)

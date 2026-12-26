@@ -7,7 +7,18 @@ import pytest
 
 from src.inner_life.appraisal import appraise
 from src.inner_life.config import Settings, Switches
-from src.inner_life.mood import apart_from_concern, cared, close_episodes, current, faded, felt, lasting, reflected
+from src.inner_life.mood import (
+    apart_from_concern,
+    cared,
+    close_episodes,
+    concern_moved,
+    current,
+    faded,
+    felt,
+    lasting,
+    reflected,
+    with_concern_for,
+)
 from src.inner_life.types import (
     NEUTRAL,
     Appraisal,
@@ -235,6 +246,22 @@ def test_nothing_holds_a_feeling_once_the_need_is_met_or_nobody_can_tell() -> No
         assert (relieved.held, relieved.held_until) == (NEUTRAL, None)
     # Without a word from the body for two rounds it fades like anything else
     assert abs(faded(thirsty(), later(3 + 24), SETTINGS).emotion.pleasure) < 0.05
+
+
+def test_when_one_of_two_needs_is_met_the_other_still_holds() -> None:
+    def cold(hours: float, comfort: float, *, kind: EventKind, soil: float = 0.1) -> Situation:
+        dried = dry(hours, comfort=soil, kind=kind)
+        others = tuple(one for one in dried.body.needs if one.need != Need.WARMTH)
+        warmth = NeedState(need=Need.WARMTH, comfort=comfort, side="too_little" if comfort < 1 else "right")
+        return dried.model_copy(update={"body": dried.body.model_copy(update={"needs": (warmth, *others)})})
+
+    both = felt(NEWBORN, feeling(THIRST, strength=0.8), cold(0, 0.2, kind=EventKind.NEED_UNMET), SETTINGS)
+    warm = felt(both, feeling(Pad(pleasure=-0.4, arousal=0.1), strength=0.6), cold(1, 1.0, kind=EventKind.NEED_MET), SETTINGS)
+    still = [current(faded(warm, later(1 + step / 4), SETTINGS)).pleasure for step in range(13)]
+    assert max(still) <= still[0] + 0.03  # it is as dry as before, so nothing gets better by the clock
+    # But what is left counts, and not what is over
+    little = felt(both, feeling(Pad(pleasure=0.2), strength=0.6), cold(1, 1.0, kind=EventKind.WATERED, soil=0.85), SETTINGS)
+    assert -0.2 < little.held.pleasure < 0
 
 
 def test_a_held_feeling_fades_the_same_in_many_steps_as_in_one() -> None:
@@ -497,27 +524,50 @@ def test_worked_example_2_of_math_md() -> None:
 
 
 def test_caring_fades_by_itself_and_is_no_part_of_what_the_body_or_the_day_felt_like() -> None:
-    state = cared(NEWBORN, 0.8, "anna")
-    assert (state.concern, state.concern_for) == (0.8, "anna")
+    state = cared(NEWBORN, 0.8, "anna", NOON)
+    assert (state.concern, state.concern_for("anna"), state.concern_for("ben")) == (0.8, 0.8, 0.0)
     assert lasting(state) == lasting(NEWBORN) == apart_from_concern(state)
     assert current(state).pleasure < -0.25
     whole = faded(state, later(6), SETTINGS)
     assert whole.concern == pytest.approx(0.4)
     halfway = faded(faded(state, later(2), SETTINGS), later(6), SETTINGS)
     assert halfway.concern == pytest.approx(0.4)
+    assert faded(state, later(48), SETTINGS).concerns == {}
     assert felt(state, feeling(Pad(pleasure=0.5)), dry(0, kind=EventKind.WATERED, comfort=0.9), SETTINGS).concern == 0.8
 
 
-def test_the_worst_trouble_counts_and_only_they_can_take_it_away() -> None:
-    state = cared(cared(NEWBORN, 0.8, "anna"), 0.3, "ben")
-    assert (state.concern, state.concern_for) == (0.8, "anna")
-    assert cared(state, -1.0, "ben") == state
-    assert not cared(state, -1.0, "anna").concern_for
-    assert cared(state, 0.9, "ben").concern_for == "ben"
+def test_each_persons_trouble_is_kept_and_the_worst_of_all_is_felt() -> None:
+    state = cared(cared(NEWBORN, 0.8, "anna", NOON), 0.7, "ben", NOON)
+    assert (state.concern, state.concern_for("anna"), state.concern_for("ben")) == (0.8, 0.8, 0.7)
+    assert current(state) == current(cared(NEWBORN, 0.8, "anna", NOON))
+    assert with_concern_for(state, "ben") == current(cared(NEWBORN, 0.7, "ben", NOON))
+    assert with_concern_for(state, "cleo") == apart_from_concern(state)
+    assert cared(state, -1.0, "cleo", NOON) == state
+    well = cared(state, -1.0, "anna", NOON)
+    assert (well.concern, well.concern_for("anna")) == (0.7, 0.0)
+
+
+def test_only_a_few_troubles_are_kept_and_the_worst_of_them() -> None:
+    state = NEWBORN
+    for place in range(30):
+        for step in range(1, 9):
+            state = cared(state, step / 10, f"person {place}", later(place + step / 60))
+    assert len(state.concerns) <= 8
+    assert all(len(told) <= 3 for told in state.concerns.values())
+    assert state.concern_for("person 29") == 0.8
+
+
+def test_what_somebody_told_before_they_gave_their_name_goes_with_the_name() -> None:
+    state = cared(cared(NEWBORN, 0.5, "someone", NOON), 0.8, "someone", later(3))
+    named = concern_moved(state, "someone", "zoe", later(2))
+    assert (named.concern_for("zoe"), named.concern_for("someone")) == (0.8, 0.5)  # that of an earlier talk can be anybody's
+    assert concern_moved(NEWBORN, "someone", "zoe", NOON) == NEWBORN
 
 
 def test_a_life_that_was_saved_before_there_was_caring_still_loads() -> None:
     saved = NEWBORN.model_dump(mode="json")
-    for name in ("concern", "concern_for", "held", "held_until"):
+    for name in ("concerns", "held", "held_until"):
         saved.pop(name)
     assert MoodState.model_validate(saved) == NEWBORN
+    state = cared(NEWBORN, 0.8, "anna", NOON)
+    assert MoodState.model_validate_json(state.model_dump_json()) == state
