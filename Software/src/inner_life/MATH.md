@@ -599,6 +599,14 @@ Six jokes and three of such lines for each person; the weakest, laughs plus retu
 a talk and no more than a hello. Then by chance 0.25 (`joke_chance`), at the first words never together with news of its day. After that every joke with them rests 20 hours,
 used or not. When nobody laughs within 10 minutes, that joke rests 4 days; the second time in a row it is dropped, and at once when it hurt.
 
+**Whose it is.** A joke is as open as the place where its words were said, not where they laughed: from a private talk it stays private, and so does one of which the place is not known.
+It goes when they call it a secret, within 10 minutes or later with a word that it is about, or as "that joke".
+
+**Forgetting** (`forgetting.py`). "That joke" is the last one, "forget that" what they laughed about in the last 10 minutes, and other words mean every joke that shares a word with them.
+"Everything", but not "everything about my exam", takes all their jokes, looks, scores and what was left open, with what they said in the talk that goes on; `/forget` with everything takes
+all their facts too. The moments in which these came up go as with a fact, and so does what else is theirs and shares a word with the joke. Facts that share only such a word stay, and so do the
+words of others.
+
 Replayed over the 84 messages of two recorded trials with a guess of what each one meant, it came up 0 to 2 times in a trial, each time when Tom brought up his pineapple himself.
 That it is funny is not shown by this.
 
@@ -623,7 +631,9 @@ no game begins while it wants quiet. Any sign of need, a very low mood (-0.5), a
 bomb?" is a guess only in a running game, as a short question about "it" and without words of real danger.
 
 **Photos.** A photo counts as one of itself when the words say so, or when it shows one potted plant and neither words nor photo name another. In doubt it does not.
-Kept are 12 looks of at most 400 characters, only the sentences about the plant. A second photo within an hour replaces the first. When there are too
+Kept are 12 looks of at most 400 characters. They are made only of a fixed list of words for a plant, its pot, its colour, shape and health, and a piece of a sentence with any other word is left out,
+so objects of the home and written text are never in them. A look from a private talk is told only there, to whoever showed it; an older one without a mark counts as private.
+A second photo within an hour in the same company replaces the first. When there are too
 many, the one closest to its neighbours in time goes, never one of the last 3. It is told the last one, and of those at least 14 days old the one nearest to 30 days.
 
 ## 10. Worked examples

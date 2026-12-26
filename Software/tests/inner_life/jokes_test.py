@@ -241,6 +241,52 @@ def test_one_about_their_own_life_does_not_come_up_at_a_hello_where_others_read_
     assert told(laughed(sushi=own), "hey ian", NOON + DAY)
 
 
+def test_a_joke_stays_where_the_words_were_said_wherever_they_laugh() -> None:
+    life = living()
+    life.hear("hey", at(minutes=-3), "Ben", is_overheard=True)
+    life.hear(QUESTION, NOON, "Anna")
+    life.hear("haha", at(minutes=2), "Anna", is_overheard=True)
+    joke, = life.state.jokes
+    assert (joke.is_open, joke.there) == (False, ())
+    assert told(life, "tacos tonight", NOON + 2 * DAY, "Ben", is_overheard=True) is None
+    assert told(life, "tacos tonight", NOON + 2 * DAY + timedelta(minutes=3), is_overheard=True) is None
+    assert told(life, "tacos tonight", NOON + 3 * DAY)
+
+
+def test_a_line_of_an_earlier_version_counts_as_private() -> None:
+    life = living()
+    life.hear(QUESTION, NOON, "Anna", is_overheard=True)
+    talk = tuple(one.model_validate(one.model_dump(exclude={"is_open"})) for one in life.state.talk)
+    life.state = life.state.model_copy(update={"talk": talk})
+    life.hear("haha", at(minutes=1), "Anna", is_overheard=True)
+    assert not life.state.jokes[0].is_open
+
+
+def test_whoever_only_spoke_with_it_in_private_was_not_there() -> None:
+    life = living()
+    life.hear("hey", at(minutes=-3), "Ben")
+    life.hear(QUESTION, NOON, "Anna", is_overheard=True)
+    life.hear("haha", at(minutes=2), "Anna", is_overheard=True)
+    joke, = life.state.jokes
+    assert (joke.is_open, joke.there) == (True, ())
+
+
+@pytest.mark.parametrize(("words", "is_gone"), [
+    ("Please never tell anybody about that sushi thing", True), ("Please keep that joke between us", True),
+    ("Please tell nobody that I am moving", False),
+])
+def test_what_they_call_a_secret_later_on_is_no_joke_any_more(words: str, *, is_gone: bool) -> None:
+    life = laughed(is_overheard=True, others=("Ben",), please={"is_secret": True})
+    life.hear(words, at(hours=1), "Anna", is_overheard=True)
+    assert (life.state.jokes == ()) is is_gone
+
+
+def test_nobody_can_make_a_joke_of_somebody_else_a_secret() -> None:
+    life = laughed(is_overheard=True, others=("Ben",), please={"is_secret": True})
+    life.hear("Please keep that sushi joke between us", at(hours=1), "Ben", is_overheard=True)
+    assert len(life.state.jokes) == 1
+
+
 def test_what_they_call_a_secret_right_after_is_no_joke_any_more() -> None:
     life = laughed(that={"is_secret": True})
     life.hear("That stays between us", at(minutes=3), "Anna")

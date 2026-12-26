@@ -116,8 +116,8 @@ you went quiet, with one short line. At most once a day for each person, never a
 soon as you speak again. It wakes up for this, which costs a turn of its own out of `own_calls_per_day`; without own time it never happens. `come_back_chance` in `Settings` is how often, 0 is never.
 
 **Jokes.** It remembers what made you laugh, and playful things that you keep bringing up, up to six for each person. Now and then, in light talk that touches on one or
-after a mere hello, it may play on it, and then leaves jokes alone for a day. One at which you do not laugh twice is dropped. A joke stays between you, except in the channel with whoever was there.
-`/forget` and "forget the ..." take it out. This costs nothing extra. `joke_chance` in `Settings` is how often, 0 is never.
+after a mere hello, it may play on it, and then leaves jokes alone for a day. One at which you do not laugh twice is dropped. A joke stays between you, except in the channel with whoever was there
+when it was made there. Asking to keep it a secret drops it, also later. "Forget that joke" and "forget the ..." take it out with the moments in which it came up. This costs nothing extra. `joke_chance` in `Settings` is how often, 0 is never.
 
 **Things to use.** In `--dry` it has a lamp, a blind and two sips of water a day, which really change the simulated room.
 The real plant has nothing until you list devices under `things` in `configs/living.json`:
@@ -275,7 +275,7 @@ private matter of somebody else.
   the answer, and a longer answer sometimes comes as two messages, unless the talk is a serious one. It notices a
   plainly kind or unkind emoji on its own words, as a small sign, at most five a day of each person. With several people in a talk, its answers show to which message they belong.
 - **Commands:** `/mood` tells how it feels and how its body is. `/water` gives a simulated plant water, twice a day for each person. `/aboutme` shows somebody,
-  and nobody else, what it thinks and knows of them. `/forget` lets it forget any of that. They work only in this channel, and only water costs a call.
+  and nobody else, what it thinks and knows of them. `/forget` lets it forget any of that, or everything: their jokes, photos and scores too. They work only in this channel, and only water costs a call.
 - **Photos** that somebody puts there (JPEG, PNG or WebP, at most 5 MB) are looked at by Claude, told in words and not kept. Five a day of each of the others.
   Unlike on the page, the photo goes there as Discord has it, so with the place where it was taken if that is still in it.
 - **The line under its name** shows how it feels, or that it wants quiet, and never why.
