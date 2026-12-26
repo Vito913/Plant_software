@@ -300,7 +300,7 @@ def is_for_notes(moment: Moment, people: Sequence[Opinion], names: frozenset[str
     message, heard, reply = moment.situation.event.message, moment.heard, moment.reply
     if not (message and heard and reply and reply.text) or FORGOTTEN in {message, reply.text}:
         return False
-    if moment.situation.event.seen or heard.asks_to_forget or heard.problem:
+    if moment.is_game or moment.situation.event.seen or heard.asks_to_forget or heard.problem:
         return False
     is_theirs = (
         heard.is_personal or heard.is_secret or heard.is_private or heard.facts or heard.needs_help or heard.may_need_help

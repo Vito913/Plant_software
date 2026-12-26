@@ -88,7 +88,7 @@ def _slim(moment: Moment) -> Moment:
     calm = MoodState.model_construct()
     return Moment.model_construct(
         id=moment.id, time=moment.time, situation=moment.situation.model_construct(event=moment.situation.event), heard=moment.heard,
-        reply=moment.reply, mood_before=calm, mood_after=calm,
+        reply=moment.reply, mood_before=calm, mood_after=calm, is_game=moment.is_game,
     )
 
 

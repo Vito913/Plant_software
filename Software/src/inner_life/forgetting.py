@@ -10,13 +10,14 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from typing import Final, NamedTuple, Self
 
+from .games import cleaned as cleaned_games
 from .knowing import FORGOTTEN, about_words, is_named, same, shares
 from .opinions import SOMEONE, key_of
 from .own_mind import without as without_notes
 from .reasons import quoted
 from .room import without_told
 from .talk import PHOTO, in_records, owner_of
-from .types import Act, Episode, Exchange, Known, LifeState, Memory, Moment, MoodState, Opinion, OwnTurn, Span
+from .types import Act, Episode, Exchange, Known, LifeState, Look, Memory, Moment, MoodState, Opinion, OwnTurn, Span
 
 REQUEST: Final = "(asked for something to be forgotten)"
 GONE: Final = "It is forgotten."
@@ -36,6 +37,7 @@ class Forgetting(NamedTuple):
         others: The keys of everybody else it knows
         alike: Those of them who told something about the same
         nameless: When they spoke before they gave their name
+        has_score: Whether how their games ended goes too
     """
 
     name: str
@@ -46,6 +48,7 @@ class Forgetting(NamedTuple):
     others: frozenset[str] = frozenset()
     alike: frozenset[str] = frozenset()
     nameless: tuple[Span, ...] = ()
+    has_score: bool = False
 
     @classmethod
     def of(
@@ -215,9 +218,17 @@ class Forgetting(NamedTuple):
             "wakes_because": "" if self._tells_unowned(state.wakes_because) else state.wakes_because,
             "mood": self._mood(state.mood),
             "opinions": tuple(map(self._opinion, state.opinions)),
+            "looks": tuple(one for one in state.looks if not self._is_shown(one)),
+            "games": cleaned_games(state.games, self._lines, self.name if self.has_score else None),
             "own_mind": without_notes(state.own_mind, self._tells_unowned),
             "room": without_told(state.room, lambda one: key_of(one.by) == self.name and (one.time in self.times or self._tells(one.text))),
         })
+
+    def _is_shown(self, look: Look) -> bool:
+        """Tell whether how it looked on a photo was shown with it, or tells it."""
+        if self._is_theirs(look.by, look.time):
+            return look.time in self.times or self._tells(look.text)
+        return look.by is None and self._tells_unowned(look.text)
 
     def _lines(self, lines: Sequence[Exchange]) -> tuple[Exchange, ...]:
         """Leave out the messages that tell it, with their answers, which have the same time."""

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from functools import cache
 from pathlib import Path
 import re
-from typing import Final, Literal
+from typing import Final, Literal, NamedTuple
 from zoneinfo import ZoneInfo
 
 from .config import Comfort, Settings
@@ -113,6 +113,14 @@ PARTS_OF_DAY: Final = (
 )
 
 
+class Guard(NamedTuple):
+    """What an answer may not do, beside what holds for all of them. `again` asks the model once more, `instead` is said when that fails."""
+
+    is_broken: Callable[[str], bool]
+    again: str
+    instead: str
+
+
 @cache
 def read_prompt(file: str, part: str) -> str:
     """Return the text under `## Prompt: <part>` in a file of _shared/inner-life/.
@@ -211,6 +219,9 @@ def respond(
     look_up: Callable[[str], Sequence[str]] | None = None,
     is_claimed: bool = False,
     of_its_day: str | None = None,
+    looks: str | None = None,
+    guard: Guard | None = None,
+    in_game: bool = False,
 ) -> Reply:
     """Let the plant say something about this moment.
 
@@ -244,6 +255,9 @@ def respond(
         look_up: Finds more of that for a draft, which is then gone over once
         of_its_day: Something that happened to it since they last talked, which it may mention
         meant: Its own earlier words that they ask about with a short "why"
+        looks: The photo that they hold up shows the plant itself: how it looked before
+        guard: Checks the draft of a move in a game
+        in_game: The answer is a move in a game
         shows_itself: False leaves out its body, its feeling and where that comes from, since the talk is about something else
 
     Returns:
@@ -252,6 +266,7 @@ def respond(
     parts = {
         "in a talk": situation.event.kind is EventKind.CHAT and beside is None,
         "joining in": beside is not None,
+        "in a game": in_game,
         "with feelings": feeling is not None and shows_itself,
         "with impulses": bool(impulses),
         "with its own notes": bool(views or way),
@@ -273,6 +288,7 @@ def respond(
     prompt += f"\n\n{OWN_WAY} {way}" if way else ""
     prompt += f"\n\n{OF_ITS_DAY}\n- {of_its_day}" if of_its_day else ""
     prompt += f"\n\n{_listed(SAID, said)}" if said else ""
+    prompt += f"\n\n{looks}" if looks else ""
     if situation.event.message is not None:
         prompt += f"\n\n{_words_now(situation.event, state, beside, is_quoted=bool(impulses) and not meant)}"
     if meant:
@@ -298,13 +314,21 @@ def respond(
             return Reply(text=None, reason=why, model=answer.model, kind=kind)
         if text and look_up and not (leaves or needs_help) and (more := look_up(text)):
             answer, text = _gone_over(model, system, prompt, more, answer, text)
-        if beside is None and forbidden.search(checked := without_names(text, names, typed)):
-            pulls = not is_asked and FORBIDDEN_UNASKED.search(checked)
-            again = SAY_GOODBYE_AGAIN if leaves else SAY_KINDER if pulls else SAY_AGAIN
-            answer = model.write(system, f"{prompt}\n\n{again}\n{quoted(text)}")
-            text = _bare(answer.text)
+        checked = without_names(text, names, typed)
+        is_bad = beside is None and forbidden.search(checked) is not None
+        if again := _what_is_wrong(text, checked if is_bad else None, guard, leaves=leaves, is_asked=is_asked):
+            try:
+                answer = model.write(system, f"{prompt}\n\n{again}\n{quoted(text)}")
+                text = _bare(answer.text)
+            except ServiceError:
+                if guard is None:
+                    raise
+                text = ""  # its fixed line is said then
     except ServiceError as error:
         return without_words(str(error))
+    fixed = ""
+    if guard and (not text or guard.is_broken(text) or forbidden.search(without_names(text, names, typed))):
+        text, fixed = guard.instead, "a fixed line of the game"
     if not text:
         return without_words("the model answered with nothing", answer.model)
     if forbidden.search(without_names(text, names, typed)):
@@ -316,7 +340,16 @@ def respond(
         if not text:
             return without_words(f"twice {why}", answer.model)
         return Reply(text=text, reason=f"sentences with {why} left out", model=answer.model)
-    return Reply(text=text, model=answer.model)
+    return Reply(text=text, reason=fixed, model=answer.model)
+
+
+def _what_is_wrong(text: str, checked: str | None, guard: Guard | None, *, leaves: bool, is_asked: bool) -> str | None:
+    """Return with what words a draft is asked for once more; None when it can stay. `checked` is given when it holds forbidden words."""
+    pulls = checked is not None and not is_asked and FORBIDDEN_UNASKED.search(checked)
+    again = SAY_GOODBYE_AGAIN if leaves else SAY_KINDER if pulls else SAY_AGAIN
+    if guard and guard.is_broken(text):
+        return guard.again if checked is None else f"{guard.again} {again}"
+    return None if checked is None else again
 
 
 def _guessed(message: str | None) -> str:

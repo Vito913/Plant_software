@@ -59,16 +59,20 @@ def feeling_now(life: Life, store: SqliteStore, now: datetime) -> dict[str, Any]
 
 
 def body_now(life: Life, store: SqliteStore, now: datetime) -> dict[str, Any]:
-    """Return the needs and the facts, worked out afresh from the stored readings."""
+    """Return the needs and the facts, worked out afresh from the stored readings, and how it looked on photos, newest first."""
     body = _look(life, store, now)
+    looks = [
+        {"time": one.time, "text": one.text, "by": one.by or NAMELESS} for one in reversed(life.state.looks if life.state else ())
+    ]
     if body is None:
-        return {"time": None, "needs": [], "facts": [], "gut_feeling": None}
+        return {"time": None, "needs": [], "facts": [], "gut_feeling": None, "looks": looks}
     return {
         "time": body.time,
         "age_minutes": round(body.readings_age_minutes, 1),
         "needs": _needs(body),
         "facts": [fact.text for fact in body.facts],
         "gut_feeling": describe(body.gut),
+        "looks": looks,
     }
 
 

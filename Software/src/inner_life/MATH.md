@@ -551,6 +551,30 @@ When they tell what it said ("you say slow things are better"), it is told to ch
 and at a bare "why". Whoever asks may be told of their own talks with it, unless others read along. Others are told an answer only if it shares nothing with
 a known fact (`gives_away`, 9b) and, when it was said to somebody whose life it knows, holds no "you".
 
+## 9m. Games, and photos of itself
+
+Homes: `games.py` with `game_lists.py`, and `photos.py`. All numbers are our own choice and not tried on real talks.
+
+**Games.** On with `talking`, and only with people. One game at a time per place: a group is one place, a talk with one person another.
+
+| What | Number |
+|---|---|
+| questions, whoever thinks | 20, then one last guess |
+| rounds of would you rather | 5 |
+| a game that nobody goes on with waits | 1 hour, then it ends without a word |
+| things and riddles that do not come back soon | the last 25 |
+| calls of the model per move | 1, and 1 more if a draft gives the answer away, changes a riddle or asks two questions; then a fixed line is said |
+
+What it thinks of and which riddle it takes is one even draw from those not used lately. Code finds the right guess, so another name for the same thing
+counts only if the model begins with "You got it". An answer that was replaced by the fixed line does not use up a question. Giving up
+counts for the plant, stopping for nobody. A move sets aside whether it wants to talk, how long it answers and what it wants to bring up (9e, 9f, 9j), but
+no game begins while it wants quiet. Any sign of need, a very low mood (-0.5), an offence, a goodbye or a secret goes before the game. "Is it a
+bomb?" is a guess only in a running game, as a short question about "it" and without words of real danger.
+
+**Photos.** A photo counts as one of itself when the words say so, or when it shows one potted plant and neither words nor photo name another. In doubt it does not.
+Kept are 12 looks of at most 400 characters, only the sentences about the plant. A second photo within an hour replaces the first. When there are too
+many, the one closest to its neighbours in time goes, never one of the last 3. It is told the last one, and of those at least 14 days old the one nearest to 30 days.
+
 ## 10. Worked examples
 
 Both are checked in `tests/inner_life/`.

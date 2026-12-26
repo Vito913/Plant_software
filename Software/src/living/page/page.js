@@ -100,6 +100,7 @@ function showBody(body) {
     return row;
   }));
   list("facts", lines(body.facts));
+  list("looks", lines(body.looks.length ? body.looks.map((one) => `${day(one.time)}, shown by ${one.by}: ${one.text}`) : ["Nobody has shown it a photo of itself yet."]));
 }
 
 function showCharacter(character) {

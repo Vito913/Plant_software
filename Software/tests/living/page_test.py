@@ -12,7 +12,7 @@ import pytest
 
 from src.inner_life.config import Switches
 from src.inner_life.talking import Manner
-from src.inner_life.types import Known, Opinion, Regret, RoomGuess, RoomTold
+from src.inner_life.types import Known, Look, Opinion, Regret, RoomGuess, RoomTold
 from src.living.service import Service
 from src.living.web import Website, make_app
 from tests.inner_life.fakes import FakeMind, FakeModel
@@ -23,6 +23,7 @@ from .seeing_test import SHOWN, FakeEyes
 NODE = shutil.which("node")
 TALKS = {"words": "It has talked a lot and wants some quiet, until about this evening."}
 FACT = "They have an exam <b>on Friday</b>."
+LEAFY = "The plant has three shoots and <b>is green</b>."
 UNASKED = "Ik heb je niet gezien, en het is hier stil."
 
 
@@ -54,7 +55,8 @@ def test_the_page_does_what_it_offers(tmp_path: Path, monkeypatch: pytest.Monkey
     lamp = RoomGuess(topic="late lamp", text="a lamp goes on around six", sureness=0.7, reasons=("it was <i>so</i>",), first=now, last=now)
     told = RoomTold(text="the window faces east", by="Anna", weight=0.8, time=now)
     room = service.life.state.room.model_copy(update={"guesses": (lamp,), "told": (told,)})
-    service.life.state = service.life.state.model_copy(update={"opinions": (anna,), "room": room})
+    looks = (Look(time=now, text=LEAFY, by="Anna"),)
+    service.life.state = service.life.state.model_copy(update={"opinions": (anna,), "room": room, "looks": looks})
     monkeypatch.setattr(service.life, "feels_like_talking", lambda _: TALKS)
     app = make_app(service, None)
     app.post("/test/be-quiet", endpoint="be-quiet")(lambda: {"done": be_quiet(service)})
@@ -79,6 +81,7 @@ def test_the_page_does_what_it_offers(tmp_path: Path, monkeypatch: pytest.Monkey
     assert told["longest"] == 4000
     assert FACT in told["first"]["opinions"]
     assert "called her loud. It said sorry." in told["first"]["opinions"]
+    assert f"shown by Anna: {LEAFY}" in told["first"]["looks"]
     assert told["first"]["talking"] == TALKS["words"]
     assert "Ivy heard you and wants quiet now. It may answer later." in told["quiet"]
     assert "No answer in words" not in told["quiet"]
