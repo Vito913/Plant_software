@@ -104,7 +104,18 @@ ONLY_WAS: Final = re.compile(
     re.IGNORECASE,
 )
 # "You asked which I'd pick" tells what kind of question it was, not what it was about
-CHOOSING: Final = frozenset("pick picked choose chose prefer preferred whether asked answered kies koos zoiets".split())  # noqa: SIM905
+CHOOSING: Final = frozenset("pick picked choose chose prefer preferred whether asked answered kies koos zoiets yourself jezelf".split())  # noqa: SIM905
+# "We played last night" names no game that could be wrong; "we played chess" does
+PLAYING: Final = frozenset("play played playing game games speel speelde speelden gespeeld spel spelletje spelletjes".split())  # noqa: SIM905
+# How somebody feels. "You said you're worn out" is a fair way to tell of "I'm exhausted", and no rule about words can see that
+STATES: Final = frozenset(
+    """
+    tired exhausted sleepy sleep slept drained wiped worn beat stressed overwhelmed tense nervous anxious worried scared afraid sad down low
+    upset hurt lonely bored angry mad furious annoyed frustrated happy glad excited proud relieved busy rough hard tough struggling
+    moe uitgeput kapot gestrest gespannen zenuwachtig bezorgd bang verdrietig somber eenzaam boos woedend blij trots opgelucht druk zwaar
+    moeilijk
+    """.split(),  # noqa: SIM905
+)
 HOW: Final = re.compile(r"(?!family|butterfly|assembly)\w{4,}ly")  # "too quickly" is no subject either
 IN_QUOTES: Final = re.compile(r"(?<!\w)([\"'“])(?P<said>[^\"“”]{1,80}?)[\"'”](?!\w)")
 _CLAUSE_ENDS: Final = re.compile(r"[,;:!?.]|\s[-\u2013\u2014]\s|\b(?:but|maar)\b")
@@ -151,18 +162,41 @@ _MIGHT: Final = (
 )
 _SOME: Final = r"(?:(?:a|an|the|some|this|that|my|many|lots of|a lot of|too many) )?(?:\w+ ){0,3}?"
 _WALKS: Final = r"walk(?:ed|ing)?(?! (?:right |straight )?(?:into|you|over|all over|on|the line|away)\b| (?:right|straight) in\b)"
+_PLACE: Final = (
+    r"(?:beach|cinema|movies|gym|park|pub|bar|stores?|shops?|supermarket|mall|library|work|school|office|bakery|restaurant|concert|party|"
+    r"wedding|dentist|doctor|hospital)"
+)
 _MOVES: Final = (
     rf"(?:{_WALKS}|hik(?:e|ed|ing)|jog(?:ged|ging)?|travel(?:l?ed|l?ing)?|fl(?:y|ew|own|ying) (?:to|home|over)|"
-    r"dr(?:ive|ove|iven|iving)(?! (?:you|me|people|every\w+|\w+ (?:crazy|mad|nuts|insane)))|sw(?:im|am|um|imming)|cycl(?:e|ed|ing)|"
-    r"visit(?:ed|ing)?|(?:go|going|went|gone) (?:out (?:for|to|with|tonight|yesterday|last)|shopping|swimming|hiking|running|dancing|home|"
-    r"for (?:a |an )?(?:\w+ )?(?:walk|run|swim|drive|hike|ride|coffee|drink)|on (?:a |an )?(?:\w+ )?(?:trip|holiday|vacation|date|hike)|"
-    r"to (?:the |a |my )?(?:beach|cinema|movies|gym|park|pub|bar|store|shops?|supermarket|work|"
-    r"school|office|bakery|restaurant|concert|party)))"
+    r"dr(?:ive|ove|iven|iving)(?! (?:you|me|people|every\w+|\w+ (?:crazy|mad|nuts|insane)))|"
+    r"sw(?:im|am|um|imming)(?! in (?:it|(?:the |this )?\w*(?:light|sun\w*|heat))\b)|"
+    r"cycl(?:e|ed|ing)|visit(?:ed|ing)?|"
+    r"(?:go|going|went|gone) (?:out (?:for|to|with|tonight|yesterday|last)|shopping|swimming|hiking|running|dancing|home|for (?:a |an )?(?:\w+ )?(?:walk|run|swim|drive|hike|ride|coffee|drink)|on (?:a |an )?(?:\w+ )?(?:trip|holiday|vacation|date|hike)|"
+    rf"to (?:the |a |my )?{_PLACE}))"
+)
+# Only as something that happened: "I'd take the train" can be a taste. It did come from a shop, and may have stood in one
+_BEEN: Final = (
+    rf"(?:(?:(?:got|get|getting|came|come|coming) )?(?:back|home) (?:\w+ )?from (?:the |a |my )?{_PLACE}|work(?:ed|ing)? (?:in|at|for) (?:the|a|an|my) {_PLACE}|worked as an?|"
+    rf"(?:used to|been|was) work(?:ing)? as an?|(?:at|to) an? (?!shop|store){_PLACE}|"
+    r"(?:at|to) the (?:gym|beach|cinema|movies|dentist|doctor)|"
+    r"(?:bought|sold|ordered) (?:myself )?(?:a|an|my|new|some)(?! (?:bit of |little |more )?time)|"
+    r"(?:took|taken|caught|missed) (?:the|a|my) (?:\w+ )?(?:train|bus|tram|taxi|cab|metro|subway|plane|flight|ferry))"
+)
+_PLEK: Final = (
+    r"(?:\w*feest(?:je)?|verjaardag|bruiloft|sportschool|bakkerij|supermarkt|kantoor|strand|café|kroeg|bioscoop|tandarts|dokter|restaurant|"
+    r"concert|bibliotheek)"
+)
+_GEWEEST: Final = (
+    r"(?:\bik (?:was|ben|kom|kwam|ging) (?:\w+ ){0,4}?|\b(?:was|kwam|ging) ik (?:\w+ ){0,4}?)"
+    rf"(?:(?:op|in|bij|van|uit|naar) (?:de|het|een|mijn) (?:\w+ )?{_PLEK}|op vakantie|van (?:de winkel|mijn werk|het werk))\b|"
+    rf"\bik (?:werk|werkte) (?:\w+ ){{0,3}}?(?:in|bij|op) (?:de|het|een) {_PLEK}\b|\bik werkte (?:\w+ )?als\b|"
+    r"\bik (?:heb|had) (?:(?!niets\b)\w+ ){1,5}?(?:gekocht|besteld|verkocht)\b|"
+    r"\b(?:ik (?:nam|pakte|miste)|(?:nam|pakte|miste) ik) (?:\w+ ){0,2}?(?:de|een) (?:trein|bus|tram|taxi|metro|vlucht|boot)\b"
 )
 _LOOKS_AT: Final = (
     rf"(?:(?:watch(?:ed|ing)?|seen|saw) {_SOME}(?:films?|movies?|series|tv|television|netflix|episodes?|youtube|football)|"
     rf"read(?:ing)? {_SOME}(?:books?|novels?|newspapers?|magazines?|comics?)|"
-    rf"play(?:ed|ing)? {_SOME}(?:games?|minecraft|terraria|chess|football|guitar|piano|cards|tetris|ranked))"
+    rf"play(?:ed|ing)? {_SOME}(?:(?:video|computer|board|card) ?games?|minecraft|terraria|chess|football|guitar|piano|cards|tetris|ranked))"
 )
 _MEAL: Final = r"(?:breakfast|lunch|dinner|brunch|pizza|coffee|tea|beer|wine|sandwich|burger|tacos?|sushi|snacks?)"
 _EATS: Final = (
@@ -177,13 +211,34 @@ HAS: Final = re.compile(
     r"keuken|badkamer|auto|telefoon|fiets|koelkast|schoenen|kat|hond|baan|baas|kantoor|collega'?s?|moeder(?!plant)|vader|ouders|broer|zus|"
     r"vrouw|man|vriendin|kinderen|koffer)\b|"
     rf"\b{_WITH_MY}(?:house|apartment|kitchen|bathroom|car|phone|bike|couch|sofa|fridge|shoes|wallet|laptop|computer|tv|coffee machine|cat|"
-    r"dog|job|boss|office|colleagues?|mum|mom|dad|mother(?! plant)|father|brother|sister|wife|husband|girlfriend|boyfriend|kids?|"
-    r"suitcase)\b|"
+    r"dog|job(?! is (?:just |mostly )?(?:to|growing|being|sitting|standing|leaning|looking|listening)\b)|boss|office|colleagues?|mum|mom|"
+    r"dad|mother(?! plant)|father|brother|sister|wife|husband|girlfriend|boyfriend|kids?|suitcase)\b|"
     r"\bwhen i was (?:a (?:kid|child|boy|girl|student|teenager)|at (?:school|work)|in (?:school|college|university))\b",
     re.IGNORECASE,
 )
+# Fixed phrases, which are about no body: "fingers crossed", "I'll keep my eyes open", "hands full". The earth on its hands is `DIRTY_HANDS`
+FIGURES: Final = re.compile(
+    r"\b(?:cross\w*|keep\w*|kept|hold\w*|held|bit|bite|biting|believe|trust|pull\w*|lend\w*|shut|put\w*|warm) (?:\w+ )?my "
+    r"(?:fingers?|eyes?|ears?|mouth|tongue|legs?|nose)\b|\bmy fingers (?:are |stay )?(?:\w+ )?crossed\b|"
+    r"\bmy (?:mouth|lips)(?:'s| is| are| stays?)? (?:shut|closed|sealed)\b|\bmy hands (?:are )?(?:\w+ )?(?:full(?! of)|tied)\b|"
+    r"\b(?:in|voor|naar) mijn (?:eigen )?ogen\b|\bmijn vingers? (?:\w+ )?gekruist\b|\bmijn handen (?:\w+ )?vol aan\b|"
+    r"\b(?:hou|houd|kruis|geloof|geloofde|spits|vertrouw) (?:\w+ )?mijn (?:vingers?|ogen|oren|mond|tong)\b",
+    re.IGNORECASE,
+)
+# "I'm baking in here" is about the heat. When they speak of that, "I'm baking." is enough
+_BAKES: Final = r"\b(?:bak(?:e|ed|ing)|cook(?:ed|ing)?|bak(?:te?)?|kookt?e?)"
+BY_HEAT: Final = re.compile(
+    rf"{_BAKES} (?:\w+ )?(?:alive|levend|(?:(?:in|out|over|up) )?here|hier|(?:in|behind|under|on|by|at|against|achter|op|onder|voor|aan) "
+    r"(?:(?:the|this|that|my|de|het|dit|deze|mijn) )?(?:\w+ )?(?:heat\w*|sun\w*|glass|window\w*|sill|light|pot|hitte|zon\w*|glas|raam|"
+    r"vensterbank|licht))\b",
+    re.IGNORECASE,
+)
+IS_HOT: Final = re.compile(
+    r"\b(?:hot|heat\w*|warm\w*|boiling|summer|degrees|sun\w*|heet|hitte\w*|graden|zomer\w*|zon\w*)\b|\d\s*(?:°|c\b)", re.IGNORECASE,
+)
+JUST_BAKES: Final = re.compile(rf"{_BAKES}(?=\W*$|[,;.!?])", re.IGNORECASE)
 DOES: Final = re.compile(
-    rf"\bi{_MIGHT} (?:{_MOVES}|{_LOOKS_AT})\b|"
+    rf"\bi{_MIGHT} (?:{_MOVES}|{_LOOKS_AT}|{_BEEN})\b|{_GEWEEST}|"
     r"\bik (?:ga|ging|zou|wil|kan) (?:\w+ ){0,4}?(?:wandelen|lopen|fietsen|zwemmen|koken|winkelen|reizen|hardlopen|op vakantie|op reis)\b|"
     r"\b(?:ga|ging|zou) ik (?:\w+ ){0,4}?(?:wandelen|fietsen|zwemmen|koken|winkelen|reizen|hardlopen|op vakantie|op reis)\b|"
     r"\b(?:ik (?:wandel|wandelde|fiets|fietste|zwem|zwom|reis|reisde)|(?:wandelde|fietste|zwom|reisde) ik)\b|"
@@ -220,6 +275,15 @@ PICTURES_TOO: Final = re.compile(
 )
 _NO: Final = re.compile(r"\b(?:never|not|no|without|cannot|nor|hardly|\w+n't|nooit|niet|geen|zonder)\b[^,;]*$", re.IGNORECASE)
 _ASKS: Final = re.compile(r"\b(?:do|does|did|would|could|should|can|will|am|have|zou|kan|moet)\s+$", re.IGNORECASE)
+# They ask what to do themselves. "I'd go for a walk" and "a film, then bed" are advice then, and no plans
+ASKS_ADVICE: Final = re.compile(
+    r"\bshould (?:i|we|you|one)\b|\b(?:i|we) (?:should|could|can|must)\b|\b(?:can|could) (?:i|we)\b|\bif you were me\b|"
+    r"\bin (?:my|our) (?:place|shoes)\b|\b(?:recommend|suggest|advi[cs]e|tips?|ideas?)\b|"
+    r"\b(?:ik|we|wij) (?:\w+ )?(?:moet|moeten|kan|kunnen|zal|zullen)\b|\b(?:moet|moeten|kan|kunnen|zal|zullen) (?:ik|we|wij)\b|"
+    r"\baan(?:raden|bevelen)\b|\braad\b|\badvies\b|\bals (?:je|jij) mij was\b|\bin mijn plaats\b",
+    re.IGNORECASE,
+)
+I_WOULD: Final = re.compile(r"\b(?:i'd|i would|ik zou|zou ik)\b", re.IGNORECASE)
 # They ask what it does, so that its answer can leave "I" out
 ASKS_DOINGS: Final = re.compile(
     r"\b(?:what|where|how)\b.{0,25}\b(?:you|u|ya)\b.{0,25}\b(?:do|doing|go|going|been|up to|spend)\b|\bday off\b|"
@@ -239,12 +303,17 @@ _TO_THEM: Final = re.compile(r"\b(?:you|your|je|jij|jouw|jullie)\b", re.IGNORECA
 def tells_a_life(sentence: str, message: str = "") -> bool:
     """Tell whether a sentence has it do, plan or own what a plant in a pot cannot. `message` is what it answers."""
     said = IN_QUOTES.sub(" ", straight(sentence))  # somebody else's words
-    if PICTURED.search(said) or PICTURES_TOO.search(straight(message)):
+    message = straight(message)
+    if PICTURED.search(said) or PICTURES_TOO.search(message):
         return False
     if DIRTY_HANDS.search(said) and not GARDENS.search(message):
         return True
+    said = BY_HEAT.sub(" ", FIGURES.sub(" ", said))
+    said = JUST_BAKES.sub(" ", said) if IS_HOT.search(message) else said
+    if is_advice := ASKS_ADVICE.search(message) is not None:
+        said = I_WOULD.sub("you would", said)
     rules = [HAS, DOES, *([] if ITS_OWN_FOOD.search(said) else [EATS])]
-    if ASKS_DOINGS.search(straight(message)) and not _TO_THEM.search(said) and not ITS_OWN_FOOD.search(said):
+    if not is_advice and ASKS_DOINGS.search(message) and not _TO_THEM.search(said) and not ITS_OWN_FOOD.search(said):
         rules.append(WITHOUT_I)
     return any(
         not _NO.search(said[: found.end()]) and not _ASKS.search(said[: found.start()]) for rule in rules for found in rule.finditer(said)
@@ -315,15 +384,21 @@ class Claims:
         ))
 
     def _subjects(self, text: str) -> frozenset[str]:
-        return frozenset(one for one in subjects(text, self._words_of_names) - CHOOSING if not HOW.fullmatch(one))
+        return frozenset(one for one in subjects(text, self._words_of_names) - CHOOSING - PLAYING if not HOW.fullmatch(one))
 
     def _objects(self, rule: re.Pattern[str], said: str) -> Iterator[frozenset[str]]:
         """Return the subjects of what somebody is told to have said, for each time that a sentence does so."""
         for found in rule.finditer(said):
             before, after = said[: found.start()], said[found.end() :]
             what = after if LIKE.search(before) else _first_clause(after)
-            if not _NOT_REAL.search(before) and (words := self._subjects(what)):
+            words = self._subjects(what)
+            is_state = rule is YOU_SAID and self._is_state(words, self._who)
+            if words and not is_state and not _NOT_REAL.search(before):
                 yield words
+
+    def _is_state(self, words: frozenset[str], key: str | None) -> bool:
+        """Tell whether a claim is only that they told how they feel, and they did say something. Theirs can have been other words."""
+        return words <= STATES and any(self._subjects(one.text) for one in self._lines if one.by == key)
 
     def _texts(self, words: frozenset[str], *, by: str | None) -> list[str]:
         """Return what was said by somebody, with what the plant was told, and with what is older if these do not hold the words.
@@ -374,7 +449,7 @@ class Claims:
             name = found["name"].casefold()
             key = self._names.get(name)
             words = self._subjects(_first_clause(said[found.end() :]))
-            if _NOT_REAL.search(said[: found.start()]) or (key and not words):
+            if _NOT_REAL.search(said[: found.start()]) or (key and (not words or self._is_state(words, key))):
                 continue
             lines = [*self._lines, *self._older(words or frozenset({name}))]
             texts = [one.text for one in lines if (key and one.by == key) or is_named(one.text, {name})]

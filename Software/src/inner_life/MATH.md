@@ -559,10 +559,13 @@ Home: `claims.py`, on together with its own mind. Word rules in English and Dutc
 subjects (9l, without words for choosing and adverbs) are looked for in the talk, their message, recalled memories, known facts, what else the prompt told, and
 then in all talks of 90 days that the ears may know. One word has to be there, two when the claim has four or more. What *you* said counts only from them, with
 its own words of this talk; what *I* said only from itself; a joke or story only from people or this talk, so that its own bread is not their pun. A quote has to
-be literal, and for a "last" question from their last 2 lines. A claim without a subject is let through.
+be literal, and for a "last" question from their last 2 lines. A claim without a subject is let through, and so is one that only tells how somebody feels
+("you said you're worn out") when they have said anything: it can be a fair way to put "I'm exhausted", which no word rule can see. "We played" names no subject.
 
-**A life.** Walking, travelling, meals, coffee, films, books, games, hands, eyes and possessions, said of itself. When they ask what it does, "I" can be left out.
-Let through: `if I`, wishes, dreams, "no" before it, its own food (light, water), opinions. The rules for notes (9k) are stricter and stay apart.
+**A life.** Walking, travelling, trains, meals, coffee, films, books, video games, errands, jobs, parties, hands, eyes and possessions, said of itself. When they ask
+what it does, "I" can be left out, but not when they ask what to do themselves: "a film, then bed" is advice then. Let through: `if I`, wishes, dreams, "no" before
+it, its own food (light, water), opinions, the games that it plays with people, fixed phrases ("fingers crossed", "keep my eyes open", "in mijn ogen") and baking or
+cooking in the heat. The rules for notes (9k) are stricter and stay apart.
 
 **What follows.** One more call that names the sentence, the same call as the one of 9l when both are due. If a claim is left, its sentence goes; if that would
 leave nothing, the draft stays. The reason of the reply says that it happened, never what, because `/forget` does not read it. Nothing else is kept.
@@ -571,7 +574,9 @@ leave nothing, the draft stays. The reason of the reply says that it happened, n
 a private matter, a request to forget, and when they ask for a story.
 
 **Tried** without a model on 353 recorded answers with the talks so far as support. The rules were made on the first 185: 5 flagged, all invented (a first version flagged one good answer too). The other 168 were
-looked at once; 3 were flagged wrongly, and the rules were changed for these, so the 0 of now is no independent result.
+looked at once; 3 were flagged wrongly, and the rules were changed for these, so the 0 of now is no independent result. A later review wrote 66 honest and 30 invented lines, difficult on purpose: 19 and 20 were flagged,
+and 3 and 26 after a change of the rules. On 48 honest and 22 invented lines that no rule had been made for, 1 and 19 were flagged, before the change 7 and 12.
+What is still missed: rarer lives ("I grew up in Ohio"), a feeling that they did not tell, and a game with somebody with whom it played none.
 
 ## 9n. Coming back later
 
