@@ -63,6 +63,7 @@ SOMETHING_ELSE: Final = 0.1
 QUESTION_HOLDS: Final = 0.1  # a question asks for something, however small it is
 # How much somebody's trouble depends on whether it likes them: little, because need asks for no merit
 CARE_FOR_ANYBODY: Final = 0.8
+NOT_CURT: Final = 0.1  # concern for somebody from which it is not very short with them, whatever they talk about now
 IN_NEED: Final = 0.9  # trouble that needing help stands for at least
 # What it can do once too often in a row. Caring and standing its ground are not among them
 WEARS_OFF: Final = frozenset({"dig in", "say your view", "play along", "tease back", "take it lightly", "turn to them"})
@@ -271,11 +272,13 @@ def asks_times(found: tuple[Impulse, ...], *, has_just_asked: bool) -> float:
 
 def directions(
     found: tuple[Impulse, ...], feeling: Pad, chance: float, *, with_length: bool = True, earlier: Sequence[str] = (),
+    concern: float = 0.0,
 ) -> tuple[str, ...]:
     """Put impulses in words for the model, and how much it has to say, without naming a feeling.
 
     `chance`, from 0 to 1, lets lengths differ from line to line, as they do between people. `with_length` is off when
     something else sets how long the answer is. `earlier` holds its own lines of this talk, so that it does not leave everything open.
+    `concern` is how much the trouble of whoever speaks weighs on it.
     """
     if not found:
         return ()
@@ -285,7 +288,7 @@ def directions(
     short = max(0.05, min(0.85, 0.25 - 0.6 * feeling.pleasure - 0.3 * feeling.arousal + (0.4 if is_brief else 0.0)))
     long = max(0.0, min(1 - short, 0.06 + 0.25 * max(0.0, feeling.pleasure + feeling.arousal) + (0.1 if has_more else 0.0)))
     length = SHORT if chance < short else LONG if chance > 1 - long else PLAIN
-    if found[0].name in CARING | {"say how it is"} and length == SHORT:
+    if length == SHORT and (concern >= NOT_CURT or found[0].name in CARING | {"say how it is"}):
         length = PLAIN  # its own mood is no reason to be short with somebody who feels bad
     is_open = found[0].name in {"dig in", "say your view"} and any(OPEN_ENDED.match(line) for line in earlier[-OPENERS_KEPT:])
     return (

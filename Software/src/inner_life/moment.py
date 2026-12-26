@@ -1293,6 +1293,7 @@ class Life:
             "joke": joke.text if joke else None,
             "impulses": () if is_tale else directions(
                 wants, _shown_to_them(state), chance, with_length=is_plain, earlier=self._own_lines(event, state),
+                concern=state.mood.concern_for(key_of(state.talks_with)),
             ),
             "meant": self._meant(event, state),
             **self._told_notes(self._brought_up(event, heard, state, wants)),

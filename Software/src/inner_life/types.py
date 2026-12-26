@@ -360,6 +360,8 @@ class Concern(Shape):
 
     size: Unit
     time: AwareDatetime  # when they told it
+    told: Unit = 0.0  # its size then
+    also: tuple[AwareDatetime, ...] = ()  # when they told more of it that is not kept by itself, so that forgetting finds it
 
 
 class MoodState(Shape):

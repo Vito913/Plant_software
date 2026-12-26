@@ -829,6 +829,45 @@ def test_what_they_want_forgotten_no_longer_weighs() -> None:
     assert set(life.state.mood.concerns) == {"ben"}
 
 
+def test_a_grief_told_in_many_words_goes_with_the_first_of_them() -> None:
+    fact = "their father died"
+    life = alive(news=GRIEF | {"facts": ({"text": fact},)}, sad=GRIEF, forget={"asks_to_forget": True, "forget": (fact,)})
+    life.hear("news", NOON, "Anna")
+    for minute in range(1, 7):
+        life.hear("so sad", NOON + timedelta(minutes=minute), "Anna")
+    life.hear("forget that", NOON + timedelta(minutes=8), "Anna")
+    assert not life.state.mood.concerns
+
+
+def test_a_small_trouble_among_many_words_of_grief_is_no_part_of_it() -> None:
+    exam = "they failed an exam"
+    life = alive(
+        news=GRIEF, sad=GRIEF, exam=BREAK_UP | {"trouble": 0.4, "facts": ({"text": exam},)},
+        forget={"asks_to_forget": True, "forget": (exam,)},
+    )
+    for minute, words in enumerate(("news", "exam went badly", *["so sad"] * 5, "forget the test")):
+        life.hear(words, NOON + timedelta(minutes=minute), "Anna")
+    assert life.state.mood.concern_for("anna") > 0.7
+
+
+def test_to_forget_a_later_smaller_trouble_leaves_the_older_grief() -> None:
+    exam = "they failed an exam"
+    life = alive(
+        news=GRIEF, exam=BREAK_UP | {"trouble": 0.4, "facts": ({"text": exam},)}, forget={"asks_to_forget": True, "forget": (exam,)},
+    )
+    life.hear("news", NOON, "Anna")
+    life.hear("exam went badly", NOON + timedelta(hours=14), "Anna")
+    life.hear("forget the test", NOON + timedelta(hours=14, minutes=1), "Anna")
+    assert [one.time for one in life.state.mood.concerns["anna"]] == [NOON]
+
+
+@pytest.mark.parametrize("name", ["dig in", "take it lightly"])
+def test_it_is_not_curt_with_whoever_told_of_trouble(name: str) -> None:
+    found, low = (subject.Impulse(name, 1.0),), Pad(pleasure=-0.4, arousal=0.0, dominance=0.0)
+    assert subject.SHORT in subject.directions(found, low, 0.0)
+    assert subject.SHORT not in subject.directions(found, low, 0.0, concern=0.3)
+
+
 def test_to_forget_something_else_does_not_end_the_grief() -> None:
     exam = "they failed an exam"
     life = alive(

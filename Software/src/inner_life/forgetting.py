@@ -18,6 +18,7 @@ from .games import FORGETS as FORGETS_SCORE, FORGETS_ALL, cleaned as cleaned_gam
 from .jokes import meant as meant_jokes, without as without_jokes
 from .knowing import FORGOTTEN, about_words, is_named, same, shares, subjects
 from .later import without as without_left_open
+from .mood import SAME_TROUBLE
 from .opinions import SOMEONE, key_of
 from .own_mind import without as without_notes
 from .photos import shown_by
@@ -29,7 +30,6 @@ from .types import Act, Concern, Episode, Exchange, Joke, Known, LifeState, Look
 REQUEST: Final = "(asked for something to be forgotten)"
 GONE: Final = "It is forgotten."
 GONE_DUTCH: Final = "Het is vergeten."
-SAME_TROUBLE: Final = 2.0  # times as bad as a trouble that is forgotten, up to which another of theirs is taken as part of it
 COMPARED: Final = 100  # letters, because words are kept cut to different lengths
 # Everything that somebody had with the plant, but not "everything about my exam" or "everything Ben told you"
 ALL: Final = re.compile(
@@ -387,13 +387,13 @@ class Forgetting(NamedTuple):
             return episode if facts == episode.facts else episode.model_copy(update={"facts": facts})
 
         def is_gone(one: Concern) -> bool:
-            return one.time.astimezone(UTC) in self.times or one.time in gone
+            return any(time.astimezone(UTC) in self.times or time in gone for time in (one.time, *one.also))
 
         theirs = mood.concerns.get(self.name, ())
         if any(map(is_gone, theirs)):
-            # What they said more of it goes too, but not something far worse
-            most = SAME_TROUBLE * max(one.size for one in theirs if is_gone(one))
-            left = tuple(one for one in theirs if one.size > most)
+            # What they said more of it goes too, but not something far worse. An older one has faded, so what counts is how bad it was
+            most = SAME_TROUBLE * max(one.told for one in theirs if is_gone(one))
+            left = tuple(one for one in theirs if one.told > most)
             others = {who: told for who, told in mood.concerns.items() if who != self.name}
             mood = mood.model_copy(update={"concerns": others | ({self.name: left} if left else {})})
         episodes = tuple(map(cleaned, mood.episodes))

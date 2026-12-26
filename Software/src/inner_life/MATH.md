@@ -549,7 +549,10 @@ talk moves to that name. Every number here is a design choice, since research gi
   offence and regret.
 - When that person is well again (their mood $m > 0$), $1 - m^2$ of theirs is left. Nothing else touches it: no water, no joke of somebody else.
 - When they want something forgotten, a trouble goes if it was told at a time that goes, with whatever of theirs is at most twice as bad
-  (`SAME_TROUBLE`), because more that was said about it belongs to it. To forget a joke or a failed exam does not end a grief.
+  (`SAME_TROUBLE`), because more that was said about it belongs to it. Compared is how bad each was when they told it, since an older one has faded.
+  Three tellings are kept for each person; the times of others about as bad stay with the lightest of them, so that forgetting still finds them.
+  To forget a joke or a failed exam does not end a grief.
+- From 0.1 (`NOT_CURT`, a choice) of theirs on, it is never told to be very short with that person, also when they turned to something else.
 
 It never makes the plant cooler: impulses, how much it feels like talking, episodes and the resting mood all use the feeling without it, and it sets the tone
 only towards that person. What it does is "stay close", with a pull of $1.4\,c_p$ for the news itself. After that the pull is

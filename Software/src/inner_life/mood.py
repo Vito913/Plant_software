@@ -45,6 +45,7 @@ HOLDS_ROUNDS: Final = 2.0  # times `repeat_hours`: a body that has not told of a
 CONCERN: Final = EMOTIONS["sad"]  # what the worst trouble of somebody adds to the feeling
 CONCERN_GONE: Final = 0.02
 CONCERNS_EACH: Final = 3  # troubles kept of one person
+SAME_TROUBLE: Final = 2.0  # times as bad as a trouble that is forgotten, up to which another of theirs is taken as part of it
 CONCERNS_MOST: Final = 8  # people of whom one is kept
 CLEARLY_UNMET: Final = 0.5  # comfort up to which a need can be what hurts in a moment about something else
 
@@ -191,7 +192,7 @@ def cared(state: MoodState, worry: float, by: str, now: datetime) -> MoodState:
         return state.model_copy(update={"concerns": others | eased})
     if worry < CONCERN_GONE:
         return state
-    return _with_concerns(state, by, (Concern(size=min(1.0, worry), time=now),))
+    return _with_concerns(state, by, (Concern(size=min(1.0, worry), time=now, told=min(1.0, worry)),))
 
 
 def concern_moved(state: MoodState, old: str, new: str, since: datetime) -> MoodState:
@@ -206,7 +207,11 @@ def concern_moved(state: MoodState, old: str, new: str, since: datetime) -> Mood
 
 def _with_concerns(state: MoodState, who: str, told: tuple[Concern, ...]) -> MoodState:
     every = sorted((*state.concerns.get(who, ()), *told), key=lambda one: (one.size, one.time))
-    concerns = state.concerns | {who: tuple(every[-CONCERNS_EACH:])}
+    lighter, kept = every[:-CONCERNS_EACH], every[-CONCERNS_EACH:]
+    if joined := [one for one in lighter if SAME_TROUBLE * one.told >= kept[0].told]:  # a small one is no part of a grief
+        times = {time for one in (*joined, kept[0]) for time in (one.time, *one.also)} - {kept[0].time}
+        kept[0] = kept[0].model_copy(update={"also": tuple(sorted(times))})
+    concerns = state.concerns | {who: tuple(kept)}
     if len(concerns) > CONCERNS_MOST:
         lightest = min(concerns, key=lambda key: max(one.size for one in concerns[key]))
         concerns = {key: kept for key, kept in concerns.items() if key != lightest}
