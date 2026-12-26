@@ -11,6 +11,7 @@ writes, links, changes and drops: chosen. (3) Likes that shift by formula: tidy,
 - It starts empty. Four kinds of notes: thing, belief, way (of talking), self. Links in its own words make them hang together, as in an ontology.
 - Once a day in its own time it looks back at its talks and how its words landed, and changes at most three notes, one of them new.
 - Every view has a reason of its own: why this would matter to a being like it. That it came up, or that it said so, is none.
+- A view never rests on something that it cannot have done, such as tasting or playing. It judges the thing itself.
 - Nothing said in a talk changes a note at once. The old versions stay readable. Unused notes fade.
 - A talk brings up the few notes that are about its subject, without an extra call.
 - People can read the notes on the page, not edit them.

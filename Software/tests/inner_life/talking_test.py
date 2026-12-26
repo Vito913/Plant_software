@@ -737,6 +737,21 @@ def test_a_few_words_that_want_nothing_can_get_only_a_sign(message: str, *, is_e
     assert home.life.state.talked.load <= 2
 
 
+def test_after_a_sign_comes_an_answer() -> None:
+    home = Household(dice=ALWAYS)
+    home.say()
+    replies = []
+    for _ in range(4):
+        home.now += timedelta(minutes=1)
+        replies.append(home.life.hear("Haha okay", home.now, "Anna", can_nod=True).reply.text is not None)
+    assert replies == [False, True, False, True]
+
+
+def test_the_first_words_of_a_talk_get_more_than_a_sign() -> None:
+    home = Household(dice=ALWAYS)
+    assert home.life.hear("Haha okay", home.now, "Anna", can_nod=True).reply.text
+
+
 def test_where_no_sign_can_be_given_it_answers() -> None:
     home = Household(dice=ALWAYS)
     home.say()

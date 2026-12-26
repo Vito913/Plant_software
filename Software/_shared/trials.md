@@ -10,6 +10,7 @@ From `Software/`:
 
 - `run` is free by default: simple rules answer, there is no listener and no own time, so it proves only that the parts are connected.
 - `--paid` lets Claude answer, listen and look back, for about 230 calls in three weeks. The first one also downloads the small text model that finds earlier answers (80 MB, free). **Ask the owner first.** `--most-calls` is a hard limit.
+- `--mornings` lets something happen to the plant on most mornings: water, cold, dry soil, being moved. Without it its body lacks nothing all the time. Compare such a trial only with others like it.
 - Stopped, or at its limit: the same command goes on after the last whole day. At the limit it needs a higher `--most-calls`.
 - A finished trial is never written again; take a new name. Trials of the same script can be compared on the page.
 - `show` serves only the trials, at http://127.0.0.1:8090, without a plant and without cost. The page of a living plant has the same tab.

@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from .config import Comfort, Settings
 from .emotions import CLEAR_SIDE, MILD, SIDES, describe
-from .knowing import NOT_YET
+from .knowing import NOT_YET, subjects
 from .opinions import SOMEONE
 from .ports import LanguageModel, ServiceError
 from .reasons import ago, quoted, straight
@@ -82,6 +82,10 @@ type Forgot = Literal["gone", "unknown", "unclear"]
 type Beside = Literal["now", "later"]  # it joins in with others: at once, or with a question to everybody that nobody answered
 BACKGROUND: Final = "What you notice now. It is background, so leave it out unless they ask about it or it just changed:"
 OWN_VIEWS: Final = "Where you stand on this yourself, from your own notes:"
+OF_ITS_DAY: Final = (
+    "Something from your own day that they do not know yet. If their words leave room, mention it in a few words, as anybody tells how "
+    "the day was. Otherwise leave it out:"
+)
 SAID: Final = "What you said about this in earlier talks, oldest first. The last one is where you stood most recently:"
 CLAIMED: Final = (
     "They tell you what you said before. Check that against your own words here. If it is not there, you do not remember saying it: "
@@ -132,10 +136,22 @@ def feeling_in_words(feeling: Pad) -> str:
     return f"{describe(feeling)} ({', '.join(sides)})" if sides else describe(feeling)
 
 
+# A time of day or a stretch of time, as in "3am", "7:30" and "8 minute songs". The number is the first group that holds something
+IN_TIME: Final = (
+    r"(?:\s*(?:am|pm|o'?clock|uur)\b|\s+(?:in the (?:morning|afternoon|evening)|at night|'?s (?:ochtends|middags|avonds|nachts))\b|"
+    r"[ -]?(?:second|minute|min|hour|day|week|month|year|seconde|minuut|minuten|dag|dagen|weken|maand|maanden|jaar)(?:s|en)?\b)"
+)
+TIME_TYPED: Final = re.compile(rf"(?<![\w.,:])(?:(\d{{1,2}}:\d\d)(?!\w)|(\d{{1,3}}){IN_TIME})", re.IGNORECASE)
+
+
 def names_in(state: LifeState, *more: str | None) -> set[str]:
     """Return the names of everybody whom the plant knows or talked with, and `more`."""
     lines = (*state.talk, *state.exchanges)
     return {name for name in (*(one.name for one in state.opinions), *(line.who for line in lines), state.talks_with, *more) if name}
+
+
+def _names_as_words(state: LifeState, *more: str | None) -> frozenset[str]:
+    return frozenset(word for name in names_in(state, *more) for word in name.casefold().split())
 
 
 def without_names(text: str, names: Iterable[str], typed: str = "") -> str:
@@ -146,15 +162,21 @@ def without_names(text: str, names: Iterable[str], typed: str = "") -> str:
     Args:
         text: What the plant says or wants to say
         names: Whom it knows
-        typed: What the person wrote. A handle in it, such as "Vito913", may be said back
+        typed: What the person wrote. A handle in it, such as "Vito913", may be said back, and so may a time, such as "3am"
     """
+    text = _without_times(straight(text), straight(typed))
     known = {straight(" ".join(name.split())) for name in names if name.strip()[:1].isalpha()}
     known = {name for name in known if any(letter.isdigit() for letter in name)}.union(HANDLE.findall(straight(typed)))
-    text = straight(text)
     if not known:
         return text
     longest_first = "|".join(re.escape(name) for name in sorted(known, key=len, reverse=True))
     return re.sub(rf"(?<!\w)(?:{longest_first}){NO_MEASURE}", "somebody", text, flags=re.IGNORECASE)
+
+
+def _without_times(text: str, typed: str) -> str:
+    """Put "some time" for each time whose number they typed as a time themselves. Any other number can be a measurement."""
+    numbers = {found[1] or found[2] for found in TIME_TYPED.finditer(typed)}
+    return TIME_TYPED.sub(lambda found: "some time" if (found[1] or found[2]) in numbers else found[0], text) if numbers else text
 
 
 def respond(
@@ -188,6 +210,7 @@ def respond(
     said: Sequence[str] = (),
     look_up: Callable[[str], Sequence[str]] | None = None,
     is_claimed: bool = False,
+    of_its_day: str | None = None,
 ) -> Reply:
     """Let the plant say something about this moment.
 
@@ -219,6 +242,7 @@ def respond(
         said: What it said about the subject in earlier talks
         is_claimed: They tell what it said before, which can be wrong
         look_up: Finds more of that for a draft, which is then gone over once
+        of_its_day: Something that happened to it since they last talked, which it may mention
         meant: Its own earlier words that they ask about with a short "why"
         shows_itself: False leaves out its body, its feeling and where that comes from, since the talk is about something else
 
@@ -247,9 +271,10 @@ def respond(
                               shows_itself=shows_itself, with_month=impulses is not None)
     prompt += f"\n\n{_listed(OWN_VIEWS, views)}" if views else ""
     prompt += f"\n\n{OWN_WAY} {way}" if way else ""
+    prompt += f"\n\n{OF_ITS_DAY}\n- {of_its_day}" if of_its_day else ""
     prompt += f"\n\n{_listed(SAID, said)}" if said else ""
     if situation.event.message is not None:
-        prompt += f"\n\n{_words_now(situation.event, state, beside)}"
+        prompt += f"\n\n{_words_now(situation.event, state, beside, is_quoted=bool(impulses) and not meant)}"
     if meant:
         prompt += f" They ask about what you said yourself just before: {quoted(meant, LINE_KEPT)} {YOUR_OWN_WORDS}"
     prompt += f" {CLAIMED}" if is_claimed else ""
@@ -458,8 +483,8 @@ def _moment_in_words(
     return "\n\n".join(block for block in blocks if block)
 
 
-def _words_now(event: Event, state: LifeState, beside: Beside | None) -> str:
-    """Tell the words that were just said, and to whom."""
+def _words_now(event: Event, state: LifeState, beside: Beside | None, *, is_quoted: bool = False) -> str:
+    """Tell the words that were just said, and to whom; with `is_quoted` also which line of its own a mere reaction is about."""
     if beside:
         says = "asked everybody this a while ago, and nobody has answered" if beside == "later" else f"says to {event.to or 'the others'}"
         return f"{event.who or 'A person'} {says}: {quoted(event.message or '')}"
@@ -468,6 +493,9 @@ def _words_now(event: Event, state: LifeState, beside: Beside | None) -> str:
         name = event.who or "the person"
         follows = ", right after your last words" if talk[-1].speaker == "plant" and talk[-1] is state.talk[-1] else ""
         says = f"Now {name} says{to}{follows}: {quoted(event.message or '')}"
+        # "Haha I love that" and "too long" name nothing
+        if is_quoted and follows and not subjects(event.message or "", _names_as_words(state, event.who)):
+            says += f"\n\nThey react to your last words, not to an earlier line of yours: {quoted(talk[-1].text, LINE_KEPT)}"
         return f"{says}\n\nAnswer that, as the next line of this talk."
     return f"{event.who or 'A person'} says{to or ' to you'}: {quoted(event.message or '')}\n\nAnswer them."
 

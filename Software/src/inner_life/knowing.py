@@ -105,6 +105,26 @@ def about_words(text: str) -> frozenset[str]:
     return frozenset(word for word in re.findall(r"[^\W_]+", text.casefold()) if (len(word) > 2 or word.isdigit()) and word not in COMMON)
 
 
+# Words of any talk that `about_words` lets through
+FILLER: Final = frozenset(
+    """
+    though honestly mostly maybe actually obviously basically literally exactly probably definitely whats thats dont didnt isnt cant
+    doesnt wont youre theyre ive hes shes lets gonna wanna kinda haha hahaha lol lmao bro dude okay sure yeah yep nah nope depends
+    depend means mean kind kinds sort part parts bit stuff point whole ever even else rather instead around through down away off out
+    yet already almost enough far first last next best better worst worse great fair fine true false wrong right real different answer
+    question mind interesting funny agree
+    find finds found lost one ones try keep keeps kept sound sounds sounded believe guess suppose reason
+    reasons favorite favourite hold holds put puts use used whether eigenlijk misschien gewoon echt beste beter soort beetje eerst
+    laatste volgende vraag antwoord hangt vanaf wel toch
+    """.split(),  # noqa: SIM905 - one word a line would hide them
+)
+
+
+def subjects(text: str, names: frozenset[str] = frozenset()) -> frozenset[str]:
+    """Return the words of a text that name a subject. A reaction such as "haha ok", "good point" or "why that one" has none."""
+    return about_words(straight(text).replace("'", "")) - FILLER - names
+
+
 def is_alike(one: str, other: str) -> bool:
     """Tell whether two words are forms of the same: "exam" and "exams", "pregnant" and "pregnancy"."""
     if one == other:

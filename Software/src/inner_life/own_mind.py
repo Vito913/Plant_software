@@ -64,6 +64,20 @@ CLAIMS_TO_HAVE: Final = re.compile(
     re.IGNORECASE,
 )
 NO_NEW_NOTE: Final = "You wrote a new note lately, so write no new one now: it would not be kept. You can still change or drop one."
+# It has a body in a pot and hears people talk. It can judge a game or a dish, but not from having played or tasted it
+MADE_UP: Final = re.compile(
+    r"\bi(?:'ve| have| had)?(?: (?:once|always|often|already|just|only|really|even|still|usually|sometimes|also))* "
+    r"(?:ate|eat|eaten|tast(?:e|ed)|drank|drink|drunk|cook(?:ed)?|watch(?:ed)?(?! the light)|saw|seen|"
+    r"read|tried|visit(?:ed)?|travel(?:l?ed)?|"
+    r"play(?:ed)?(?! (?:with|along|on|down)\b))\b|"
+    r"\b(?:when|whenever|if|after|every time|each time) i (?:lose|lost|win|won)\b|"
+    r"\bwhen i was (?:in|at|on) (?:a|an|the)\b|"
+    r"\bmy (?:last|first|own|favou?rite) (?:\w+ )?(?:game|match|round|loss|win|meal|bite|sip|trip|visit)\b|"
+    r"\bmy (?:tongue|mouth|taste buds|stomach|teeth|eyes|ears|nose)\b|"
+    r"\b(?:tastes?|smells?|flavou?r|sharpness|sweetness|bitterness|sourness)\b[^.]{0,40}\b(?:to|for|hits?|bothers?) me\b|"
+    r"\b(?:giv|throw|hand)\w* me\b[^.]*\bto (?:face|fight|beat|explore|build|play|eat|taste|watch)\b",
+    re.IGNORECASE,
+)
 # Words that are in talks about anything, so that they would bring up a note all the time
 TOO_GENERAL: Final = frozenset(
     """
@@ -434,13 +448,14 @@ def _why_unfit(wish: _Wish) -> str | None:
         return "it has to be shorter"
     if len(wish.why.split()) < WHY_FEWEST or NO_REASON.search(straight(wish.why)):
         return "that tells how it came up, not why you think so"
-    if CLAIMS_TO_HAVE.search(straight(f"{wish.text} . {wish.why}")):
-        return "it tells of something that you never did, such as eating or playing. Say what draws you in or puts you off without that"
+    told = straight(f"{wish.text} . {wish.why}")
+    if CLAIMS_TO_HAVE.search(told) or MADE_UP.search(told):
+        return "it tells of something that you never did, tasted or saw. Say what the thing itself is like"
     return None
 
 
 def why_not(wish: _Wish, state: LifeState, name: str | None = None) -> str | None:
-    """Tell why a note may not be kept, None when it may. This is about whom it could harm, never about what it thinks."""
+    """Tell why a note may not be kept, None when it may. This is about harm and what is made up, never about taking a side."""
     if why := _why_unfit(wish):
         return why
     whole = " . ".join([wish.name, wish.text, wish.why, *wish.words, *(f"{one.how} {one.to}" for one in wish.links)])

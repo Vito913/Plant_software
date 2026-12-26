@@ -12,7 +12,7 @@ from src.inner_life.moment import Life
 from src.inner_life.mood import current, faded, stirred
 from src.inner_life.opinions import after_words, find
 from src.inner_life.response import read_prompt
-from src.inner_life.types import Heard, LifeState, MoodState, Note, Opinion, OwnMind, Pad
+from src.inner_life.types import Heard, Hurt, LifeState, MoodState, Note, Opinion, OwnMind, Pad
 from tests.inner_life.fakes import NOON, FakeModel, FakeStore, make_reading
 from tests.inner_life.people_test import Script, make_life
 
@@ -477,3 +477,49 @@ def test_a_question_gets_its_view(text: str) -> None:
 def test_a_question_does_not_always_ask_for_a_view(text: str, meaning: dict[str, object], first: str) -> None:
     life = alive(**{re.split(r"\W", text)[0]: {"about_plant": False, **meaning}})
     assert life.hear(text, NOON, "Sam").impulses[0] == first
+
+
+# ---------- a friend, not a columnist ----------
+
+SMALL_HURT = person(hurts=(Hurt(time=NOON, what="said it was boring", size=0.3, left=0.15, updated=NOON),))
+
+
+def test_a_small_old_hurt_does_not_spoil_a_joke_or_a_question() -> None:
+    assert wants({"fun": 0.6, "interest": 0.3}, who=SMALL_HURT)[0] == "play along"
+    for line in ({"interest": 0.2, "fun": 0.3}, {"interest": 0.5}):
+        assert "keep your distance" not in wants(line, who=SMALL_HURT)
+
+
+def test_a_small_question_gets_a_small_answer_and_a_real_one_a_view() -> None:
+    def first(interest: float) -> str:
+        return impulses(heard(interest=interest), Pad(), None, LifeState.newborn(NOON), NOON, SETTINGS, is_asked=True)[0].name
+
+    assert first(0.1) == "take it lightly"
+    assert first(0.7) == "say your view"
+
+
+def test_what_they_tell_of_their_own_is_about_them() -> None:
+    moment = alive(i=STORY | {"interest": 0.4}).hear("i bought a really expensive coffee machine", NOON, "Anna")
+    assert moment.impulses[0] == "turn to them"
+
+
+def test_a_reaction_comes_with_the_line_that_it_is_about() -> None:
+    model = FakeModel("Stubborn is fine when it guards something.")
+    life = alive(model=model, stubborn=STORY, love=SMALL | {"their_mood": 0.6})
+    life.hear("is it good to be stubborn", NOON, "Anna")
+    life.hear("haha i love that", NOON + timedelta(minutes=1), "Ben")
+    assert 'not to an earlier line of yours: "Stubborn is fine' in model.prompts[-1][1]
+
+
+def test_first_words_can_bring_up_its_own_day_once() -> None:
+    model = FakeModel("Hey.")
+    life = alive(model=model, hey=SMALL, back=SMALL)
+    life._dice = lambda _: 0.0
+    dry = NOON - timedelta(minutes=30)
+    for minute, soil in ((0, 20.0), (1, 45.0)):
+        life.sense(make_reading(dry + timedelta(minutes=minute), soil_moisture=soil))
+        life.tick(dry + timedelta(minutes=minute))
+    life.hear("hey", NOON, "Anna")
+    assert "Something from your own day" in model.prompts[-1][1]
+    life.hear("back", NOON + timedelta(minutes=1), "Anna")
+    assert "Something from your own day" not in model.prompts[-1][1]

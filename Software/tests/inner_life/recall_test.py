@@ -12,7 +12,7 @@ import pytest
 from src.inner_life.config import Settings, Switches
 from src.inner_life.ports import ServiceError
 from src.inner_life.recall import Relation, recall, search
-from src.inner_life.types import EventKind, Need, Pad
+from src.inner_life.types import EventKind, Exchange, Need, Pad
 
 from .fakes import AFRAID, HAPPY, NOON, WordEmbedder, make_body, make_memory, make_situation
 
@@ -32,6 +32,13 @@ class BrokenEmbedder(WordEmbedder):
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
         msg = f"no model for {len(texts)} texts, {self.name} is broken"
         raise ServiceError(msg)
+
+
+class SameEmbedder(WordEmbedder):
+    """Finds every text alike."""
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        return [super(SameEmbedder, self).embed(["same"])[0] for _ in texts]
 
 
 def surfaced(situation: Situation, memories: Sequence[Memory], feeling: Pad | None = None, **changes: object) -> tuple[RecalledMemory, ...]:
@@ -341,3 +348,41 @@ def test_five_thousand_memories_are_fast() -> None:
     started = time.perf_counter()
     assert len(surfaced(DRY, memories, AFRAID, embedder=ReadyEmbedder())) == 3
     assert time.perf_counter() - started < 0.8
+
+
+# ---------- earlier talks ----------
+
+TALKED = {"kind": "talk", "event_kind": EventKind.CHAT, "needs": {}, "who": ("Tom",), "story": ""}
+PIZZA = {**TALKED, "facts": ("Tom and the plant talked for 31 minutes.", 'Tom said: "pineapple on pizza is the best thing ever"')}
+
+
+def chat(message: str) -> Situation:
+    return make_situation(kind=EventKind.CHAT, time=NOW, message=message)
+
+
+def line(text: str) -> Exchange:
+    return Exchange(time=NOW - timedelta(minutes=1), speaker="person", text=text, who="Tom")
+
+
+@pytest.mark.parametrize("message", ["why?", "lol tom", "hm good point", "haha i love that", "why that one"])
+def test_a_reaction_stays_in_the_talk_that_goes_on(message: str) -> None:
+    assert not surfaced(chat(message), [make_memory(**PIZZA)], talk=[line("pineapple on pizza is the best thing ever")],
+                        embedder=SameEmbedder())
+
+
+def test_a_new_subject_does_not_bring_back_what_was_said_just_before_it() -> None:
+    assert not surfaced(chat("do you believe in luck?"), [make_memory(**PIZZA)], talk=[line("pineapple on pizza is the best thing")])
+
+
+def test_an_earlier_talk_comes_back_for_its_own_subject_also_soon_again() -> None:
+    lately = make_memory(**PIZZA, times_recalled=1, last_recalled=NOW - timedelta(hours=1))
+    assert surfaced(chat("still against pineapple on pizza?"), [lately], embedder=SameEmbedder())
+
+
+def test_an_earlier_talk_rests_after_it_came_back() -> None:
+    message = "the best thing ever is a thing on a thing"  # as chatty as that talk, and about nothing in it
+    fresh = make_memory(**PIZZA)
+    rested = fresh.model_copy(update={"times_recalled": 1, "last_recalled": NOW - timedelta(hours=1)})
+    likely = SETTINGS.model_copy(update={"recall_floor": 0.01})
+    found = [bool(surfaced(chat(message), [one], settings=likely, embedder=SameEmbedder())) for one in (fresh, rested)]
+    assert found == [True, False]

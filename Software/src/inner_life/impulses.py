@@ -11,7 +11,7 @@ import re
 from typing import Final, NamedTuple
 
 from .config import Settings
-from .opinions import cares_about, key_of, soreness, trust_in
+from .opinions import SORE, cares_about, key_of, soreness, trust_in
 from .response import read_prompt
 from .types import Heard, LifeState, Opinion, Pad, Talked
 
@@ -44,13 +44,13 @@ OPENERS_KEPT: Final = 4  # last lines of its own
 # How likely it asks something back, times what it is otherwise
 ASKS_MORE: Final = 1.2
 ASKS_LESS: Final = 0.3
-CURIOUS: Final = frozenset({"dig in", "stay close"})
+CURIOUS: Final = frozenset({"dig in", "stay close", "turn to them"})
 CARING: Final = frozenset({"stay close", "make up for it"})
 AT_GOODBYE: Final = CARING | {"take it in"}  # nothing that goes on with a talk which they end
 CARES_ON: Final = 0.4  # how much it still wants to stay close after neutral words
 CARES_HALF_MINUTES: Final = 15.0
 # What it can do once too often in a row. Caring and standing its ground are not among them
-WEARS_OFF: Final = frozenset({"dig in", "say your view", "play along", "tease back"})
+WEARS_OFF: Final = frozenset({"dig in", "say your view", "play along", "tease back", "take it lightly", "turn to them"})
 ROW_LASTS: Final = timedelta(minutes=30)
 MOST_TIRED: Final = 3  # times in a row, from which it does not wear off any more
 OPEN_ENDED: Final = re.compile(r"\W*(?:(?:it|that|dat|het) )?(?:(?:all |really )?depends\b|hangt er ?van af\b|ligt eraan\b)", re.IGNORECASE)
@@ -115,13 +115,14 @@ def used_to(person: Opinion, heard: Heard, liked: float, settings: Settings) -> 
 
 def impulses(
     heard: Heard, feeling: Pad, person: Opinion | None, state: LifeState, now: datetime, settings: Settings, *, rested: float = 1.0,
-    is_asked: bool = False,
+    is_asked: bool = False, tells_own: bool = False,
 ) -> tuple[Impulse, ...]:
     """Work out what it wants to do with words, strongest first: one impulse, or two when they are about as strong.
 
     Somebody in trouble comes before its own mood, and so does what it did wrong. When nobody can tell whether they are upset or
     joking there is none, because `talking` has directions of its own for that. `is_asked` is for a question: who asks wants its
-    view first, and digging into the question instead sounds like dodging it.
+    view first, and digging into the question instead sounds like dodging it. `tells_own` is for words about their own life or
+    doings, which are not there to be judged.
     """
     if heard.needs_help:
         return (Impulse("stay close", 1.0),)
@@ -140,11 +141,15 @@ def impulses(
         "play along": heard.fun * (0.55 + 0.4 * good + 0.2 * stirred - 0.6 * low),
         "dig in": heard.interest * (0.5 + 0.4 * stirred + 0.1 * liked - 0.4 * low),
         "say your view": 0.08 + 0.45 * heard.interest * (0.6 + 0.4 * good) + 0.15 * max(0.0, feeling.dominance) - 0.3 * low
-        + settings.impulse_asked * is_asked,
+        + (settings.impulse_asked if is_asked else -settings.impulse_unasked),
+        # Not everything needs a verdict: a small question gets a small answer
+        "take it lightly": 0.34 - 0.4 * heard.interest - 0.2 * heard.tease + 0.06 * is_asked - 0.5 * heard.offence,
+        "turn to them": (0.22 + 0.4 * heard.interest) * tells_own * (0.5 + 0.5 * liked) * (1 - heard.offence),
         "push back": 1.1 * heard.offence + 0.6 * max(0.0, -heard.regard) + 0.6 * heard.tease * (1 - liked) + 0.3 * low * stirred,
         "be glad with them": 0.75 * max(0.0, heard.their_mood) * (0.3 + 0.7 * liked),
         "take it in": 0.9 * is_nice * (0.4 + 0.6 * liked) if heard.effect >= 0.3 else 0.0,  # a greeting is no compliment
-        "keep your distance": 0.9 * sore + 0.5 * heard.offence * low,
+        # A joke or a plain question from somebody who said something small is not met with it
+        "keep your distance": 0.9 * sore * (sore >= SORE) * (1 - 0.5 * heard.fun) + 0.5 * heard.offence * low,
         "let it go": 0.2 + 0.5 * low + 0.35 * drained + 0.5 * tired - 0.25 * max(heard.interest, heard.fun, is_nice),
     }
     before = state.talked
@@ -207,7 +212,7 @@ def directions(
         return ()
     wanted = [read_prompt("impulses.md", one.name) for one in found]
     has_more = found[0].name in {"dig in", "say your view", "make up for it"}
-    is_brief = found[0].name in {"let it go", "keep your distance"}
+    is_brief = found[0].name in {"let it go", "keep your distance", "take it lightly"}
     short = max(0.05, min(0.85, 0.25 - 0.6 * feeling.pleasure - 0.3 * feeling.arousal + (0.4 if is_brief else 0.0)))
     long = max(0.0, min(1 - short, 0.06 + 0.25 * max(0.0, feeling.pleasure + feeling.arousal) + (0.1 if has_more else 0.0)))
     length = SHORT if chance < short else LONG if chance > 1 - long else PLAIN

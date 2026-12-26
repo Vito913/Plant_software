@@ -11,11 +11,11 @@ from datetime import datetime, timedelta
 import re
 from typing import Final, NamedTuple
 
-from .knowing import JUST_SAID, about_words, called, is_alike, words_of_names
+from .knowing import JUST_SAID, about_words, called, is_alike, subjects, words_of_names
 from .opinions import key_of
 from .own_mind import TO_THEM, TROUBLE_LASTS, is_beside_trouble, is_for_notes
 from .ports import Embedder, LifeStore, ServiceError
-from .reasons import ago, quoted, straight
+from .reasons import ago, quoted
 from .response import CHECK, CLAIMED, SAID
 from .types import LifeState, Moment, MoodState, Opinion
 
@@ -35,18 +35,6 @@ TELLS_WHAT_IT_SAID: Final = re.compile(
     r"(?! (?:to )?(?:that|this|so)?\W*$)|\b(?:je|jij) (?:zei|zegt|vertelde|beloofde|noemde)\b|\b(?:zei|vertelde|beloofde) (?:je|jij)\b",
     re.IGNORECASE,
 )
-# Words of any talk that `about_words` lets through
-FILLER: Final = frozenset(
-    """
-    though honestly mostly maybe actually obviously basically literally exactly probably definitely whats thats dont didnt isnt cant
-    doesnt wont youre theyre ive hes shes lets gonna wanna kinda haha hahaha lol lmao bro dude okay sure yeah yep nah nope depends
-    depend means mean kind kinds sort part parts bit stuff point whole ever even else rather instead around through down away off out
-    yet already almost enough far first last next best better worst worse great fair fine true false wrong right real different answer
-    question mind interesting find finds found lost one ones try keep keeps kept sound sounds sounded believe guess suppose reason
-    reasons favorite favourite hold holds put puts use used whether eigenlijk misschien gewoon echt beste beter soort beetje eerst
-    laatste volgende vraag antwoord hangt vanaf wel toch
-    """.split(),  # noqa: SIM905 - one word a line would hide them
-)
 
 
 class Earlier(NamedTuple):
@@ -61,10 +49,6 @@ class Earlier(NamedTuple):
 def earlier_in_words(found: Iterable[Earlier], now: datetime) -> tuple[str, ...]:
     """Tell earlier answers with what they answered, without who asked."""
     return tuple(f"{ago(one.time, now)}, to {quoted(one.asked, LINE)} you said {quoted(one.answer, LINE)}" for one in found)
-
-
-def _subjects(text: str, names: frozenset[str]) -> frozenset[str]:
-    return about_words(straight(text).replace("'", "")) - FILLER - names
 
 
 def _shares(words: frozenset[str], others: frozenset[str]) -> bool:
@@ -148,8 +132,8 @@ class OwnWords:
             is_draft: Look for a clear match only
         """
         names = words_of_names(state.opinions) | frozenset(word for one in (called(name) if name else ()) for word in one.split())
-        known = _subjects(seen, names)
-        if not (words := frozenset(one for one in _subjects(text, names) if not _shares(frozenset({one}), known))):
+        known = subjects(seen, names)
+        if not (words := frozenset(one for one in subjects(text, names) if not _shares(frozenset({one}), known))):
             return ()
         moments = self._moments(now)
         left_out = {line.time for line in state.talk} | {one.time for one in moments if one.id in set(without)}
@@ -161,7 +145,7 @@ class OwnWords:
             message, answer = one.situation.event.message, one.reply.text if one.reply else None
             if not message or not answer or one.time > now - JUST_SAID or one.time in left_out or is_plant(one.situation.event.who):
                 continue
-            has_word = _shares(words, _subjects(f"{message} {answer}", names))
+            has_word = _shares(words, subjects(f"{message} {answer}", names))
             chosen = sharing if has_word else others
             if len(chosen) >= COMPARED or (is_draft and not has_word):
                 continue

@@ -253,8 +253,9 @@ private matter of somebody else.
   somebody speaks to it. Mostly it stays out. When somebody asks everybody something and nobody at all writes for three minutes, it looks once more
   whether it wants to answer. A remark is a Discord reply when it could else be unclear what it is about.
 - **A light emoji** goes on about one in six of the words that it stays out of, never on something sad or unkind and not when it wants quiet. A bare "hey all"
-  always gets 👋. Words between two people get none, unless the plant could have joined in. It never gives both an emoji and a remark.
-- **Signs:** 🌙 is "I want quiet now, maybe later". A few words that want nothing, such as "haha okay", now and then get an emoji and no answer. It notices a
+  always gets 👋. Words between two people get none, unless the plant could have joined in. There it never gives both an emoji and a remark.
+- **Signs:** 🌙 is "I want quiet now, maybe later". A few words that want nothing, such as "haha okay", now and then get an emoji and no answer, but never twice in a row. Words that amuse it or do it good can get an emoji besides
+  the answer, and a longer answer sometimes comes as two messages, unless the talk is a serious one. It notices a
   plainly kind or unkind emoji on its own words, as a small sign, at most five a day of each person. With several people in a talk, its answers show to which message they belong.
 - **Commands:** `/mood` tells how it feels and how its body is. `/water` gives a simulated plant water, twice a day for each person. `/aboutme` shows somebody,
   and nobody else, what it thinks and knows of them. `/forget` lets it forget any of that. They work only in this channel, and only water costs a call.
@@ -272,7 +273,7 @@ private matter of somebody else.
 
 Give a name on the page, or say it, and it keeps an opinion of you. A name that you say is put in the empty name field, because
 the plant itself carries no name over to the next message. The opinion is belief, disbelief and uncertainty, what hurt, and what you
-promised. It trusts you apart as company, with its care and to keep your word. It also keeps up to 25 facts that you tell about yourself, and asks once how it went when something was due. An insult offends; after half a day that is a grudge, which fades over weeks and faster after an apology,
+promised. It trusts you apart as company, with its care and to keep your word. It also keeps up to 25 facts that you tell about yourself, and asks once how it went when something was due. A tease leaves nothing, and something small that stung is over in a day or two, sooner after a friendly word or a joke. A real insult offends; after half a day that is a grudge, which fades over weeks and faster after an apology,
 kindness or a kept promise. When hurt it may choose not to answer, but never when you apologise or need help. On the page a name is
 not checked: anybody can give yours. How it works: [MATH.md](../src/inner_life/MATH.md).
 

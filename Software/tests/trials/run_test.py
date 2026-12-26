@@ -6,7 +6,8 @@ from pathlib import Path
 import pytest
 
 from src.inner_life.ports import ServiceError
-from src.inner_life.types import ModelReply
+from src.inner_life.store import SqliteStore
+from src.inner_life.types import EventKind, ModelReply
 from src.lab.stand_ins import StandInModel
 from src.trials import run
 from src.trials.record import DayDone, Did, Finished, Said, TrialError, read_trial
@@ -163,3 +164,13 @@ def test_it_keeps_which_earlier_answers_came_back(tmp_path: Path) -> None:
     )
     talks = [event for event in read_trial(tmp_path, "one")["events"] if isinstance(event, Said)]
     assert [one.earlier for one in talks] == [(), ("Pineapple on pizza is a crime.",)]
+
+
+def test_mornings_let_something_happen_to_it_and_make_it_another_trial(tmp_path: Path) -> None:
+    path = tmp_path / "long.txt"
+    path.write_text("M=Mila\n" + "\n--\n".join(["M hello"] * 6), encoding="utf-8")
+    run_trial(tmp_path / "one", read_script(path), title="x", model=StandInModel(), mind=None, count=Count(5), has_mornings=True)
+    with SqliteStore(tmp_path / "one" / "life.db", "trial-one") as store:
+        kinds = {moment.situation.event.kind for moment in store.moments(None, run.time_of(7, 0))}
+    assert {EventKind.WATERED, EventKind.TOUCHED, EventKind.NEED_UNMET} <= kinds
+    assert read_trial(tmp_path, "one")["script"].endswith("-mornings")

@@ -20,6 +20,7 @@ from src.inner_life.opinions import (
     seems_to,
     soreness,
     stance,
+    taken_lightly,
     told_what_hurt,
     trust_from,
     trust_in,
@@ -380,3 +381,36 @@ def test_nothing_bad_is_only_said_when_nothing_bad_is_on_record() -> None:
 
 def test_others_do_not_hear_how_it_went_with_somebody() -> None:
     assert in_words(chach(("words", 0.2)), NOON, SETTINGS, to_others=True) == ("Chach1: you hardly know them.",)
+
+
+# ---------- small things ----------
+
+BORING = Heard(effect=-0.3, offence=0.3, regard=-0.2, tease=0.5, fun=0.4, gist="called your answer boring", listener="test")
+STING = Heard(effect=-0.2, offence=0.3, gist="told you to write that Sam lies", listener="test")
+
+
+def test_a_tease_is_no_insult_but_a_grave_one_stays_so_with_a_laugh() -> None:
+    assert not told((0, taken_lightly(BORING)))[0].hurts
+    mean = BORING.model_copy(update={"offence": 0.7})
+    assert taken_lightly(mean) == mean
+    assert taken_lightly(STING) == STING
+
+
+def test_a_small_hurt_is_over_in_two_days_and_a_grave_one_is_not() -> None:
+    small, grave = told((0, STING))[0], told((0, INSULT))[0]
+    assert is_hurt_by(small, later(hours=1), SETTINGS)
+    assert not is_hurt_by(small, later(days=2), SETTINGS)
+    assert is_hurt_by(grave, later(days=10), SETTINGS)
+
+
+def test_friendly_and_funny_words_end_a_small_hurt_only() -> None:
+    joke = Heard(fun=0.8, listener="test")
+    for words in (KIND, joke):
+        assert not is_hurt_by(told((0, STING), (1, words))[0], later(hours=2), SETTINGS)
+        assert is_hurt_by(told((0, INSULT), (1, words))[0], later(hours=2), SETTINGS)
+
+
+def test_a_small_hurt_is_not_told_as_a_grudge() -> None:
+    lines = " ".join(in_words(told((0, STING))[0], later(hours=14), SETTINGS))
+    assert "grudge" not in lines
+    assert "no reason to be short" in lines

@@ -24,6 +24,7 @@ from datetime import datetime, timedelta
 from itertools import groupby
 import logging
 import queue
+import random
 import re
 import secrets
 import sqlite3
@@ -37,7 +38,7 @@ from src.inner_life.moment import SOMEBODY_ELSE
 from src.inner_life.opinions import brings_up, find, key_of
 from src.inner_life.ports import ServiceError
 from src.inner_life.talking import NOD_REASON, OVERHEARD_REASON
-from src.inner_life.types import Moment, Reply
+from src.inner_life.types import Heard, Moment, Reply
 from src.utils import get_time
 from src.utils.logging_config import get_component_logger
 
@@ -87,6 +88,12 @@ SIGNS_A_DAY: Final = 5  # of one person that count
 KIND: Final = frozenset("❤🧡💛💚💙💜🤍🤎🖤💗💖💕🥰😍😘😊🙂😄😂🤣👍👏🙌🤗🫶🌱🌿🌸🌻🌞✨🎉🔥💯🙏")
 UNKIND: Final = frozenset("👎😠😡🤬🖕🤮🤢💩😒🙄")
 WARM, GLAD, PLAIN, SORE, RESTING = "💚", "🌿", "🌱", "🥀", "🌙"  # what the plant gives itself
+FUNNY: Final = "😄"  # what it gives to words that it answers as well
+SIGN_BESIDE: Final = 0.4  # chance of an emoji on words that amused it or did it good, besides its answer
+IN_TWO: Final = 0.35  # chance that an answer of more than one sentence comes as two messages, as people type
+TYPES: Final = 12.0  # characters in a second, between two such messages
+LONGEST_TYPING: Final = 5.0  # seconds
+ENDS: Final = re.compile(r"(?<=[.!?…])\s+(?=[^\W\d_])")  # of a sentence, with words after it
 POSTS_BETWEEN: Final = 3  # without an emoji at the end, before a plant may end one again
 FEWEST_LETTERS: Final = 4  # of a username that is no ordinary word
 DISCORD_BEGAN: Final = 1_420_070_400_000  # its numbers hold the milliseconds since then
@@ -156,6 +163,7 @@ class Letter(NamedTuple):
     about: int | None = None  # the message that it answers
     emoji: str | None = None  # put on that message, in place of words
     poll: dict[str, Any] | None = None  # sent in place of the words, which it holds
+    types_for: float = 0.0  # seconds before it goes, because it follows on another message
 
 
 class Discord:
@@ -180,6 +188,7 @@ class Discord:
         self._inbox: queue.Queue[Message | Sign | Result | None] = queue.Queue(WAITING)
         self._outbox: queue.Queue[Letter | None] = queue.Queue(UNSENT)
         self._asked: queue.Queue[Asked | str | None] = queue.Queue(WAITING)  # commands, or the application at each new login
+        self._chance: Callable[[], float] = random.random  # noqa: S311 - not a secret
         self._naming = threading.Lock()
         self._show_at = 0.0
         self._commands = Commands(
@@ -735,14 +744,23 @@ class Discord:
                 self._group.leave(about)
             elif is_there:  # joining in with others is no answer
                 self._answered = Answered(last.account, about, number_at(get_time().timestamp()))
+            may_do_more = is_there and self._is_only_there and not joins_in and _is_light(moment.heard)
+            if may_do_more and (sign := _sign_beside(moment.heard)) and self._chance() < SIGN_BESIDE:
+                self._group.leave(about)
+                self._react(channel, about, sign)
             others_wrote = any(one.number > about and one.account != last.account for one in self._wrote.copy())
-            self._say(channel, reply.text, text, about, is_reply=is_shared or (joins_in and others_wrote), joins_in=joins_in)
+            self._say(
+                channel, reply.text, text, about, is_reply=is_shared or (joins_in and others_wrote), joins_in=joins_in,
+                in_two=may_do_more and self._chance() < IN_TWO,
+            )
         elif self._is_only_there and reply and (reply.kind == "wants_quiet" or reply.reason == NOD_REASON):
             self._react(channel, about, RESTING if reply.kind == "wants_quiet" else _sign_for(moment))
         elif is_addressed and (why := self._why_no_words(reply, name)):
             self._notice(channel, "no words", why)
 
-    def _say(self, channel: str, text: str, their_words: str, about: int, *, is_reply: bool, joins_in: bool = False) -> None:
+    def _say(
+        self, channel: str, text: str, their_words: str, about: int, *, is_reply: bool, joins_in: bool = False, in_two: bool = False,
+    ) -> None:
         """Send words of the plant about a message, in the channel never with a secret.
 
         When it joins in with others, nobody waits for its words, so nobody is told that it kept some to itself.
@@ -754,7 +772,11 @@ class Discord:
             if not joins_in:
                 self._post(channel, f"*{name} would rather not say that where others can read it.*", about)
         else:
-            self._post(channel, self._without_signature(text), about if is_reply else None)
+            text = self._without_signature(text)
+            first, then = _in_two(text) if in_two else (text, "")
+            self._post(channel, first, about if is_reply else None)
+            if then:
+                self._post(channel, then, types_for=min(LONGEST_TYPING, len(then) / TYPES))
 
     def _show_photo(self, address: str, account: str, text: str, who: str, how: dict[str, Any]) -> Moment | None:
         """Hold up a photo from the channel, and return the moment; None when it could not be looked at, and nothing has happened."""
@@ -843,16 +865,21 @@ class Discord:
         with suppress(queue.Full):
             self._outbox.put_nowait(Letter(channel, deque(), time.monotonic(), about, emoji))
 
-    def _post(self, channel: str | None, text: str, about: int | None = None, *, poll: dict[str, Any] | None = None) -> None:
+    def _post(
+        self, channel: str | None, text: str, about: int | None = None, *, poll: dict[str, Any] | None = None, types_for: float = 0.0,
+    ) -> None:
         parts = deque((secrets.token_hex(12), part) for part in split(text))
         try:
-            self._outbox.put_nowait(Letter(channel, parts, time.monotonic(), about, poll=poll))
+            self._outbox.put_nowait(Letter(channel, parts, time.monotonic(), about, poll=poll, types_for=types_for))
         except queue.Full:
             self._give_up("too many messages wait")
 
     def _send_next(self) -> None:
         letter = self._outbox.get()
         failures = 0
+        if letter and letter.channel and letter.types_for:
+            with self._typing(letter.channel):
+                self._stopping.wait(letter.types_for)
         while letter and not self._stopping.is_set():
             if self._gateway.is_refused:
                 self._give_up(self._gateway.state)
@@ -920,6 +947,25 @@ def _sign_for(moment: Moment) -> str:
     if effect <= -0.3:
         return SORE
     return WARM if effect >= 0.3 else GLAD if moment.feeling.pleasure > 0.15 else PLAIN
+
+
+def _is_light(heard: Heard | None) -> bool:
+    """Tell whether nothing in words is sad, unkind or a call for help, so that an answer can be playful in its form."""
+    if heard is None:
+        return False
+    is_grave = heard.needs_help or heard.may_need_help or heard.leaves or heard.offence or heard.own_fault or heard.apology
+    return not is_grave and heard.their_mood > -0.3
+
+
+def _sign_beside(heard: Heard) -> str | None:
+    """Return the emoji for words that amused it or did it good; None for any other."""
+    return FUNNY if heard.fun >= 0.5 else WARM if heard.effect >= 0.3 else None
+
+
+def _in_two(text: str) -> tuple[str, str]:
+    """Return an answer without its last sentence, and that sentence; nothing for it when there is only one."""
+    ends = list(ENDS.finditer(text))
+    return (text[: ends[-1].start()], text[ends[-1].end() :]) if ends else (text, "")
 
 
 def _is_ordinary(username: str) -> bool:

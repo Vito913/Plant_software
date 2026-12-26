@@ -47,6 +47,17 @@ WELL: Final[dict[Sensor, float]] = {  # a plant that lacks nothing, so that the 
     Sensor.TEMPERATURE: 22.0, Sensor.HUMIDITY: 55.0, Sensor.SOIL_MOISTURE: 35.0, Sensor.LIGHT: 1000.0, Sensor.SHOCKS: 0.0,
 }
 
+HOURS_BEFORE: Final = 9  # the first message of a day, at which something happens to it, so in the morning
+# What changes in a morning and is over by the evening: the readings before it and after it. A day of the cycle without any is quiet
+MORNINGS: Final[tuple[tuple[dict[Sensor, float], dict[Sensor, float]] | None, ...]] = (
+    None,
+    ({}, {Sensor.TEMPERATURE: 10.0}),  # a window stood open
+    ({Sensor.SOIL_MOISTURE: 9.0}, {Sensor.SOIL_MOISTURE: 38.0}),  # somebody watered it
+    None,
+    ({}, {Sensor.SHOCKS: 3.0}),  # it was moved
+    ({}, {Sensor.SOIL_MOISTURE: 6.0}),  # nobody has watered it
+)
+
 logger = get_component_logger(component="trials", name="run", level=logging.INFO)
 
 
@@ -128,7 +139,7 @@ def read_script(path: Path) -> Script:
 
 def run_trial(
     folder: Path, script: Script, *, title: str, model: LanguageModel, mind: FormFiller | None, count: Count,
-    listener: Listener | None = None, embedder: Embedder | None = None, plant: str = "Ian",
+    listener: Listener | None = None, embedder: Embedder | None = None, plant: str = "Ian", has_mornings: bool = False,
 ) -> None:
     """Live a script, or what is left of it.
 
@@ -142,12 +153,14 @@ def run_trial(
         listener: Finds out what words mean; without one a few word rules do
         embedder: Tells how alike texts are; without one the words that they share do
         plant: What the plant is called
+        has_mornings: Something happens to it on most mornings. Such a trial can only be compared with others like it
 
     Raises:
         TrialError: The trial cannot begin or go on, or it used all its calls
     """
     about = About(
-        name=folder.name, title=title, plant=plant, started=get_time(), days=len(script.days), script=script.digest, model=model.name,
+        name=folder.name, title=title, plant=plant, started=get_time(), days=len(script.days),
+        script=f"{script.digest}-mornings" if has_mornings else script.digest, model=model.name,
         most_calls=count.most,
     )
     with Writer(folder, about) as writer:
@@ -161,6 +174,9 @@ def run_trial(
             )
             room = Lamp()
             for day in range(writer.done_days + 1, len(script.days) + 1):
+                if has_mornings:
+                    _morning(life, day)
+                    _stop_at_the_limit(count)
                 _live(life, script.days[day - 1], day, writer=writer, mind=mind, count=count, room=room)
                 store.backup(folder / f"day-{day}.db")  # before the line that says so: a trial never goes on from a day that is not there
                 writer.add(DayDone(day=day, calls=count.used))
@@ -184,6 +200,17 @@ def _begin_from(folder: Path, done_days: int) -> None:
 def time_of(day: int, index: int) -> datetime:
     """Return when a message of a day is said, the first day being 1 and its first message 0."""
     return START + timedelta(days=day - 1) + index * BETWEEN + (BREAK if index > 1 else timedelta())
+
+
+def _morning(life: Life, day: int) -> None:
+    """Let something happen to it before anybody talks with it, as it does in a real room."""
+    if (morning := MORNINGS[(day - 1) % len(MORNINGS)]) is None:
+        return
+    now = time_of(day, 0) - timedelta(hours=HOURS_BEFORE)
+    for place, values in enumerate(morning):
+        at = now + timedelta(minutes=place)
+        life.sense(_well(at, **{sensor.value: value for sensor, value in values.items()}))
+        life.tick(at)
 
 
 def _live(life: Life, lines: tuple[Line, ...], day: int, *, writer: Writer, mind: FormFiller | None, count: Count, room: Lamp) -> None:
@@ -236,8 +263,9 @@ def _said(moment: Moment, line: Line, day: int, life: Life) -> Said:
     )
 
 
-def _well(time: datetime) -> Reading:
-    return Reading(time=time, received_at=time, values=WELL, status=dict.fromkeys(WELL, SensorStatus.OK))
+def _well(time: datetime, **changes: float) -> Reading:
+    values = WELL | {Sensor(name): value for name, value in changes.items()}
+    return Reading(time=time, received_at=time, values=values, status=dict.fromkeys(WELL, SensorStatus.OK))
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -248,6 +276,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--title", help="what the page calls it, instead of the name")
     parser.add_argument("--most-calls", type=int, default=MOST_CALLS, help="requests to Claude that it may make")
     parser.add_argument("--paid", action="store_true", help="let Claude speak; every call costs money")
+    parser.add_argument("--mornings", action="store_true", help="let something happen to the plant on most mornings, such as water or cold")
     parser.add_argument("--folder", type=Path, default=FOLDER, help="where the trials are")
     options = parser.parse_args(arguments)
     try:
@@ -258,7 +287,7 @@ def main(arguments: list[str] | None = None) -> int:
         count = Count(options.most_calls)
         folder, title = options.folder.expanduser() / options.name, options.title or options.name
         if not options.paid:
-            run_trial(folder, script, title=title, model=StandInModel(), mind=None, count=count)
+            run_trial(folder, script, title=title, model=StandInModel(), mind=None, count=count, has_mornings=options.mornings)
             return 0
         if not (key := load_claude_key()):
             msg = "--paid needs a key: ANTHROPIC_API_KEY or .secrets/claude_key"
@@ -266,7 +295,7 @@ def main(arguments: list[str] | None = None) -> int:
         voice = ClaudeModel(HAIKU, key, before_request=count.one_more)
         run_trial(
             folder, script, title=title, model=voice, mind=voice, count=count, listener=ModelListener(voice),
-            embedder=LocalEmbedder(options.folder.expanduser() / TEXT_MODEL),
+            embedder=LocalEmbedder(options.folder.expanduser() / TEXT_MODEL), has_mornings=options.mornings,
         )
     except (TrialError, StoreError, OSError, sqlite3.Error) as error:
         logger.error("%s", error)  # noqa: TRY400 - the text says all; a trace would hide it

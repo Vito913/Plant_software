@@ -10,7 +10,10 @@ A score is situation likeness times present strength, plus a bonus when the memo
   it back. Otherwise the plant would be reminded of this morning's thirst by this afternoon's.
 - An episode, a moment and a night can tell of the same trouble. Only one of them surfaces, so that it counts once.
 - A person who asks how a day or week has been gets the weightiest memories of that time. No other chat does this.
-- A short message such as "why?" says nothing by itself, so it is read together with the last lines of the talk.
+- A reaction such as "why?" or "lol" is about the talk that goes on, so it brings back nothing. Compared together with the last lines, it
+  brought up whatever those had touched on, and the plant went back to a subject that everybody had left.
+- An earlier talk comes back only for its own subject: by a word that both share, or by a clear likeness. Once it came back, only a shared
+  word brings it back in the next hours.
 - Memories of somebody who speaks now get a small bonus too. While what they did still hurts, the painful ones get more.
 - The floor holds for the score without the bonuses. Mood and people decide which memories surface, never how many.
 """
@@ -25,6 +28,7 @@ import numpy as np
 
 from .config import Settings, Switches
 from .fading import PAINFUL, strength_now
+from .knowing import shares, subjects
 from .ports import Embedder, ServiceError
 from .types import EventKind, Exchange, Memory, Need, Pad, RecalledMemory, Situation
 
@@ -89,7 +93,9 @@ TALKED: Final = re.compile(
 )
 SHORT: Final = 6  # words; a longer message is understood by itself
 MESSAGES_BACK: Final = 2  # earlier words of a person that a short message can still be about
-LINES_BACK: Final = 3  # last lines of a talk that a short message is compared together with
+SAME_SUBJECT: Final = 0.45  # likeness from which words are about the subject of an earlier talk without sharing a word with it
+RESTS: Final = timedelta(hours=20)  # after an earlier talk came back
+HOW_LONG: Final = re.compile(r" and the plant talked for ")  # the line of such a memory that names no subject
 
 
 class _Match(NamedTuple):
@@ -159,9 +165,11 @@ def recall(
     if looked_up and not switches.shuffled_recall:
         return looked_up
     alive = [(memory, strength) for memory, strength in known if strength >= settings.strength_floor]
-    if not alive:
+    if not alive or (talk and not switches.shuffled_recall and _only_reacts(situation, known, use_needs=switches.body)):
         return ()
-    matches = _matches(situation, alive, feeling if switches.mood_bias else None, embedder, settings, talk, use_needs=switches.body)
+    matches = _matches(
+        situation, alive, feeling if switches.mood_bias else None, embedder, settings, talk, now=now, use_needs=switches.body,
+    )
     if relation and switches.opinions and not switches.shuffled_recall:
         matches = [_with_relation(match, relation, settings) for match in matches]
     likely = [match for match in matches if match.base >= settings.recall_floor]
@@ -361,6 +369,7 @@ def _matches(
     settings: Settings,
     talk: Sequence[Exchange],
     *,
+    now: datetime,
     use_needs: bool,
 ) -> list[_Match]:
     kind = situation.event.kind
@@ -372,11 +381,12 @@ def _matches(
     problem = None
     try:
         if message:
-            told = [_all_texts(memory) for memory, _ in alive]
-            texts = _text_likeness(message, told, embedder)
-            if talk and len(message.split()) <= SHORT:
-                together = " ".join([*(line.text for line in talk[-LINES_BACK:]), message])
-                texts = [max(pair) for pair in zip(texts, _text_likeness(together, told, embedder), strict=True)]
+            texts = _text_likeness(message, [_all_texts(memory) for memory, _ in alive], embedder)
+            words = subjects(message, _names([memory for memory, _ in alive]))
+            texts = [
+                text if memory.kind != "talk" or _is_on_subject(words, text, memory, now) else 0.0
+                for (memory, _), text in zip(alive, texts, strict=True)
+            ]
         else:
             texts = _text_likeness(" ".join(situation.fact_texts), [(" ".join(memory.facts),) for memory, _ in alive], embedder)
     except ServiceError as error:
@@ -411,6 +421,27 @@ def _matches(
         )
         found.append(_Match(memory, strength, likeness, base, felt_alike, base * bonus_share * felt_alike, reasons))
     return found
+
+
+def _names(memories: Sequence[Memory]) -> frozenset[str]:
+    """Return the names of whoever was there, as single words. They say who it was with, not what about."""
+    return frozenset(word for memory in memories for name in memory.who for word in name.casefold().split())
+
+
+def _only_reacts(situation: Situation, known: Sequence[tuple[Memory, float]], *, use_needs: bool) -> bool:
+    """Tell whether a person only reacts to what was just said, and names nothing that could remind of anything."""
+    message = situation.event.message if situation.event.kind == EventKind.CHAT else None
+    if not message or LOOKS_BACK.search(message) or (use_needs and _named_needs((message,))):
+        return False
+    return len(message.split()) <= SHORT and not subjects(message, _names([memory for memory, _ in known]))
+
+
+def _is_on_subject(words: frozenset[str], likeness: float, memory: Memory, now: datetime) -> bool:
+    """Tell whether words are about the subject of an earlier talk, and not only as chatty as it was."""
+    if shares(words, " ".join(fact for fact in memory.facts if not HOW_LONG.search(fact))):
+        return True
+    is_resting = memory.times_recalled > 0 and now.astimezone(UTC) - memory.last_recalled.astimezone(UTC) < RESTS
+    return likeness >= SAME_SUBJECT and not is_resting
 
 
 def _named_needs(asked: Sequence[str]) -> list[Need]:

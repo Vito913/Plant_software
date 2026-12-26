@@ -65,6 +65,7 @@ from .opinions import (
     lean,
     soreness,
     spoke_nameless,
+    taken_lightly,
     with_promises_settled,
 )
 from .own_mind import (
@@ -212,6 +213,15 @@ WHY_THAT: Final = re.compile(
     r"| do you (?:think|say) (?:that|so))?|how come|waarom|hoezo|hoe komt dat)(?: dan)?\W*",
     re.IGNORECASE,
 )
+# They tell what they did or have. "I think" and "I read that" bring up a subject instead
+TELLS_OWN: Final = re.compile(
+    r"\b(?:my|our|mijn|ons|onze) \w|"
+    r"\b(?:i|we|ik|wij)(?:'m|'ve|'ll|m| am| was| have| had| just| got| bought| went| did| made| finally| need| ben| heb| had| ga| moet)\b",
+    re.IGNORECASE,
+)
+# What can be worth a word when somebody comes by, the most telling first
+OF_ITS_DAY: Final = (EventKind.WATERED, EventKind.NEED_MET, EventKind.NEED_UNMET, EventKind.SUDDEN_CHANGE, EventKind.TOUCHED)
+TELLS_OF_ITS_DAY: Final = 0.5  # how often it is given something of its day at the first words of a talk
 TEASED: Final = 0.5
 TOLD_TO_OTHERS: Final = "(something private, told to others)"  # in place of such words, which are kept nowhere
 BEFORE_A_NAME: Final = frozenset({"of", "about", "know", "like", "van", "je", "jij"})  # then the name is what is asked about
@@ -734,7 +744,9 @@ class Life:
             asks_times=asks_times(wants, has_just_asked="?" in "".join(self._own_lines(event, state)[-1:])) if wants else 1.0,
         )
         is_plain = manner is not None and manner.does == "answers" and not manner.is_free
-        is_enough = self._can_nod and is_plain and may_nod(event, heard, person, state, self.settings)
+        lines = for_ears_of(event.who, state.talk)
+        has_answered = bool(lines) and lines[-1].speaker == "plant"  # one sign after the other would look like silence
+        is_enough = self._can_nod and is_plain and has_answered and may_nod(event, heard, person, state, self.settings)
         if is_enough and self._dice(f"nod {event.time.isoformat()}") < self.settings.nod_chance:
             return Manner("nods", may_ask=False)
         return manner
@@ -1011,7 +1023,10 @@ class Life:
         rested = chances(state, person, feeling.pleasure, event.time, self.settings).rested if self.switches.talking else 1.0
         words = straight(event.message or "")
         is_asked = ASKS_SOMETHING.search(words) is not None and not WHY_THAT.fullmatch(words)
-        return impulses(heard, feeling, person, state, event.time, self.settings, rested=rested, is_asked=is_asked)
+        tells_own = not is_asked and (bool(heard.facts) or TELLS_OWN.search(words) is not None)
+        return impulses(
+            heard, feeling, person, state, event.time, self.settings, rested=rested, is_asked=is_asked, tells_own=tells_own,
+        )
 
     def _leaves_it_open(self, event: Event, heard: Heard) -> bool:
         """Tell whether they leave it to the plant what to talk about."""
@@ -1084,6 +1099,32 @@ class Life:
             line.text for line in talk if line.speaker == "plant" and (line is talk[-1] or key_of(line.who) == key_of(event.who))
         ]
         return own[-1] if own else None
+
+    def _of_its_day(self, event: Event, heard: Heard | None, state: LifeState, person: Opinion | None, now: datetime) -> str | None:
+        """Return one thing that happened to it since it last talked with this person, for the first words of a talk.
+
+        They may not have asked for anything else, and be well. Since it is from after their last talk, nobody hears it twice.
+        """
+        if heard is None or heard.their_mood <= SAD or heard.is_private or heard.is_secret:
+            return None
+        if any(line.speaker == "plant" for line in for_ears_of(event.who, state.talk)):
+            return None
+        words = straight(event.message or "")
+        if ASKS_SOMETHING.search(words) and not self._asks_how_it_is(event, heard, state):
+            return None
+        if self._dice(f"of its day {now.isoformat()}") >= TELLS_OF_ITS_DAY:
+            return None
+        yesterday = now - timedelta(days=1)
+        since = max(person.last, yesterday) if person else yesterday
+        found = [
+            one for one in self.store.moments(since, now)
+            if one.time > since and one.situation.event.message is None and one.situation.event.kind in OF_ITS_DAY
+            and one.situation.event.facts
+        ]
+        if not found:
+            return None
+        chosen = min(found, key=lambda one: (OF_ITS_DAY.index(one.situation.event.kind), -one.time.timestamp()))
+        return f"{ago(chosen.time, now)}: {' '.join(fact.text for fact in chosen.situation.event.facts)}"
 
     @staticmethod
     def _own_lines(event: Event, state: LifeState) -> list[str]:
@@ -1211,6 +1252,7 @@ class Life:
             **({"room": guesses} if guesses else {}),
             **({"to": event.to} if event.to else {}),
         )
+        heard = taken_lightly(heard)
         if heard.problem:
             notes.append(f"heard by {heard.listener}, because {heard.problem}")
         if heard.name and (self._is_plant(heard.name) or key_of(heard.name) == key_of(self.name)):
@@ -1629,6 +1671,7 @@ class Life:
             manner=manner.told if manner else (),
             room=self._room_told(state, situation.event, heard, now, may_ask=manner is None or manner.may_ask),
             is_overheard=self._is_overheard,
+            of_its_day=self._of_its_day(situation.event, heard, state, person, now) if driven and is_calm else None,
             **driven,
             **looked,
         )

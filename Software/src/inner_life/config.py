@@ -121,7 +121,8 @@ class Settings(Shape):
     impulse_lasts: Unit = 0.2  # what an impulse from just before adds to the same one now
     impulse_half_life_minutes: Positive = 6.0
     impulse_asked: Unit = 0.2  # what a question adds to telling its view
-    impulse_tires: Unit = 0.3  # what it wanted twice in a row pulls this much less, and as much less again after three times
+    impulse_unasked: Unit = 0.04  # and what is taken from it when nobody asked
+    impulse_tires: Unit = 0.4  # what it wanted twice in a row pulls this much less, and as much less again after three times
 
     # reflection
     reflection_limit_pleasure: Unit = 0.05
@@ -152,7 +153,8 @@ class Settings(Shape):
     openness: Unit = 0.6  # trust that a stranger gets in advance; character moves it
     openness_limit: Unit = 0.25
     evidence_half_life_days: Positive = 60.0
-    hurt_half_life_days: Positive = 21.0  # of the gravest offence; a smaller one passes sooner in proportion
+    hurt_half_life_days: Positive = 21.0  # of the gravest offence, times its size squared: a small one is over in a day or two
+    small_hurt_eases: Unit = 0.4  # share of what is left of a small hurt that friendly or funny words take away
     apology_eases: Unit = 0.5  # share of what is left of a hurt that a sincere apology takes away
     kindness_eases: Unit = 0.08
     kept_promise_eases: Unit = 0.3
@@ -199,7 +201,7 @@ class Settings(Shape):
     talk_trust_weight: NotNegative = 2.0  # the same for more or less trust than a stranger gets
     talk_hurt_weight: NotNegative = 3.0  # how strongly what still hurts lowers them
     talk_company_weight: NotNegative = 1.0  # how strongly a want for company raises them
-    nod_chance: Unit = 0.5  # that a few words which ask nothing get only a sign, where it can give one, such as on Discord
+    nod_chance: Unit = 0.25  # that a few words which ask nothing get only a sign, where it can give one, such as on Discord
     join_in_chance: Unit = 0.12  # that it says something about light talk between others, times the chance to carry on
     join_in_good_chance: Unit = 0.75  # the same when it has a reason, such as talk about plants or a question to everybody
     join_rests_minutes: NotNegative = 10.0  # after joining in, unless somebody speaks to it

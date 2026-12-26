@@ -6,7 +6,7 @@ import re
 import pytest
 
 from src.inner_life.config import Comfort, Settings
-from src.inner_life.response import PROMPTS, may_speak, read_prompt, respond, urge
+from src.inner_life.response import FORBIDDEN, PROMPTS, may_speak, read_prompt, respond, urge, without_names
 from src.inner_life.types import (
     NEUTRAL,
     Appraisal,
@@ -330,6 +330,22 @@ def test_everybody_it_knows_or_talked_with_may_be_named() -> None:
     state = BORN.model_copy(update={"talk": (line,), "opinions": (Opinion(name="Vito913", kind="person", first=NOON, last=NOON),)})
     assert answered("Vito913 and K9 Joe.", who=None, state=state) == ("Vito913 and K9 Joe.", 1)
     assert answered("Vito913 did.", "Vito913 did. Him.", who=None) == ("Him.", 2)  # nobody it knows
+
+
+@pytest.mark.parametrize(("typed", "said", "is_fine"), [
+    ("my neighbour plays techno at 3am", "Techno at 3am? Rude.", True),
+    ("my neighbour plays techno at 3am", "3 AM is no time for that.", True),
+    ("my neighbour plays techno at 3am", "At 3 in the morning? Rude.", True),
+    ("the bus leaves at 7:30", "Then 7:30 it is.", True),
+    ("my playlist is only 8 minute songs", "8 minutes is long for a song.", True),
+    ("my neighbour plays techno at 3am", "Techno at 4am? Rude.", False),
+    ("my neighbour plays techno at 3am", "My soil is at 3%.", False),
+    ("my neighbour plays techno at 3am", "My soil is at 3.", False),
+    ("i slept 20 minutes", "It is 20 degrees here.", False),
+    ("is it 38", "It is 38 minutes.", False),
+])
+def test_a_time_that_they_just_typed_may_be_said_back(typed: str, said: str, *, is_fine: bool) -> None:
+    assert (FORBIDDEN.search(without_names(said, (), typed)) is None) is is_fine
 
 
 def test_a_handle_that_they_just_typed_may_be_said_back() -> None:

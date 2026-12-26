@@ -23,7 +23,7 @@ from websockets.sync.server import ServerConnection, serve
 from src.inner_life.opinions import find
 from src.inner_life.ports import ServiceError
 from src.inner_life.talking import NOD_REASON
-from src.inner_life.types import Exchange, Known, LifeState, Opinion, Reply
+from src.inner_life.types import Exchange, Heard, Known, LifeState, Opinion, Reply
 from src.living import discord, discord_wire
 from src.living.__main__ import _options  # noqa: PLC2701
 from src.living.config import LivingConfig
@@ -155,6 +155,7 @@ def living(
     service.recorder.on_message(message())
     rest = rest or FakeRest()
     bot = Discord(service, service._ledger, TOKEN, rest=rest, url=gateway.url)
+    bot._chance = lambda: 1.0  # nothing that is left to chance, unless a test asks for it
     bot.start()
     try:
         yield service, bot, rest
@@ -864,6 +865,31 @@ def test_quiet_and_small_talk_get_a_sign(tmp_path: Path, gateway: FakeGateway, m
         says(gateway, "Haha", 12)
         assert wait_for(lambda: rest.signs[1:] == ["12/reactions/🌱"])
         assert rest.sent == []
+
+
+def answered_with(text: str, **meaning: object) -> SimpleNamespace:
+    return SimpleNamespace(reply=Reply(text=text), heard=Heard(listener="test", **meaning), feeling=SimpleNamespace(pleasure=0.0))
+
+
+@pytest.mark.parametrize(("text", "meaning", "signs", "texts"), [
+    ("Ha. That one got me.", {"fun": 0.8}, ["11/reactions/😄"], ["Ha.", "That one got me."]),
+    ("Thank you. That is kind.", {"effect": 0.6}, ["11/reactions/💚"], ["Thank you.", "That is kind."]),
+    ("One. Two. Three things.", {}, [], ["One. Two.", "Three things."]),
+    ("Only this.", {}, [], ["Only this."]),
+    ("I am here. Call somebody now.", {"needs_help": True, "fun": 0.8}, [], ["I am here. Call somebody now."]),
+    ("I hear you. That is hard.", {"their_mood": -0.7, "effect": 0.5}, [], ["I hear you. That is hard."]),
+])
+def test_it_can_do_more_than_one_thing_with_the_same_words(
+    tmp_path: Path, gateway: FakeGateway, monkeypatch: pytest.MonkeyPatch, text: str, meaning: dict, signs: list[str], texts: list[str],
+) -> None:
+    monkeypatch.setattr(discord, "TYPES", 1000.0)
+    with living(tmp_path, gateway, **TOGETHER) as (service, bot, rest):
+        assert wait_for(is_up(bot))
+        bot._chance = lambda: 0.0
+        monkeypatch.setattr(service, "talk", lambda *_, **_how: answered_with(text, **meaning))
+        says(gateway, "Haha Ian", 11)
+        assert wait_for(lambda: rest.texts == texts)
+        assert rest.signs == signs
 
 
 def test_an_emoji_on_its_words_is_noticed(tmp_path: Path, gateway: FakeGateway) -> None:

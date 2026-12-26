@@ -444,6 +444,33 @@ def test_a_reason_from_what_it_is_counts(why: str) -> None:
     assert subject.why_not(subject._Wish.read(change("films", why=why)), LifeState.newborn(NOON)) is None
 
 
+@pytest.mark.parametrize("given", [
+    change("pineapple", "I dislike pineapple, because it tastes too sharp to me."),
+    change("pineapple", why="The sharpness hits me before anything else, and my tongue never forgets it."),
+    change("terraria", "I like it, because it keeps giving me new bosses and biomes to face."),
+    change("ranked games", why="My last match still bothers me, because a loss there stays."),
+    change("ranked games", why="Whenever I lose there, it feels like a door that locks."),
+    change("books", why="I have read many of them, and they let me picture the room."),
+    change("films", why="I\u2019ve always watched them for the silence between two people."),
+    change("cities", why="When I was in a city, the noise had no beginning and no end."),
+])
+def test_it_does_not_say_that_it_did_or_tasted_what_it_cannot(given: dict[str, object]) -> None:
+    assert "you never did" in (subject.why_not(subject._Wish.read(given), LifeState.newborn(NOON)) or "")
+
+
+@pytest.mark.parametrize("given", [
+    change("pineapple", "I am against pineapple on pizza.", why="A pizza is salt and fat, and something sweet and wet undoes both."),
+    change("pineapple", "I never tasted it and still take a side.", why="I have not eaten anything, so I go by how people argue about it."),
+    change("documentaries", "I would rather watch a documentary than a film.", why="It has to answer to something outside itself."),
+    change("ranked games", why="They turn play into a number that others can look down on."),
+    change("jazz", "I like that jazz refuses to stay in one mood.", why="It lets a mistake become the next idea, and I admire that."),
+    change("puns", "I play with words when a talk gets heavy.", kind="way", why="A light word gives the others room to breathe again."),
+    change("rain", "I like rain.", why="I felt the air change before anybody spoke of it, and I like to know first."),
+])
+def test_it_can_have_a_view_on_what_it_never_did(given: dict[str, object]) -> None:
+    assert subject.why_not(subject._Wish.read(given), LifeState.newborn(NOON)) is None
+
+
 def test_it_writes_one_new_note_at_a_time() -> None:
     life = thinking(FILMS.model_copy(update={"first": NOON - timedelta(days=3)}), pizza=CHAT)
     life._born = Settings()
