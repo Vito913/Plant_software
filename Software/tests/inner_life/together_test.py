@@ -20,12 +20,13 @@ def test_laughing_in_a_game_makes_no_running_joke_and_a_move_leaves_nothing_open
     assert not life.state.later.left_open
 
 
-def test_how_it_looked_on_an_earlier_photo_is_nothing_made_up() -> None:
+def test_how_it_looked_on_an_old_photo_is_nothing_made_up() -> None:
     life = photos_test.alive()
-    life.hear("this is you", photos_test.NOON, "Anna", seen="A potted plant with three pale shoots.")
-    life._model.text = "Last time you showed me pale shoots, and now they are green."
-    later = photos_test.NOON + photos_test.timedelta(days=9)
-    reply = life.hear("look at you now", later, "Anna", seen="A potted plant with green shoots.").reply
+    life.hear("this is you", photos_test.NOON, "Anna", seen="A potted plant with purple spots.")
+    life._model.text = "You told me about purple spots last time, and now they are gone."
+    later = photos_test.NOON + photos_test.timedelta(days=120)  # its talks of that time are not looked up any more
+    reply = life.hear("look at you now", later, "Anna", seen="A potted plant with green leaves.").reply
     assert (reply.text, reply.reason) == (life._model.text, "")  # else the reason would tell of a claim
-    life._model.text = "Last time you showed me a purple flower."
-    assert "nothing shows" in life.hear("look at you now", later + photos_test.timedelta(days=9), "Anna", seen="A potted plant.").reply.reason
+    life._model.text = "You told me about a red flower last time."
+    reply = life.hear("look at you now", later + photos_test.timedelta(days=9), "Anna", seen="A potted plant.").reply
+    assert "nothing shows" in reply.reason

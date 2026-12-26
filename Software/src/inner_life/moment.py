@@ -1312,7 +1312,6 @@ class Life:
 
     def _claims(
         self, event: Event, heard: Heard | None, state: LifeState, person: Opinion | None, recalled: Sequence[RecalledMemory] = (),
-        *, looks: str | None = None,
     ) -> Claims | None:
         """Return what its answer is held against, so that it makes nothing up. None while somebody needs it, is hurt or goes."""
         if not self.switches.own_mind or heard is None or event.message is None or ASKS_FOR_A_TALE.search(event.message):
@@ -1324,20 +1323,16 @@ class Life:
         if is_grave or is_theirs or is_after_trouble or heard.offence >= OFFENCE or heard.own_fault >= FAULT:
             return None
         memories = [one.memory for one in recalled]
-        return self._held_against(state, event.who, person, event.time, message=event.message, memories=memories, looks=looks)
+        return self._held_against(state, event.who, person, event.time, message=event.message, memories=memories)
 
     def _held_against(
         self, state: LifeState, who: str | None, person: Opinion | None, now: datetime, *, message: str = "",
-        memories: Sequence[Memory] = (), looks: str | None = None,
+        memories: Sequence[Memory] = (),
     ) -> Claims:
-        """Return what is known to have been said, as far as `who` may hear of it, and whoever else reads along.
-
-        `looks` is what it is told of earlier photos of itself, which `who` may hear.
-        """
+        """Return what is known to have been said, as far as `who` may hear of it, and whoever else reads along."""
         is_open = self._is_overheard or key_of(who) == key_of(None)
         remembered, given = of_memories(one for one in memories if not is_open or one.privacy == "open")
         given += [one.text for one in person.known] if person and not is_open else []
-        given += [looks] if looks else []
         earlier = of_talk(for_ears_of(None if is_open else who, state.exchanges), is_now=False)
         others = [one for lines in state.side_talks.values() for one in of_talk(for_ears_of(who, lines), is_now=False)]
         talk = [line for line in for_ears_of(who, state.talk) if not (is_open and line.is_private)]
@@ -1861,7 +1856,6 @@ class Life:
             forgot = "gone" if has_gone else "unclear" if person and person.known else "unknown"
         driven = self._driven(situation, feeling, heard, state, manner, wants) if heard and wants is not None else {}
         looked, ids = self._looks_up(situation.event, heard, state, wants) if heard else ({}, [])
-        looks = self._looks(situation.event, heard, state)
         may_tell = driven.get("shows_itself", True) or not state.talk
         reply = respond(
             situation,
@@ -1885,8 +1879,8 @@ class Life:
             room=self._room_told(state, situation.event, heard, now, may_ask=manner is None or manner.may_ask),
             is_overheard=self._is_overheard,
             of_its_day=self._of_its_day(situation.event, heard, state, person, now) if driven and is_calm else None,
-            claims=self._claims(situation.event, heard, state, speaker, recalled, looks=looks),
-            looks=looks,
+            claims=self._claims(situation.event, heard, state, speaker, recalled),
+            looks=self._looks(situation.event, heard, state),
             **driven,
             **looked,
         )

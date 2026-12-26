@@ -313,7 +313,7 @@ def respond(  # noqa: PLR0914 - one value for each thing that an answer is held 
         return Reply(text=in_need, reason=f"no words: {why}", model=by)
 
     of_them = () if is_overheard else (*facts, *reasons)  # where others read along, it is not to bring up what they told of their life
-    told = (*situation.fact_texts, *opinion, *of_them, *views, *room, *filter(None, (way, of_its_day, on_mind)))
+    told = (*situation.fact_texts, *opinion, *of_them, *views, *room, *filter(None, (way, of_its_day, on_mind, joke, looks)))
     claims = claims.with_given(told) if claims and not (leaves or needs_help) else None
     wrong: tuple[made_up.Claim, ...] = ()
     try:
