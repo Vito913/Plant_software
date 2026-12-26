@@ -521,6 +521,15 @@ class Service:  # noqa: PLR0904 - each is something that the page, Discord or an
         with self._turn_of_a_person():
             return self.life.forget(name, text)
 
+    def forget_everything(self, name: str) -> bool:
+        """Forget all that somebody told about themselves, with their jokes, photos and scores; False when there was nothing.
+
+        Raises:
+            BusyError: The wait was too long, or the service is stopping
+        """
+        with self._turn_of_a_person():
+            return self.life.forget_everything(name)
+
     def _hear(self, message: str, who: str | None, seen: str | None, **how: bool | str | None) -> Moment:
         self._wake_up()
         with self._answering():

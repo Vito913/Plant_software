@@ -24,6 +24,7 @@ from .knowing import (
     regret_left,
     words_of_names,
 )
+from .later import MAY_COME_BACK, in_words as left_open_in_words
 from .opinions import (
     SOMEONE,
     Opinions,
@@ -52,7 +53,7 @@ from .room import after_asking as after_asking_on_room, in_words as room_in_word
 from .talk import goes_on, in_group, to_whom
 from .talking import answered, let_go, waiting
 from .trying import after_use, is_too_soon, what_it_learned
-from .types import Act, Exchange, LifeState, Memory, Opinion, OwnTurn, Sensor
+from .types import Act, Exchange, LeftOpen, LifeState, Memory, Opinion, OwnTurn, Sensor
 from .wants import after_telling, in_words as wants_in_words
 
 SHORTEST: Final = 1.0  # minutes of sleep
@@ -117,7 +118,10 @@ class Surroundings(NamedTuple):
         learn_from: Learns from what another plant answered, given the name, what was said to it, and the answer
         measure: What the sensors say now, to compare it later with what followed a use
         group: People in a channel, whom it can reach without talking to one of them
+        own_notes: What it thinks by itself
+        made_up: Tells what words for somebody, or for nobody in particular, make up; None when that is nothing
         may_write: Whether it feels like writing to somebody unasked, or to nobody in particular, and why not
+        left_open: What a talk left open, to which it may come back now
     """
 
     now: datetime
@@ -133,6 +137,9 @@ class Surroundings(NamedTuple):
     measure: Callable[[], dict[Sensor, float]] = dict
     may_write: Callable[[LifeState, str | None], tuple[bool, str]] = lambda _state, _name: (True, "")
     group: Group | None = None
+    own_notes: Callable[[LifeState], Sequence[str]] = lambda _state: ()
+    made_up: Callable[[LifeState, str | None, str], str | None] = lambda _state, _name, _text: None
+    left_open: LeftOpen | None = None
 
 
 class Result(NamedTuple):
@@ -295,6 +302,8 @@ def _say(wish: _Wish, state: LifeState, around: Surroundings, settings: Settings
         return state, False, "Not said: it would make somebody feel guilty, or hold them back. Nobody owes you anything."
     if FORBIDDEN.search(without_names(wish.text, names_in(state, around.name, *around.plants))):
         return state, False, "Not said: it held a number, code or talk of being a program. Say it in plain words."
+    if why := around.made_up(state, _addressed(state, wish.to, now, settings), wish.text):
+        return state, False, f"Not said: {why}"
     line = unasked(state, wish.to, wish.text, now, settings)
     update: dict[str, Any] = {"unanswered": state.unanswered + 1}
     if goes_on(state, now, settings) and key_of(wish.to or state.talks_with) == key_of(state.talks_with):
@@ -488,12 +497,14 @@ def _environment(
     ]
     noticed = [f"{ago(line.time, now)}: {_said_to(line)}{line.text}" for line in state.exchanges if not line.is_private]
     past = [f"{ago(one.time, now)}: {'; '.join(_did(act) for act in one.acts)}" for one in earlier[-TURNS_TOLD:]]
-    may, why_not = may_reach_out(state, now, is_night=around.is_night, settings=settings)
+    back = None if any(act.action == "say" and act.is_done for act in acts) else around.left_open
+    may, why_not = may_reach_out(state, now, is_night=around.is_night, settings=settings, to_somebody_else=back is not None)
     unanswered = [
         f"{ago(line.time, now)}, {line.who or 'a person'}: {quoted(line.text, 300)}" for line in waiting(state, now) if not line.is_private
     ]
     if may:
-        may, why_not = around.may_write(state, None if unanswered else _addressed(state, "", now, settings))
+        to = back.who if back else None if unanswered else _addressed(state, "", now, settings)
+        may, why_not = around.may_write(state, to)
     used = _used_now(acts)
     blocks = [
         f"It is {now:%A}, {now:%H:%M}. You are awake. You wanted to be, because: {woke}",
@@ -502,12 +513,14 @@ def _environment(
         f"What you feel now: {around.feeling}." if around.feeling else "",
         _listed("Where that comes from:", around.reasons),
         _listed("What you want now, the strongest first:", wants_in_words(state, now, settings)),
+        _listed("What you think yourself, from your own notes:", around.own_notes(state)),
         _listed("Who and what you know:", [_known(one, now, settings) for one in known]),
         _listed("What people told you about their own life:", [
             f"{one.name}, {fact}" for one in [one for one in known if one.known][:FACTS_OF] for fact in _facts(one, now)
         ]),
         _listed("The last talk, oldest line first:", talk) or "Nobody is talking with you.",
         _listed(TO_ANSWER, unanswered) if may else "",
+        _listed(MAY_COME_BACK, [left_open_in_words(back, now)]) if back and may else "",
         *(_group_in_words(around.group) if around.group else ()),
         _listed("Noticed and said lately:", noticed),
         f"Speaking to people: {'you can now' if may else f'not now, because {why_not}'}.",

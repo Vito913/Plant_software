@@ -66,6 +66,8 @@ def reasons(
     resting: tuple[str, float] | None = None,
     between_them: Sequence[tuple[str, float]] = (),
     dull: tuple[str, float] | None = None,
+    stirred: Pad | None = None,
+    stirred_by_them: bool = True,
 ) -> tuple[str, ...]:
     """Say where the present feeling comes from, what explains it best first.
 
@@ -81,6 +83,8 @@ def reasons(
         resting: How the resting mood has shifted since the plant was born, in words and in pleasure
         between_them: What still hurts about whoever speaks, and what the plant regrets, in words and in pleasure
         dull: That little changed lately, in words and in pleasure
+        stirred: What talk has stirred up
+        stirred_by_them: That was mostly whoever speaks now; else it is told without a hint at anybody
     """
     found = [
         *_of_words(judgement, appraisal, situation.event),
@@ -90,6 +94,7 @@ def reasons(
         *_of_earlier(earlier, before, situation, settings),
         *_of_memories(appraisal, recalled, situation.time),
         *_of_mood(before, settings),
+        *_of_talk(stirred, is_theirs=stirred_by_them),
         *([_Reason(*dull)] if dull else []),
         *([_Reason(*resting)] if resting and abs(resting[1]) >= NOTICEABLE else []),
     ]
@@ -260,6 +265,19 @@ def _of_mood(before: MoodState, settings: Settings) -> list[_Reason]:
     if abs(pull) < NOTICEABLE:
         return []
     return [_Reason(f"A {'good' if pull > 0 else 'low'} mood has built up and passes only slowly.", pull)]
+
+
+def _of_talk(stirred: Pad | None, *, is_theirs: bool) -> list[_Reason]:
+    """Name the company of people as a reason, without saying whose words it was."""
+    if stirred is None or abs(stirred.pleasure) < NOTICEABLE:
+        return []
+    is_lively = stirred.arousal >= STIRRED
+    if not is_theirs:
+        what = "is still pleasant to it" if stirred.pleasure > 0 else "has not quite passed yet"
+        return [_Reason(f"Something from earlier, which has nothing to do with them, {what}.", stirred.pleasure, stirs=is_lively)]
+    if stirred.pleasure > 0:
+        return [_Reason("Talking with them is fun." if is_lively else "Talking with them does it good.", stirred.pleasure, stirs=is_lively)]
+    return [_Reason("Something they said stings or weighs on it.", stirred.pleasure, stirs=is_lively)]
 
 
 def _side_of(kind: EventKind) -> float:

@@ -105,7 +105,27 @@ def about_words(text: str) -> frozenset[str]:
     return frozenset(word for word in re.findall(r"[^\W_]+", text.casefold()) if (len(word) > 2 or word.isdigit()) and word not in COMMON)
 
 
-def _is_alike(one: str, other: str) -> bool:
+# Words of any talk that `about_words` lets through
+FILLER: Final = frozenset(
+    """
+    though honestly mostly maybe actually obviously basically literally exactly probably definitely whats thats dont didnt isnt cant
+    doesnt wont youre theyre ive hes shes lets gonna wanna kinda haha hahaha lol lmao bro dude okay sure yeah yep nah nope depends
+    depend means mean kind kinds sort part parts bit stuff point whole ever even else rather instead around through down away off out
+    yet already almost enough far first last next best better worst worse great fair fine true false wrong right real different answer
+    question mind interesting funny agree
+    find finds found lost one ones try keep keeps kept sound sounds sounded believe guess suppose reason
+    reasons favorite favourite hold holds put puts use used whether eigenlijk misschien gewoon echt beste beter soort beetje eerst
+    laatste volgende vraag antwoord hangt vanaf wel toch
+    """.split(),  # noqa: SIM905 - one word a line would hide them
+)
+
+
+def subjects(text: str, names: frozenset[str] = frozenset()) -> frozenset[str]:
+    """Return the words of a text that name a subject. A reaction such as "haha ok", "good point" or "why that one" has none."""
+    return about_words(straight(text).replace("'", "")) - FILLER - names
+
+
+def is_alike(one: str, other: str) -> bool:
     """Tell whether two words are forms of the same: "exam" and "exams", "pregnant" and "pregnancy"."""
     if one == other:
         return True
@@ -118,7 +138,7 @@ def _is_alike(one: str, other: str) -> bool:
 
 def shares(words: Iterable[str], text: str) -> bool:
     """Tell whether a text has one of these words, in any form."""
-    return any(_is_alike(word, other) for other in about_words(text) for word in words)
+    return any(is_alike(word, other) for other in about_words(text) for word in words)
 
 
 def is_named(text: str, names: Iterable[str]) -> bool:
@@ -145,13 +165,13 @@ def gives_away(text: str, person: Opinion, names: frozenset[str] = frozenset(), 
         is_to_them: The words are for this person, so that "you" names them
     """
     plain = straight(text).casefold()
-    is_about_them = is_to_them or is_named(plain, _called(person.name))
+    is_about_them = is_to_them or is_named(plain, called(person.name))
     of_people = _about_people(plain, person.name, is_to_them=is_to_them)
     held_by, others = about_words(plain) - names, about_words(of_people)
     for one in person.known:
         about = about_words(one.text) - names
-        held = [word for word in about if any(_is_alike(word, other) and (other in others or not _is_own(other)) for other in held_by)]
-        is_of_her = bool(_SHE.search(of_people)) and any(_is_alike(word, other) and not _is_own(other) for word in held for other in others)
+        held = [word for word in about if any(is_alike(word, other) and (other in others or not _is_own(other)) for other in held_by)]
+        is_of_her = bool(_SHE.search(of_people)) and any(is_alike(word, other) and not _is_own(other) for word in held for other in others)
         if len(held) >= (1 if is_about_them or is_of_her or SOMEBODY.search(plain) else 2):
             return True
         if not about and is_about_them and _holds_all(one.text, of_people):  # "they love Carl"
@@ -159,15 +179,21 @@ def gives_away(text: str, person: Opinion, names: frozenset[str] = frozenset(), 
     return False
 
 
-def _called(name: str) -> set[str]:
+def called(name: str) -> set[str]:
     """Return what somebody can be called: the whole name, or the first word if that is no small word such as "de"."""
     first = name.casefold().split()[0]
     return {name.casefold()} | ({first} if len(first) > 2 and first not in COMMON else set())
 
 
+def parts_of_name(name: str) -> set[str]:
+    """Return every word that can stand for somebody: "Anna Bee" and "anna_bee92" both give "anna" and "bee", with a possessive s too."""
+    parts = {one for one in re.findall(r"[^\W\d_]+", name.casefold()) if len(one) > 2 and one not in COMMON}
+    return called(name) | parts | {f"{one}s" for one in parts}
+
+
 def _holds_all(fact: str, text: str) -> bool:
     wanted = {word for word in words_in(fact) if word not in {"they", "them", "their", "that", "with", "have"}}
-    return bool(wanted) and all(any(_is_alike(word, other) for other in words_in(text)) for word in wanted)
+    return bool(wanted) and all(any(is_alike(word, other) for other in words_in(text)) for word in wanted)
 
 
 def _is_own(word: str) -> bool:
@@ -177,7 +203,7 @@ def _is_own(word: str) -> bool:
 def _about_people(text: str, name: str, *, is_to_them: bool) -> str:
     """Return those parts of a text that tell of a person, and not of the plant itself or the room."""
     found: list[str] = []
-    their_name = re.compile(rf"\b(?:{'|'.join(map(re.escape, _called(name)))})\b")
+    their_name = re.compile(rf"\b(?:{'|'.join(map(re.escape, called(name)))})\b")
     for sentence in re.split(r"[.!?\n]+", text):
         goes_on = False  # a part that names nobody goes on about whom the part before it was about
         for part in _CLAUSE.split(_AND_I.sub("", _REPORTS.sub("", sentence))):

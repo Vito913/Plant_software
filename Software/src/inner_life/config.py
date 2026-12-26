@@ -29,6 +29,9 @@ class Switches(Shape):
     character: bool = True  # off: as born, every day
     opinions: bool = True  # off: everybody is met as for the first time
     talking: bool = False  # on for the living plant: it does not always feel like talking; off, as in the lab, it always does
+    # On for the living plant: what is said stirs it, and in a talk it is told what it wants to do instead of what it feels
+    impulses: bool = False
+    own_mind: bool = False  # on for the living plant: it keeps notes of what it thinks by itself, and changes them
     judge: JudgeName = "jev"
 
     @model_validator(mode="after")
@@ -42,6 +45,8 @@ class Switches(Shape):
             "the wording judge reads the reply, so it needs response": self.reasoning and self.judge == "wording" and not self.response,
             "opinions need reasoning": self.opinions and not self.reasoning,
             "talking needs response": self.talking and not self.response,
+            "own_mind needs impulses": self.own_mind and not self.impulses,
+            "impulses need opinions, response and body": self.impulses and not (self.opinions and self.response and self.body),
             "without body and reasoning there is no feeling for mood, reflection, memory or character": (
                 not (self.body or self.reasoning) and (self.mood or self.reflection or self.memory or self.character)
             ),
@@ -100,6 +105,25 @@ class Settings(Shape):
     episode_importance: Unit = 0.6
     episode_floor: Unit = 0.1  # an episode closes when its feeling is weaker than this
 
+    # what a talk stirs up. Which way things push follows from research, how far does not
+    talk_half_life_minutes: Positive = 40.0
+    talk_hurt_half_life_minutes: Positive = 90.0  # of what is unpleasant in it, which people get over more slowly
+    talk_arousal_half_life_minutes: Positive = 12.0  # being stirred up passes first
+    talk_most: Annotated[float, Field(gt=0, le=1)] = 0.6  # most that a talk can add on each side; it gets there ever more slowly
+    talk_uptake: Unit = 0.02  # share of it that settles into mood
+    usual_share: Unit = 0.2  # of the way to each new message, by which it gets used to how somebody is
+    usual_weight: Unit = 0.6  # how much of what is usual is no longer felt
+    contagion: Unit = 0.24  # share of somebody's own mood that passes to it, when it likes them fully
+
+    # what it wants to do in a talk
+    impulse_floor: Unit = 0.15  # weaker ones are not told
+    impulse_near: Unit = 0.08  # a second one this close to the first is told too
+    impulse_lasts: Unit = 0.2  # what an impulse from just before adds to the same one now
+    impulse_half_life_minutes: Positive = 6.0
+    impulse_asked: Unit = 0.2  # what a question adds to telling its view
+    impulse_unasked: Unit = 0.04  # and what is taken from it when nobody asked
+    impulse_tires: Unit = 0.4  # what it wanted twice in a row pulls this much less, and as much less again after three times
+
     # reflection
     reflection_limit_pleasure: Unit = 0.05
     reflection_limit_other: Unit = 0.15
@@ -129,7 +153,8 @@ class Settings(Shape):
     openness: Unit = 0.6  # trust that a stranger gets in advance; character moves it
     openness_limit: Unit = 0.25
     evidence_half_life_days: Positive = 60.0
-    hurt_half_life_days: Positive = 21.0  # of the gravest offence; a smaller one passes sooner in proportion
+    hurt_half_life_days: Positive = 21.0  # of the gravest offence, times its size squared: a small one is over in a day or two
+    small_hurt_eases: Unit = 0.4  # share of what is left of a small hurt that friendly or funny words take away
     apology_eases: Unit = 0.5  # share of what is left of a hurt that a sincere apology takes away
     kindness_eases: Unit = 0.08
     kept_promise_eases: Unit = 0.3
@@ -140,6 +165,15 @@ class Settings(Shape):
     relation_bonus_limit: Unit = 0.1  # most of a memory's score that may come from who was there
     left_alone_minutes: Positive = 60.0  # after a goodbye it says nothing to them unasked
 
+    # own mind
+    look_back_hours: Positive = 20.0  # at least, between two times that it goes over its own notes
+    look_back_again_hours: Positive = 3.0  # when that failed
+    note_changes_most: Annotated[int, Field(ge=1)] = 3  # each time
+    new_notes_most: Annotated[int, Field(ge=1)] = 1  # of these
+    new_note_days: Annotated[float, Field(ge=0)] = 1.5  # from one new note to the next; changing one can be earlier
+    notes_most: Annotated[int, Field(ge=1)] = 40
+    note_lasts_days: Positive = 45.0  # without coming to mind
+
     # own time
     diary_kept: Annotated[int, Field(ge=0)] = 5
     acts_most: Annotated[int, Field(ge=1)] = 10  # in one turn; it can go on in the next
@@ -149,6 +183,12 @@ class Settings(Shape):
     want_rest_hours: Positive = 3.0  # but not so soon after it was awake
     want_wakes_every_hours: Positive = 24.0
     reach_out_per_day: Annotated[int, Field(ge=0)] = 8  # outside a talk
+
+    # coming back later, and jokes
+    come_back_chance: Unit = 0.4  # that it means to come back to what a talk left open; the limits above stay on top
+    come_back_after_minutes: Positive = 40.0  # at the earliest, after their last words
+    come_back_within_hours: Positive = 3.0
+    joke_chance: Unit = 0.25  # that it is reminded of a joke that fits
 
     # speaking
     exchanges_kept: Annotated[int, Field(ge=0)] = 4  # things noticed, and said unasked
@@ -167,7 +207,7 @@ class Settings(Shape):
     talk_trust_weight: NotNegative = 2.0  # the same for more or less trust than a stranger gets
     talk_hurt_weight: NotNegative = 3.0  # how strongly what still hurts lowers them
     talk_company_weight: NotNegative = 1.0  # how strongly a want for company raises them
-    nod_chance: Unit = 0.5  # that a few words which ask nothing get only a sign, where it can give one, such as on Discord
+    nod_chance: Unit = 0.25  # that a few words which ask nothing get only a sign, where it can give one, such as on Discord
     join_in_chance: Unit = 0.12  # that it says something about light talk between others, times the chance to carry on
     join_in_good_chance: Unit = 0.75  # the same when it has a reason, such as talk about plants or a question to everybody
     join_rests_minutes: NotNegative = 10.0  # after joining in, unless somebody speaks to it

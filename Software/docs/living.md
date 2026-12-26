@@ -94,6 +94,31 @@ A strong want, such as for company, can wake it earlier, at most once a day. Aft
 
 It does not always feel like writing first, see [when it wants quiet](#when-it-wants-quiet). The limits above hold on top of that.
 
+**Its own mind.** About once a day, when nobody talks with it, it looks back at its talks and may write one note of its own, and change or drop one or two:
+about things, beliefs, ways of talking and itself, linked to each other in its own words. It begins with none, and nobody writes in them for it. Telling
+it what to think changes nothing at once. The notes come up in its answers when a talk is about them. The page shows them under "What it thinks itself",
+with why, and what it thought before. A view that it cannot justify from what it is, lived through or was convinced of is not kept. They hold no names and nothing that somebody told about their life, and `/forget` takes out what tells it.
+Looking back costs one call a day, out of `own_calls_per_day`.
+
+**What it said before.** Before it answers, it looks up its own answers of the last three months on the same subject, so that it does not say the opposite as if
+it never had. It may still change its mind, but then it says so. That costs nothing. When its answer brings up a subject that nobody named, it looks that up
+too and goes over the answer once more, which is one more call: about one in eight answers when the recorded trials were replayed. Secrets, private matters
+and trouble do not come back like this, others do not get to hear what it said to somebody about their life, and `/forget` counts here too.
+
+**No made-up claims.** Before it answers, it checks its words for two things: something that was said or done before of which nothing is known ("the one
+about the bread had me"), and a life that a plant cannot have ("then I walk somewhere"). Jokes, wishes and tastes may stay. If it finds one, it says it again without
+that, which is one more call. An answer takes one at most: earlier words, claims and forbidden numbers share it. Only when nothing at all could be said does it get a last try. If the second try is wrong too, that sentence is left out. The page tells
+so with "Note" under "Speaking", without the claim itself. In 353 recorded answers it found five, all made up; it does not find every one. It leaves this alone when
+somebody is upset, hurt, leaving or tells a secret, and in a story that they asked for. Unasked words with such a claim are not said.
+
+**Coming back later.** When you told it something of your life, or got only an emoji or no answer to something good, it may come back to that by itself, 40 minutes to 3 hours after
+you went quiet, with one short line. At most once a day for each person, never at night, and not after a goodbye, a secret, trouble or a wish for rest or to drop the subject. It has forgotten about it as
+soon as you speak again. It wakes up for this, which costs a turn of its own out of `own_calls_per_day`; without own time it never happens. `come_back_chance` in `Settings` is how often, 0 is never.
+
+**Jokes.** It remembers what made you laugh, and playful things that you keep bringing up, up to six for each person. Now and then, in light talk that touches on one or
+after a mere hello, it may play on it, and then leaves jokes alone for a day. One at which you do not laugh twice is dropped. A joke stays between you, except in the channel with whoever was there
+when it was made there. Asking to keep it a secret drops it, also later. "Forget that joke" and "forget the ..." take it out with the moments in which it came up. This costs nothing extra. `joke_chance` in `Settings` is how often, 0 is never.
+
 **Things to use.** In `--dry` it has a lamp, a blind and two sips of water a day, which really change the simulated room.
 The real plant has nothing until you list devices under `things` in `configs/living.json`:
 
@@ -112,9 +137,18 @@ switched at any time without you; for a pump, let the device itself also limit h
 
 ## The page
 
+Three tabs: **Talk** has the talk and how it feels now, **Its mind** has all other cards, **Trials** has the tests in which made-up friends talk with a
+plant of their own. The address keeps the tab, such as `/#trials`.
+
+- **Trials:** newest first, with their state. Open one to read it by day: each message and answer, what drove the answer, and what it did by itself
+  with its reasons. A running one goes on by itself. "Compare with" puts two trials of one script side by side. They come from
+  `trials_folder` in the settings (`~/plant-trials`) and are only read. How to run one, and how to look without a living plant: [trials](../_shared/trials.md).
 - **Photo:** "Show it a photo" takes one JPEG, PNG or WebP at a time, with or without words. The page draws it anew, at most 1280
   pixels wide or high, so place, time and camera are left out. Claude tells in one or two sentences what it shows, and
   on a plant which signs of health can be seen. The photo is not kept; those sentences are, as something the plant saw.
+- **Photos of itself** go into a short diary, in words: say "this is you", or show one potted plant without saying that it is another. At the next one it
+  is told how it looked last time and about a month ago, and may say what changed. The list is under "Its mind", in the card of its body. Whoever showed a photo can
+  say "forget that photo".
 - **Voice:** "Speak aloud" reads its new words with a voice of your browser, on the device if there is one. "Dictate" only fills the box;
   you send it. The browser may send the sound to its maker.
 - **Notifications:** switched on, they show what it says unasked while the page is open but not in front. Chrome on Android lets no page do this.
@@ -166,7 +200,7 @@ Talks with plants are kept apart from talks with people.
 
 ## All it can do and has done
 
-The first card of the page has a **Show** button. It lists what the plant can do, and why something is off; what it has done since it was born; and every
+The last card of **Its mind** has a **Show** button. It lists what the plant can do, and why something is off; what it has done since it was born; and every
 prompt that its language model gets, word for word. The prompts are changed in `_shared/inner-life/`, and count from the next start.
 
 ## On Discord
@@ -236,11 +270,12 @@ private matter of somebody else.
   somebody speaks to it. Mostly it stays out. When somebody asks everybody something and nobody at all writes for three minutes, it looks once more
   whether it wants to answer. A remark is a Discord reply when it could else be unclear what it is about.
 - **A light emoji** goes on about one in six of the words that it stays out of, never on something sad or unkind and not when it wants quiet. A bare "hey all"
-  always gets 👋. Words between two people get none, unless the plant could have joined in. It never gives both an emoji and a remark.
-- **Signs:** 🌙 is "I want quiet now, maybe later". A few words that want nothing, such as "haha okay", now and then get an emoji and no answer. It notices a
+  always gets 👋. Words between two people get none, unless the plant could have joined in. There it never gives both an emoji and a remark.
+- **Signs:** 🌙 is "I want quiet now, maybe later". A few words that want nothing, such as "haha okay", now and then get an emoji and no answer, but never twice in a row. Words that amuse it or do it good can get an emoji besides
+  the answer, and a longer answer sometimes comes as two messages, unless the talk is a serious one. It notices a
   plainly kind or unkind emoji on its own words, as a small sign, at most five a day of each person. With several people in a talk, its answers show to which message they belong.
 - **Commands:** `/mood` tells how it feels and how its body is. `/water` gives a simulated plant water, twice a day for each person. `/aboutme` shows somebody,
-  and nobody else, what it thinks and knows of them. `/forget` lets it forget any of that. They work only in this channel, and only water costs a call.
+  and nobody else, what it thinks and knows of them. `/forget` lets it forget any of that, or everything: all that they ever said to it, with their jokes, photos and scores. They work only in this channel, and only water costs a call.
 - **Photos** that somebody puts there (JPEG, PNG or WebP, at most 5 MB) are looked at by Claude, told in words and not kept. Five a day of each of the others.
   Unlike on the page, the photo goes there as Discord has it, so with the place where it was taken if that is still in it.
 - **The line under its name** shows how it feels, or that it wants quiet, and never why.
@@ -255,7 +290,7 @@ private matter of somebody else.
 
 Give a name on the page, or say it, and it keeps an opinion of you. A name that you say is put in the empty name field, because
 the plant itself carries no name over to the next message. The opinion is belief, disbelief and uncertainty, what hurt, and what you
-promised. It trusts you apart as company, with its care and to keep your word. It also keeps up to 25 facts that you tell about yourself, and asks once how it went when something was due. An insult offends; after half a day that is a grudge, which fades over weeks and faster after an apology,
+promised. It trusts you apart as company, with its care and to keep your word. It also keeps up to 25 facts that you tell about yourself, and asks once how it went when something was due. A tease leaves nothing, and something small that stung is over in a day or two, sooner after a friendly word or a joke. A real insult offends; after half a day that is a grudge, which fades over weeks and faster after an apology,
 kindness or a kept promise. When hurt it may choose not to answer, but never when you apologise or need help. On the page a name is
 not checked: anybody can give yours. How it works: [MATH.md](../src/inner_life/MATH.md).
 
@@ -294,6 +329,14 @@ the old agent, start only this service and point `mqtt` at the old broker.
   memory. Small talk does not. A talk in progress survives a restart.
 - It tells people apart only by the name that comes with each message. Without one you are unknown to it, and it brings up nothing
   personal that you told before.
+
+## Games
+
+Ask "let's play a game", "20 questions", "give me a riddle" or "would you rather" ("zullen we een spel doen", "raadsel"). In twenty questions it thinks of something, or you
+do ("I'm thinking of something"). Say "I give up" or "stop" at any time. Other talk may come in between; after an hour the game is over
+without a word. On Discord everybody in the channel can join in, and a game in a private talk stays there. "What's the score" tells who won how often, and
+"forget my score" removes yours. It proposes no games itself, and games in the
+channel rest for half an hour after anybody there was in trouble. Limits: section 9p of [MATH](../src/inner_life/MATH.md).
 
 ## When it wants quiet
 
@@ -364,6 +407,8 @@ Send `Authorization: Bearer <token>` when there is a token. Errors are `{"error"
 | `GET /api/feeling` | present feeling and its causes |
 | `GET /api/character` | what life has made of it, through what, and the steps of the last night |
 | `GET /api/opinions` | what it thinks of everybody, knows of them and regrets |
+| `GET /api/own-mind` | what it thinks by itself, and how that changed |
+| `GET /api/trials`, `GET /api/trials/<name>` | every trial with its state; one trial with all its events |
 | `GET /api/own-time?limit=20` | what it wants and did by itself, and in `talking` how much it feels like talking |
 | `GET /api/room` | how it pictures its room: guesses with reasons, and what people told it |
 | `GET /api/body` | needs and facts |

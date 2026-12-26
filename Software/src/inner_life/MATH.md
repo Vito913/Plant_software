@@ -238,7 +238,9 @@ spoken gain or lose by it, together at most 1 for each testimony. Tellers with l
 at most 0.5, all gossip as at most 1.5, and all of it is divided by 1 + own experience. It never hurts. This follows the referrals
 in [Yolum and Singh 2005](https://www.csc2.ncsu.edu/faculty/mpsingh/papers/mas/tsmc-05-yolum-singh.pdf).
 
-**Hurts.** An offence from 0.25 also leaves a hurt of that size. It halves in `21 * size` days. An apology takes `0.5 * sincerity` of
+**Hurts.** An offence from 0.25 also leaves a hurt of that size. It halves in `21 * size^2` days, so one of 0.3 shows for about a day and one of 0.7 for weeks. Below 0.5 it is
+small: friendly (0.2) or funny (0.5) words take 0.4 of what is left, and the plant is told that it is no reason to be short. Words that sting less
+than 0.5 and tease from 0.3 leave no hurt at all (`taken_lightly`). An apology takes `0.5 * sincerity` of
 what is left, for each hurt once in 12 hours: until then a larger one adds only the difference, as if it had come instead of the
 smaller one. All together take at most 0.7 of a hurt, and an apology inside an insult takes nothing. A kindness takes 0.08 of what it added that
 day, a kept promise 0.3. With 0.2 or more left it is offended, after 12 hours it holds a grudge. Such words as "grudge" are
@@ -327,8 +329,8 @@ apology, a wish to forget, words of its own that hurt, a goodbye, a question abo
 hours, and everything when no model could tell what the words mean. A need of help and the like have no limit on length or questions.
 Without a model, plain English and Dutch words of self-harm, danger and the death of somebody close count as a need of help.
 When the model then gives no words, they get one fixed line (`HELP`): that it heard them, and to call somebody who can help if they are in danger.
-Where it can give a sign, as on Discord, at most 5 words that ask, tell and want nothing get only that with chance 0.5 (`nod_chance`), which does not
-tire it. An emoji on its own words counts as 0.1 of a good or bad experience with words, within the most of a day.
+Where it can give a sign, as on Discord, at most 5 words that ask, tell and want nothing get only that with chance 0.25 (`nod_chance`), which does not
+tire it, and only right after an answer of its own: never as the first thing in a talk, and never twice in a row. An emoji on its own words counts as 0.1 of a good or bad experience with words, within the most of a day.
 **Perhaps upset.** Clear trouble (`needs_help`) is as above. When it cannot be told from a joke (`may_need_help`), nothing is kept of it and
 nothing is written unasked. The answer may ask once whether they are all right, whatever the dice say, also in quiet. When one of its last
 4 lines to them asked that, it asks nothing. They never get the notice that it wants quiet in place of an answer, also not after it asked.
@@ -445,6 +447,212 @@ From 0.45 it settles a guess for 180 days: right makes it 0.98, wrong takes it a
 wrong takes that share off, for 60 days. A stranger has 0.3 or less. What they tell instead is kept beside the guesses as their word.
 
 It asks about one guess, at most every 4 days, and about the same one after 30. As a want this is 0.45, so it never wakes the plant.
+
+## 9j. What a talk stirs up, and impulses
+
+Home: `impulses.py`, and the talk layer in `mood.py`. The living plant has it on (`Switches.impulses`), the lab off. The way each push
+points follows from the research below; every size is a choice.
+
+**Liking** $l$ of a person, 0 to 1: $0.5 + (trust - openness) + 0.5\,care - soreness$; a stranger gets 0.5.
+
+**How good words are**, from what the listener reads (kindness $e$, fun $f$, interest $i$, tease $t$, own fault $o$):
+
+$$
+g = 0.5e + 0.45f + 0.3i + t(0.35l - 0.45(1 - l)) - 0.35o
+$$
+
+So a tease is play from a friend and stings from somebody it does not like (Kruger 2006).
+
+**Surprise.** What is usual for a person is $u \leftarrow u + 0.2(g - u)$. Felt is $g - 0.6u$, so a compliment from somebody who always teases
+does more than one from somebody who always gives them (after Rutledge 2014, whose exact formula is not certain). It stops at 0 when
+$g \ge 0$, because less fun than usual is no harm, and harsh words always keep 40% of $g$. A negative $u$ counts
+times $\min(1, g/0.3)$ for words that are not harsh, so that empty words of somebody harsh do not heal what they did.
+
+**Push.** $\Delta P = 0.4\,felt + 0.24\,l\,m$ with $m$ the other's own mood, a small contagion (Hancock 2008). $\Delta A$ is the sum of
+0.2 surprise, 0.12 fun, 0.08 interest, 0.1 tease and 0.25 offence, less 0.06 for words with nothing in them and up to 0.15 for sad ones.
+$\Delta D = 0.12\,regard - 0.25\max(o, offence)$.
+
+**Talk layer** $K$, beside emotion and mood: $C = M + E + K$. A push counts times $1 - |K|/0.6$ when it goes the same way, so $K$ stays within 0.6.
+Pleasure halves in 40 minutes, displeasure in 90 (sadness and hurt last longest, Verduyn 2015, used only as an order), arousal in 12. The body
+does not touch $K$, nor does $K$ count for the peak and end of an episode, or a joke would count as part of a drought. If the body did, feeling well would wipe out a joke or a sting between two messages. Of each move 2% settles into mood.
+
+**Impulses** (Frijda 2014, Scherer and Moors 2019, EMA 2009). Each has a pull from the words, the feeling, liking, soreness and tiredness;
+the table is in `impulses()`. The same one from just before, towards the same person, adds $0.2 \cdot 0.5^{minutes/6}$ when these words
+give it something too; staying close to somebody also goes on through neutral words. The strongest is told, with a second one within 0.08 unless one is warm and the other cool. Somebody in trouble always
+gives "stay close" alone, and a question how it is gives "say how it is" alone. When it cannot be told whether they are upset, there is
+no impulse. At a goodbye nothing is told that would go on with the talk.
+
+A question adds 0.2 to telling its view, since who asks wants that first; a bare "why" does not, and unasked it loses 0.04. A small thing is taken
+lightly, $0.34 - 0.4\,interest - 0.2\,tease + 0.06\,asked - 0.5\,offence$. When they tell of their own, it turns to them,
+$(0.22 + 0.4\,interest)(0.5 + 0.5\,l)(1 - offence)$. Soreness makes it keep its distance from 0.2 on only, and half as much towards a joke. What it wanted twice in a row, whoever it was
+for, loses its bonus and pulls 0.6 times as much, and 0.2 times after three (`WEARS_OFF`: digging in, its view, playing along, teasing), until
+30 minutes pass or it wants something else. Replayed over the 168 messages of the two trials of 24 December 2026, with every person as a
+stranger: digging in came first in 40 instead of 97, its view in 77 instead of 4. That says what it wants to do, not that its answers are better.
+
+**How it shows.** Shorter lines in a low mood and longer ones in a high mood, by chance, so that lengths differ; no exclamation marks below
+$P = -0.12$ (Hancock 2007). It asks something back 1.2 times as often as in 9f when it is curious or close, and just after a question or
+otherwise 0.3 times: bots ask about twice as often as people (Seshadri 2026).
+
+When one of its last 4 lines in the talk began with "it depends", it is told to take a side. A bare "why" comes with the words of its own that
+it is about: the last line of all if that was its own, else its last one to whoever asks.
+
+A reaction that names no subject, such as "haha I love that", comes with the line of its own that it follows. At the first words of a talk, unless they ask
+something, it is given by one chance in two the most telling thing that happened to its body since they last talked, at most a day ago.
+
+**What the model is told.** The impulse, never the name of the feeling. Body, feeling and its reasons are left out unless the words are about the
+plant, or a need is urgent and it has not spoken in this talk yet, because a model uses whatever facts it is given (Shin 2026).
+
+Checked by simulation in `tests/inner_life/impulses_test.py`: after six insults it stays low through the next small talk, comes round after an
+apology and jokes, and does not end as high as before. That impulses make a language model sound more natural is not shown by any source here.
+
+## 9k. Its own mind
+
+Notes that the plant writes itself, with links between them. No formula decides what it thinks. All numbers here are our own choice.
+
+**When.** In its own time, at least 20 h after the last look back (3 h after one that failed), when no talk goes on and there was a talk since
+that may be told. It is one call, over at most the 30 liveliest exchanges of the last 7 days, up to 10 minutes ago, because "that is a
+secret" can still follow. It changes at most 3 notes, of which 1 is new, at least 1.5 days after the last new one, so it needs weeks to
+build up a view of the world. A note without a reason is not kept, nor one whose reason only tells that it came up in a talk (`NO_REASON`),
+nor one that tells of eating, playing, watching or the like as if it did so itself (`MADE_UP`),
+nor one whose reason shares 5 words in a row with that of another note: one reason for everything explains nothing.
+Nor is one that claims what a body in a pot cannot have done, such as "it tastes too sharp to me" (`CLAIMS_TO_HAVE`). That finds plain claims
+only; the prompt has to do the rest. While a new note has to wait, it is told so beforehand.
+Words that fit any talk, such as "people", bring up nothing. A view keeps its last 6 versions.
+
+**What is left out.** Whatever is personal, private, secret, about trouble or told in a bad mood ($m \le -0.2$), and what shares its words with a
+known fact of anybody (`gives_away`, 9b). So is all that somebody says in the 30 minutes after trouble or something private, what they call a
+secret within 10 minutes, what a photo showed, and an answer to "you" given while it knew things of their life. Notes that name somebody it knows, tell such a fact, hold digits or code, or pull at people are not
+kept. A person that it does not know can still be named; only the prompt speaks against that.
+
+**When a note comes to mind.** A thing or belief when somebody uses its name or one of its words and it did not come to mind already in this talk, at
+most 2, the longest match first and then the last changed, each with the first note it links to and its reason. When they ask why, the one that it told in its last answer comes up again. A note about itself when the words are about it, a way of talking 35% of the time, once in a talk. None while
+somebody feels bad or did in the last 30 minutes, after its own fault, or at a goodbye, and none that matches what somebody told since.
+
+**Fading.** A note that did not change or come to mind, by itself or through a link, for 45 days is let go of, as is the longest unused one beyond 40.
+
+## 9l. What it said before
+
+Home: `own_words.py`, on together with its own mind. All numbers here are our own choice, tried on the 168 messages of the two trials of 24
+December 2026.
+
+**Which answers.** Its answers to people of the last 90 days, at most 3000, that say something and do not only ask. The words of a message without the
+common ones, names and fillers are its subjects. Per search at most 60 answers that share a subject and the 60 newest that share none are compared by the
+text model, with what was asked and with question and answer together; the higher cosine counts. An answer fits from 0.33 with a shared subject, or from
+0.5 without. The newest that fits is always told, because that is where it stands, with the 3 closest others. Without the text model, a shared subject does.
+
+**The draft.** What it is about to say is looked up as well, for subjects that were neither in the message nor in what was found for it, from
+0.45 and with a shared subject only. If that finds anything, it goes over the draft once, and that is one more call (9m). In the replay 31 of 168 messages brought
+earlier answers back and 22 drafts would have been gone over. That it then contradicts itself less is not shown by this.
+
+When they tell what it said ("you say slow things are better"), it is told to check that, and to say so when it does not remember it
+(`TELLS_WHAT_IT_SAID`). In the paid trial of that day it had explained what it "meant" by words that it never said.
+
+**What stays out.** What is still in the talk; whatever is secret, private, about trouble or beside it, as in 9k; all of it while somebody feels bad or leaves,
+and at a bare "why". Whoever asks may be told of their own talks with it, unless others read along. Others are told an answer only if it shares nothing with
+a known fact (`gives_away`, 9b) and, when it was said to somebody whose life it knows, holds no "you".
+
+## 9m. What it makes up
+
+Home: `claims.py`, on together with its own mind. Word rules in English and Dutch, no chance and no model. All numbers are our own choice.
+
+**A shared past.** "You said", "I told you", "Mila said", "the one about", "your last question was", "remember when" and "last time you" make a claim. Its
+subjects (9l, without words for choosing and adverbs) are looked for in the talk, their message, recalled memories, known facts, what else the prompt told, and
+then in all talks of 90 days that the ears may know. One word has to be there, two when the claim has four or more. What *you* said counts only from them, with
+its own words of this talk; what *I* said only from itself; a joke or story only from people or this talk, so that its own bread is not their pun. A quote has to
+be literal, and for a "last" question from their last 2 lines. A claim without a subject is let through, and so is one that only tells how somebody feels
+("you said you're worn out") when they have said anything: it can be a fair way to put "I'm exhausted", which no word rule can see. "We played" names no subject.
+
+**A life.** Walking, travelling, trains, meals, coffee, films, books, video games, errands, jobs, parties, hands, eyes and possessions, said of itself. When they ask
+what it does, "I" can be left out, but not when they ask what to do themselves: "a film, then bed" is advice then. Let through: `if I`, wishes, dreams, "no" before
+it, its own food (light, water), opinions, the games that it plays with people, fixed phrases ("fingers crossed", "keep my eyes open", "in mijn ogen") and baking or
+cooking in the heat. The rules for notes (9k) are stricter and stay apart.
+
+**What follows.** One more call that names the sentence. An answer has at most one: the first draft is held against everything at once, and its claims, the earlier
+words of 9l, forbidden words (numbers, code) and what a game asks for go into one request. If that call fails or gives nothing, the first draft goes on. After it
+words are only cut. A sentence with a forbidden word always goes; when none is left, the fine ones of the first draft are said, and else the fixed line at a goodbye,
+in need or in a game. A person who would get no answer at all gets one last try, which is the only third call. If a claim is left, its sentence goes; if that would leave nothing, it stays. The reason of the reply says that it happened, never what, because `/forget` does not read it. Nothing else is kept.
+
+**Steps aside** when they need help or may, from their mood $-0.2$ down, for 30 minutes after trouble, at an offence or own fault from 0.25, a goodbye, a secret,
+a private matter, a request to forget, and when they ask for a story.
+
+**Tried** without a model on 353 recorded answers with the talks so far as support. The rules were made on the first 185: 5 flagged, all invented (a first version flagged one good answer too). The other 168 were
+looked at once; 3 were flagged wrongly, and the rules were changed for these, so the 0 of now is no independent result. A later review wrote 66 honest and 30 invented lines, difficult on purpose: 19 and 20 were flagged,
+and 3 and 26 after a change of the rules. On 48 honest and 22 invented lines that no rule had been made for, 1 and 19 were flagged, before the change 7 and 12.
+What is still missed: rarer lives ("I grew up in Ohio"), a feeling that they did not tell, and a game with somebody with whom it played none.
+
+## 9n. Coming back later
+
+Home: `later.py`, on together with impulses and wants for talk. All numbers here are our own choice.
+
+**What is open.** The last words of somebody with a name, when they told of their own life (interest from 0.4, with a fact or an impulse to turn to them),
+when a line with a subject got only a sign, or when words that it wanted to go into (interest from 0.6) got no answer. Plain thanks, a laugh,
+a yes or a sign (at most 5 words, all from one list) within 15 minutes leaves the first of these open; any other word of theirs closes it. A short "all done" or
+"solved" opens nothing itself. Not open is what has a time at which it asks anyway (9e), and whatever is sad ($m \le -0.2$),
+private, secret, unkind, a goodbye or near trouble (3 h). Whoever asks for rest, or closes a subject ("drop it", "let's not talk
+about it", "never mind", "laat maar", "forget I said that"), is not come back to for a day.
+
+**When.** Twenty minutes after their last words one chance of 0.4 (`come_back_chance`) decides, and if so, a time between 40 minutes and 3 hours after those words.
+A time in the night is no time. There is one plan at a time, and one return a day for each person. The plan lasts an hour beyond its time. It wakes the plant only when
+it may write to them (night, `reach_out_per_day`, a goodbye, quiet, 9f), nothing that it said is unanswered, nobody spoke in the last 10 minutes and nobody was in trouble in the
+last 30. Since 9f decides as well, it comes back less often than 0.4. In that turn it can say one line to people, or let it go.
+
+## 9o. Jokes
+
+Home: `jokes.py`, on together with 9n. All numbers here are our own choice.
+
+**What is kept.** The exchange just before somebody laughs (a "haha" that comes first, "got me", 😂, or fun from 0.6 that names nothing new), within 10 minutes. And playful lines
+of theirs (fun or teasing from 0.4): once is no joke yet, but a second time, at least an hour later, on a shared word is; the joke is then only about the words that came back.
+Six jokes and three of such lines for each person; the weakest, laughs plus returns minus misses, goes first, then the oldest. They fade after 60 and 21 days.
+
+**When one comes back.** In light talk (nothing sad, unkind, private or secret, no trouble in 30 minutes, nobody who hurt it, not when tired) and when their words share a word with it, or are the first of
+a talk and no more than a hello. Then by chance 0.25 (`joke_chance`), at the first words never together with news of its day. After that every joke with them rests 20 hours,
+used or not. When nobody laughs within 10 minutes, that joke rests 4 days; the second time in a row it is dropped, and at once when it hurt.
+
+**Whose it is.** A joke is as open as the place where its words were said, not where they laughed: from a private talk it stays private, and so does one of which the place is not known.
+It goes when they call it a secret, within 10 minutes or later with a word that it is about, or as "that joke".
+
+**Forgetting** (`forgetting.py`). "That joke" is the last one, "forget that" what they laughed about in the last 10 minutes, and other words mean every joke that shares a word with them.
+"Everything", but not "everything about my exam", takes all their jokes, looks, scores and what was left open, with all facts and all that they ever said; so does "forget me", and
+`/forget` with everything. When it cannot tell what somebody means, it asks, and does not say that something is gone. The moments in which these came up go as with a fact, and so does what else is theirs and shares a word with the joke. Facts that share only such a word stay, and so do the
+words of others.
+
+Replayed over the 84 messages of two recorded trials with a guess of what each one meant, it came up 0 to 2 times in a trial, each time when Tom brought up his pineapple himself.
+That it is funny is not shown by this.
+
+## 9p. Games, and photos of itself
+
+Homes: `games.py` with `game_lists.py`, and `photos.py`. All numbers are our own choice and not tried on real talks.
+
+**Games.** On with `talking`, and only with people. One game at a time per place: a group is one place, a talk with one person another.
+
+| What | Number |
+|---|---|
+| questions, whoever thinks | 20, then one last guess |
+| rounds of would you rather | 5 |
+| a game that nobody goes on with waits | 1 hour, then it ends without a word |
+| things and riddles that do not come back soon | the last 25 |
+| calls of the model per move | 1, and 1 more if a draft gives the answer away, changes a riddle or asks two questions; then a fixed line is said |
+
+What it thinks of and which riddle it takes is one even draw from those not used lately. Code finds the right guess, so another name for the same thing
+counts only if the model begins with "You got it". An answer that was replaced by the fixed line does not use up a question. Giving up
+counts for the plant, stopping for nobody. A move sets aside whether it wants to talk, how long it answers and what it wants to bring up (9e, 9f, 9j), but
+no game begins while it wants quiet.
+
+Any sign of need, a mood of -0.4 or lower (the line at which trouble is kept), one of -0.2 or lower about their own life, an offence, a goodbye or a secret
+goes before the game. Below 0, only a plain guess, question or answer is a move, and a kind answer is never replaced by a question of the game. In a group,
+games neither go on nor begin for 30 minutes after anybody there was in trouble. "Is it a bomb?" is no cry for help only when a player asks it right after
+the plant's move, before anybody else spoke, and the thing is on a short list of objects. Illness, violence, fire and loss always stay serious.
+
+A game begins only when the words ask for it: not at "can you think of something?", and never at a refusal. It ends when somebody asks to stop or gives up
+and asks nothing beside it. In a group, words that were not said to the plant are a move only when they are plainly one: a short question about "it", the right
+guess, giving up, or a bare yes or no to its question. A name that is also an everyday word ("bij", "want", "morgen") counts as named only with an article,
+behind "it is", or alone.
+
+**Photos.** A photo counts as one of itself when the words say so, or when it shows one potted plant and neither words nor photo name another. In doubt it does not.
+Kept are 12 looks of at most 400 characters. They are made only of a fixed list of words for a plant, its pot, its colour, shape and health, and a piece of a sentence with any other word is left out,
+so objects of the home and written text are never in them. A look from a private talk is told only there, to whoever showed it; an older one without a mark counts as private.
+A second photo within an hour in the same company replaces the first. When there are too
+many, the one closest to its neighbours in time goes, never one of the last 3. It is told the last one, and of those at least 14 days old the one nearest to 30 days.
 
 ## 10. Worked examples
 

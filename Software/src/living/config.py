@@ -167,6 +167,7 @@ class LivingConfig(Shape):
         neighbours: Other plants that it may talk with
         neighbour_messages_per_day: How many messages it may send them, and how many each of them may send it
         discord: Lets the owner talk with it on Discord
+        trials_folder: Where the trials are that the page shows, see `src.trials`
         text_model: Compare memories with the local text model, which is downloaded once (80 MB, free)
     """
 
@@ -187,6 +188,7 @@ class LivingConfig(Shape):
     neighbours: tuple[Neighbour, ...] = ()
     neighbour_messages_per_day: Annotated[int, Field(ge=0, le=200)] = 10
     discord: DiscordBot = DiscordBot()
+    trials_folder: Path = Path("~/plant-trials")
     text_model: bool = True
 
     @model_validator(mode="after")

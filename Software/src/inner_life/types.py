@@ -354,9 +354,11 @@ class Episode(Shape):
 
 
 class MoodState(Shape):
-    """Emotion that passes in hours, on top of mood that passes in days, both as of `updated`."""
+    """What a talk stirs up, on top of emotion that passes in hours, on top of mood that passes in days, all as of `updated`."""
 
     updated: AwareDatetime
+    talk: Pad = NEUTRAL
+    talk_by: str = ""  # the key of the name of whoever stirred that up most
     emotion: Pad = NEUTRAL
     mood: Pad = NEUTRAL
     episodes: tuple[Episode, ...] = ()  # open ones only
@@ -434,6 +436,7 @@ class Exchange(Shape):
         is_private: It was said in confidence, so only `who` gets to hear of it
         is_personal: It can tell something of `who`'s own life, so nobody else gets to hear of it; the plant in its own time does
         is_overheard: A person said it, but not to the plant; of a line of the plant, that it joined in with others
+        is_open: Others could read it. A line of an earlier version does not tell that, and counts as private
         to: The other person whom these words answer or tag
     """
 
@@ -444,6 +447,7 @@ class Exchange(Shape):
     is_private: bool = False
     is_personal: bool = False
     is_overheard: bool = False
+    is_open: bool = False
     to: str | None = None
 
 
@@ -463,6 +467,7 @@ class Reply(Shape):
         text: None when it stayed silent; `reason` says why
         is_personal: It was said with facts about the person's own life at hand, so it can tell something of them
         kind: Why it stayed silent, for code to read: "hurt" or "wants_quiet"; "says_wants_quiet" is the notice before that
+        earlier: The ids of the moments whose answers it looked up for this one, see `own_words`
     """
 
     text: str | None
@@ -470,6 +475,7 @@ class Reply(Shape):
     model: str | None = None
     is_personal: bool = False
     kind: Literal["hurt", "wants_quiet", "says_wants_quiet"] | None = None
+    earlier: tuple[str, ...] = ()
 
 
 class Reflection(Shape):
@@ -552,6 +558,12 @@ class Heard(Shape):
         room_right: The guess about the room that they say is right
         room_wrong: The one that they say is wrong
         room_told: What they tell about the room themselves
+        about_plant: The words are about the plant itself, its body, its care or how it is. True when nobody could tell
+        fun: How playful or funny they are
+        interest: How much there is in them to think or talk about
+        tease: How much they tease the plant, as friends do
+        surprise: How unexpected they are in this talk
+        their_mood: How the person seems to feel, -1 very bad to 1 very good
         problem: Why a simpler listener had to answer
     """
 
@@ -584,6 +596,12 @@ class Heard(Shape):
     room_right: str | None = None
     room_wrong: str | None = None
     room_told: str = ""
+    about_plant: bool = True
+    fun: Unit = 0.0
+    interest: Unit = 0.0
+    tease: Unit = 0.0
+    surprise: Unit = 0.0
+    their_mood: Signed = 0.0
     listener: str
     problem: str | None = None
 
@@ -714,6 +732,7 @@ class Opinion(Shape):
         eased: When an apology of theirs last eased a hurt, in lives of an earlier version; now each hurt keeps that
         nameless: When they spoke without a name in a talk in which they gave it later
         view: What the plant itself thought about it, in its own words
+        usual: How good their words usually are for it, -1 to 1, against which new ones are felt
     """
 
     name: str
@@ -731,6 +750,7 @@ class Opinion(Shape):
     eased: AwareDatetime | None = None
     nameless: tuple[Span, ...] = ()
     view: str | None = None
+    usual: Signed = 0.0
 
     @model_validator(mode="before")
     @classmethod
@@ -780,6 +800,66 @@ class OwnTurn(Shape):
     why: str
 
 
+type NoteKind = Literal["thing", "belief", "way", "self"]
+
+
+class Link(Shape):
+    """How one note of its own relates to another, in its own words: "is a kind of"."""
+
+    how: str
+    to: str
+
+
+class PastView(Shape):
+    """What it thought before it changed its mind."""
+
+    text: str
+    why: str
+    until: AwareDatetime
+
+
+class Note(Shape):
+    """Something that the plant thinks by itself, in its own words.
+
+    Attributes:
+        kind: What it likes or not, what it holds to be true, how it wants to talk, or who it thinks it is
+        words: What people say when they talk about it
+        why: Its reason: what makes this matter to a being like it
+        used: When it last came to mind in a talk
+        past: What it thought of it before, oldest first
+    """
+
+    name: str
+    kind: NoteKind
+    text: str
+    words: tuple[str, ...] = ()
+    links: tuple[Link, ...] = ()
+    why: str
+    first: AwareDatetime
+    changed: AwareDatetime
+    used: AwareDatetime | None = None
+    past: tuple[PastView, ...] = ()
+
+
+class OwnMind(Shape):
+    """All that it thinks by itself. Nobody else writes in it.
+
+    Attributes:
+        gone: The last notes that it let go of
+        looked_back: When it last went over its notes
+        seen_until: Up to when it has looked back at its talks
+        again_at: When it tries again, after a look back that failed
+        just_told: The keys of the views that came to mind with its last answer
+    """
+
+    notes: tuple[Note, ...] = ()
+    gone: tuple[Note, ...] = ()
+    looked_back: AwareDatetime | None = None
+    seen_until: AwareDatetime | None = None
+    again_at: AwareDatetime | None = None
+    just_told: tuple[str, ...] = ()
+
+
 class Trial(Shape):
     """One use of a thing, of which it is still to be seen what follows. `before` is what was measured then."""
 
@@ -809,6 +889,11 @@ class Talked(Shape):
         to_answer: What was said to it in that time and is still to be answered
         checked_on: When it last wrote unasked to whoever was in trouble, by the key of their name
         joined: When it last joined in with people who talk with each other; None once somebody spoke to it after that
+        impulse: What it last wanted to do in a talk, see `impulses`; it goes on for a while
+        impulse_at: When that was
+        impulse_to: Towards whom, by the key of their name
+        impulse_row: How many times in a row it wanted that, whoever it was for
+        trouble: When somebody last was, or perhaps was, in trouble or felt bad in a talk with it, by the key of their name
     """
 
     load: Annotated[float, Field(ge=0)] = 0.0
@@ -817,6 +902,80 @@ class Talked(Shape):
     to_answer: tuple[Exchange, ...] = ()
     checked_on: dict[str, AwareDatetime] = {}
     joined: AwareDatetime | None = None
+    impulse: str | None = None
+    impulse_at: AwareDatetime | None = None
+    impulse_to: str = ""
+    impulse_row: Annotated[int, Field(ge=0)] = 0
+    trouble: dict[str, AwareDatetime] = {}
+
+
+# ---------- between it and people ----------
+
+
+class LeftOpen(Shape):
+    """Something in a talk that was left open, to which the plant may come back once.
+
+    Attributes:
+        what: What they said, in their own words
+        why: They told something of their life, got only a sign, or got no answer to what held the plant
+        time: When they said that
+        last: When they last said anything
+        at: When it means to come back to it; None while that is not decided
+        is_open: Others could read those words too
+    """
+
+    who: str
+    what: str
+    why: Literal["told", "sign", "gripped"]
+    time: AwareDatetime
+    last: AwareDatetime
+    at: AwareDatetime | None = None
+    is_open: bool = False
+
+
+class Later(Shape):
+    """What the plant may come back to. `rests` tells when it last did so, or was asked not to, by the key of a name."""
+
+    left_open: tuple[LeftOpen, ...] = ()
+    rests: dict[str, AwareDatetime] = {}
+
+
+class Joke(Shape):
+    """Something about which the plant and somebody laugh.
+
+    Attributes:
+        who: Whose joke it is
+        theirs: What they said
+        mine: What the plant said to that
+        about: The words that say what it is about; fewer once it came back
+        time: When it began
+        last: When they last laughed at it or brought it up
+        laughs: How many times they laughed
+        came_back: In how many talks they brought it up themselves
+        told: When it was last given to the model to play on
+        used: How many times the plant did play on it
+        awaits: It just did, and nobody has reacted yet
+        misses: How many times in a row nobody laughed then
+        is_open: It was said where others could read it
+        is_personal: It touches on their own life, so nobody else gets to hear of it
+        there: The keys of the others who were there
+    """
+
+    who: str
+    theirs: str
+    mine: str = ""
+    about: tuple[str, ...]
+    time: AwareDatetime
+    last: AwareDatetime
+    laughs: Annotated[int, Field(ge=0)] = 0
+    came_back: Annotated[int, Field(ge=0)] = 0
+    told: AwareDatetime | None = None
+    used: Annotated[int, Field(ge=0)] = 0
+    awaits: bool = False
+    misses: Annotated[int, Field(ge=0)] = 0
+    is_open: bool = False
+    is_personal: bool = False
+    there: tuple[str, ...] = ()
 
 
 # ---------- the room ----------
@@ -935,6 +1094,73 @@ class RoomPicture(Shape):
     asked: AwareDatetime | None = None
 
 
+# ---------- photos of itself, and games ----------
+
+
+class Look(Shape):
+    """How it looked on a photo, in words; the photo itself is never kept. `by` is who showed it.
+
+    `is_personal` is for words that touch on that person's life, so nobody else gets to hear them. Nobody else does either
+    unless `is_open`: others could see the photo. A look of an earlier version does not tell that, and counts as private.
+    """
+
+    time: AwareDatetime
+    text: str
+    by: str | None = None
+    is_personal: bool = False
+    is_open: bool = False
+
+
+type GameName = Literal["choice", "it thinks", "they think", "riddle", "rather"]
+
+
+class Game(Shape):
+    """A game that goes on, or waits.
+
+    Attributes:
+        name: Which one; "choice" is that it asked which game they want
+        place: The key of whoever plays it alone with the plant; empty for one where others read along and may join in
+        who: Who asked for it
+        last: When it last went on
+        secret: The key in `game_lists` of what it thinks of, or of the riddle or question that it asked last
+        asked: Questions so far, or rounds
+        lines: What was said in it
+        language: "Dutch" or "English", in which it was asked for
+    """
+
+    name: GameName
+    place: str = ""
+    who: str | None = None
+    last: AwareDatetime
+    secret: str = ""
+    asked: Annotated[int, Field(ge=0)] = 0
+    lines: tuple[Exchange, ...] = ()
+    language: str = "English"
+
+
+class Score(Shape):
+    """How the games with somebody ended. `shared` are those of their wins that others could read along with."""
+
+    who: str
+    wins: Annotated[int, Field(ge=0)] = 0
+    losses: Annotated[int, Field(ge=0)] = 0
+    shared: Annotated[int, Field(ge=0)] = 0
+
+
+class Games(Shape):
+    """Every game that goes on, one for each place, with the scores.
+
+    Attributes:
+        over: The last game that ended, without what was said in it
+        used: What it thought of or asked lately, so that this does not come back soon
+    """
+
+    playing: tuple[Game, ...] = ()
+    over: Game | None = None
+    scores: tuple[Score, ...] = ()
+    used: tuple[str, ...] = ()
+
+
 # ---------- a whole moment ----------
 
 
@@ -943,6 +1169,7 @@ class Moment(Shape):
 
     Attributes:
         reasons: Where the feeling came from, in neutral sentences
+        impulses: What the feeling made it want to do, strongest first, by the names in `impulses`
         traits: The character that took part; None when it was as born
         character_steps: How the day that ended changed it, only at the first moment of a night
         notes: Fallbacks and problems, such as "jev unreachable, rules judged"
@@ -959,6 +1186,7 @@ class Moment(Shape):
     mood_after: MoodState
     feeling: Pad  # the one current feeling that was used for the reply
     reasons: tuple[str, ...] = ()
+    impulses: tuple[str, ...] = ()
     reply: Reply | None = None
     reflection: Reflection | None = None
     remembered: tuple[str, ...] = ()  # ids of memories written
@@ -968,6 +1196,7 @@ class Moment(Shape):
     notes: tuple[str, ...] = ()
     heard: Heard | None = None  # what the words of a person meant
     opinion: tuple[str, ...] = ()  # what it thought of whom or what this moment was about
+    is_game: bool = False  # its answer was a move in a game, so it is no view of its own
 
 
 class Freshness(Shape):
@@ -1009,6 +1238,11 @@ class LifeState(Shape):
         fresh: What is new to it, which fades into boredom; None before the first moment, and when it never gets bored
         gaps: The last times in which it did not live, because the program was off
         room: How it pictures the room it lives in
+        own_mind: What it thinks by itself
+        later: What it may come back to in its own time
+        jokes: What it laughs about with people
+        looks: How it looked on the photos of itself that people showed it, oldest first
+        games: The games that it plays with people
     """
 
     mood: MoodState
@@ -1043,6 +1277,11 @@ class LifeState(Shape):
     fresh: Freshness | None = None
     gaps: tuple[Span, ...] = ()
     room: RoomPicture = RoomPicture()
+    own_mind: OwnMind = OwnMind()
+    later: Later = Later()
+    jokes: tuple[Joke, ...] = ()
+    looks: tuple[Look, ...] = ()
+    games: Games = Games()
 
     @classmethod
     def newborn(cls, now: datetime, temperament: Pad = NEUTRAL) -> Self:

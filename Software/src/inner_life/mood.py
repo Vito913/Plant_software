@@ -1,9 +1,11 @@
-"""One state, two speeds: emotion that passes in hours, on top of mood that passes in days.
+"""One state, three speeds: what a talk stirs up passes in minutes, emotion in hours, and mood in days.
 
 What `MoodState` holds:
 - `mood` is a feeling in its own right. It rests at the temperament; a newborn has exactly that.
 - `emotion` is what the moment adds to the mood, a difference. It rests at zero; a newborn has zero.
-- The one current feeling is their sum.
+- `talk` is what words stir up, a difference too. Nothing but words and time moves it, so a comfortable body cannot
+  wash away a joke or a sting between two messages.
+- The one current feeling is the sum of the three.
 - `end` of an open episode is that episode's own feeling, which fades like an emotion.
 
 Formulas and reasons: MATH.md.
@@ -76,15 +78,49 @@ def faded(state: MoodState, now: datetime, settings: Settings) -> MoodState:
     rest = settings.temperament
     return MoodState(
         updated=now,
+        talk=_talk_faded(state.talk, 60 * hours, settings),
+        talk_by=state.talk_by,
         emotion=state.emotion.towards(NEUTRAL, emotion_gone),
         mood=state.mood.towards(rest, mood_gone),
         episodes=tuple(episode.model_copy(update={"end": episode.end.towards(rest, emotion_gone)}) for episode in state.episodes),
     )
 
 
+def _talk_faded(talk: Pad, minutes: float, settings: Settings) -> Pad:
+    """Let what a talk stirred up pass; what is unpleasant in it lingers longer."""
+    left = 0.5 ** (minutes / settings.talk_half_life_minutes)
+    hurt_left = 0.5 ** (minutes / settings.talk_hurt_half_life_minutes)
+    return Pad(
+        pleasure=talk.pleasure * (hurt_left if talk.pleasure < 0 else left),
+        arousal=talk.arousal * 0.5 ** (minutes / settings.talk_arousal_half_life_minutes),
+        dominance=talk.dominance * (hurt_left if talk.dominance < 0 else left),
+    )
+
+
 def current(state: MoodState) -> Pad:
-    """Return the one current feeling: the mood plus what the moment adds to it."""
-    return Pad.clipped(*(mood + emotion for mood, emotion in zip(state.mood.values, state.emotion.values, strict=True)))
+    """Return the one current feeling: the mood plus what the moment and the talk add to it."""
+    parts = zip(state.mood.values, state.emotion.values, state.talk.values, strict=True)
+    return Pad.clipped(*(mood + emotion + talk for mood, emotion, talk in parts))
+
+
+def lasting(state: MoodState) -> Pad:
+    """Return the feeling without what a talk stirred up. That passes in minutes, so it is no part of what a drought felt like."""
+    return current(state.model_copy(update={"talk": NEUTRAL}))
+
+
+def stirred(state: MoodState, push: Pad, settings: Settings, by: str = "") -> MoodState:
+    """Let words push the feeling. Each push counts for less the further it is already that way, and a little settles into mood."""
+    if push == NEUTRAL:
+        return state
+    most = settings.talk_most
+    talk = Pad(**{
+        name: _limited(at + by * (max(0.0, 1 - abs(at) / most) if at * by > 0 else 1.0), most)
+        for name, at, by in zip(("pleasure", "arousal", "dominance"), state.talk.values, push.values, strict=True)
+    })
+    moved = (mood + settings.talk_uptake * (new - at)
+             for mood, new, at in zip(state.mood.values, talk.values, state.talk.values, strict=True))
+    by = by if abs(push.pleasure) >= abs(state.talk.pleasure) else state.talk_by
+    return state.model_copy(update={"talk": talk, "talk_by": by, "mood": Pad.clipped(*moved)})
 
 
 # ---------- taking in a feeling ----------
@@ -100,7 +136,7 @@ def _own_pleasure(appraisal: Appraisal) -> float:
 
 def _take_in(state: MoodState, appraisal: Appraisal, settings: Settings, *, is_relief: bool) -> MoodState:
     """Move the current feeling to the new one, and the mood by a share of that movement."""
-    rest, now = settings.temperament, current(state)
+    rest, now = settings.temperament, lasting(state)
     grip = min(1.0, appraisal.strength / FULL_GRIP)
     distance = rest.distance(appraisal.feeling)
     backed = min(1.0, SIZE_PER_STRENGTH * appraisal.strength / distance) if distance else 1.0
@@ -142,7 +178,7 @@ def felt(
     """
     state = faded(state, situation.time, settings)
     after = _take_in(state, appraisal, settings, is_relief=situation.event.kind in _RELIEVING)
-    episodes = _with_episode(state, current(after), appraisal, situation, settings, is_small_talk=is_small_talk)
+    episodes = _with_episode(state, lasting(after), appraisal, situation, settings, is_small_talk=is_small_talk)
     return after.model_copy(update={"episodes": episodes})
 
 
@@ -269,7 +305,7 @@ def _with_episode(
         event_kind=kind if need is None or need in situation.event.needs[:1] else EventKind.NEED_UNMET,
         facts=_facts_about(situation, need),
         started=situation.time,
-        before=current(state),
+        before=lasting(state),
         peak=now_felt,
         end=now_felt,
         importance=appraisal.importance,
@@ -293,7 +329,7 @@ def close_episodes(
         The state faded to `now` with the episodes still open, and the closed ones with `ended` and `end`
     """
     state = faded(state, now, settings)
-    feeling, rest = current(state), settings.temperament
+    feeling, rest = lasting(state), settings.temperament
 
     def is_over(episode: Episode) -> bool:
         if episode.need is not None:

@@ -53,7 +53,11 @@ DISTRUSTS_WITH: Final = 0.47
 BAD_COUNTS: Final = 2.5  # times a kindness of the same size
 NOTABLE: Final = 0.15
 OFFENCE: Final = 0.25  # from which something hurts and is remembered as such
+GRAVE: Final = 0.5  # an offence from which it is no small thing any more
+PLAYFUL: Final = 0.3  # tease from which words that sting a little were meant as play
 SORE: Final = 0.2  # soreness from which it shows
+FRIENDLY: Final = 0.2  # effect, or
+AS_FUN: Final = 0.5  # fun, of words that show that all is well again
 FADED: Final = 0.02  # of a hurt, after which it is gone
 FRESH: Final = timedelta(hours=12)  # until then it is offended, after that it holds a grudge
 APOLOGY_EVERY: Final = timedelta(hours=12)  # for each hurt; in between only a larger one adds something
@@ -192,7 +196,17 @@ def soreness(opinion: Opinion | None, now: datetime, settings: Settings) -> floa
 
 
 def _hurt_half_life(hurt: Hurt, settings: Settings) -> float:
-    return settings.hurt_half_life_days * hurt.size  # a small thing passes in days, a grave one takes weeks
+    return settings.hurt_half_life_days * hurt.size**2  # a small thing passes in a day or two, a grave one takes weeks
+
+
+def taken_lightly(heard: Heard) -> Heard:
+    """Return words as a friend takes them. "Boring answer, try again" teases; it is no insult and leaves nothing behind.
+
+    What is grave stays as it is, also when it comes with a laugh.
+    """
+    if heard.tease < PLAYFUL or heard.offence >= GRAVE:
+        return heard
+    return heard.model_copy(update={"offence": 0.0, "effect": max(0.0, heard.effect), "regard": max(0.0, heard.regard)})
 
 
 # ---------- who it is about ----------
@@ -320,6 +334,17 @@ def _eased(opinion: Opinion, share: float, now: datetime, settings: Settings) ->
     return opinion.model_copy(update={"hurts": tuple(hurt for hurt in hurts if hurt.left >= FADED)})
 
 
+def _mended(opinion: Opinion, now: datetime, settings: Settings) -> Opinion:
+    """Let small hurts pass sooner when they are friendly or joke along. What was grave needs more than that."""
+    small = [hurt for hurt in opinion.hurts if hurt.size < GRAVE]
+    if not small:
+        return opinion
+    after = _eased(opinion.model_copy(update={"hurts": tuple(small)}), settings.small_hurt_eases, now, settings)
+    eased = {hurt.time: hurt for hurt in after.hurts}
+    kept = (hurt if hurt.size >= GRAVE else eased.get(hurt.time) for hurt in opinion.hurts)
+    return opinion.model_copy(update={"hurts": tuple(hurt for hurt in kept if hurt)})
+
+
 def _after_apology(opinion: Opinion, share: float, now: datetime, settings: Settings) -> Opinion:
     """Keep that somebody said sorry. Each hurt is eased once in a while only, and by all apologies together only so far.
 
@@ -389,6 +414,8 @@ def after_words(
         speaker = _eased(speaker, settings.kindness_eases * change, now, settings)  # so a day of flattery eases little too
     elif heard.effect < 0:
         speaker, change = _add(speaker, "words", heard.effect, what, now, settings)
+    if not is_insult and (heard.effect >= FRIENDLY or heard.fun >= AS_FUN):
+        speaker = _mended(speaker, now, settings)
     if heard.apology and speaker.hurts and not is_insult:
         speaker = _after_apology(speaker, settings.apology_eases * heard.apology, now, settings)
     speaker, _ = _add(speaker, "regard", heard.regard, what, now, settings)
@@ -712,10 +739,13 @@ def in_words(opinion: Opinion, now: datetime, settings: Settings, *, to_others: 
     `to_others` is for when somebody else speaks: it leaves out what passed between the plant and this person, except hurts.
     """
     name, view = "this person" if opinion.name == SOMEONE else opinion.name, stance(opinion, now, settings)
+    is_grave = any(hurt.size >= GRAVE for hurt in opinion.hurts)
     told = [
         {
-            "offended": f"You are offended by {name}.",
-            "holds a grudge": f"You still hold a grudge against {name}.",
+            "offended": f"You are offended by {name}." if is_grave else
+            f"Something small that {name} said stung a little. It is nearly over.",
+            "holds a grudge": f"You still hold a grudge against {name}." if is_grave else
+            f"Something small that {name} said has not quite passed yet. It is no reason to be short with them.",
             "torn": f"You are torn about {name}: the good and the bad weigh about the same. Asking may tell more than guessing.",
         }.get(view, f"{name[0].upper()}{name[1:]}: you {_YOU.get(view, view)}."),
     ]

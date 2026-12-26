@@ -36,6 +36,12 @@ NAME_RESTS: Final = 4  # answers after which it may call somebody by their name 
 ECHO: Final = 4  # words
 WORDS_OF_A_TALE: Final = 45  # of a joke, riddle or story that somebody asked for, when it would else be shorter
 WORDS_OF_REMARK: Final = 14  # with which it joins in
+WORTH_WORDS: Final = 0.3  # how much there is to say to words, or how much they tease, from which a sign is no answer
+ASKS_WHAT: Final = re.compile(
+    r"\b(?:what|why|how|huh|who|when|where|wat|hoezo|waarom|hoe|wie|wanneer|(?<!is )(?<!echt )waar)\W*$|"
+    r"^\W*(?:whats?|wat)\b", re.IGNORECASE,
+)
+JOIN_PULL: Final = 0.8
 ASKED_KEPT: Final = 4  # last lines of its own in which it can have asked whether somebody is all right
 NOD_REASON: Final = "a sign said enough"  # no kind of its own, so that an older version can still read this life
 NODS_AT_MOST: Final = 5  # words of theirs
@@ -269,6 +275,7 @@ def manner_of(
     dice: Dice,
     settings: Settings,
     must_say_sorry: bool = False,
+    asks_times: float = 1.0,
 ) -> Manner | None:
     """Decide how a person's words are answered. None when nobody could tell what they mean: then they are answered as ever.
 
@@ -281,6 +288,7 @@ def manner_of(
         dice: Decide what is left to chance
         settings: Chances, weights and limits
         must_say_sorry: It has something to be sorry for that it has not said yet
+        asks_times: How much more or less than otherwise it wants to ask something back, because of what the words stirred up
     """
     if heard is None or heard.problem or heard.listener == RulesListener.name:
         return None  # the word rules miss much, also when somebody needs help
@@ -307,7 +315,7 @@ def manner_of(
         return Manner("says_quiet", may_ask=False, words=WORDS_OF_NOTICE, told=(SAY_IT_ONCE, AT_MOST.format(WORDS_OF_NOTICE)))
     occasion, is_tale = event.time.isoformat(), bool(ASKS_FOR_A_TALE.search(straight(message)))
     carries_on = may_check or dice(f"carry on {occasion}") < wish.carry_on
-    may_ask = may_check or is_tale or (not has_asked and carries_on and dice(f"ask {occasion}") < wish.ask)
+    may_ask = may_check or is_tale or (not has_asked and carries_on and dice(f"ask {occasion}") < wish.ask * asks_times)
     told = [] if carries_on or is_tale else [LET_IT_END]
     told += [TIRED] if words and not is_tale else []
     if not carries_on:
@@ -333,6 +341,8 @@ def join_chance(
     if heard.joining == "stay out" or is_theirs or is_quiet(state, now):
         return 0.0
     chance = settings.join_in_good_chance if is_later or heard.joining == "good moment" else settings.join_in_chance
+    if heard.joining == "could" and not is_later:
+        chance *= 1 + JOIN_PULL * max(heard.fun, heard.interest)  # a joke or a good subject draws it in
     if joined := state.talked.joined:
         if now - joined < timedelta(minutes=settings.join_rests_minutes):
             return 0.0
@@ -368,7 +378,9 @@ def may_nod(event: Event, heard: Heard | None, person: Opinion | None, state: Li
     message = event.message or ""
     if heard is None or event.seen or "?" in message or len(message.split()) > NODS_AT_MOST or tells_something(message):
         return False
-    if ASKS_FOR_A_TALE.search(straight(message)):
+    if ASKS_FOR_A_TALE.search(straight(message)) or QUESTION.match(message) or ASKS_WHAT.search(message):
+        return False  # many ask without a question mark
+    if max(heard.interest, heard.tease) >= WORTH_WORDS:
         return False
     if heard.may_need_help and not asked_if_well(state, state.talks_with):
         return False
