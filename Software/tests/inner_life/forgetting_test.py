@@ -54,7 +54,7 @@ OF_ANNA = ("sushi", "coat", "trumpet", "three shoots", "kitchen")
 def everybodys(path: Path) -> Life:
     """Anna and Ben both have a joke, a photo, a score and something left open; Anna said more after that."""
     news = {"about_plant": False, "interest": 0.8, "facts": [{"text": CORNER}]}
-    life = living(forget=FORGET, vergeet=FORGET, look=ASKS, waffles=ASKS, my=news, painting=ASKS)
+    life = living(forget=FORGET, vergeet=FORGET, delete=FORGET, wipe=FORGET, look=ASKS, waffles=ASKS, my=news, painting=ASKS)
     file = SqliteStore(path, "ian")
     file.add_reading(make_reading())
     life.store = file
@@ -103,7 +103,8 @@ def assert_only_ben_is_left(life: Life, path: Path) -> None:
 
 
 @pytest.mark.parametrize("words", [
-    "forget everything about me", "forget everything I told you", "forget all about me", "vergeet alles wat ik zei",
+    "forget everything about me", "forget everything I told you", "forget all about me", "vergeet alles wat ik zei", "forget me",
+    "delete all my data", "wipe your memory of me", "forget whatever I told you", "forget all the things i told you", "vergeet mij",
 ])
 def test_whoever_wants_everything_forgotten_leaves_no_joke_photo_score_or_open_line(words: str, tmp_path: Path) -> None:
     path = tmp_path / "life.db"
@@ -112,6 +113,44 @@ def test_whoever_wants_everything_forgotten_leaves_no_joke_photo_score_or_open_l
     life.hear(words, at(minutes=9), "Anna", is_overheard=True)
     assert "it is gone now" in life._model.prompts[-1][1]
     assert_only_ben_is_left(life, path)
+    life.store.close()
+
+
+def early(path: Path) -> Life:
+    """A week ago Anna and Ben each said something from which no fact was kept, and that talk is long over."""
+    life = living(forget=FORGET)
+    life.store = SqliteStore(path, "ian")
+    life.store.add_reading(make_reading())
+    life._model.text = "That sounds heavy."
+    life.hear("my ex threw my purple canoe in the lake", at(days=-7), "Anna")
+    life.hear("a walrus ate my sandwich", at(days=-6), "Ben")
+    life.hear("hey", at(days=-1), "Anna")
+    return life
+
+
+@pytest.mark.parametrize("words", ["forget everything about me", None])
+def test_everything_is_also_what_was_said_in_talks_long_over(words: str | None, tmp_path: Path) -> None:
+    path = tmp_path / "life.db"
+    life = early(path)
+    assert "canoe" in in_file(path)
+    if words:
+        life.hear(words, NOON, "Anna")
+        assert "it is gone now" in life._model.prompts[-1][1]
+    else:
+        assert life.forget_everything("Anna")
+        assert not life.forget_everything("Anna")
+    assert "canoe" not in in_file(path)
+    assert "walrus" in in_file(path)
+    life.hear("do you remember my canoe?", at(days=2), "Anna")
+    assert "purple" not in life._model.prompts[-1][1]
+    life.store.close()
+
+
+def test_it_asks_what_they_mean_before_it_says_that_something_is_gone(tmp_path: Path) -> None:
+    life = everybodys(tmp_path / "life.db")
+    life.hear("forget the thing with the lamp", at(minutes=9), "Anna")
+    assert "ask which thing they mean" in life._model.prompts[-1][1]
+    assert len(life.state.jokes) == 2
     life.store.close()
 
 

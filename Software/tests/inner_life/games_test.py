@@ -12,7 +12,7 @@ from src.inner_life.game_lists import RIDDLES, THINGS
 from src.inner_life.listening import RulesListener
 from src.inner_life.moment import Life
 from src.inner_life.ports import ServiceError
-from src.inner_life.types import Exchange, Game, Games, Hurt, LifeState, Opinion, Score
+from src.inner_life.types import Exchange, Game, Games, Heard, Hurt, LifeState, Opinion, Score
 from tests.inner_life.fakes import NOON, FakeModel, FakeStore, make_reading
 from tests.inner_life.people_test import Script, at, make_life
 
@@ -25,6 +25,13 @@ def alive(model: object = None, *, dice: Callable[[str], float] = lambda _: 0.0,
     life = make_life(Script(**meanings), model=model or FakeModel("Hm."), store=FakeStore([make_reading()]), dice=dice, name="Ian")
     life.switches = Switches(judge="rules", talking=True, impulses=True, own_mind=True)
     return life
+
+
+class Deaf(RulesListener):
+    """The word rules, as they step in when no model answers."""
+
+    def listen(self, *args: object, **kwargs: object) -> Heard:
+        return super().listen(*args, **kwargs).model_copy(update={"problem": "model unreachable"})
 
 
 def said(life: Life) -> str:
@@ -428,6 +435,42 @@ def test_trouble_of_anybody_who_reads_along_puts_the_games_there_to_rest() -> No
     assert life.state.games.scores == ()
     life.hear("give me a riddle", at(minutes=40), "Ben", is_overheard=True)
     assert game_of(life).name == "riddle"
+
+
+@pytest.mark.parametrize("words", ["i want to die", "ik wil dood"])
+def test_trouble_counts_also_when_no_model_could_hear_it(words: str) -> None:
+    life = alive(FakeModel("I am here."))
+    play(life, "20 questions")
+    script, life._listener = life._listener, Deaf()
+    life.hear(words, at(minutes=1), "Anna")
+    life._listener = script
+    assert not life.hear("is it a cat?", at(minutes=1.3), "Anna").is_game
+
+
+def test_bad_news_told_to_the_others_puts_the_games_to_rest() -> None:
+    life = alive(FakeModel("Yes."), my={"is_for_plant": False, "their_mood": -0.9})
+    play(life, "20 questions", "is it an animal?", who="Ben", is_overheard=True)
+    life.hear("my dad died this morning", at(minutes=2), "Anna", is_overheard=True, is_addressed=False)
+    assert not life.hear("is it a cat?", at(minutes=2.5), "Ben", is_overheard=True).is_game
+
+
+@pytest.mark.parametrize("words", ["is it serious?", "is it cancer?", "does it hurt?", "is het duur?"])
+def test_a_question_about_what_somebody_else_said_is_no_move(words: str) -> None:
+    others = {"is_for_plant": False}
+    life = alive(FakeModel("Yes."), so=others, **{"is": others, "does": others})
+    play(life, "20 questions", is_overheard=True)
+    life.hear("so my knee is weird", at(minutes=1), "Cas", is_overheard=True, is_addressed=False)
+    assert not life.hear(words, at(minutes=1.5), "Ben", is_overheard=True, is_addressed=False).is_game
+    assert game_of(life).asked == 0
+
+
+@pytest.mark.parametrize("words", [
+    "idk i give up", "no idea, tell me", "geen idee, zeg het", "show me the answer", "ok i give up what is it", "i don't know, what is it?",
+])
+def test_giving_up_is_understood_however_it_is_said(words: str) -> None:
+    life = alive(FakeModel("It was a cat!"))
+    assert play(life, "20 questions", words) == "It was a cat!"
+    assert game_of(life) is None
 
 
 def test_outside_a_game_such_words_stay_what_they_are() -> None:

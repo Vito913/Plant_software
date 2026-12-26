@@ -196,9 +196,12 @@ STOP: Final = re.compile(
     rf"(?:zullen we |laten we |kunnen we )?(?:er ?mee )?(?:stoppen|ophouden)(?: {_GAME})?)(?: (?:any ?more|{_TAIL}))*",
 )
 GIVES_UP: Final = re.compile(
-    rf"(?:{_FILL} )*(?:(?:i|we) give up|i surrender|(?:just )?tell (?:me|us)(?: (?:the answer|what it (?:is|was)))?|"
+    rf"(?:{_FILL} )*(?:(?:idk|dunno|no idea|no clue|i don'?t know|geen idee|(?:ik )?weet (?:ik )?het niet) )?"
+    r"(?:(?:i|we) give up(?: (?:what (?:is|was) it|tell me))?|i surrender|"
+    r"(?:(?<=idea )|(?<=know )|(?<=clue )|(?<=dunno )|(?<=idk ))what is it|"
+    rf"(?:just )?(?:tell|show) (?:me|us)(?: (?:the answer|what it (?:is|was)))?|"
     r"what'?s the answer|what is the answer|what was it|(?:just )?say it|the answer please|"
-    rf"ik geef(?: het| me)? op|ik geef (?:het|me) over|zeg het (?:maar|dan)|vertel (?:het )?(?:maar|dan)|"
+    rf"ik geef(?: het| me)? op|ik geef (?:het|me) over|zeg het(?: maar| dan)?|vertel (?:het )?(?:maar|dan)|"
     rf"wat is het antwoord|wat was het)(?: {_TAIL})*",
 )
 # Ends a game also beside other words. "Tell me", "stop" and "never mind" do so only alone: "tell me, is it alive?" goes on
@@ -604,7 +607,8 @@ def is_move(message: str, who: str | None, state: LifeState, now: datetime, *, i
     if game.name in {"it thinks", "riddle"}:
         ends = _is_player(game, who) and GIVES_UP.fullmatch(parts[0]) is not None and CLEARLY_ENDS.search(parts[0]) is not None
         is_plain = len(parts[0].split()) <= 2 * FEW_WORDS and PLAINLY_OF_IT.fullmatch(parts[0]) is not None
-        asks = game.name == "it thinks" and is_plain and not NOT_OF_IT.match(parts[0])
+        # "Is it serious?" after somebody else spoke is about what they said
+        asks = game.name == "it thinks" and is_plain and _is_next(game, who, state) and not NOT_OF_IT.match(parts[0])
         return ends or is_guessed(message, _names(_find(game.secret)), name) or asks
     return False
 

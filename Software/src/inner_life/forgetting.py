@@ -33,7 +33,12 @@ COMPARED: Final = 100  # letters, because words are kept cut to different length
 # Everything that somebody had with the plant, but not "everything about my exam" or "everything Ben told you"
 ALL: Final = re.compile(
     rf"\b(?:{FORGETS_ALL}(?! (?:that |wat |dat )?(?!(?:i|we|ik|that|wat|dat)\b)\w+ (?:\w+ )?(?:said|told|zei|vertelde)\b)|"
-    r"all (?:about me\b|(?:that )?(?:i|we)(?:'ve| have)? (?:ever |just )?(?:said|told you)\b(?! about (?!me\b))))",
+    r"all (?:about me\b|"
+    r"(?:(?:of )?(?:the )?things )?(?:that )?(?:i|we)(?:'ve| have)? (?:ever |just )?(?:said|told you)\b(?! about (?!me\b)))|"
+    r"(?:forget|delete|erase|remove|wipe) (?:about )?me\b(?! \w+ing\b)|(?:all )?(?:of )?my data\b|"
+    r"(?:your|all|every) (?:\w+ )?memor(?:y|ies) (?:of|about) me\b|"
+    r"whatever i(?:'ve| have)? (?:ever )?(?:said|told you)\b(?! about (?!me\b))|"
+    r"(?:vergeet|verwijder|wis) (?:mij|me)\b|(?:al )?mijn gegevens\b)",
     re.IGNORECASE,
 )
 
@@ -86,13 +91,26 @@ def all_things(state: LifeState, who: str | None) -> Things:
     return jokes | Things(frozenset(times), has_score=_has_score(state, key))
 
 
+def means_all(message: str) -> bool:
+    """Tell whether somebody who asks to forget something means all that they ever said."""
+    return ALL.search(straight(message)) is not None
+
+
+def all_said(moments: Iterable[Moment], who: str | None) -> Things:
+    """Return when somebody said something. Nothing is found for somebody without a name, who can be anybody."""
+    if (key := key_of(who)) == key_of(None):
+        return Things()
+    said = (one for one in moments if key_of(one.situation.event.who) == key)
+    return Things(frozenset(one.time for one in said if one.situation.event.message not in {None, REQUEST, FORGOTTEN}))
+
+
 def asked_things(state: LifeState, lately: Sequence[Moment], who: str | None, message: str, now: datetime) -> Things:
     """Return the things that somebody means when they ask to forget something. `lately` holds the last day, for "that photo"."""
     words = straight(message)
     found = _of_jokes(meant_jokes(state.jokes, who, message, now)) | Things(shown_by(state.looks, lately, who, message))
     if FORGETS_SCORE.search(words) and _has_score(state, key_of(who)):
         found |= Things(has_score=True)
-    return found | all_things(state, who) if ALL.search(words) else found
+    return found | all_things(state, who) if means_all(message) else found
 
 
 class Forgetting(NamedTuple):
@@ -184,7 +202,8 @@ class Forgetting(NamedTuple):
     # ---------- which texts tell it ----------
 
     def _tells(self, text: str | None) -> bool:
-        return bool(text) and (shares(self.words, text) or any(message in text for message in self.messages))
+        # Messages stand in quotes, and there can be thousands of them
+        return bool(text) and (shares(self.words, text) or ('"' in text and any(message in text for message in self.messages)))
 
     def _tells_own(self, text: str | None) -> bool:
         """Tell whether a text that is theirs, or about them, tells it."""

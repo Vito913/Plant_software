@@ -28,7 +28,7 @@ from .claims import WHY as WHY_WRONG, Claims, of_memories, of_talk
 from .config import Comfort, Settings, Switches
 from .emotions import closest_emotion
 from .fading import refreshed, softened
-from .forgetting import REQUEST, Forgetting, Things, all_things, asked_things, in_quotes
+from .forgetting import REQUEST, Forgetting, Things, all_said, all_things, asked_things, in_quotes, means_all
 from .games import Turn, after_turn, as_a_guess, is_move, turn_of, without_secret as games_without_secret
 from .gaps import after_gap, lived
 from .impulses import (
@@ -599,7 +599,7 @@ class Life:
             return True
 
     def forget_everything(self, name: str) -> bool:
-        """Forget all that somebody told about their own life, and their jokes, photos, scores and what was left open with them.
+        """Forget all that somebody ever said, what is known of them, and their jokes, photos, scores and what was left open with them.
 
         Returns:
             Whether there was anything
@@ -608,18 +608,23 @@ class Life:
             StoreError: It could not be saved; everything is still there then
         """
         with self._lock:
-            if self.state is None or not self.has_anything_of(name):
+            if self.state is None:
                 return False
-            known = find(self.state.opinions, name)
-            gone = self._forgetting(name, known.known if known else (), self.state)
-            self._forget(gone.and_things(all_things(self.state, name), self.store.moments))
+            known, things = find(self.state.opinions, name), self._everything_of(name, self.state)
+            facts = known.known if known else ()
+            if not facts and not things.is_any:
+                return False
+            self._forget(self._forgetting(name, facts, self.state).and_things(things, self.store.moments))
             return True
 
     def has_anything_of(self, name: str) -> bool:
-        """Tell whether there is anything that `forget_everything` would take away."""
+        """Tell quickly whether there can be anything that `forget_everything` would take away: it knows them, or keeps something."""
         state = self.state
-        known = find(state.opinions, name) if state else None
-        return bool(known and known.known) or (state is not None and all_things(state, name).is_any)
+        return state is not None and (find(state.opinions, name) is not None or all_things(state, name).is_any)
+
+    def _everything_of(self, name: str | None, state: LifeState) -> Things:
+        """Return all that somebody ever said, with everything else besides facts that is kept of them. It reads the whole life."""
+        return all_things(state, name) | all_said(self.store.moments(), name)
 
     def _forgetting(self, name: str | None, gone: Sequence[Known], state: LifeState) -> Forgetting:
         return Forgetting.of(name, gone, state.opinions, self.store.moments)
@@ -1064,6 +1069,7 @@ class Life:
     ) -> tuple[Moment, LifeState]:
         """Live the moment of words that were not for it: nothing is felt about them, and mostly nothing said."""
         event, feeling = situation.event, current(before)
+        state = _with_trouble(state, heard, event.time)
         now, reply = event.time, Reply(text=None, reason=OVERHEARD_REASON) if self.switches.response else None
         manner = manner_beside(
             heard, person, state, feeling.pleasure, now, dice=self._dice, settings=self.settings, message=event.message or "",
@@ -1207,13 +1213,12 @@ class Life:
         self, state: LifeState, heard: Heard | None, before: Opinion | None, wants: tuple[Impulse, ...] | None, now: datetime,
     ) -> LifeState:
         """Keep what it wanted, and let it get used to how whoever speaks talks with it."""
-        if wants is None or heard is None:
+        if heard is None:
+            return state
+        state = _with_trouble(state, heard, now)  # also when no model could tell what the words mean
+        if wants is None:
             return state
         state = with_impulse(state, wants, now)
-        if heard.needs_help or heard.may_need_help or heard.their_mood <= FEELS_BAD:
-            trouble = {who: time for who, time in state.talked.trouble.items() if now - time <= TROUBLE_LASTS}
-            trouble[key_of(state.talks_with)] = now
-            state = state.model_copy(update={"talked": state.talked.model_copy(update={"trouble": trouble})})
         speaker = find(state.opinions, state.talks_with)
         if speaker is None:
             return state
@@ -1441,11 +1446,13 @@ class Life:
         found = Things()
         for one in (self.state, state):
             found |= asked_things(one, lately, event.who, event.message or "", event.time) if one else Things()
-        return found
+        return found | all_said(self.store.moments(), event.who) if means_all(event.message or "") else found
 
     def _let_go(self, heard: Heard, person: Opinion | None, event: Event, state: LifeState) -> Forgetting:
         """Forget what somebody wants forgotten; return what has to go, the words of the asking among it."""
         facts = [one for text in heard.forget for one in (without(person, text)[1] if person else ())]
+        if person and event.who and means_all(event.message or ""):
+            facts = list(person.known)  # whichever the listener named
         gone = self._forgetting(event.who, facts, state)  # as it is now, because they can have given their name in these words
         things = self._things_to_forget(state, event)
         gone = gone.and_things(things, self.store.moments)
@@ -1875,7 +1882,8 @@ class Life:
         if heard and heard.asks_to_forget:
             has_gone = person is not None and any(without(person, text)[1] for text in heard.forget)
             has_gone = has_gone or self._things_to_forget(state, situation.event).is_any
-            forgot = "gone" if has_gone else "unclear" if person and person.known else "unknown"
+            has_more = bool(person and person.known) or all_things(state, situation.event.who).is_any
+            forgot = "gone" if has_gone else "unclear" if has_more else "unknown"
         driven = self._driven(situation, feeling, heard, state, manner, wants) if heard and wants is not None else {}
         looked, ids = self._looks_up(situation.event, heard, state, wants) if heard else ({}, [])
         may_tell = driven.get("shows_itself", True) or not state.talk
@@ -2416,3 +2424,12 @@ def _lasted(time: timedelta) -> str:
         return "less than an hour"
     count, unit = (round(hours / 24), "day") if hours >= 48 else (hours, "hour")
     return f"about {count} {unit}{'' if count == 1 else 's'}"
+
+
+def _with_trouble(state: LifeState, heard: Heard, now: datetime) -> LifeState:
+    """Keep that whoever speaks is in trouble or feels bad, so that no game or joke comes right after it."""
+    if not (heard.needs_help or heard.may_need_help or heard.their_mood <= FEELS_BAD):
+        return state
+    trouble = {who: time for who, time in state.talked.trouble.items() if now - time <= TROUBLE_LASTS}
+    trouble[key_of(state.talks_with)] = now
+    return state.model_copy(update={"talked": state.talked.model_copy(update={"trouble": trouble})})

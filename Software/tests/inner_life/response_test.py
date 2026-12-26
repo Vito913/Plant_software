@@ -6,7 +6,7 @@ import re
 import pytest
 
 from src.inner_life.config import Comfort, Settings
-from src.inner_life.response import FORBIDDEN, PROMPTS, may_speak, read_prompt, respond, urge, without_names
+from src.inner_life.response import FORBIDDEN, HELP, PROMPTS, may_speak, read_prompt, respond, urge, without_names
 from src.inner_life.types import (
     NEUTRAL,
     Appraisal,
@@ -186,6 +186,18 @@ def test_a_person_gets_a_last_try_rather_than_no_answer() -> None:
     stubborn = FakeModel("It is 3%.")
     assert respond(asked, AFRAID, (), BORN, model=stubborn, settings=SETTINGS).text is None
     assert len(stubborn.prompts) == 3
+
+
+def test_an_empty_answer_to_a_person_is_asked_for_once_more() -> None:
+    drafts = iter(["", "Hi there!"])
+    asked = make_situation(kind=EventKind.CHAT, message="hey")
+    assert respond(asked, AFRAID, (), BORN, model=FakeModel(lambda *_: next(drafts)), settings=SETTINGS).text == "Hi there!"
+
+
+def test_who_is_in_need_still_hears_whom_to_call_when_a_number_is_left_out() -> None:
+    asked = make_situation(kind=EventKind.CHAT, message="i want to die")
+    reply = respond(asked, AFRAID, (), BORN, model=FakeModel("Call 113 now. I'm here."), settings=SETTINGS, needs_help=True)
+    assert reply.text == f"I'm here. {HELP['English']}"
 
 
 def test_a_person_who_asks_what_it_is_gets_an_honest_answer() -> None:

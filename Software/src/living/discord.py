@@ -756,7 +756,7 @@ class Discord:
         elif self._is_only_there and reply and (reply.kind == "wants_quiet" or reply.reason == NOD_REASON):
             self._react(channel, about, RESTING if reply.kind == "wants_quiet" else _sign_for(moment))
         elif is_addressed and (why := self._why_no_words(reply, name)):
-            self._notice(channel, "no words", why)
+            self._notice(channel, f"no words {last.account}", why)  # so that nobody waits because somebody else was told
 
     def _say(
         self, channel: str, text: str, their_words: str, about: int, *, is_reply: bool, joins_in: bool = False, in_two: bool = False,

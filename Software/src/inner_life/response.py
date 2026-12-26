@@ -317,8 +317,7 @@ def respond(  # noqa: PLR0914 - one value for each thing that an answer is held 
     claims = claims.with_given(told) if claims and not (leaves or needs_help) else None
     wrong: tuple[made_up.Claim, ...] = ()
     try:
-        answer = model.write(system, prompt)
-        text = _bare(answer.text)
+        answer, text = _first_draft(model, system, prompt, is_awaited=is_asked and beside is None and guard is None)
         if (may_be_silent or beside) and SILENCE.match(text):
             why, kind = ("it had nothing to add", None) if beside else ("it is hurt and chose not to answer", "hurt")
             return Reply(text=None, reason=why, model=answer.model, kind=kind)
@@ -345,6 +344,8 @@ def respond(  # noqa: PLR0914 - one value for each thing that an answer is held 
         text = allowed(text) or allowed(draft)  # what was fine the first time, before nothing at all
         if not text and is_asked and beside is None and not (leaves or needs_help):  # rare, and worse than a third call: no answer
             text = allowed(_gone_over(model, system, prompt, (), wrong, SAY_AGAIN, answer, draft)[1])
+        if needs_help:  # what was left out can be a number to call
+            text = f"{text} {in_need}".strip()
         why = "words that it may not say" if not is_asked else "numbers, code or talk of being a program"
         if leaves:
             return Reply(text=text or in_need or GOODBYE, reason="words that would hold somebody back left out", model=answer.model)
@@ -470,6 +471,14 @@ def may_reach_out(
 def _share_after(hours: float, half_hours: float) -> float:
     """Grow from 0 towards 1, half of the way in every `half_hours`."""
     return 1 - 0.5 ** (max(0.0, hours) / half_hours)
+
+
+def _first_draft(model: LanguageModel, system: str, prompt: str, *, is_awaited: bool) -> tuple[ModelReply, str]:
+    """Let it write an answer, once more when that is empty and somebody waits for it."""
+    answer = model.write(system, prompt)
+    if is_awaited and not _bare(answer.text):
+        answer = model.write(system, prompt)
+    return answer, _bare(answer.text)
 
 
 def _gone_over(

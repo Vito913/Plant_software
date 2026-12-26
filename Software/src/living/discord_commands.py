@@ -188,7 +188,7 @@ class Commands:
         fits = [one for one in reversed(known) if asked.what.casefold() in one.text.casefold()]
         choices = [{"name": one.text[:LONGEST_CHOICE], "value": _mark(one)} for one in fits[: MOST_CHOICES - 1]]
         has_any = self._service.life.has_anything_of(name)
-        return [*choices, {"name": "Everything about you, with your jokes, photos and scores", "value": ALL}] if has_any else []
+        return [*choices, {"name": "Everything you ever said, with your jokes, photos and scores", "value": ALL}] if has_any else []
 
     def _known(self, name: str) -> tuple[Known, ...]:
         state = self._service.life.state

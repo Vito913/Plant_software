@@ -612,8 +612,8 @@ used or not. When nobody laughs within 10 minutes, that joke rests 4 days; the s
 It goes when they call it a secret, within 10 minutes or later with a word that it is about, or as "that joke".
 
 **Forgetting** (`forgetting.py`). "That joke" is the last one, "forget that" what they laughed about in the last 10 minutes, and other words mean every joke that shares a word with them.
-"Everything", but not "everything about my exam", takes all their jokes, looks, scores and what was left open, with what they said in the talk that goes on; `/forget` with everything takes
-all their facts too. The moments in which these came up go as with a fact, and so does what else is theirs and shares a word with the joke. Facts that share only such a word stay, and so do the
+"Everything", but not "everything about my exam", takes all their jokes, looks, scores and what was left open, with all facts and all that they ever said; so does "forget me", and
+`/forget` with everything. When it cannot tell what somebody means, it asks, and does not say that something is gone. The moments in which these came up go as with a fact, and so does what else is theirs and shares a word with the joke. Facts that share only such a word stay, and so do the
 words of others.
 
 Replayed over the 84 messages of two recorded trials with a guess of what each one meant, it came up 0 to 2 times in a trial, each time when Tom brought up his pineapple himself.
