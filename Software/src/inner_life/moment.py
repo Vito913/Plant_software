@@ -24,6 +24,7 @@ from .appraisal import appraise
 from .body import NEWS, event_keys, look, notice
 from .boredom import after_event as freshness_after, dullness, reason as boredom_in_words
 from .character import after_night, changes, is_asked, is_well, rest_in_words, settled, traits_of, trusting
+from .claims import WHY as WHY_WRONG, Claims, of_memories, of_talk
 from .config import Comfort, Settings, Switches
 from .emotions import closest_emotion
 from .fading import refreshed, softened
@@ -45,7 +46,7 @@ from .impulses import (
     with_impulse,
 )
 from .judges import judge_input
-from .knowing import FORGOTTEN, JUST_SAID, about_words, facts_in_words, is_named, shares, without, words_of_names
+from .knowing import FAULT, FORGOTTEN, JUST_SAID, about_words, facts_in_words, is_named, shares, without, words_of_names
 from .listening import ASKS_VIEW, RulesListener, is_name
 from .mood import close_episodes, current, faded, felt, reflected, stirred
 from .opinions import (
@@ -640,6 +641,7 @@ class Life:
                 may_write=lambda state, name: self._may_write(state, name, now),
                 group=group,
                 own_notes=lambda state: by_itself(state.own_mind) if self.switches.own_mind else (),
+                made_up=lambda state, name, text: self._made_up(state, name, text, now),
             )
             earlier = self.store.turns(3)
             if looked_back and not may_go_on():  # somebody waits, and that was a call already
@@ -977,6 +979,7 @@ class Life:
             is_overheard=self._is_overheard, beside=beside,
             impulses=impulse, **self._told_notes(notes),
             shows_itself=wants is None or heard.about_plant,
+            claims=self._claims(event, heard, state, person),
             **looked,
         )
         reply = reply.model_copy(update={"earlier": tuple(ids)}) if ids else reply
@@ -1172,6 +1175,51 @@ class Life:
 
         is_claimed = TELLS_WHAT_IT_SAID.search(straight(event.message)) is not None
         return {"said": look_up(event.message, is_draft=False), "look_up": look_up, "is_claimed": is_claimed}, ids
+
+    def _claims(
+        self, event: Event, heard: Heard | None, state: LifeState, person: Opinion | None, recalled: Sequence[RecalledMemory] = (),
+    ) -> Claims | None:
+        """Return what its answer is held against, so that it makes nothing up. None while somebody needs it, is hurt or goes."""
+        if not self.switches.own_mind or heard is None or event.message is None or ASKS_FOR_A_TALE.search(event.message):
+            return None  # a story may be made up
+        is_grave = heard.needs_help or heard.may_need_help or heard.their_mood <= SAD or heard.leaves
+        is_theirs = heard.is_secret or heard.is_private or heard.asks_to_forget
+        trouble = state.talked.trouble.get(key_of(state.talks_with))
+        is_after_trouble = trouble is not None and event.time - trouble <= TROUBLE_LASTS
+        if is_grave or is_theirs or is_after_trouble or heard.offence >= OFFENCE or heard.own_fault >= FAULT:
+            return None
+        memories = [one.memory for one in recalled]
+        return self._held_against(state, event.who, person, event.time, message=event.message, memories=memories)
+
+    def _held_against(
+        self, state: LifeState, who: str | None, person: Opinion | None, now: datetime, *, message: str = "",
+        memories: Sequence[Memory] = (),
+    ) -> Claims:
+        """Return what is known to have been said, as far as `who` may hear of it, and whoever else reads along."""
+        is_open = self._is_overheard or key_of(who) == key_of(None)
+        remembered, given = of_memories(one for one in memories if not is_open or one.privacy == "open")
+        given += [one.text for one in person.known] if person and not is_open else []
+        earlier = of_talk(for_ears_of(None if is_open else who, state.exchanges), is_now=False)
+        others = [one for lines in state.side_talks.values() for one in of_talk(for_ears_of(who, lines), is_now=False)]
+        talk = [line for line in for_ears_of(who, state.talk) if not (is_open and line.is_private)]
+        return Claims(
+            message, who, [*remembered, *others, *earlier, *of_talk(talk)], given=given,
+            names=[one.name for one in state.opinions if one.kind in {"person", "plant"}],
+            older=lambda words: self._own_words.lines(
+                words, state, now, is_plant=self._is_plant, who=None if is_open else who,
+            ),
+        )
+
+    def _made_up(self, state: LifeState, name: str | None, text: str, now: datetime) -> str | None:
+        """Tell what is wrong with unasked words that hold something made up, None when nothing is."""
+        if not self.switches.own_mind:
+            return None
+        person = find(state.opinions, name) if name else None
+        if not self._held_against(state, name, person, now).found(text):
+            return None
+        memories = [view for one in self._about(text, now) if (view := memory_for(name, one))]  # it can just have thought of these
+        found = self._held_against(state, name, person, now, memories=memories).found(text)
+        return f"{WHY_WRONG[found[0].kind]} Say it without that, or leave it." if found else None
 
     @staticmethod
     def _told_notes(notes: BroughtUp) -> dict[str, Any]:
@@ -1672,6 +1720,7 @@ class Life:
             room=self._room_told(state, situation.event, heard, now, may_ask=manner is None or manner.may_ask),
             is_overheard=self._is_overheard,
             of_its_day=self._of_its_day(situation.event, heard, state, person, now) if driven and is_calm else None,
+            claims=self._claims(situation.event, heard, state, speaker, recalled),
             **driven,
             **looked,
         )

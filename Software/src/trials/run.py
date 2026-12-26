@@ -17,6 +17,7 @@ import sqlite3
 import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+from src.inner_life.claims import is_noted
 from src.inner_life.claude_model import HAIKU, ClaudeModel, load_claude_key
 from src.inner_life.config import Comfort, Switches
 from src.inner_life.judges import RulesJudge
@@ -252,6 +253,8 @@ def _said(moment: Moment, line: Line, day: int, life: Life) -> Said:
         marks.append("facts")
     if heard and heard.problem:
         marks.append(f"problem: {heard.problem}")
+    if reply and is_noted(reply.reason):
+        marks.append("claim taken back")
     notes = life.state.own_mind.notes if life.state else ()
     ids = reply.earlier if reply else ()
     before = {one.id: one.reply.text for one in life.store.moments(None, moment.time) if one.reply and one.reply.text} if ids else {}

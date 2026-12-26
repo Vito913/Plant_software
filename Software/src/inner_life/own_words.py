@@ -11,7 +11,8 @@ from datetime import datetime, timedelta
 import re
 from typing import Final, NamedTuple
 
-from .knowing import JUST_SAID, about_words, called, is_alike, subjects, words_of_names
+from .claims import Line
+from .knowing import FORGOTTEN, JUST_SAID, about_words, called, is_alike, subjects, words_of_names
 from .opinions import key_of
 from .own_mind import TO_THEM, TROUBLE_LASTS, is_beside_trouble, is_for_notes
 from .ports import Embedder, LifeStore, ServiceError
@@ -64,8 +65,15 @@ def _is_fit(
     one: Moment, place: int, moments: Sequence[Moment], people: Sequence[Opinion], names: frozenset[str], who: str | None,
 ) -> bool:
     """Tell whether an answer says something, and nothing that whoever hears of it now may not know."""
+    return one.reply is not None and _takes_a_stand(one.reply.text or "") and _may_hear(one, place, moments, people, names, who)
+
+
+def _may_hear(
+    one: Moment, place: int, moments: Sequence[Moment], people: Sequence[Opinion], names: frozenset[str], who: str | None,
+) -> bool:
+    """Tell whether whoever hears of an exchange now may know it."""
     reply, heard = one.reply, one.heard
-    if reply is None or heard is None or not _takes_a_stand(reply.text or ""):
+    if reply is None or heard is None:
         return False
     if who is not None and key_of(who) != key_of(None) and key_of(one.situation.event.who) == key_of(who):
         # Their own talk, but nothing grave or secret comes back by itself
@@ -152,6 +160,26 @@ class OwnWords:
             if _is_fit(one, place, moments, people, names, who):
                 chosen.append(Earlier(one.id, one.time, message, answer))
         return self._closest(text, sharing, others, is_draft=is_draft)
+
+    def lines(
+        self, words: frozenset[str], state: LifeState, now: datetime, *, is_plant: Callable[[str | None], bool], who: str | None = None,
+    ) -> list[Line]:
+        """Return what was said with one of these words, by people and by itself, that `who` may know; None when others hear it too.
+
+        What it says is held against these, see `claims`. All that somebody said to it themselves counts for them, also what was grave.
+        """
+        moments, names = self._moments(now), words_of_names(state.opinions)
+        people = [one for one in state.opinions if one.kind == "person"]
+        found = []
+        for place, one in enumerate(moments):
+            speaker, message = one.situation.event.who, one.situation.event.message or ""
+            answer = (one.reply.text if one.reply else None) or ""
+            if FORGOTTEN in {message, answer} or is_plant(speaker) or not _shares(words, about_words(f"{message} {answer}")):
+                continue
+            is_theirs = who is not None and key_of(who) != key_of(None) and key_of(speaker) == key_of(who)
+            if is_theirs or _may_hear(one, place, moments, people, names, None):
+                found += [Line(key_of(speaker), message), *([Line(None, answer)] if answer else [])]
+        return found
 
     def _closest(self, text: str, sharing: list[Earlier], others: list[Earlier], *, is_draft: bool) -> tuple[Earlier, ...]:
         every = [*sharing, *others]

@@ -551,6 +551,28 @@ When they tell what it said ("you say slow things are better"), it is told to ch
 and at a bare "why". Whoever asks may be told of their own talks with it, unless others read along. Others are told an answer only if it shares nothing with
 a known fact (`gives_away`, 9b) and, when it was said to somebody whose life it knows, holds no "you".
 
+## 9m. What it makes up
+
+Home: `claims.py`, on together with its own mind. Word rules in English and Dutch, no chance and no model. All numbers are our own choice.
+
+**A shared past.** "You said", "I told you", "Mila said", "the one about", "your last question was", "remember when" and "last time you" make a claim. Its
+subjects (9l, without words for choosing and adverbs) are looked for in the talk, their message, recalled memories, known facts, what else the prompt told, and
+then in all talks of 90 days that the ears may know. One word has to be there, two when the claim has four or more. What *you* said counts only from them, with
+its own words of this talk; what *I* said only from itself; a joke or story only from people or this talk, so that its own bread is not their pun. A quote has to
+be literal, and for a "last" question from their last 2 lines. A claim without a subject is let through.
+
+**A life.** Walking, travelling, meals, coffee, films, books, games, hands, eyes and possessions, said of itself. When they ask what it does, "I" can be left out.
+Let through: `if I`, wishes, dreams, "no" before it, its own food (light, water), opinions. The rules for notes (9k) are stricter and stay apart.
+
+**What follows.** One more call that names the sentence, the same call as the one of 9l when both are due. If a claim is left, its sentence goes; if that would
+leave nothing, the draft stays. The reason of the reply says that it happened, never what, because `/forget` does not read it. Nothing else is kept.
+
+**Steps aside** when they need help or may, from their mood $-0.2$ down, for 30 minutes after trouble, at an offence or own fault from 0.25, a goodbye, a secret,
+a private matter, a request to forget, and when they ask for a story.
+
+**Tried** without a model on 353 recorded answers with the talks so far as support. The rules were made on the first 185: 5 flagged, all invented (a first version flagged one good answer too). The other 168 were
+looked at once; 3 were flagged wrongly, and the rules were changed for these, so the 0 of now is no independent result.
+
 ## 10. Worked examples
 
 Both are checked in `tests/inner_life/`.

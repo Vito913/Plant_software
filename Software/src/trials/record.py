@@ -59,7 +59,7 @@ class Said(Shape):
         impulses: What made it answer like this, strongest first
         notes: The names of its own notes that came to mind
         earlier: Its own answers from before that it looked up for this one
-        marks: What else it took from the words, such as "private" or "facts"
+        marks: What else it took from the words, such as "private" or "facts", and whether it took back a claim of its own
     """
 
     kind: Literal["said"] = "said"
