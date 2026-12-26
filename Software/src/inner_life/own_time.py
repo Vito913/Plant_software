@@ -118,6 +118,7 @@ class Surroundings(NamedTuple):
         measure: What the sensors say now, to compare it later with what followed a use
         group: People in a channel, whom it can reach without talking to one of them
         own_notes: What it thinks by itself
+        made_up: Tells what words for somebody, or for nobody in particular, make up; None when that is nothing
         may_write: Whether it feels like writing to somebody unasked, or to nobody in particular, and why not
     """
 
@@ -135,6 +136,7 @@ class Surroundings(NamedTuple):
     may_write: Callable[[LifeState, str | None], tuple[bool, str]] = lambda _state, _name: (True, "")
     group: Group | None = None
     own_notes: Callable[[LifeState], Sequence[str]] = lambda _state: ()
+    made_up: Callable[[LifeState, str | None, str], str | None] = lambda _state, _name, _text: None
 
 
 class Result(NamedTuple):
@@ -297,6 +299,8 @@ def _say(wish: _Wish, state: LifeState, around: Surroundings, settings: Settings
         return state, False, "Not said: it would make somebody feel guilty, or hold them back. Nobody owes you anything."
     if FORBIDDEN.search(without_names(wish.text, names_in(state, around.name, *around.plants))):
         return state, False, "Not said: it held a number, code or talk of being a program. Say it in plain words."
+    if why := around.made_up(state, _addressed(state, wish.to, now, settings), wish.text):
+        return state, False, f"Not said: {why}"
     line = unasked(state, wish.to, wish.text, now, settings)
     update: dict[str, Any] = {"unanswered": state.unanswered + 1}
     if goes_on(state, now, settings) and key_of(wish.to or state.talks_with) == key_of(state.talks_with):

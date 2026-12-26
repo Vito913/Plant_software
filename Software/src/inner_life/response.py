@@ -8,6 +8,7 @@ import re
 from typing import Final, Literal
 from zoneinfo import ZoneInfo
 
+from . import claims as made_up
 from .config import Comfort, Settings
 from .emotions import CLEAR_SIDE, MILD, SIDES, describe
 from .knowing import NOT_YET, subjects
@@ -179,7 +180,7 @@ def _without_times(text: str, typed: str) -> str:
     return TIME_TYPED.sub(lambda found: "some time" if (found[1] or found[2]) in numbers else found[0], text) if numbers else text
 
 
-def respond(
+def respond(  # noqa: PLR0914 - one value for each thing that an answer is held to
     situation: Situation,
     feeling: Pad | None,
     recalled: Sequence[RecalledMemory],
@@ -211,6 +212,7 @@ def respond(
     look_up: Callable[[str], Sequence[str]] | None = None,
     is_claimed: bool = False,
     of_its_day: str | None = None,
+    claims: made_up.Claims | None = None,
 ) -> Reply:
     """Let the plant say something about this moment.
 
@@ -243,6 +245,7 @@ def respond(
         is_claimed: They tell what it said before, which can be wrong
         look_up: Finds more of that for a draft, which is then gone over once
         of_its_day: Something that happened to it since they last talked, which it may mention
+        claims: Finds what a draft makes up, which is then said once more without it; None leaves that out
         meant: Its own earlier words that they ask about with a short "why"
         shows_itself: False leaves out its body, its feeling and where that comes from, since the talk is about something else
 
@@ -290,14 +293,20 @@ def respond(
     def without_words(why: str, by: str | None = None) -> Reply:
         return Reply(text=in_need, reason=f"no words: {why}", model=by)
 
+    of_them = () if is_overheard else (*facts, *reasons)  # where others read along, it is not to bring up what they told of their life
+    told = (*situation.fact_texts, *opinion, *of_them, *views, *room, *filter(None, (way, of_its_day, on_mind)))
+    claims = claims.with_given(told) if claims and not (leaves or needs_help) else None
+    wrong: tuple[made_up.Claim, ...] = ()
     try:
         answer = model.write(system, prompt)
         text = _bare(answer.text)
         if (may_be_silent or beside) and SILENCE.match(text):
             why, kind = ("it had nothing to add", None) if beside else ("it is hurt and chose not to answer", "hurt")
             return Reply(text=None, reason=why, model=answer.model, kind=kind)
-        if text and look_up and not (leaves or needs_help) and (more := look_up(text)):
-            answer, text = _gone_over(model, system, prompt, more, answer, text)
+        wrong = claims.found(text) if claims and text else ()
+        more = look_up(text) if text and look_up and not (leaves or needs_help) else ()
+        if more or wrong:
+            answer, text = _gone_over(model, system, prompt, more, wrong, answer, text)
         if beside is None and forbidden.search(checked := without_names(text, names, typed)):
             pulls = not is_asked and FORBIDDEN_UNASKED.search(checked)
             again = SAY_GOODBYE_AGAIN if leaves else SAY_KINDER if pulls else SAY_AGAIN
@@ -315,8 +324,22 @@ def respond(
             return Reply(text=text or in_need or GOODBYE, reason="words that would hold somebody back left out", model=answer.model)
         if not text:
             return without_words(f"twice {why}", answer.model)
-        return Reply(text=text, reason=f"sentences with {why} left out", model=answer.model)
-    return Reply(text=text, model=answer.model)
+        return _taken_back(Reply(text=text, reason=f"sentences with {why} left out", model=answer.model), claims, wrong)
+    return _taken_back(Reply(text=text, model=answer.model), claims, wrong)
+
+
+def _taken_back(reply: Reply, claims: made_up.Claims | None, wrong: Sequence[made_up.Claim]) -> Reply:
+    """Take out what it still makes up, unless nothing would be left to say, and keep for the owner what came of it."""
+    if claims is None or not reply.text:
+        return reply
+    text, came_of_it = reply.text, made_up.SAID_AGAIN
+    if still := claims.found(text):
+        text, is_left = claims.left_out(text)
+        came_of_it = made_up.LEFT_OUT if is_left else made_up.LEFT_IN
+    elif not wrong:
+        return reply
+    note = made_up.for_the_owner((*wrong, *still), came_of_it)
+    return reply.model_copy(update={"text": text, "reason": "; ".join(filter(None, (reply.reason, note)))})
 
 
 def _guessed(message: str | None) -> str:
@@ -415,12 +438,14 @@ def _share_after(hours: float, half_hours: float) -> float:
 
 
 def _gone_over(
-    model: LanguageModel, system: str, prompt: str, more: Sequence[str], answer: ModelReply, text: str,
+    model: LanguageModel, system: str, prompt: str, more: Sequence[str], wrong: Sequence[made_up.Claim], answer: ModelReply, text: str,
 ) -> tuple[ModelReply, str]:
-    """Let it go over a draft with what it said before at hand. The draft stays when nothing comes of that."""
-    rules = "" if SAID in prompt else f"\n\n{read_prompt('persona.md', 'with what it said before')}"
+    """Let it go over a draft with what it said before at hand, or without what it made up. The draft stays when nothing comes of that."""
+    rules = f"\n\n{read_prompt('persona.md', 'with what it said before')}" if more and SAID not in prompt else ""
+    asked = f"{_listed(SAID, more)}\n\n{CHECK}" if more else made_up.ONE_IS_WRONG
+    without = f"\n\n{made_up.in_words(wrong)}" if wrong else ""
     try:
-        again = model.write(f"{system}{rules}", f"{prompt}\n\n{_listed(SAID, more)}\n\n{CHECK}\n{quoted(text)}")
+        again = model.write(f"{system}{rules}", f"{prompt}\n\n{asked}\n{quoted(text)}{without}")
     except ServiceError:
         return answer, text
     after = _bare(again.text)
