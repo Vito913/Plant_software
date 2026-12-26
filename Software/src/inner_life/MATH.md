@@ -602,6 +602,30 @@ used or not. When nobody laughs within 10 minutes, that joke rests 4 days; the s
 Replayed over the 84 messages of two recorded trials with a guess of what each one meant, it came up 0 to 2 times in a trial, each time when Tom brought up his pineapple himself.
 That it is funny is not shown by this.
 
+## 9p. Games, and photos of itself
+
+Homes: `games.py` with `game_lists.py`, and `photos.py`. All numbers are our own choice and not tried on real talks.
+
+**Games.** On with `talking`, and only with people. One game at a time per place: a group is one place, a talk with one person another.
+
+| What | Number |
+|---|---|
+| questions, whoever thinks | 20, then one last guess |
+| rounds of would you rather | 5 |
+| a game that nobody goes on with waits | 1 hour, then it ends without a word |
+| things and riddles that do not come back soon | the last 25 |
+| calls of the model per move | 1, and 1 more if a draft gives the answer away, changes a riddle or asks two questions; then a fixed line is said |
+
+What it thinks of and which riddle it takes is one even draw from those not used lately. Code finds the right guess, so another name for the same thing
+counts only if the model begins with "You got it". An answer that was replaced by the fixed line does not use up a question. Giving up
+counts for the plant, stopping for nobody. A move sets aside whether it wants to talk, how long it answers and what it wants to bring up (9e, 9f, 9j), but
+no game begins while it wants quiet. Any sign of need, a very low mood (-0.5), an offence, a goodbye or a secret goes before the game. "Is it a
+bomb?" is a guess only in a running game, as a short question about "it" and without words of real danger.
+
+**Photos.** A photo counts as one of itself when the words say so, or when it shows one potted plant and neither words nor photo name another. In doubt it does not.
+Kept are 12 looks of at most 400 characters, only the sentences about the plant. A second photo within an hour replaces the first. When there are too
+many, the one closest to its neighbours in time goes, never one of the last 3. It is told the last one, and of those at least 14 days old the one nearest to 30 days.
+
 ## 10. Worked examples
 
 Both are checked in `tests/inner_life/`.

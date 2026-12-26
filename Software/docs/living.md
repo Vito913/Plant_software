@@ -146,6 +146,9 @@ plant of their own. The address keeps the tab, such as `/#trials`.
 - **Photo:** "Show it a photo" takes one JPEG, PNG or WebP at a time, with or without words. The page draws it anew, at most 1280
   pixels wide or high, so place, time and camera are left out. Claude tells in one or two sentences what it shows, and
   on a plant which signs of health can be seen. The photo is not kept; those sentences are, as something the plant saw.
+- **Photos of itself** go into a short diary, in words: say "this is you", or show one potted plant without saying that it is another. At the next one it
+  is told how it looked last time and about a month ago, and may say what changed. The list is under "Its mind", in the card of its body. Whoever showed a photo can
+  say "forget that photo".
 - **Voice:** "Speak aloud" reads its new words with a voice of your browser, on the device if there is one. "Dictate" only fills the box;
   you send it. The browser may send the sound to its maker.
 - **Notifications:** switched on, they show what it says unasked while the page is open but not in front. Chrome on Android lets no page do this.
@@ -326,6 +329,13 @@ the old agent, start only this service and point `mqtt` at the old broker.
   memory. Small talk does not. A talk in progress survives a restart.
 - It tells people apart only by the name that comes with each message. Without one you are unknown to it, and it brings up nothing
   personal that you told before.
+
+## Games
+
+Ask "let's play a game", "20 questions", "give me a riddle" or "would you rather" ("zullen we een spel doen", "raadsel"). In twenty questions it thinks of something, or you
+do ("I'm thinking of something"). Say "I give up" or "stop" at any time. Other talk may come in between; after an hour the game is over
+without a word. On Discord everybody in the channel can join in, and a game in a private talk stays there. "What's the score" tells who won how often, and
+"forget my score" removes yours. It proposes no games itself. Limits: section 9p of [MATH](../src/inner_life/MATH.md).
 
 ## When it wants quiet
 

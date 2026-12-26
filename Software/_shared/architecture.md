@@ -23,6 +23,9 @@ Chat skips the queue: `PlantMonitoringSystem.answer`.
 | sensor messages | `src/database/mqtt_manager.py` | firmware in `../Hardware/Plant_adapter/` |
 | HTTP API | `src/api/api.py` (port 5000) | `src/frontend/chatwindow.py` |
 | what it may not make up, in a draft and unasked | `src/inner_life/claims.py` | `respond` in `response.py`, `_claims` in `moment.py`, `MATH.md` 9m |
+
+| games of the living plant | `src/inner_life/games.py`; things, riddles and dilemmas in `src/inner_life/game_lists.py` | "in a game" in `_shared/inner-life/persona.md`; hooks `_game`, `_played`, `_after_game` in `moment.py`; the guard in `response.py`; `forgetting.py` |
+| its diary of photos of itself | `src/inner_life/photos.py` | what the eyes tell in `src/living/seeing.py`; `body_now` in `src/living/views.py`; `forgetting.py` |
 | trials with made-up friends | `src/trials/`, `configs/trials/` | [trials](trials.md); shown by `src/living/page/trials.js` |
 | coming back later to what a talk left open | `src/inner_life/later.py` | `own_time.py` tells it, `moment.py` wakes for it, `forgetting.py`, `MATH.md` 9n |
 | running jokes | `src/inner_life/jokes.py` | `response.py` tells it, `forgetting.py`, `MATH.md` 9o |

@@ -1092,6 +1092,71 @@ class RoomPicture(Shape):
     asked: AwareDatetime | None = None
 
 
+# ---------- photos of itself, and games ----------
+
+
+class Look(Shape):
+    """How it looked on a photo, in words; the photo itself is never kept. `by` is who showed it.
+
+    `is_personal` is for words that touch on that person's life, so nobody else gets to hear them.
+    """
+
+    time: AwareDatetime
+    text: str
+    by: str | None = None
+    is_personal: bool = False
+
+
+type GameName = Literal["choice", "it thinks", "they think", "riddle", "rather"]
+
+
+class Game(Shape):
+    """A game that goes on, or waits.
+
+    Attributes:
+        name: Which one; "choice" is that it asked which game they want
+        place: The key of whoever plays it alone with the plant; empty for one where others read along and may join in
+        who: Who asked for it
+        last: When it last went on
+        secret: The key in `game_lists` of what it thinks of, or of the riddle or question that it asked last
+        asked: Questions so far, or rounds
+        lines: What was said in it
+        language: "Dutch" or "English", in which it was asked for
+    """
+
+    name: GameName
+    place: str = ""
+    who: str | None = None
+    last: AwareDatetime
+    secret: str = ""
+    asked: Annotated[int, Field(ge=0)] = 0
+    lines: tuple[Exchange, ...] = ()
+    language: str = "English"
+
+
+class Score(Shape):
+    """How the games with somebody ended. `shared` are those of their wins that others could read along with."""
+
+    who: str
+    wins: Annotated[int, Field(ge=0)] = 0
+    losses: Annotated[int, Field(ge=0)] = 0
+    shared: Annotated[int, Field(ge=0)] = 0
+
+
+class Games(Shape):
+    """Every game that goes on, one for each place, with the scores.
+
+    Attributes:
+        over: The last game that ended, without what was said in it
+        used: What it thought of or asked lately, so that this does not come back soon
+    """
+
+    playing: tuple[Game, ...] = ()
+    over: Game | None = None
+    scores: tuple[Score, ...] = ()
+    used: tuple[str, ...] = ()
+
+
 # ---------- a whole moment ----------
 
 
@@ -1127,6 +1192,7 @@ class Moment(Shape):
     notes: tuple[str, ...] = ()
     heard: Heard | None = None  # what the words of a person meant
     opinion: tuple[str, ...] = ()  # what it thought of whom or what this moment was about
+    is_game: bool = False  # its answer was a move in a game, so it is no view of its own
 
 
 class Freshness(Shape):
@@ -1171,6 +1237,8 @@ class LifeState(Shape):
         own_mind: What it thinks by itself
         later: What it may come back to in its own time
         jokes: What it laughs about with people
+        looks: How it looked on the photos of itself that people showed it, oldest first
+        games: The games that it plays with people
     """
 
     mood: MoodState
@@ -1208,6 +1276,8 @@ class LifeState(Shape):
     own_mind: OwnMind = OwnMind()
     later: Later = Later()
     jokes: tuple[Joke, ...] = ()
+    looks: tuple[Look, ...] = ()
+    games: Games = Games()
 
     @classmethod
     def newborn(cls, now: datetime, temperament: Pad = NEUTRAL) -> Self:
