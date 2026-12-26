@@ -28,7 +28,7 @@ from .claims import WHY as WHY_WRONG, Claims, of_memories, of_talk
 from .config import Comfort, Settings, Switches
 from .emotions import closest_emotion
 from .fading import refreshed, softened
-from .forgetting import REQUEST, Forgetting, Things, all_said, all_things, asked_things, in_quotes, means_all
+from .forgetting import REQUEST, Forgetting, Things, all_said, all_things, asked_things, has_things, in_quotes, means_all
 from .games import Turn, after_turn, as_a_guess, is_move, turn_of, without_secret as games_without_secret
 from .gaps import after_gap, lived
 from .impulses import (
@@ -1882,7 +1882,7 @@ class Life:
         if heard and heard.asks_to_forget:
             has_gone = person is not None and any(without(person, text)[1] for text in heard.forget)
             has_gone = has_gone or self._things_to_forget(state, situation.event).is_any
-            has_more = bool(person and person.known) or all_things(state, situation.event.who).is_any
+            has_more = bool(person and person.known) or has_things(state, situation.event.who)
             forgot = "gone" if has_gone else "unclear" if has_more else "unknown"
         driven = self._driven(situation, feeling, heard, state, manner, wants) if heard and wants is not None else {}
         looked, ids = self._looks_up(situation.event, heard, state, wants) if heard else ({}, [])

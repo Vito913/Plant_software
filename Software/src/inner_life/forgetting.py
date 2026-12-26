@@ -91,6 +91,13 @@ def all_things(state: LifeState, who: str | None) -> Things:
     return jokes | Things(frozenset(times), has_score=_has_score(state, key))
 
 
+def has_things(state: LifeState, who: str | None) -> bool:
+    """Tell whether a joke, photo, score or something left open is kept of somebody, whatever else they said."""
+    key = key_of(who)
+    kept = (*(one.who for one in state.jokes), *(one.by for one in state.looks), *(one.who for one in state.later.left_open))
+    return key != key_of(None) and (_has_score(state, key) or any(key_of(one) == key for one in kept))
+
+
 def means_all(message: str) -> bool:
     """Tell whether somebody who asks to forget something means all that they ever said."""
     return ALL.search(straight(message)) is not None
