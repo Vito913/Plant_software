@@ -52,6 +52,22 @@ HELLO: Final = frozenset(
 )
 WEAK: Final = TOO_GENERAL | {"fun", "half", "imo", "joke", "jokes", "grap", "admit"}  # in talk about anything, so no joke is about them
 HELLO_MOST: Final = 6  # words
+# "That joke" is the last one, unless they say which: "the joke about the sushi" is found by its subject or not at all
+THE_JOKE: Final = re.compile(
+    r"\b(?:that|this|the|my|our|last|dat|die|deze|de|het|mijn|onze|ons) (?:\w+ )?(?:joke|grap|grapje|mop|geintje)\b"
+    r"(?! (?:about|over|of|van|from|with|met)\b)",
+    re.IGNORECASE,
+)
+THE_JOKES: Final = re.compile(
+    r"\b(?:the|those|these|my|our|all|de|die|deze|mijn|onze|alle) (?:\w+ )?(?:jokes|grappen|grapjes|moppen|geintjes)\b"
+    r"(?! (?:about|over|of|van|from|with|met)\b)",
+    re.IGNORECASE,
+)
+JUST_THAT: Final = re.compile(  # and nothing after it: "forget that I like tea" is about the tea
+    r"\b(?:forget|vergeet)(?: about)? (?:that|this|it|dat|dit|het|what (?:i|you|we) (?:just )?said|wat (?:ik|je|jij) (?:net )?zei)"
+    r"(?: (?:please|pls|now|ok|okay|alsjeblieft|maar|nu))*\W*(?:$|[.,!?;])",
+    re.IGNORECASE,
+)
 
 
 class Offered(NamedTuple):
@@ -218,16 +234,33 @@ def _in_words(joke: Joke, now: datetime, *, is_theirs: bool) -> str:
 
 
 def after_words(state: LifeState, message: str, heard: Heard, now: datetime) -> LifeState:
-    """Drop jokes of whoever speaks that these words take back: they call it a secret, or want something about it forgotten."""
-    if not state.jokes or not (heard.is_secret or heard.asks_to_forget):
+    """Drop jokes of whoever speaks that they call a secret, just after it or later on. What they want forgotten: `forgetting`."""
+    if not state.jokes or not heard.is_secret:
         return state
-    key = key_of(state.talks_with)
+    gone = {*_just_had(state.jokes, state.talks_with, now), *meant(state.jokes, state.talks_with, message, now)}
+    return state.model_copy(update={"jokes": tuple(one for one in state.jokes if one not in gone)}) if gone else state
 
-    def is_gone(one: Joke) -> bool:
-        is_new = heard.is_secret and any(timedelta(0) <= now - time <= JUST_SAID for time in (one.time, one.last))
-        return key_of(one.who) == key and (is_new or (heard.asks_to_forget and shares(one.about, message)))
 
-    return state.model_copy(update={"jokes": tuple(one for one in state.jokes if not is_gone(one))})
+def _just_had(jokes: Iterable[Joke], who: str | None, now: datetime) -> list[Joke]:
+    return [
+        one for one in jokes
+        if key_of(one.who) == key_of(who) and any(timedelta(0) <= now - time <= JUST_SAID for time in (one.time, one.last))
+    ]
+
+
+def meant(jokes: Iterable[Joke], who: str | None, message: str, now: datetime) -> tuple[Joke, ...]:
+    """Return the jokes of somebody that they mean when they want one forgotten or kept secret.
+
+    Those are the ones about which their words are, else the last one for "that joke", and what they just had for "forget that".
+    """
+    own, text = [one for one in jokes if key_of(one.who) == key_of(who)], straight(message)
+    if about := [one for one in own if shares(one.about, message)]:
+        return tuple(about)
+    if THE_JOKES.search(text):
+        return tuple(own)
+    if own and THE_JOKE.search(text):
+        return (max(own, key=lambda one: one.last),)
+    return tuple(_just_had(own, who, now)) if JUST_THAT.search(text) else ()
 
 
 def after_answer(
@@ -268,8 +301,12 @@ def after_answer(
             is_own = heard.is_personal or bool(heard.facts)
             new = Joke(who=who, theirs=message, mine=answer, about=words, time=now, last=now, came_back=1, is_personal=is_own)
         if new and _is_fit(new.theirs, new.mine, who, state.opinions, names):
-            there = {key_of(one.who) for one in state.talk if one.speaker == "person" and one.who} - {key_of(who)} if is_open else ()
-            new = new.model_copy(update={"last": now, "is_open": is_open, "there": tuple(sorted(there))})
+            # It stays where the words were said, wherever they laugh. Who was with it can only be told of lines there
+            is_from_there = is_open if new.time == now else line is not None and line.is_open
+            there = {key_of(one.who) for one in state.talk if one.speaker == "person" and one.who and one.is_open} - {key_of(who)}
+            new = new.model_copy(update={
+                "last": now, "is_open": is_from_there, "there": tuple(sorted(there)) if is_from_there else (),
+            })
             jokes = _with(jokes, new, words)
     if told and answer:
         jokes = [_offered_now(one, answer, now) if (one.who, one.time) == (told.joke.who, told.joke.time) else one for one in jokes]

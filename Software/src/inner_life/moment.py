@@ -28,8 +28,8 @@ from .claims import WHY as WHY_WRONG, Claims, of_memories, of_talk
 from .config import Comfort, Settings, Switches
 from .emotions import closest_emotion
 from .fading import refreshed, softened
-from .forgetting import REQUEST, Forgetting, in_quotes
-from .games import FORGETS as FORGETS_SCORE, Turn, after_turn, as_a_guess, is_move, turn_of, without_secret as games_without_secret
+from .forgetting import REQUEST, Forgetting, Things, all_things, asked_things, in_quotes
+from .games import Turn, after_turn, as_a_guess, is_move, turn_of, without_secret as games_without_secret
 from .gaps import after_gap, lived
 from .impulses import (
     AT_GOODBYE,
@@ -96,7 +96,7 @@ from .own_mind import (
 )
 from .own_time import Surroundings, about, after_own_words, after_unasked, take_turn, unasked, why_unsaid, with_side_talk
 from .own_words import TELLS_WHAT_IT_SAID, OwnWords, earlier_in_words
-from .photos import after_showing, compared, is_calm as is_calm_for_photos, shown_by, without_secret as looks_without_secret
+from .photos import after_showing, compared, is_calm as is_calm_for_photos, without_secret as looks_without_secret
 from .ports import Embedder, FormFiller, Group, Judge, LanguageModel, LifeStore, Listener, Messenger, ServiceError, World
 from .reasons import LINGERS_HOURS, ago, pull_of_words, quoted, reasons, straight
 from .recall import Relation, recall
@@ -551,13 +551,13 @@ class Life:
             state, self._is_overheard = state.model_copy(update={"talks_with": who}), True
             try:
                 reply, state = self._joined(self._situation(event, local), state, before, heard, person, manner, "later")
+                if not reply.text or not is_still_open():
+                    return None
+                event = event.model_copy(update={"message": ASKED_BEFORE})
+                moment = self._moment_beside(self._new_id(event, now), self._situation(event, local), before, heard, reply)
+                return self._kept(moment, event, state, state.urge, (), (), [])
             finally:
                 self._is_overheard = False
-            if not reply.text or not is_still_open():
-                return None
-            event = event.model_copy(update={"message": ASKED_BEFORE})
-            moment = self._moment_beside(self._new_id(event, now), self._situation(event, local), before, heard, reply)
-            return self._kept(moment, event, state, state.urge, (), (), [])
 
     def _still_open(self, state: LifeState, who: str | None, text: str, now: datetime) -> Moment | None:
         """Return the moment in which somebody asked everybody this, unless that is long ago or somebody spoke to them since."""
@@ -597,6 +597,29 @@ class Life:
                 return False
             self._forget(self._forgetting(known.name, gone, self.state))
             return True
+
+    def forget_everything(self, name: str) -> bool:
+        """Forget all that somebody told about their own life, and their jokes, photos, scores and what was left open with them.
+
+        Returns:
+            Whether there was anything
+
+        Raises:
+            StoreError: It could not be saved; everything is still there then
+        """
+        with self._lock:
+            if self.state is None or not self.has_anything_of(name):
+                return False
+            known = find(self.state.opinions, name)
+            gone = self._forgetting(name, known.known if known else (), self.state)
+            self._forget(gone.and_things(all_things(self.state, name), self.store.moments))
+            return True
+
+    def has_anything_of(self, name: str) -> bool:
+        """Tell whether there is anything that `forget_everything` would take away."""
+        state = self.state
+        known = find(state.opinions, name) if state else None
+        return bool(known and known.known) or (state is not None and all_things(state, name).is_any)
 
     def _forgetting(self, name: str | None, gone: Sequence[Known], state: LifeState) -> Forgetting:
         return Forgetting.of(name, gone, state.opinions, self.store.moments)
@@ -716,7 +739,7 @@ class Life:
         )
 
     def _after_hearing(self, state: LifeState, event: Event, heard: Heard | None, now: datetime) -> LifeState:
-        """Let go of what was open with whoever speaks, and of jokes that they take back."""
+        """Let go of what was open with whoever speaks, and of jokes that they call a secret."""
         if heard is None or self._is_plant(event.who) or not self._minds_people():
             return state
         message = event.message or ""
@@ -1125,7 +1148,9 @@ class Life:
     def _after_game(self, state: LifeState, game: Turn | None, reply: Reply | None, event: Event, heard: Heard | None) -> LifeState:
         """Keep a move in a game, and how it looked on a photo. A move that was not said did not happen."""
         if heard is not None and event.seen and self.switches.memory and not self._is_plant(event.who):
-            state = after_showing(state, event.message or "", event.seen, heard, event.who, event.time, self.name)
+            state = after_showing(
+                state, event.message or "", event.seen, heard, event.who, event.time, self.name, is_open=self._is_overheard,
+            )
         if game is None or heard is None or reply is None or not reply.text:
             return state
         return after_turn(state, game, reply.text, event.message or "", heard, event.who, event.time, is_open=self._is_overheard)
@@ -1410,26 +1435,21 @@ class Life:
         self.state = after
         return without_text(state)
 
-    def _photos_to_forget(self, state: LifeState, event: Event) -> frozenset[datetime]:
-        return shown_by(state.looks, self.store.moments(event.time - timedelta(days=1), event.time), event.who, event.message or "")
-
-    def _has_other_things(self, state: LifeState, event: Event) -> bool:
-        """Tell whether somebody asks to forget photos that they showed or games that they played, and there are any."""
-        message = event.message or ""
-        theirs = {key_of(one.who) for one in (*state.games.scores, *state.games.playing)}
-        has_games = key_of(event.who) in theirs and FORGETS_SCORE.search(message) is not None
-        return has_games or bool(self._photos_to_forget(state, event))
+    def _things_to_forget(self, state: LifeState, event: Event) -> Things:
+        """Return what somebody means besides facts, also of before these words, which already closed what was left open with them."""
+        lately = self.store.moments(event.time - timedelta(days=1), event.time)
+        found = Things()
+        for one in (self.state, state):
+            found |= asked_things(one, lately, event.who, event.message or "", event.time) if one else Things()
+        return found
 
     def _let_go(self, heard: Heard, person: Opinion | None, event: Event, state: LifeState) -> Forgetting:
         """Forget what somebody wants forgotten; return what has to go, the words of the asking among it."""
         facts = [one for text in heard.forget for one in (without(person, text)[1] if person else ())]
         gone = self._forgetting(event.who, facts, state)  # as it is now, because they can have given their name in these words
-        message = event.message or ""
-        if photos := self._photos_to_forget(state, event):  # with the moments in which these were shown
-            said = tuple(in_quotes(one.situation.event.message or "") for time in photos for one in self.store.moments(time, time))
-            gone = gone._replace(times=gone.times | photos, messages=(*gone.messages, *said))
-        gone = gone._replace(has_score=FORGETS_SCORE.search(message) is not None)
-        if facts or photos:
+        things = self._things_to_forget(state, event)
+        gone = gone.and_things(things, self.store.moments)
+        if facts or things.is_any:
             self._forget(gone)
         return gone._replace(times=gone.times | {event.time}, messages=(*gone.messages, in_quotes(event.message or "")))
 
@@ -1854,7 +1874,7 @@ class Life:
         forgot: Forgot | None = None
         if heard and heard.asks_to_forget:
             has_gone = person is not None and any(without(person, text)[1] for text in heard.forget)
-            has_gone = has_gone or self._has_other_things(state, situation.event)
+            has_gone = has_gone or self._things_to_forget(state, situation.event).is_any
             forgot = "gone" if has_gone else "unclear" if person and person.known else "unknown"
         driven = self._driven(situation, feeling, heard, state, manner, wants) if heard and wants is not None else {}
         looked, ids = self._looks_up(situation.event, heard, state, wants) if heard else ({}, [])
@@ -1900,7 +1920,7 @@ class Life:
         """Tell how it looked on earlier photos when somebody holds up one of itself, and nothing else comes first."""
         if heard is None or not event.seen or not self.switches.memory or self._is_plant(event.who) or not is_calm_for_photos(heard):
             return None
-        return compared(state, event.message or "", event.seen, event.who, event.time, self.name)
+        return compared(state, event.message or "", event.seen, event.who, event.time, self.name, is_open=self._is_overheard)
 
     @staticmethod
     def _room_told(state: LifeState, event: Event, heard: Heard | None, now: datetime, *, may_ask: bool) -> tuple[str, ...]:
@@ -2133,7 +2153,7 @@ class Life:
         talk, noticed = list(state.talk), list(state.exchanges)
         is_plant, who = event.message is not None and self._is_plant(event.who), state.talks_with
         heard, is_beside = moment.heard, _is_beside(moment)
-        kept = {"time": now, "who": who, "is_private": heard is not None and heard.is_secret}
+        kept = {"time": now, "who": who, "is_private": heard is not None and heard.is_secret, "is_open": self._is_overheard}
         if event.message is not None:
             kept["is_personal"] = heard is not None and heard.is_personal
             if not (is_beside and event.message == ASKED_BEFORE):  # that line is there already

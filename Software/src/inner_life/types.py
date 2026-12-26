@@ -436,6 +436,7 @@ class Exchange(Shape):
         is_private: It was said in confidence, so only `who` gets to hear of it
         is_personal: It can tell something of `who`'s own life, so nobody else gets to hear of it; the plant in its own time does
         is_overheard: A person said it, but not to the plant; of a line of the plant, that it joined in with others
+        is_open: Others could read it. A line of an earlier version does not tell that, and counts as private
         to: The other person whom these words answer or tag
     """
 
@@ -446,6 +447,7 @@ class Exchange(Shape):
     is_private: bool = False
     is_personal: bool = False
     is_overheard: bool = False
+    is_open: bool = False
     to: str | None = None
 
 
@@ -1098,13 +1100,15 @@ class RoomPicture(Shape):
 class Look(Shape):
     """How it looked on a photo, in words; the photo itself is never kept. `by` is who showed it.
 
-    `is_personal` is for words that touch on that person's life, so nobody else gets to hear them.
+    `is_personal` is for words that touch on that person's life, so nobody else gets to hear them. Nobody else does either
+    unless `is_open`: others could see the photo. A look of an earlier version does not tell that, and counts as private.
     """
 
     time: AwareDatetime
     text: str
     by: str | None = None
     is_personal: bool = False
+    is_open: bool = False
 
 
 type GameName = Literal["choice", "it thinks", "they think", "riddle", "rather"]

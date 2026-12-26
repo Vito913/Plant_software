@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from src.inner_life.opinions import find
+from src.inner_life.types import Joke
 from src.living import discord, discord_wire
 from src.living.discord_commands import COMMANDS
 from src.living.discord_wire import DiscordError, fetch_photo
@@ -137,6 +138,29 @@ def test_everybody_sees_only_what_it_knows_of_them_and_can_let_it_be_forgotten(t
         assert find(service.life.state.opinions, "Vito").known != ()
         assert everything["value"] == "everything"
         assert "PRIVATE" not in str(rest.answers)
+
+
+def test_everything_of_somebody_goes_also_without_a_known_fact(tmp_path: Path, gateway: FakeGateway) -> None:
+    with living(tmp_path, gateway, rest=ToolRest(), **TOGETHER) as (service, bot, rest):
+        assert wait_for(is_up(bot))
+        assert bot._name_of(ANNA, "anna") == "anna"
+        knows(service, "Vito", "PRIVATE")
+        asks(gateway, "forget", "", kind=4)
+        assert wait_for(lambda: len(rest.answers) == 1)
+        assert rest.answers[0]["data"]["choices"] == []
+        now = service.now()
+        jokes = tuple(Joke(who=who, theirs="sushi", about=("sushi",), time=now, last=now, laughs=1) for who in ("anna", "Vito"))
+        service.life.state = service.life.state.model_copy(update={"jokes": jokes})
+        asks(gateway, "forget", "", kind=4)
+        assert wait_for(lambda: len(rest.answers) == 2)
+        [everything] = rest.answers[1]["data"]["choices"]
+        assert everything["value"] == "everything"
+        assert len(everything["name"]) <= 100
+        asks(gateway, "forget", everything["value"])
+        assert wait_for(lambda: len(rest.answers) == 4)
+        assert rest.answers[3]["content"] == "It is gone."
+        assert [one.who for one in service.life.state.jokes] == ["Vito"]
+        assert find(service.life.state.opinions, "Vito").known != ()
 
 
 def test_each_person_can_water_it_twice_a_day(tmp_path: Path, gateway: FakeGateway) -> None:

@@ -169,9 +169,11 @@ class Commands:
     def _forget(self, asked: Asked) -> None:
         self._reply(asked, LATER, {"flags": ONLY_THEM})
         name = self._name_of(asked.account, asked.username)
-        wanted = [one for one in self._known(name) if asked.what in {ALL, _mark(one), one.text}]
         try:
-            gone = [self._service.forget(name, one.text) for one in wanted]
+            if asked.what == ALL:
+                gone = [self._service.forget_everything(name)]
+            else:
+                gone = [self._service.forget(name, one.text) for one in self._known(name) if asked.what in {_mark(one), one.text}]
             told = "It is gone." if any(gone) else "It does not know that. Choose something from the list."
         except BusyError:
             told = "It is busy and forgot nothing yet. Try it again in a while."
@@ -181,10 +183,12 @@ class Commands:
         self._finish(asked, told)
 
     def _choices(self, asked: Asked) -> list[dict[str, str]]:
-        known = self._known(self._name_of(asked.account, asked.username))
+        name = self._name_of(asked.account, asked.username)
+        known = self._known(name)
         fits = [one for one in reversed(known) if asked.what.casefold() in one.text.casefold()]
         choices = [{"name": one.text[:LONGEST_CHOICE], "value": _mark(one)} for one in fits[: MOST_CHOICES - 1]]
-        return [*choices, {"name": "Everything that you told about yourself", "value": ALL}] if known else []
+        has_any = self._service.life.has_anything_of(name)
+        return [*choices, {"name": "Everything about you, with your jokes, photos and scores", "value": ALL}] if has_any else []
 
     def _known(self, name: str) -> tuple[Known, ...]:
         state = self._service.life.state
