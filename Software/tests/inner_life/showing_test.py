@@ -68,6 +68,18 @@ def test_whoever_is_in_trouble_or_hurt_by_it_is_never_lied_to(meaning: dict[str,
     assert chosen(chance=0.0, **meaning) is None
 
 
+def test_a_hurt_that_still_shows_is_hidden_also_when_the_mood_is_better_again() -> None:
+    state = LifeState.newborn(NOON).model_copy(update={"talks_with": "Tom"})
+    found = choose(heard(), "are we good?", Pad(pleasure=0.1), state, NOON, wants=HOW, liked=0.4, sore=0.5, is_group=True, chance=0.9)
+    assert found.is_hidden
+
+
+def test_what_it_thinks_of_somebody_stays_vague_in_company() -> None:
+    found = chosen(wants=(Impulse("say your view", 1.0),), is_group=True, disliked=("Ben was rude.",))
+    assert (found.shown.way, found.wants[0].name, found.is_hidden) == ("plays down", "keep it vague", False)
+    assert chosen(wants=(Impulse("say your view", 1.0),), liked=1.0, disliked=("Ben was rude.",)).shown.way == "open"
+
+
 def test_it_spares_somebody_and_pulls_a_leg_once_a_day() -> None:
     spared = chosen(wants=(Impulse("say your view", 1.0),), chance=0.1, disliked=("Ben was rude.",))
     assert (spared.shown.about, spared.truth) == ("somebody", "Ben was rude.")
@@ -120,6 +132,16 @@ def test_a_lie_is_kept_with_the_truth_and_the_model_is_not_told_how_it_is() -> N
     assert "It felt" in lie.truth
     steps = {step["title"]: step["lines"] for step in why(moment)["steps"]}
     assert "lie of its own" in steps["What it let them see"][0]
+
+
+def test_asked_by_somebody_else_it_does_not_tell_on_whoever_hurt_it() -> None:
+    life = hiding(0.9, useless=INSULT, think=SMALL)
+    for minute in range(3):
+        life.hear("useless thing", NOON + timedelta(minutes=minute), "Tom", is_overheard=True)
+    moment = life.hear("ian what do you think of tom?", NOON + timedelta(minutes=4), "Sam", is_overheard=True)
+    prompt = life._model.prompts[-1][1]
+    assert (moment.shown.about, moment.shown.way) == ("somebody", "plays down")
+    assert read_prompt("impulses.md", "keep it vague") in prompt
 
 
 def test_an_open_friend_hears_it_and_without_the_switch_nothing_changes() -> None:

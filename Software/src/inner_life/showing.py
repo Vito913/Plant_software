@@ -11,12 +11,12 @@ from typing import Final, NamedTuple
 
 from .impulses import Impulse
 from .knowing import NOT_YET
-from .opinions import key_of
+from .opinions import SORE, key_of
 from .reasons import quoted
 from .response import feeling_in_words, read_prompt
 from .types import Heard, Lie, LifeState, Pad, RecalledMemory, Shown
 
-IS_LOW: Final = -0.15  # pleasure from which there is something to hide
+IS_LOW: Final = -0.05  # pleasure from which there is something to hide
 OPEN_FROM: Final = 0.6  # openness from which it says how it is
 OTHERS_READ: Final = 0.2  # how much less open it is where others read along
 ASKED_AGAIN: Final = 0.3  # how much more when they ask once more, or say sorry
@@ -28,6 +28,10 @@ LEG_EVERY: Final = timedelta(days=1)
 COMES_BACK_WITHIN: Final = timedelta(days=3)
 LIES_KEPT: Final = 20
 JOKING: Final = frozenset({"tease back", "play along"})
+ASKS_ABOUT: Final = re.compile(  # somebody else, once it is known that the words are for the plant
+    r"\b(?:(?:do|did|would) (?:you|u) (?:think|like|trust|hate|feel about)|are (?:you|u) (?:mad|angry) (?:at|with)|"
+    r"(?:vind|mag|vertrouw|haat) (?:je|jij)|ben (?:je|jij) boos op)\b", re.IGNORECASE,
+)
 DOUBTS: Final = re.compile(
     r"\b(?:really\s*\?|(?:are )?you sure\b|liar\b|lying\b|lied\b|a lie\b|not true\b|the truth\b|be honest\b|don'?t believe (?:you|that)\b|"
     r"echt( waar)?\s*\?|weet je het zeker\b|leugen\w*|je liegt\b|lieg je\b|gelogen\b|"
@@ -139,7 +143,7 @@ def choose(
     share = openness(liked, sore, is_group=is_group, is_again=is_again, apology=heard.apology)
     seen = toned_down(feeling, share)
     found = Choice(Shown(way="open", about="feeling", feeling=seen, why="it had nothing to hide from them"))
-    if is_asked and feeling.pleasure <= IS_LOW and share < OPEN_FROM:
+    if is_asked and (feeling.pleasure <= IS_LOW or sore >= SORE) and share < OPEN_FROM:
         is_lie = chance < 0.1 + 0.5 * (1 - share)
         why = "it is hurt by them" if sore > 0 else "others read along" if is_group else "it does not know them well enough"
         shown = Shown(way="lies" if is_lie else "plays down", about="feeling", feeling=seen, why=why)
@@ -148,6 +152,9 @@ def choose(
     elif disliked and chance < SPARES:
         shown = Shown(way="lies", about="somebody", feeling=seen, why="it would rather not say what it thinks of somebody")
         found = Choice(shown, (Impulse("spare them", 1.0),), truth=" ".join(disliked))
+    elif disliked and share < OPEN_FROM:
+        shown = Shown(way="plays down", about="somebody", feeling=seen, why="it would rather not say what it thinks of somebody")
+        found = Choice(shown, (Impulse("keep it vague", 1.0),), truth=" ".join(disliked))
     elif may_play and first in JOKING and chance < PULLS_A_LEG and not _has_played(state, now):
         shown = Shown(way="lies", about="play", feeling=seen, why="for fun")
         found = Choice(shown, (Impulse("pull their leg", 1.0),), truth="It made this up for fun.")

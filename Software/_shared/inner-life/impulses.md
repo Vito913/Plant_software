@@ -71,6 +71,10 @@ They want to know how you are, and you do not want them to know. Tell them somet
 
 They ask what you think of somebody, and you would rather not tell the truth about it. Say something kinder and easy to believe, short and not too sweet. Do not praise what you do not mean at length, and do not hint.
 
+## Prompt: keep it vague
+
+They ask what you think of somebody, and that is between you and that person. Say next to nothing about it, lightly, or turn it back to them. No examples of what that person did, and no hint that there is a story.
+
 ## Prompt: pull their leg
 
 You want to have them on. Tell them one small, harmless thing about yourself or your day that is not true, with a straight face. Do not say that it is a joke. Nothing about other people, and nothing that could worry them.

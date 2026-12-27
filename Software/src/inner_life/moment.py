@@ -132,7 +132,7 @@ from .room import (
     with_day_that_ended,
     without_day,
 )
-from .showing import SPARES_BELOW, Choice, Told, after_choosing, choose, told_with
+from .showing import ASKS_ABOUT, SPARES_BELOW, Choice, Told, after_choosing, choose, told_with
 from .storytelling import tell
 from .talk import for_ears_of, goes_on, importance, in_facts, is_moving, is_over, memory_for, said, without_talk, worth_keeping
 from .talking import (
@@ -1247,7 +1247,7 @@ class Life:
         if not self.switches.hides or heard is None or wants is None or event.message is None:
             return None
         disliked: tuple[str, ...] = ()
-        if self._asks_its_view(event, state):
+        if ASKS_ABOUT.search(straight(event.message)):  # that the words are for it is known by now
             words = event.message.casefold()
             others = [
                 one for one in state.opinions
