@@ -32,6 +32,7 @@ class Switches(Shape):
     # On for the living plant: what is said stirs it, and in a talk it is told what it wants to do instead of what it feels
     impulses: bool = False
     own_mind: bool = False  # on for the living plant: it keeps notes of what it thinks by itself, and changes them
+    hides: bool = False  # on for the living plant: it chooses what to show of its feelings, and may lie
     judge: JudgeName = "jev"
 
     @model_validator(mode="after")
@@ -45,6 +46,7 @@ class Switches(Shape):
             "the wording judge reads the reply, so it needs response": self.reasoning and self.judge == "wording" and not self.response,
             "opinions need reasoning": self.opinions and not self.reasoning,
             "talking needs response": self.talking and not self.response,
+            "hides needs impulses": self.hides and not self.impulses,
             "own_mind needs impulses": self.own_mind and not self.impulses,
             "impulses need opinions, response and body": self.impulses and not (self.opinions and self.response and self.body),
             "without body and reasoning there is no feeling for mood, reflection, memory or character": (

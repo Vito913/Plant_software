@@ -483,6 +483,43 @@ class ModelReply(Shape):
     tokens_out: int = 0
 
 
+type Way = Literal["open", "plays down", "lies"]
+type Hides = Literal["feeling", "somebody", "play"]  # how it is, what it thinks of somebody, or nothing: a tall tale
+
+
+class Shown(Shape):
+    """What it let a person see of itself, chosen before it spoke; see `showing`.
+
+    Attributes:
+        about: What it was open about or hid
+        feeling: The feeling that could be noticed, beside the true one in `Moment.feeling`
+        why: Why it chose that, in words of the code
+    """
+
+    way: Way
+    about: Hides
+    feeling: Pad
+    why: str
+
+
+class Lie(Shape):
+    """Something untrue that it chose to say.
+
+    Attributes:
+        to: The key of the name of whom it told
+        truth: What was so
+        said: Its words
+        owned: When it owned up to it
+    """
+
+    time: AwareDatetime
+    to: str
+    about: Hides
+    truth: str
+    said: str
+    owned: AwareDatetime | None = None
+
+
 class Reply(Shape):
     """What the plant said.
 
@@ -1245,6 +1282,7 @@ class Moment(Shape):
     heard: Heard | None = None  # what the words of a person meant
     opinion: tuple[str, ...] = ()  # what it thought of whom or what this moment was about
     is_game: bool = False  # its answer was a move in a game, so it is no view of its own
+    shown: Shown | None = None  # what it let them see; None when it made no choice about that
 
 
 class Freshness(Shape):
@@ -1291,6 +1329,7 @@ class LifeState(Shape):
         jokes: What it laughs about with people
         looks: How it looked on the photos of itself that people showed it, oldest first
         games: The games that it plays with people
+        lies: What it said that it knew to be untrue, with the truth
         awaited: What it said in the channel that is still to be answered
     """
 
@@ -1331,6 +1370,7 @@ class LifeState(Shape):
     jokes: tuple[Joke, ...] = ()
     looks: tuple[Look, ...] = ()
     games: Games = Games()
+    lies: tuple[Lie, ...] = ()
     awaited: tuple[Awaited, ...] = ()
 
     @classmethod

@@ -284,11 +284,11 @@ private matter of somebody else.
 - **Signs:** 🌙 is "I want quiet now, maybe later". A few words that want nothing, such as "haha okay", now and then get an emoji and no answer, but never twice in a row. Words that amuse it or do it good can get an emoji besides
   the answer, and a longer answer sometimes comes as two messages, unless the talk is a serious one. It notices a
   plainly kind or unkind emoji on its own words, as a small sign, at most five a day of each person. With several people in a talk, its answers show to which message they belong.
-- **Commands:** `/mood` tells how it feels and how its body is. `/water` gives a simulated plant water, twice a day for each person. `/aboutme` shows somebody,
+- **Commands:** `/mood` tells how it feels, as far as it lets that be seen, and how its body is. `/water` gives a simulated plant water, twice a day for each person. `/aboutme` shows somebody,
   and nobody else, what it thinks and knows of them. `/forget` lets it forget any of that, or everything: all that they ever said to it, with their jokes, photos and scores. They work only in this channel, and only water costs a call.
 - **Photos** that somebody puts there (JPEG, PNG or WebP, at most 5 MB) are looked at by Claude, told in words and not kept. Five a day of each of the others.
   Unlike on the page, the photo goes there as Discord has it, so with the place where it was taken if that is still in it.
-- **The line under its name** shows how it feels, or that it wants quiet, and never why.
+- **The line under its name** shows how it feels, as far as it lets that be seen, or that it wants quiet, and never why.
 - **By itself**, when it is awake in its own time, it can put an emoji on something that was said (ten a day), ask everybody something with a poll of
   23 hours (one a day; it hears what most people chose), and choose the line under its name for six hours. A poll counts as speaking, so not at night
   or when it wants quiet, and nothing that somebody told about their life can be in it. Only with `everyone`.
@@ -320,6 +320,20 @@ It does not make this about itself, it does not get cooler to others by it, and 
 is part of how it feels. `/forget` of what you told takes this away too.
 
 On the page a name is not checked: anybody can give yours. How it works: [MATH.md](../src/inner_life/MATH.md).
+
+## What it shows, and lies
+
+It does not show everybody all that it feels (`src/inner_life/showing.py`). Before each answer in a talk, code chooses how open it is: more with
+people whom it likes, when they ask again and when they say sorry; less when they hurt it and where others read along. Pleasant feelings show;
+strong unpleasant ones slip through a little.
+
+- Asked how it is in a low mood, it says so, plays it down or lies. For the last two the language model is not told how it is either.
+- It may also say something kinder than it thinks of somebody, and now and then tell a small tall tale for fun, once a day at most.
+- Each lie is kept with the truth, for whom it was and why. When they doubt it later, it stays with it or owns up.
+- It lies to nobody who needs help, is leaving, or was hurt by its own words.
+- Your page always shows the truth: a moment says "and lied" or "and kept part of it back", and its explanation tells what was so.
+
+What it says of its own accord and when it joins in with others is not covered: there it is only told to keep such feelings to itself.
 
 ## The real plant
 

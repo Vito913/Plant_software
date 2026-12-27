@@ -120,10 +120,10 @@ class Commands:
     # ---------- what they do ----------
 
     def _mood(self) -> str:
-        """Tell the feeling and the needs, and nothing of what caused them, because that can be about a person."""
+        """Tell the feeling that it lets be seen, and the needs, and nothing of what caused them, because that can be about a person."""
         life, store, now = self._service.life, self._service.store, self._service.now()
         name, needs = self._service.config.name or "The plant", body_now(life, store, now)["needs"]
-        lines = [f"**{name} feels {feeling_now(life, store, now)['words']}.**"]
+        lines = [f"**{name} feels {feeling_now(life, store, now)['shows']}.**"]
         if quiet := life.feels_like_talking(now)["quiet_until"]:
             lines.append(f"It wants some quiet until about {quiet.astimezone(now.tzinfo):%H:%M}.")
         lines += [f"{_bar(one['comfort'])} {one['name']}: {one['state']}" for one in needs]

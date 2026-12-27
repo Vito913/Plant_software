@@ -138,7 +138,7 @@ function showRoom({ is_on: isOn, guesses, told }) {
 
 function momentItem(moment) {
   const item = make("li");
-  item.append(make("p", `${clock(moment.time)}, felt ${moment.felt}`, "quiet"));
+  item.append(make("p", `${clock(moment.time)}, felt ${moment.felt}${{ lies: ", and lied", "plays down": ", and kept part of it back" }[moment.showed] ?? ""}`, "quiet"));
   const texts = moment.heard ? [`${moment.who || "Someone"} said: ${moment.heard}`] : moment.happened;
   if (moment.seen) texts.push(`A photo showed: ${moment.seen}`);
   item.append(...texts.map((text) => make("div", text)));

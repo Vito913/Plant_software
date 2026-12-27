@@ -330,7 +330,7 @@ class Discord:
         if (line := self._group.line()) and not is_quiet:
             self._gateway.show(f"💭 {line}", is_idle=False)
             return
-        words = "wants some quiet for now" if is_quiet else f"feels {feeling_now(life, self._service.store, now)['words']}"
+        words = "wants some quiet for now" if is_quiet else f"feels {feeling_now(life, self._service.store, now)['shows']}"
         self._gateway.show(f"{RESTING if is_quiet else PLAIN} {words}"[:LONGEST_LINE], is_idle=is_quiet)
 
     def _wants_quiet(self) -> bool:
