@@ -1,0 +1,10 @@
+{
+ "name": "paid-new-3",
+ "title": "paid-new-3",
+ "plant": "Ian",
+ "started": "2026-12-27T18:47:14.271428Z",
+ "days": 6,
+ "script": "0b5c61811c40db5b",
+ "model": "claude-haiku-5-5",
+ "most_calls": 200
+}
