@@ -84,7 +84,8 @@ def all_things(state: LifeState, who: str | None) -> Things:
     """
     if (key := key_of(who)) == key_of(None):
         return Things()
-    lines = (*state.talk, *state.talked.to_answer, *(line for game in state.games.playing for line in game.lines))
+    kept = (*state.games.playing, *state.awaited)
+    lines = (*state.talk, *state.talked.to_answer, *(line for one in kept for line in one.lines))
     times = [line.time for line in lines if line.speaker == "person" and key_of(line.who) == key]
     times += [one.time for one in state.looks if key_of(one.by) == key]
     times += [one.time for one in state.later.left_open if key_of(one.who) == key]
@@ -345,6 +346,7 @@ class Forgetting(NamedTuple):
             "mood": self._mood(state.mood, gone),
             "opinions": tuple(map(self._opinion, state.opinions)),
             "looks": tuple(one for one in state.looks if not self._is_shown(one)),
+            "awaited": tuple(one for one in state.awaited if self._lines(one.lines) == one.lines),
             "games": cleaned_games(state.games, self._lines, self.name if self.has_score else None),
             "own_mind": without_notes(state.own_mind, self._tells_unowned),
             "later": without_left_open(state.later, self._is_told_with),

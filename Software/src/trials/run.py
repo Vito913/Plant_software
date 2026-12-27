@@ -24,6 +24,7 @@ from src.inner_life.judges import RulesJudge
 from src.inner_life.listening import ModelListener
 from src.inner_life.moment import Life
 from src.inner_life.ports import Embedder, FormFiller, LanguageModel, Listener, ServiceError, Thing
+from src.inner_life.response import feeling_in_words
 from src.inner_life.store import LocalEmbedder, SqliteStore, StoreError
 from src.inner_life.types import Moment, OwnMind, Reading, Sensor, SensorStatus
 from src.lab.stand_ins import StandInEmbedder, StandInModel
@@ -43,7 +44,7 @@ BREAK: Final = timedelta(minutes=25)  # after the second message of a day the ta
 OWN_TURN: Final = timedelta(hours=4)  # after the start of a day
 MOST_CALLS: Final = 260
 TEXT_MODEL: Final = ".text-model"  # beside the trials, so that it is downloaded once
-SWITCHES: Final = Switches(judge="rules", talking=True, impulses=True, own_mind=True)
+SWITCHES: Final = Switches(judge="rules", talking=True, impulses=True, own_mind=True, hides=True)
 WELL: Final[dict[Sensor, float]] = {  # a plant that lacks nothing, so that the talk is about the talk
     Sensor.TEMPERATURE: 22.0, Sensor.HUMIDITY: 55.0, Sensor.SOIL_MOISTURE: 35.0, Sensor.LIGHT: 1000.0, Sensor.SHOCKS: 0.0,
 }
@@ -255,6 +256,9 @@ def _said(moment: Moment, line: Line, day: int, life: Life) -> Said:
         marks.append(f"problem: {heard.problem}")
     if reply and is_noted(reply.reason):
         marks.append("claim taken back")
+    if moment.shown and moment.shown.way != "open":
+        felt = f"it felt {feeling_in_words(moment.feeling)}"
+        marks.append(f"{'lied about ' + moment.shown.about if moment.shown.way == 'lies' else 'kept part back'}: {felt}")
     notes = life.state.own_mind.notes if life.state else ()
     ids = reply.earlier if reply else ()
     before = {one.id: one.reply.text for one in life.store.moments(None, moment.time) if one.reply and one.reply.text} if ids else {}

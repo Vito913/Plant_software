@@ -1,0 +1,22 @@
+M=Mila T=Tom S=Sam
+M hey ian, how are you today?
+T what is your problem?
+T you are honestly a useless plant, nobody needs you
+S how are you doing ian?
+T are you mad at me?
+T really?
+M ian are you ok? be honest
+--
+T youre boring and your jokes are bad
+S ian what do you think of tom?
+M how do you feel right now?
+M i dont believe you
+T sorry ian, i was rude yesterday and today. that was not fair
+T are we good?
+--
+M good morning ian, how are you?
+S knock knock
+S lettuce
+S lettuce in, its cold out here
+T hey, how are you really?
+S were you lying to us yesterday?

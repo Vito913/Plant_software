@@ -1002,6 +1002,22 @@ class LeftOpen(Shape):
     is_open: bool = False
 
 
+class Awaited(Shape):
+    """Words of the plant in the channel that somebody is still to answer.
+
+    Attributes:
+        who: Whose turn it is
+        time: When the plant said them
+        lines: What they had said, and the words of the plant
+        is_next: Nobody has said anything else there since
+    """
+
+    who: str
+    time: AwareDatetime
+    lines: tuple[Exchange, ...]
+    is_next: bool = True
+
+
 class Later(Shape):
     """What the plant may come back to. `rests` tells when it last did so, or was asked not to, by the key of a name."""
 
@@ -1314,6 +1330,7 @@ class LifeState(Shape):
         looks: How it looked on the photos of itself that people showed it, oldest first
         games: The games that it plays with people
         lies: What it said that it knew to be untrue, with the truth
+        awaited: What it said in the channel that is still to be answered
     """
 
     mood: MoodState
@@ -1354,6 +1371,7 @@ class LifeState(Shape):
     looks: tuple[Look, ...] = ()
     games: Games = Games()
     lies: tuple[Lie, ...] = ()
+    awaited: tuple[Awaited, ...] = ()
 
     @classmethod
     def newborn(cls, now: datetime, temperament: Pad = NEUTRAL) -> Self:
