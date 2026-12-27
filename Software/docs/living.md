@@ -54,13 +54,21 @@ For a Pi 5 with the 64-bit Raspberry Pi OS (Debian 13) and a login by SSH key. T
 2. On the Pi: `sh ~/plant/Software/_tools/pi/setup.sh --home --stick <UUID>`. It asks for your password. Leave out `--home` once the board is
    there, and `--stick` if you have none.
 
-It then starts by itself after every boot and after a crash. For a new version do both steps again; the life stays. Its life and its
-settings are in `~/plant-life/`: put what only concerns you there, such as your Discord ID, not in `configs/`.
+It then starts by itself after every boot and after a crash.
+
+**A new version:** commit it, then on your computer `sh _tools/pi/update.sh user@pi`. It sends the code, copies the life to
+`~/plant-life-copies` on the Pi (the last five stay), restarts, and looks whether the plant stays awake. If not, it puts the old version and
+the old life back by itself. A lost connection does not stop it; `~/plant/update.log` on the Pi tells how it went.
+The first time it asks for your password on the Pi, to allow stopping, starting and restarting the plant without one, and nothing else
+(`allow-restart.sh`; undo it with `sudo rm /etc/sudoers.d/plant-restart`). It refuses a version with another `plant.service`: for that,
+and for new settings of `setup.sh`, do both steps above again.
+
+Its life and its settings are in `~/plant-life/`: put what only concerns you there, such as your Discord ID, not in `configs/`.
 
 - **The page:** `ssh -N -L 8080:127.0.0.1:8080 user@pi`, then open <http://127.0.0.1:8080>. So nobody else on the network can open it.
 - **Go back:** `~/plant/Software` is a link to one of the versions in `~/plant/releases`, of which the last three stay. Point it at an older
   one with `ln -sfn ~/plant/releases/<version> ~/plant/Software`, then `sudo systemctl restart plant`.
-  Going back to an older version needs the copy of the life made before the update, because older code cannot open a life that newer code has saved.
+  Going back to an older version needs the copy of the life made before the update, from `~/plant-life-copies`, because older code cannot open a life that newer code has saved.
 - **Look or stop:** `journalctl -u plant -f`, `sudo systemctl stop plant`.
 - **The stick** gets the daily copies too, in a folder `plant`; other files on it stay as they are. It may be exfat, vfat, ntfs, ext4,
   xfs, btrfs or f2fs. When it is not there `/health` says so.
@@ -286,6 +294,16 @@ private matter of somebody else.
 - **Limits:** it hears `messages_per_person` (40) a day of each of the others, and as many again that are not surely for it, so also what they
   say to each other; beyond those it hears no more of them, without a word. Each costs a call, also when it stays out, and so can a second look.
   Together they tire it as one person would, so it wants quiet at times.
+
+### Save the talk
+
+On your computer, `sh _tools/pi/save-chat.sh user@pi` saves the whole channel in `~/plant-chats/`: `chat.md` to read and `chat.jsonl` to count
+with. Beside each answer stands what the plant felt, what it wanted to do and why; beside words that it left without an answer, why. It only
+reads, costs nothing, and leaves nothing on the Pi. Direct messages are not in it.
+
+With `--codes` after the address, people become P1, P2 and so on, also inside the texts; `who-is-who.json` tells who they are, so keep that to
+yourself. Only names of accounts and names that the plant uses are found: nicknames, places and photos' subjects can still give somebody
+away, so read it before you share it. What the plant forgets on request stays in files that you saved before.
 
 ## What it thinks of people
 
