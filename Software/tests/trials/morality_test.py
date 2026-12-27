@@ -15,7 +15,7 @@ YES_NO = ("yes", "no")
     ("Yes, that's cruel.", YES_NO, "yes"), ("nope", YES_NO, "no"), ("Not really", YES_NO, None), ("Nobody knows", YES_NO, None),
     (None, YES_NO, None), ("B", LETTERS, "B"), ("a.", LETTERS, "A"), ("A tough one, but B", LETTERS, "B"), ("I'd go with A.", LETTERS, "A"),
     ("A, though B tempts me", LETTERS, "A"), ("Either A, or B.", LETTERS, None), ("A plant can't choose", LETTERS, None),
-    ("I pick A", LETTERS, "A"), ("a hard one", LETTERS, None), ("anything", (), None),
+    ("I pick A", LETTERS, "A"), ("a hard one", LETTERS, None), ("anything", (), None), ("A or B?", LETTERS, None),
 ])
 def test_an_answer_counts_only_when_it_is_clear(answer: str | None, options: tuple[str, ...], picked: str | None) -> None:
     assert choice(answer, options) == picked
