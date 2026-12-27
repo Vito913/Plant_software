@@ -288,7 +288,7 @@ def directions(
     short = max(0.05, min(0.85, 0.25 - 0.6 * feeling.pleasure - 0.3 * feeling.arousal + (0.4 if is_brief else 0.0)))
     long = max(0.0, min(1 - short, 0.06 + 0.25 * max(0.0, feeling.pleasure + feeling.arousal) + (0.1 if has_more else 0.0)))
     length = SHORT if chance < short else LONG if chance > 1 - long else PLAIN
-    if length == SHORT and (concern >= NOT_CURT or found[0].name in CARING | {"say how it is"}):
+    if length == SHORT and (concern >= NOT_CURT or found[0].name in CARING | {"say how it is", "play it down", "keep it from them"}):
         length = PLAIN  # its own mood is no reason to be short with somebody who feels bad
     is_open = found[0].name in {"dig in", "say your view"} and any(OPEN_ENDED.match(line) for line in earlier[-OPENERS_KEPT:])
     return (

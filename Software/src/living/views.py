@@ -13,8 +13,9 @@ from src.inner_life.mood import current, faded
 from src.inner_life.opinions import SOMEONE, in_words, soreness, stance, trust_in
 from src.inner_life.response import feeling_in_words
 from src.inner_life.room import how_sure, who_told
+from src.inner_life.showing import shown_to_all
 from src.inner_life.store import SqliteStore
-from src.inner_life.types import BodyState, CharacterStep, Heard, Judgement, Moment, Need, NeedState, OwnMind, Pad, RoomPicture
+from src.inner_life.types import BodyState, CharacterStep, Heard, Judgement, Moment, Need, NeedState, OwnMind, Pad, RoomPicture, Shown
 from src.inner_life.wants import in_words as wants_in_words
 
 WINDOWS: Final = (1, 7, 60)  # days to look back for recent moments, so that not all of them are read each time
@@ -48,6 +49,7 @@ def feeling_now(life: Life, store: SqliteStore, now: datetime) -> dict[str, Any]
         because.append(lasting)
     return {
         "words": describe(feeling),
+        "shows": describe(shown_to_all(feeling)) if life.switches.hides else describe(feeling),  # what anybody may see
         "emotion": closest_emotion(feeling),
         "feeling": _pad(feeling),
         "passing_emotion": _pad(mood.emotion),
@@ -208,6 +210,7 @@ def short(moment: Moment) -> dict[str, Any]:
         "why_silent": reply.reason if reply and not reply.text else None,
         "silent": reply.kind if reply and not reply.text else None,  # the same for code: "wants_quiet" or "hurt"
         "felt": describe(moment.feeling),
+        "showed": moment.shown.way if moment.shown else None,
         "because": moment.reasons,
     }
 
@@ -223,7 +226,16 @@ def find_moment(store: SqliteStore, moment_id: str) -> Moment | None:
         return None
 
 
-def why(moment: Moment) -> dict[str, Any]:
+def _shown_in_words(shown: Shown) -> list[str]:
+    way = {
+        "open": "It was open.",
+        "plays down": "It kept something to itself.",
+        "lies": "It chose to say something untrue. This is a lie of its own, not a mistake.",
+    }[shown.way]
+    return [f"{way} Why: {shown.why}.", f"What could be noticed: {feeling_in_words(shown.feeling)}."]
+
+
+def why(moment: Moment) -> dict[str, Any]:  # noqa: C901 - one step after the other
     """Explain why a moment felt as it did, in the order in which the feeling came about."""
     appraisal, judgement, body, reply = moment.appraisal, moment.judgement, moment.situation.body, moment.reply
     steps = [_step("What happened", _happened(moment) or ["Nothing that the sensors saw."])]
@@ -257,6 +269,8 @@ def why(moment: Moment) -> dict[str, Any]:
     steps.append(_step("Together", [*together, f"So it felt {feeling_in_words(moment.feeling)}."]))
     if moment.impulses:
         steps.append(_step("What it wanted to do", [f"{' and '.join(moment.impulses).capitalize()}."]))
+    if moment.shown:
+        steps.append(_step("What it let them see", _shown_in_words(moment.shown)))
     if reply:
         said = [f'It said: "{reply.text}"' if reply.text else f"It stayed silent: {reply.reason}."]
         steps.append(_step("Speaking", [*said, *([f"Note: {reply.reason}."] if reply.text and reply.reason else [])]))

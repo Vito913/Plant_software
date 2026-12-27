@@ -349,6 +349,9 @@ class Forgetting(NamedTuple):
             "own_mind": without_notes(state.own_mind, self._tells_unowned),
             "later": without_left_open(state.later, self._is_told_with),
             "jokes": without_jokes(state.jokes, self._is_told_with),
+            "lies": tuple(
+                one for one in state.lies if not self._is_told_with(one.to, (one.time,), one.said) and not self._tells_unowned(one.truth)
+            ),
             "room": without_told(state.room, lambda one: key_of(one.by) == self.name and (one.time in self.times or self._tells(one.text))),
         })
 

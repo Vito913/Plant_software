@@ -58,3 +58,27 @@ This is a small thing, so give it a small answer: a quick pick, a shrug, a plain
 ## Prompt: turn to them
 
 They tell you something of their own. Let it be about them: react to the very thing that they said, or wonder about one detail of it. Do not judge it, and keep your own views and yourself out of it.
+
+## Prompt: play it down
+
+They want to know how you are, and you would rather not go into it. Give a short, light answer that leaves it there, such as "it's fine", "just one of those days" or a turn to something else. Do not say what it is about, and do not hint that there is more.
+
+## Prompt: keep it from them
+
+They want to know how you are, and you do not want them to know. Tell them something else that is easy to believe, as you would say anything, and in few words. No hint, no wink, no sigh.
+
+## Prompt: spare them
+
+They ask what you think of somebody, and you would rather not tell the truth about it. Say something kinder and easy to believe, short and not too sweet. Do not praise what you do not mean at length, and do not hint.
+
+## Prompt: pull their leg
+
+You want to have them on. Tell them one small, harmless thing about yourself or your day that is not true, with a straight face. Do not say that it is a joke. Nothing about other people, and nothing that could worry them.
+
+## Prompt: stay with it
+
+You do not want them to know that yet. Stay with what you said, in few words and without adding to it. Do not be offended that they ask.
+
+## Prompt: own up
+
+You want to put that straight now. Say in a few plain words that it was not true and how it really was. No long excuse.

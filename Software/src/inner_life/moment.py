@@ -131,6 +131,7 @@ from .room import (
     with_day_that_ended,
     without_day,
 )
+from .showing import SPARES_BELOW, Choice, Told, after_choosing, choose, told_with
 from .storytelling import tell
 from .talk import for_ears_of, goes_on, importance, in_facts, is_moving, is_over, memory_for, said, without_talk, worth_keeping
 from .talking import (
@@ -998,7 +999,7 @@ class Life:
 
     # ---------- one moment ----------
 
-    def _live(self, event: Event, state: LifeState, now: datetime) -> Moment:  # noqa: PLR0914 - one value for each step
+    def _live(self, event: Event, state: LifeState, now: datetime) -> Moment:  # noqa: PLR0914, PLR0915 - one value for each step
         settings, switches, notes = self.settings, self.switches, []
         local = now.astimezone(self._zone)
         situation = self._situation(event, local)
@@ -1043,10 +1044,12 @@ class Life:
             event, heard, felt_state, self._manner(event, heard, person, felt_state, told, wants or ()), wants,
             may_play=not is_hurt and not must_say_sorry(told),
         )
+        choice = None if game else self._chosen(event, heard, person, felt_state, feeling, wants, now)
         reply = self._reply(
             situation, feeling, recalled, felt_state, wish, now, causes, told, heard, person, may_be_silent=is_hurt, manner=manner,
-            wants=wants, game=game,
+            wants=wants, game=game, choice=choice,
         )
+        state = after_choosing(state, choice, reply.text if reply else None, now)
         state = self._after_game(self._after_notes(
             self._used_to(state, heard, person, wants, now, stir.counted), reply,
             BroughtUp() if game else self._brought_up(event, heard, felt_state, wants), now,
@@ -1090,6 +1093,7 @@ class Life:
             heard=heard,
             opinion=told,
             is_game=game is not None and reply is not None and bool(reply.text),
+            shown=choice.shown if choice and reply and reply.text else None,
         )
         if heard and heard.asks_to_forget:
             gone = self._let_go(heard, person, event, state)
@@ -1234,6 +1238,32 @@ class Life:
             heard, feeling, person, state, event.time, self.settings, rested=rested, is_asked=is_asked, tells_own=tells_own,
         )
 
+    def _chosen(
+        self, event: Event, heard: Heard | None, person: Opinion | None, state: LifeState, feeling: Pad,
+        wants: tuple[Impulse, ...] | None, now: datetime,
+    ) -> Choice | None:
+        """Return what it lets whoever speaks see of itself; None when it makes no choice about that."""
+        if not self.switches.hides or heard is None or wants is None or event.message is None:
+            return None
+        disliked: tuple[str, ...] = ()
+        if self._asks_its_view(event, state):
+            words = event.message.casefold()
+            others = [
+                one for one in state.opinions
+                if one.kind == "person" and key_of(one.name) not in {key_of(state.talks_with), key_of(None)}
+                and re.search(rf"\b{re.escape(key_of(one.name))}\b", words)
+            ]
+            disliked = tuple(
+                line for one in others[:1] if liking(one, now, self.settings) < SPARES_BELOW
+                for line in in_words(one, now, self.settings, to_others=True)
+            )
+        return choose(
+            heard, straight(event.message), feeling, state, now, wants=wants, liked=liking(person, now, self.settings),
+            sore=soreness(person, now, self.settings) if person else 0.0, is_group=self._is_overheard,
+            chance=self._dice(f"shows {now.isoformat()}"), disliked=disliked,
+            may_play=not ASKS_FOR_A_TALE.search(event.message) and self._claims(event, heard, state, person) is not None,
+        )
+
     def _leaves_it_open(self, event: Event, heard: Heard) -> bool:
         """Tell whether they leave it to the plant what to talk about."""
         words = " ".join(re.sub(rf"\b{re.escape(self.name or 'plant')}\b", "", straight(event.message or ""), flags=re.IGNORECASE).split())
@@ -1278,6 +1308,7 @@ class Life:
 
     def _driven(
         self, situation: Situation, heard: Heard, state: LifeState, manner: Manner | None, wants: tuple[Impulse, ...],
+        choice: Choice | None = None,
     ) -> dict[str, Any]:
         """Return what `respond` is told of its impulses."""
         event = situation.event
@@ -1289,10 +1320,12 @@ class Life:
         is_tale = not cares and bool(ASKS_FOR_A_TALE.search(event.message or ""))  # it has a length and a wish of its own
         chance = self._dice(f"length {event.time.isoformat()}")
         joke = self._joke(event, heard, state, manner, wants)
+        extra = choice.extra if choice else ()
         return {
             "joke": joke.text if joke else None,
-            "impulses": () if is_tale else directions(
-                wants, _shown_to_them(state), chance, with_length=is_plain, earlier=self._own_lines(event, state),
+            "impulses": extra if is_tale else extra + directions(
+                choice.instead_of(wants) if choice else wants, _tone(state, choice), chance, with_length=is_plain,
+                earlier=self._own_lines(event, state),
                 concern=state.mood.concern_for(key_of(state.talks_with)),
             ),
             "meant": self._meant(event, state),
@@ -1914,7 +1947,7 @@ class Life:
             if mood and situation.event.message is not None else 0.0,
         )
 
-    def _reply(
+    def _reply(  # noqa: PLR0914 - one value for each thing that an answer depends on
         self,
         situation: Situation,
         feeling: Pad,
@@ -1931,6 +1964,7 @@ class Life:
         manner: Manner | None = None,
         wants: tuple[Impulse, ...] | None = None,
         game: Turn | None = None,
+        choice: Choice | None = None,
     ) -> Reply | None:
         if not self.switches.response:
             return None
@@ -1946,8 +1980,9 @@ class Life:
         if game and heard:
             return self._played(situation, state, heard, game)
         has_feelings = self.switches.body or self.switches.reasoning
-        shown = feeling if has_feelings else None
-        is_about_character = self.switches.character and has_feelings and is_asked(situation, state.talk)
+        is_hidden, is_lie = choice is not None and choice.is_hidden, choice is not None and choice.shown.way == "lies"
+        shown, causes, recalled, opinion = told_with(choice, Told(feeling if has_feelings else None, causes, recalled, opinion))
+        is_about_character = self.switches.character and has_feelings and not is_hidden and is_asked(situation, state.talk)
         changed = self.how_it_changed() if is_about_character else None
         speaker = find(state.opinions, state.talks_with) if heard else None
         has_name = situation.event.who is not None  # nobody can be told apart without one
@@ -1961,7 +1996,7 @@ class Life:
             has_gone = has_gone or self._things_to_forget(state, situation.event).is_any
             has_more = bool(person and person.known) or has_things(state, situation.event.who)
             forgot = "gone" if has_gone else "unclear" if has_more else "unknown"
-        driven = self._driven(situation, heard, state, manner, wants) if heard and wants is not None else {}
+        driven = self._driven(situation, heard, state, manner, wants, choice) if heard and wants is not None else {}
         looked, ids = self._looks_up(situation.event, heard, state, wants) if heard else ({}, [])
         may_tell = driven.get("shows_itself", True) or not state.talk
         reply = respond(
@@ -1977,7 +2012,8 @@ class Life:
             may_be_silent=may_be_silent,
             name=self.name,
             facts=facts,
-            on_mind=state.untold[-1].text if state.untold and is_calm and may_tell and not self._is_plant(state.talks_with) else None,
+            on_mind=state.untold[-1].text
+            if state.untold and is_calm and may_tell and not is_hidden and not self._is_plant(state.talks_with) else None,
             leaves=heard is not None and heard.leaves,
             needs_help=heard is not None and heard.needs_help,
             language=heard.language if heard else None,
@@ -1986,7 +2022,7 @@ class Life:
             room=self._room_told(state, situation.event, heard, now, may_ask=manner is None or manner.may_ask),
             is_overheard=self._is_overheard,
             of_its_day=self._of_its_day(situation.event, heard, state, person, now) if driven and is_calm else None,
-            claims=self._claims(situation.event, heard, state, speaker, recalled),
+            claims=None if is_lie else self._claims(situation.event, heard, state, speaker, recalled),  # a lie is no mistake
             looks=self._looks(situation.event, heard, state),
             **driven,
             **looked,
@@ -1994,7 +2030,7 @@ class Life:
         reply = reply.model_copy(update={"earlier": tuple(ids)}) if ids else reply
         if driven and reply.text:
             reply = reply.model_copy(update={
-                "text": fresh_start(calmed(reply.text, _shown_to_them(state)), self._own_lines(situation.event, state)),
+                "text": fresh_start(calmed(reply.text, _tone(state, choice)), self._own_lines(situation.event, state)),
             })
         reply = shaped(reply, manner, heard.language if heard else None, who=state.talks_with, talk=state.talk)
         if not reply.text or heard is None:
@@ -2507,6 +2543,11 @@ def _lasted(time: timedelta) -> str:
         return "less than an hour"
     count, unit = (round(hours / 24), "day") if hours >= 48 else (hours, "hour")
     return f"about {count} {unit}{'' if count == 1 else 's'}"
+
+
+def _tone(state: LifeState, choice: Choice | None) -> Pad:
+    """Return the feeling that sets the tone of an answer: what it chose to show, or else what it feels."""
+    return choice.shown.feeling if choice else _shown_to_them(state)
 
 
 def _shown_to_them(state: LifeState) -> Pad:
