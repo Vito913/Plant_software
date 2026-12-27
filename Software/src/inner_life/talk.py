@@ -184,6 +184,18 @@ def for_ears_of(who: str | None, lines: Sequence[Exchange]) -> tuple[Exchange, .
     return tuple(line for line in lines if not (line.is_private or line.is_personal) or (is_named and key_of(line.who) == key_of(who)))
 
 
+def in_view_of(who: str | None, lines: Sequence[Exchange], *, is_open: bool) -> tuple[Exchange, ...]:
+    """Return the lines of the present talk that `who` can know of. `is_open` says that they speak where others can read along.
+
+    There, everybody has read what somebody told the plant of their own life, so an answer to "so sorry, Sam" may know of it.
+    A secret, words between two and what people told each other stay out, as in `for_ears_of`, which is for all that is older.
+    """
+    own = for_ears_of(who, lines)
+    if not is_open:
+        return own
+    return tuple(line for line in lines if line in own or (line.is_open and not line.is_private and not line.is_overheard))
+
+
 def in_group(lines: Iterable[Exchange], *speakers: str) -> bool:
     """Tell whether several people take part in a talk, or one who speaks to others too. `speakers` speak now."""
     said = [line for line in lines if line.speaker == "person"]

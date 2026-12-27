@@ -134,7 +134,19 @@ from .room import (
 )
 from .showing import ASKS_ABOUT, SPARES_BELOW, Choice, Told, after_choosing, choose, told_with
 from .storytelling import tell
-from .talk import for_ears_of, goes_on, importance, in_facts, is_moving, is_over, memory_for, said, without_talk, worth_keeping
+from .talk import (
+    for_ears_of,
+    goes_on,
+    importance,
+    in_facts,
+    in_view_of,
+    is_moving,
+    is_over,
+    memory_for,
+    said,
+    without_talk,
+    worth_keeping,
+)
 from .talking import (
     ABOUT_ITSELF,
     ASKS_FOR_A_TALE,
@@ -1443,7 +1455,8 @@ class Life:
         given += [one.text for one in person.known] if person and not is_open else []
         earlier = of_talk(for_ears_of(None if is_open else who, state.exchanges), is_now=False)
         others = [one for lines in state.side_talks.values() for one in of_talk(for_ears_of(who, lines), is_now=False)]
-        talk = [line for line in for_ears_of(who, state.talk) if not (is_open and line.is_private)]
+        in_view = in_view_of(who, state.talk, is_open=self._is_overheard)
+        talk = [line for line in in_view if not (is_open and line.is_private)]
         return Claims(
             message, who, [*remembered, *others, *earlier, *of_talk(talk)], given=given,
             names=[one.name for one in state.opinions if one.kind in {"person", "plant"}],
@@ -1550,7 +1563,7 @@ class Life:
         guesses = {} if self._is_plant(event.who) else for_listener(state.room, event.message, now)
         heard = self._listener.listen(
             event.message,
-            for_ears_of(event.who, state.talk),
+            in_view_of(event.who, state.talk, is_open=self._is_overheard),
             event.who,
             known=[one.text for one in known.known] if known else (),
             now=now.astimezone(self._zone),
@@ -1581,7 +1594,8 @@ class Life:
             })
         before = find(opinions, who)
         other = find(opinions, event.to) if event.to and not heard.is_for_plant else None  # it can be about their life too
-        wanted = _words_of_lives(opinions, before, other)
+        # Words about what others just told everybody are personal too
+        wanted = _words_of_lives(opinions, before, other, *(find(opinions, line.who) for line in self._news_of_others(who, state)))
         gist = "" if heard.offence >= OFFENCE else heard.gist  # an insult is no part of somebody's life
         is_personal = heard.is_personal or bool(heard.facts) or shares(wanted, f"{event.message} {gist} {event.seen or ''}")
         # The word rules cannot tell what is personal, and only guessed that these words are for it
@@ -1630,6 +1644,11 @@ class Life:
         if state.talked.to_answer:
             after["talked"] = state.talked.model_copy(update={"to_answer": kept(state.talked.to_answer)})
         return heard, before, self._after_hearing(state.model_copy(update=after), event, heard, now)
+
+    def _news_of_others(self, who: str | None, state: LifeState) -> list[Exchange]:
+        """Return what others told of their own life in this talk, as far as `who` read it too. An answer can repeat it."""
+        own = for_ears_of(who, state.talk)
+        return [line for line in in_view_of(who, state.talk, is_open=self._is_overheard) if line not in own]
 
     def _is_for_it(self, event: Event, heard: Heard, state: LifeState) -> bool:
         """Tell whether words are meant for the plant, or cannot be left without an answer."""
@@ -1855,7 +1874,7 @@ class Life:
             settings=self.settings,
             switches=self.switches,
             rng=Random(f"{self._seed} {moment_id}"),  # noqa: S311 - equal draws after a restart
-            talk=for_ears_of(situation.event.who, state.talk),
+            talk=in_view_of(situation.event.who, state.talk, is_open=self._is_overheard),
             relation=relation,
         )
 
@@ -2040,7 +2059,9 @@ class Life:
             is_unasked, is_need = situation.event.message is None, situation.event.kind == EventKind.NEED_UNMET
             why = why_unsaid(state, "", reply.text, now, self.settings, is_need=is_need) if reply.text and is_unasked else None
             return Reply(text=None, reason=f"not said: {why}", model=reply.model) if why else reply
-        return reply.model_copy(update={"is_personal": heard.is_personal or bool(facts)})
+        return reply.model_copy(update={
+            "is_personal": heard.is_personal or bool(facts) or bool(self._news_of_others(situation.event.who, state)),
+        })
 
     def _looks(self, event: Event, heard: Heard | None, state: LifeState) -> str | None:
         """Tell how it looked on earlier photos when somebody holds up one of itself, and nothing else comes first."""
@@ -2279,7 +2300,9 @@ class Life:
         talk, noticed = list(state.talk), list(state.exchanges)
         is_plant, who = event.message is not None and self._is_plant(event.who), state.talks_with
         heard, is_beside = moment.heard, _is_beside(moment)
-        kept = {"time": now, "who": who, "is_private": heard is not None and heard.is_secret, "is_open": self._is_overheard}
+        # What the word rules only guessed to be for the plant is for its speaker alone
+        is_open = self._is_overheard and not (heard is not None and heard.problem and heard.is_personal)
+        kept = {"time": now, "who": who, "is_private": heard is not None and heard.is_secret, "is_open": is_open}
         if event.message is not None:
             kept["is_personal"] = heard is not None and heard.is_personal
             if not (is_beside and event.message == ASKED_BEFORE):  # that line is there already

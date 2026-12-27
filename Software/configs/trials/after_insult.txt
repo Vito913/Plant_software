@@ -1,0 +1,34 @@
+M=Mila T=Tom S=Sam
+M hey ian, how was your day?
+T sup plant
+T whats better, mornings or evenings?
+S hi ian, sam here
+--
+T ian do you even have a brain or are you just useless
+T why so quiet
+T anyway whats your favorite colour?
+M haha what is going on here
+M ian what do you think of rainy days?
+--
+T hey sorry about yesterday, that was rude of me
+T we good?
+T ok so tea or coffee
+S how are you doing today ian?
+S what do you think of tom?
+--
+M are you still upset with tom?
+M be honest
+T knock knock
+T lettuce
+T lettuce in, its cold out here
+S i think small talk is overrated
+--
+S my grandma died this morning
+S i dont really know what to do with myself
+M so sorry sam
+M ian how do you feel?
+--
+T whats a good name for a goldfish
+T how are you today?
+M did anything bother you this week?
+S thanks for listening the other day

@@ -15,7 +15,7 @@ from .knowing import NOT_YET, subjects
 from .opinions import SOMEONE
 from .ports import LanguageModel, ServiceError
 from .reasons import ago, quoted, straight
-from .talk import for_ears_of, goes_on, in_group, in_order, to_whom
+from .talk import for_ears_of, goes_on, in_group, in_order, in_view_of, to_whom
 from .types import Appraisal, Episode, Event, EventKind, Exchange, LifeState, ModelReply, Pad, RecalledMemory, Reply, Situation
 
 PROMPTS: Final = Path(__file__).resolve().parents[2] / "_shared" / "inner-life"
@@ -288,7 +288,7 @@ def respond(  # noqa: PLR0914 - one value for each thing that an answer is held 
     wanted = [read_prompt("persona.md", part) for part, is_wanted in parts.items() if is_wanted]
     system = "\n\n".join([read_prompt("persona.md", "always"), *called, *wanted])
     prompt = _moment_in_words(situation, feeling, recalled, state, settings, reasons, changed, opinion, (facts, on_mind, forgot, room),
-                              shows_itself=shows_itself, with_month=impulses is not None)
+                              shows_itself=shows_itself, with_month=impulses is not None, is_open=is_overheard)
     prompt += f"\n\n{_listed(OWN_VIEWS, views)}" if views else ""
     prompt += f"\n\n{OWN_WAY} {way}" if way else ""
     prompt += f"\n\n{OF_ITS_DAY}\n- {of_its_day}" if of_its_day else ""
@@ -296,7 +296,7 @@ def respond(  # noqa: PLR0914 - one value for each thing that an answer is held 
     prompt += f"\n\n{_listed(SAID, said)}" if said else ""
     prompt += f"\n\n{looks}" if looks else ""
     if situation.event.message is not None:
-        prompt += f"\n\n{_words_now(situation.event, state, beside, is_quoted=bool(impulses) and not meant)}"
+        prompt += f"\n\n{_words_now(situation.event, state, beside, is_quoted=bool(impulses) and not meant, is_open=is_overheard)}"
     if meant:
         prompt += f" They ask about what you said yourself just before: {quoted(meant, LINE_KEPT)} {YOUR_OWN_WORDS}"
     prompt += f" {CLAIMED}" if is_claimed else ""
@@ -305,7 +305,7 @@ def respond(  # noqa: PLR0914 - one value for each thing that an answer is held 
     prompt += f"\n\n{' '.join(manner)}" if manner else ""
     is_asked = situation.event.kind is EventKind.CHAT
     forbidden = FORBIDDEN_AT_GOODBYE if leaves else FORBIDDEN_IN_ANSWERS if is_asked else FORBIDDEN_AT_EVENTS
-    names, theirs = names_in(state, situation.event.who, name), for_ears_of(situation.event.who, state.talk)
+    names, theirs = names_in(state, situation.event.who, name), in_view_of(situation.event.who, state.talk, is_open=is_overheard)
     typed = "\n".join([*(line.text for line in theirs if line.speaker == "person"), situation.event.message or ""])
     in_need = HELP["Dutch" if (language or _guessed(situation.event.message)) == "Dutch" else "English"] if needs_help else None
 
@@ -513,6 +513,7 @@ def _moment_in_words(
     *,
     shows_itself: bool = True,
     with_month: bool = False,
+    is_open: bool = False,
 ) -> str:
     """Write the changing part of the prompt: now, the feeling and its reasons, what came before, and last the talk."""
     event, now = situation.event, situation.time
@@ -546,7 +547,7 @@ def _moment_in_words(
         blocks.append("Nothing from before this talk comes back to you now.")
     if not shows_itself:
         state = state.model_copy(update={"exchanges": tuple(line for line in state.exchanges if line.speaker != "surroundings")})
-    blocks += _said_before(state, now, settings, event)
+    blocks += _said_before(state, now, settings, event, is_open=is_open)
     if on_mind:
         blocks.append(f"You have told nobody yet, and may tell it if it fits: {quoted(on_mind)}")
     if forgot:
@@ -556,13 +557,13 @@ def _moment_in_words(
     return "\n\n".join(block for block in blocks if block)
 
 
-def _words_now(event: Event, state: LifeState, beside: Beside | None, *, is_quoted: bool = False) -> str:
+def _words_now(event: Event, state: LifeState, beside: Beside | None, *, is_quoted: bool = False, is_open: bool = False) -> str:
     """Tell the words that were just said, and to whom; with `is_quoted` also which line of its own a mere reaction is about."""
     if beside:
         says = "asked everybody this a while ago, and nobody has answered" if beside == "later" else f"says to {event.to or 'the others'}"
         return f"{event.who or 'A person'} {says}: {quoted(event.message or '')}"
     to = f" to {event.to}" if event.to else ""
-    if talk := for_ears_of(event.who, state.talk):
+    if talk := in_view_of(event.who, state.talk, is_open=is_open):
         name = event.who or "the person"
         follows = ", right after your last words" if talk[-1].speaker == "plant" and talk[-1] is state.talk[-1] else ""
         says = f"Now {name} says{to}{follows}: {quoted(event.message or '')}"
@@ -573,10 +574,11 @@ def _words_now(event: Event, state: LifeState, beside: Beside | None, *, is_quot
     return f"{event.who or 'A person'} says{to or ' to you'}: {quoted(event.message or '')}\n\nAnswer them."
 
 
-def _said_before(state: LifeState, now: datetime, settings: Settings, event: Event) -> list[str]:
+def _said_before(state: LifeState, now: datetime, settings: Settings, event: Event, *, is_open: bool = False) -> list[str]:
     """Return what was noticed before the talk, and the talk itself. Neither can push the other out."""
     who = event.who
-    talk, names = for_ears_of(who, in_order(state)), {"person": "The person", "plant": "You", "surroundings": "Meanwhile, around you"}
+    talk = in_view_of(who, in_order(state), is_open=is_open)
+    names = {"person": "The person", "plant": "You", "surroundings": "Meanwhile, around you"}
     older = [line for line in for_ears_of(who, state.exchanges) if line not in talk]
     lines = [f"{ago(line.time, now)}, {_line(line, names | {'surroundings': 'around you', 'plant': 'you said'})}" for line in older]
     blocks = [_listed("Noticed and said before, oldest first:", lines[max(0, len(lines) - settings.exchanges_kept) :])]

@@ -261,7 +261,8 @@ With `only_channel` it hears, answers and writes by itself in that channel and n
 whoever can write there can talk with it; who that is, you decide with the rights of the channel. This needs the "Message Content Intent" (above).
 **Everything that people write there goes to Anthropic, also what they say to each other. Tell the people in the channel.** What they say to the plant
 is remembered. What they say to each other is kept as talk that it overheard, but not when its language model takes it as personal or as a
-private matter of somebody else.
+private matter of somebody else. What somebody tells the plant of their own life there, it can speak of with others there until that talk is
+over, since they have read it too. After that, and in private, it speaks of it only with whoever told it.
 
 - **Each person has a profile** under their Discord username: what it thinks of them, and what they told it. It belongs to the account, also when the
   username changes later. You keep the name in `owner_name`. A name that is taken, or that somebody on the page used, gets a number: `anna-2`.
