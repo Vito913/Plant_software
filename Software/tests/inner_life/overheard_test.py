@@ -82,6 +82,56 @@ def test_a_remark_that_can_repeat_their_life_is_for_them_alone() -> None:
     assert "cancer" not in life._model.prompts[-1][1]
 
 
+# ---------- news that somebody tells everybody ----------
+
+GRANDMA = {"facts": [{"text": "their grandma died"}], "is_private": True, "their_mood": -0.8}
+
+
+def in_channel(life: Life, text: str, who: str, minutes: float = 0, **how: object) -> Moment:
+    return life.hear(text, at(minutes=minutes), who, is_overheard=True, **how)
+
+
+def test_news_told_before_everybody_is_there_for_whoever_reacts_to_it() -> None:
+    script = Script(my=GRANDMA)
+    life = make_life(script, model=FakeModel("I am sorry, Sam."))
+    in_channel(life, "my grandma died this morning", "Sam")
+    moment = in_channel(life, "so sorry sam", "Mila", 5)
+    assert "grandma died" in script.talks[-1]
+    prompt = life._model.prompts[-1][1]
+    assert '- Sam, to you: "my grandma died this morning"' in prompt
+    assert '- You, to Sam: "I am sorry, Sam."' in prompt
+    assert moment.reply.is_personal  # it can repeat the news
+
+
+def test_such_news_stays_in_that_talk_and_that_place() -> None:
+    life = make_life(Script(my=GRANDMA), model=FakeModel("Hm."))
+    in_channel(life, "my grandma died this morning", "Sam")
+    life._model.text = "Sam misses that grandma."
+    in_channel(life, "so sorry about your grandma sam", "Mila", 5)
+    life._model.text = "Hm."
+    life.hear("hello", at(minutes=6), "Carl")  # in a talk between two
+    assert "grandma" not in life._model.prompts[-1][1]
+    in_channel(life, "hello", "Carl", 60 * 5)  # in a later talk
+    assert "grandma" not in life._model.prompts[-1][1]
+
+
+def test_what_was_told_between_two_or_as_a_secret_is_not_there_for_others() -> None:
+    script = Script(my=GRANDMA, our=GRANDMA | {"is_secret": True})
+    life = make_life(script)
+    life.hear("my grandma died this morning", NOON, "Sam")
+    in_channel(life, "our grandma left us debts, tell nobody", "Ben", 2)
+    in_channel(life, "hello", "Mila", 5)
+    assert "grandma" not in life._model.prompts[-1][1] + script.talks[-1]
+
+
+def test_a_later_secret_takes_back_what_was_just_told_before_everybody() -> None:
+    life = make_life(Script(my=GRANDMA, keep={"is_secret": True}))
+    in_channel(life, "my grandma died this morning", "Sam")
+    in_channel(life, "keep that to yourself please", "Sam", 1)
+    in_channel(life, "hello", "Mila", 5)
+    assert "grandma" not in life._model.prompts[-1][1]
+
+
 # ---------- how unkind it was ----------
 
 

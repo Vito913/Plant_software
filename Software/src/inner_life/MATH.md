@@ -418,6 +418,10 @@ listening model failed, and for what somebody said to others in the 10 minutes b
 plant, so the limits of a day and of the night hold while people talk with each other. When the listening model failed and the word rules only
 guess that a line is for the plant, its text is kept but shown only when its speaker speaks.
 
+**News in the open.** What somebody tells the plant of their own life where everybody can read it is in view of everybody there while that
+talk lasts (`in_view_of`), so that "so sorry, Sam" is understood. An answer given with it in view, and words that share a word with it, count
+as personal. After the talk, and in a talk between two, only whoever told it hears of it again. A secret is never in view of others.
+
 **Answering later.** A question or news that got no answer waits at most 24 hours. It wakes for that when the quiet, the night and the hour after a goodbye are
 over, may come back to it once, and then lets it go.
 
