@@ -264,7 +264,8 @@ private matter of somebody else.
   about their life, also on the page, can come up when it talks with that person.
 - **People can talk with each other**, and the plant follows who says what to whom, also when somebody tags or answers another person. Only other
   bots are not heard. It surely hears itself spoken to when you tag it, reply to it, use its name, or go on within five minutes of its answer to you
-  while nobody else wrote. For anything else it shows no typing, tells nothing about what went wrong, and looks at no photo.
+  while nobody else wrote. When it asked you something or gave you the turn, your next words are for it for twelve hours, as long as nobody else
+  wrote and they are not to somebody else or to everybody. For anything else it shows no typing, tells nothing about what went wrong, and looks at no photo.
 - **It jumps in when it has a reason.** Of words that are not surely for it, its language model judges whether they are meant for the plant after all, and
   if not, whether it could add something or this is even a good moment. Then chance decides, higher at a good moment (`join_in_chance` and
   `join_in_good_chance` in `src/inner_life/config.py`), and lower when it is tired of talking. After a remark it stays out for ten minutes, unless
