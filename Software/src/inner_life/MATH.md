@@ -389,6 +389,12 @@ never for it otherwise, whatever the listener says. A message without `to` that 
 nobody in particular, the asker spoke to somebody else, or the message begins or ends with a name.
 Somebody who said something to the plant in the last 10 minutes and asks this about another person ("how do you feel about Ben?") always means the plant.
 
+**Whose turn it is.** When an answer in the channel ends with a question or gives the turn ("you go first", "your turn"), the plant waits for that
+person for 12 hours, for at most 5 people at once. Their next words are for it, unless they are to another person or to everybody, or anybody
+wrote there in between. After others wrote, when the words begin or end with the name of another person it knows, and while a game goes on (that has
+its own rules for a move), the listener decides. Either way it gets back the two lines that are to be answered, because the talk
+itself is over after an hour of silence. A goodbye, or an answer of the plant to their next words, ends the wait; a sign in place of an answer does not.
+
 **Joining in.** The listener says whether it would be welcome (`joining`). The chance is `b * carry on`, for a calm plant and a stranger:
 
 | `joining` | `b` | Chance | After an ignored remark |

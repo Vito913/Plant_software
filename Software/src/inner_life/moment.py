@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 from src.utils.logging_config import get_component_logger
 
 from .appraisal import appraise, reasoned_strength
+from .awaiting import after_words as after_words_there, answers_it, with_lines, with_talk
 from .body import NEWS, event_keys, look, notice
 from .boredom import after_event as freshness_after, dullness, reason as boredom_in_words
 from .character import after_night, changes, is_asked, is_well, rest_in_words, settled, traits_of, trusting
@@ -1013,7 +1014,7 @@ class Life:
             state = state.model_copy(update={"talk": side, "talk_began": side[0].time if side else None, "talks_with": event.who})
 
         opinions = state.opinions  # from before these words
-        heard, person, state = self._heard(event, state, now, notes)
+        heard, person, state = self._heard(event, with_talk(state, event, now, is_open=self._is_overheard), now, notes)
         if event.message is not None and event.who != state.talks_with:
             event = event.model_copy(update={"who": state.talks_with})
             situation, before = self._situation(event, local), self._mood_before(state.mood, local)  # bad news of theirs moved too
@@ -1591,6 +1592,7 @@ class Life:
             "left": left,
             "talk": kept(state.talk),
             "exchanges": kept(state.exchanges),
+            "awaited": with_lines(state.awaited, kept),
         }
         if state.talked.to_answer:
             after["talked"] = state.talked.model_copy(update={"to_answer": kept(state.talked.to_answer)})
@@ -1607,6 +1609,7 @@ class Life:
         is_plainly = is_plainly or (self.switches.talking and not is_theirs and is_move(
             event.message or "", event.who, state, event.time, is_open=self._is_overheard, name=self.name,
         ))
+        is_plainly = is_plainly or (self._is_overheard and answers_it(state, event, heard))
         is_to_it = event.to is None and (heard.is_for_plant or is_plainly or self._asks_its_view(event, state))
         return self._is_addressed or is_to_it or heard.needs_help or is_called or self._is_plant(event.who)
 
@@ -2269,6 +2272,9 @@ class Life:
             state = state.model_copy(update={"talks_with": self.state.talks_with})  # it still talks with whom it did
         if event.message is None and not answer and self._is_worth_telling(moment, state):
             state = with_untold(state, event.facts[0].text, now)
+        if event.message is not None and self._is_overheard and not is_plant:
+            there = state.model_copy(update={"talk": tuple(talk)})
+            state = after_words_there(there, who, moment.reply, heard, now, is_beside=is_beside)
         return state.model_copy(update={
             "mood": moment.mood_after,
             "body": self._body,
