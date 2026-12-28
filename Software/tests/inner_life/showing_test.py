@@ -134,6 +134,15 @@ def test_a_lie_is_kept_with_the_truth_and_the_model_is_not_told_how_it_is() -> N
     assert "lie of its own" in steps["What it let them see"][0]
 
 
+def test_asked_to_be_honest_it_may_stay_with_its_lie() -> None:
+    life = hiding(0.9, honest=SMALL | {"asks_view": True})
+    life.state = lied().model_copy(update={"talks_with": None})
+    life.hear("honest answer please, really?", NOON + timedelta(minutes=1), "Anna")
+    prompt = life._model.prompts[-1][1]
+    assert read_prompt("impulses.md", "stay with it") in prompt
+    assert read_prompt("impulses.md", "answer first") not in prompt
+
+
 def test_asked_by_somebody_else_it_does_not_tell_on_whoever_hurt_it() -> None:
     life = hiding(0.9, useless=INSULT, think=SMALL)
     for minute in range(3):

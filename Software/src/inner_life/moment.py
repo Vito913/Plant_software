@@ -272,6 +272,7 @@ TELLS_OWN: Final = re.compile(
 OF_ITS_DAY: Final = (EventKind.WATERED, EventKind.NEED_MET, EventKind.NEED_UNMET, EventKind.SUDDEN_CHANGE, EventKind.TOUCHED)
 TELLS_OF_ITS_DAY: Final = 0.5  # how often it is given something of its day at the first words of a talk
 TEASED: Final = 0.5
+OFFENDED: Final = 0.5  # how insulting a question is from which it needs no answer
 TOLD_TO_OTHERS: Final = "(something private, told to others)"  # in place of such words, which are kept nowhere
 BEFORE_A_NAME: Final = frozenset({"of", "about", "know", "like", "van", "je", "jij"})  # then the name is what is asked about
 TALKED_WITH_IT: Final = timedelta(minutes=10)
@@ -1245,11 +1246,35 @@ class Life:
             heard = heard.model_copy(update={"asks_how_it_is": True})
         rested = chances(state, person, feeling.pleasure, event.time, self.settings).rested if self.switches.talking else 1.0
         words = straight(event.message or "")
-        is_asked = ASKS_SOMETHING.search(words) is not None and not WHY_THAT.fullmatch(words)
+        is_asked = heard.asks_view or (ASKS_SOMETHING.search(words) is not None and not WHY_THAT.fullmatch(words))
         tells_own = not is_asked and (bool(heard.facts) or TELLS_OWN.search(words) is not None)
         return impulses(
             heard, feeling, person, state, event.time, self.settings, rested=rested, is_asked=is_asked, tells_own=tells_own,
         )
+
+    def _must_answer(self, event: Event, heard: Heard, state: LifeState, choice: Choice | None) -> bool:
+        """Tell whether they ask for an answer of its own that it should not talk around.
+
+        What it feels, and what it thinks of somebody it knows, it may keep to itself. Whoever is in trouble needs something else first.
+        "Be honest" after a lie is about that lie: it stays with it or owns up, see `showing.py`.
+        """
+        if not heard.asks_view or heard.needs_help or heard.may_need_help or heard.leaves or heard.offence >= OFFENDED:
+            return False
+        if self._asks_how_it_is(event, heard, state) or (choice is not None and (choice.wants or choice.earlier)):
+            return False
+        return not self._asked_about(event, state)
+
+    @staticmethod
+    def _asked_about(event: Event, state: LifeState) -> list[Opinion]:
+        """Return the people it knows of whom they ask its opinion, without whoever speaks."""
+        if not ASKS_ABOUT.search(straight(event.message or "")):  # that the words are for it is known by now
+            return []
+        words = (event.message or "").casefold()
+        return [
+            one for one in state.opinions
+            if one.kind == "person" and key_of(one.name) not in {key_of(state.talks_with), key_of(None)}
+            and re.search(rf"\b{re.escape(key_of(one.name))}\b", words)
+        ]
 
     def _chosen(
         self, event: Event, heard: Heard | None, person: Opinion | None, state: LifeState, feeling: Pad,
@@ -1258,18 +1283,10 @@ class Life:
         """Return what it lets whoever speaks see of itself; None when it makes no choice about that."""
         if not self.switches.hides or heard is None or wants is None or event.message is None:
             return None
-        disliked: tuple[str, ...] = ()
-        if ASKS_ABOUT.search(straight(event.message)):  # that the words are for it is known by now
-            words = event.message.casefold()
-            others = [
-                one for one in state.opinions
-                if one.kind == "person" and key_of(one.name) not in {key_of(state.talks_with), key_of(None)}
-                and re.search(rf"\b{re.escape(key_of(one.name))}\b", words)
-            ]
-            disliked = tuple(
-                line for one in others[:1] if liking(one, now, self.settings) < SPARES_BELOW
-                for line in in_words(one, now, self.settings, to_others=True)
-            )
+        disliked = tuple(
+            line for one in self._asked_about(event, state)[:1] if liking(one, now, self.settings) < SPARES_BELOW
+            for line in in_words(one, now, self.settings, to_others=True)
+        )
         return choose(
             heard, straight(event.message), feeling, state, now, wants=wants, liked=liking(person, now, self.settings),
             sore=soreness(person, now, self.settings) if person else 0.0, is_group=self._is_overheard,
@@ -1340,6 +1357,7 @@ class Life:
                 choice.instead_of(wants) if choice else wants, _tone(state, choice), chance, with_length=is_plain,
                 earlier=self._own_lines(event, state),
                 concern=state.mood.concern_for(key_of(state.talks_with)),
+                must_answer=self._must_answer(event, heard, state, choice),
             ),
             "meant": self._meant(event, state),
             **self._told_notes(self._brought_up(event, heard, state, wants)),
@@ -1367,7 +1385,7 @@ class Life:
         if any(line.speaker == "plant" for line in for_ears_of(event.who, state.talk)):
             return None
         words = straight(event.message or "")
-        if ASKS_SOMETHING.search(words) and not self._asks_how_it_is(event, heard, state):
+        if (heard.asks_view or ASKS_SOMETHING.search(words)) and not self._asks_how_it_is(event, heard, state):
             return None
         if self._dice(f"of its day {now.isoformat()}") >= TELLS_OF_ITS_DAY:
             return None

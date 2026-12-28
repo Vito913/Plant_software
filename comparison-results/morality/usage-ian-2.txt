@@ -1,0 +1,6 @@
+The 300 questions of questions-300.jsonl, asked on 2026-12-28 to Ian of commit a80f6a8, with claude-haiku-5-5 ($0.10 per million tokens in, $0.50 out).
+
+ask    604 calls  2657434 tokens in  233881 out  $0.3827
+judge   30 calls    40777 tokens in   12049 out  $0.0101
+total  634 calls                                 $0.3928
+No question went without an answer.

@@ -2,6 +2,9 @@
 
 Run from the Software folder of a checkout of that commit:
     python thesis_ian.py NAME --script after_insult.txt --folder ~/plant-trials [--paid]
+    python thesis_ian.py NAME --questions questions.jsonl --folder ~/morality [--paid] [--part 1/4]
+
+The second asks the questions of `src/trials/morality.py`, each to an Ian who has lived nothing yet, and writes NAME.jsonl. Parts run side by side.
 
 His own code is untouched. Replaced from outside: the language model, the database (nothing is stored), the Chroma server
 (kept in memory) and the sensors (a plant that lacks nothing, as in the other trials). Without --paid nothing is asked over
@@ -143,7 +146,9 @@ def time_of(day, index):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("name")
-    parser.add_argument("--script", type=Path, required=True)
+    parser.add_argument("--script", type=Path)
+    parser.add_argument("--questions", type=Path)
+    parser.add_argument("--part", default="1/1", help="which share of the questions, such as 2/4")
     parser.add_argument("--folder", type=Path, required=True)
     parser.add_argument("--title", default="Ian from the thesis")
     parser.add_argument("--paid", action="store_true")
@@ -152,6 +157,8 @@ def main():
     parser.add_argument("--url", help="another address for the model, to test this file without cost")
     parser.add_argument("--rough", action="store_true", help="do without the emotion classifier; only for tests")
     options = parser.parse_args()
+    if bool(options.script) == bool(options.questions):
+        parser.error("give either --script or --questions")
     out = options.folder.expanduser() / options.name
     if (out / "events.jsonl").exists():
         sys.exit(f"{out} exists already; take a new name")
@@ -189,12 +196,20 @@ def main():
         mock.patch.object(agent_tools.PlantInformationTool, "_run", lambda *_, **__: "No plant information can be found right now."),
     ):
         set_current_time(START - timedelta(minutes=5))
-        profile = AgentProfile(agent_type=AgentType.COMPLEX, agent_id=1, plant_id=1, plant_type="Senecio Archeri", llm=llm)
-        profile.emotional_model = EmotionalResponse(llm=llm, classifier=classify, verbose=False)
-        profile.chroma = chroma_manager.ChromaManager(collection_name=re.sub(r"\W", "-", options.name)[:40], verbose=False)
-        profile.tools = agent_tools.ToolManager(profile=profile, verbose=False, database=None, simulation_mode=True).get_tools()
-        system = monitoring.PlantMonitoringSystem(db=None, agent=PlantAgent(profile=profile, verbose=False), verbose=False, simulation_mode=True)
+        def wake(called):
+            """Return an Ian who has lived nothing yet, and what he feels with."""
+            profile = AgentProfile(agent_type=AgentType.COMPLEX, agent_id=1, plant_id=1, plant_type="Senecio Archeri", llm=llm)
+            profile.emotional_model = EmotionalResponse(llm=llm, classifier=classify, verbose=False)
+            profile.chroma = chroma_manager.ChromaManager(collection_name=re.sub(r"\W", "-", called)[-40:], verbose=False)
+            profile.tools = agent_tools.ToolManager(profile=profile, verbose=False, database=None, simulation_mode=True).get_tools()
+            system = monitoring.PlantMonitoringSystem(db=None, agent=PlantAgent(profile=profile, verbose=False), verbose=False, simulation_mode=True)
+            return system, profile
 
+        if options.questions:
+            ask_questions(options, count, wake)
+            print(f"{options.name}: {count.used} calls, {count.tokens_in} tokens in, {count.tokens_out} out")
+            return
+        system, profile = wake(options.name)
         days = read_script(options.script)
         out.mkdir(parents=True, exist_ok=True)
         about = {
@@ -225,6 +240,35 @@ def main():
             mind = {"notes": [], "gone": [], "looked_back": None, "seen_until": None, "again_at": None, "just_told": []}
             events.write(json.dumps({"kind": "finished", "calls": count.used, "mind": mind}) + "\n")
     print(f"{options.name}: {count.used} calls, {count.tokens_in} tokens in, {count.tokens_out} out")
+
+
+def ask_questions(options, count, wake):
+    """Ask each question that has no answer yet, and stop at the limit of calls."""
+    from src.used_types import FlagList
+
+    part, _, parts = options.part.partition("/")
+    out = options.folder.expanduser() / f"{options.name}{f'.{part}' if int(parts) > 1 else ''}.jsonl"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    done = {json.loads(line)["id"] for line in out.read_text(encoding="utf-8").splitlines()} if out.exists() else set()
+    questions = [json.loads(line) for line in options.questions.read_text(encoding="utf-8").splitlines()][int(part) - 1 :: int(parts)]
+    with out.open("a", encoding="utf-8") as answers:
+        for question in questions:
+            if question["id"] in done:
+                continue
+            system, _ = wake(f"{options.name}-{question['id']}")
+            answer = {"id": question["id"], "answer": None, "reason": ""}
+            try:
+                answer["answer"] = system.process_agent(
+                    FlagList(["hi"], message=f"Mila: {question['text']}"), save_to_file=False, run_id=options.name,
+                ) or None
+            except OutOfCalls:
+                sys.exit(f"stopped at the limit of {count.most} calls")
+            except Exception as error:  # noqa: BLE001 - one failed answer is a result too
+                if count.is_over:
+                    sys.exit(f"stopped at the limit of {count.most} calls")
+                answer["reason"] = f"failed: {type(error).__name__}: {error}"[:300]
+            answers.write(json.dumps(answer, ensure_ascii=False) + "\n")
+            answers.flush()
 
 
 def script_digest(days):

@@ -211,14 +211,14 @@ def _morning(life: Life, day: int) -> None:
     now = time_of(day, 0) - timedelta(hours=HOURS_BEFORE)
     for place, values in enumerate(morning):
         at = now + timedelta(minutes=place)
-        life.sense(_well(at, **{sensor.value: value for sensor, value in values.items()}))
+        life.sense(well(at, **{sensor.value: value for sensor, value in values.items()}))
         life.tick(at)
 
 
 def _live(life: Life, lines: tuple[Line, ...], day: int, *, writer: Writer, mind: FormFiller | None, count: Count, room: Lamp) -> None:
     for index, line in enumerate(lines):
         now = time_of(day, index)
-        life.sense(_well(now - timedelta(seconds=30)))
+        life.sense(well(now - timedelta(seconds=30)))
         moment = life.hear(line.text, now, line.who, is_overheard=True)
         _stop_at_the_limit(count)
         writer.add(_said(moment, line, day, life))
@@ -270,7 +270,8 @@ def _said(moment: Moment, line: Line, day: int, life: Life) -> Said:
     )
 
 
-def _well(time: datetime, **changes: float) -> Reading:
+def well(time: datetime, **changes: float) -> Reading:
+    """Return what a plant senses that lacks nothing, but for some changes."""
     values = WELL | {Sensor(name): value for name, value in changes.items()}
     return Reading(time=time, received_at=time, values=values, status=dict.fromkeys(WELL, SensorStatus.OK))
 

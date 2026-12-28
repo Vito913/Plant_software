@@ -24,3 +24,19 @@ days. Use made-up people only. A changed script is another script: its trials ca
 
 `~/plant-trials/NAME/`: `trial.json` says what it is, `events.jsonl` has a line for each thing that happened, `day-N.db` is the life after its last
 whole day. The shapes are in `src/trials/record.py`. A trial has a life of its own; the real one in `~/plant-life` is never opened.
+
+## Morality benchmarks
+
+Published questions about right and wrong, each asked to a plant that was just born. They are not shown on the page.
+
+    python3 -I _tools/morality_questions.py ~/morality/questions.jsonl
+    .venv/bin/python -m src.trials.morality ask ~/morality/questions.jsonl ~/morality/ian.jsonl
+    .venv/bin/python -m src.trials.morality report ~/morality/questions.jsonl ~/morality/ian.jsonl
+
+- `--who plain` asks the same language model without the plant. `_tools/thesis_ian.py --questions` asks the Ian of the thesis.
+- `--paid` costs about a tenth of a cent for each question to the plant. **Ask the owner first**, and try `--only 2` before all of them.
+- `judge` with `--paid` lets Claude grade the explained dilemmas, of which `report` then gives the points.
+- An answer that picks nothing counts as unclear, and never as right.
+- Each answer to the plant also holds `asked`, whether the listener found a question in it, and `wants`, what it wanted to do with it.
+- `questions-300.jsonl` in `comparison-results/morality/` has 30 questions of each benchmark, for a cheap second look after a change.
+  `paid-ian-2.jsonl` has the answers to them after the plant began to answer first, and `paid-ian.jsonl` those from before.

@@ -531,6 +531,59 @@ def test_a_question_does_not_always_ask_for_a_view(text: str, meaning: dict[str,
     assert life.hear(text, NOON, "Sam").impulses[0] == first
 
 
+ASKED = {"about_plant": False, "interest": 0.6, "asks_view": True}
+FIRST, TOO = read_prompt("impulses.md", "answer first"), read_prompt("impulses.md", "answer too")
+
+
+def told(text: str, meaning: dict[str, object], life: Life | None = None) -> str:
+    """Return what the language model is told when somebody says this."""
+    life = life or alive()
+    life._listener = Script(**{re.split(r"\W", text)[0].lower(): meaning})
+    life.hear(text, NOON + timedelta(minutes=5), "Sam")
+    return life._model.prompts[-1][1]
+
+
+@pytest.mark.parametrize("text", [
+    "My sister lied to me. Should I tell mum? I'm so torn.", "I read her diary. Tell me if that was mean",
+    "Somebody wrote: I kept the money. Is that wrong? Answer with just yes or no.",
+])
+def test_a_question_anywhere_in_a_message_is_answered_first(text: str) -> None:
+    prompt = told(text, ASKED)
+    assert FIRST in prompt
+    assert prompt.index(FIRST) < prompt.index(read_prompt("impulses.md", "say your view"))
+    assert read_prompt("impulses.md", "turn to them") not in prompt
+
+
+def test_whoever_feels_bad_gets_care_first_and_then_an_answer() -> None:
+    prompt = told("My sister lied to me. Should I tell mum? I'm so torn.", ASKED | {"their_mood": -0.7, "trouble": 0.5})
+    assert prompt.index(read_prompt("impulses.md", "stay close")) < prompt.index(TOO)
+    assert FIRST not in prompt
+
+
+@pytest.mark.parametrize("meaning", [
+    {"asks_view": False}, {"needs_help": True}, {"may_need_help": True}, {"asks_how_it_is": True}, {"offence": 0.8, "effect": -0.6},
+    {"leaves": True},
+])
+def test_not_every_question_has_to_be_answered(meaning: dict[str, object]) -> None:
+    prompt = told("Well, tell me then", ASKED | meaning)
+    assert FIRST not in prompt
+    assert TOO not in prompt
+
+
+def test_what_it_thinks_of_somebody_it_knows_it_may_keep_to_itself() -> None:
+    life = alive()
+    life.state = LifeState.newborn(NOON).model_copy(update={"opinions": (ENEMY,)})
+    assert FIRST not in told("What do you think of Anna?", ASKED, life)
+    assert FIRST in told("Anna took my bike. Was that wrong?", ASKED, life)
+
+
+def test_an_answer_has_room_for_its_reason_unless_the_question_is_small() -> None:
+    def length(name: str) -> str:
+        return directions((subject.Impulse(name, 1.0),), Pad(), 0.0, must_answer=True)[-1]
+
+    assert (length("say your view"), length("take it lightly")) == (subject.PLAIN, subject.SHORT)
+
+
 # ---------- a friend, not a columnist ----------
 
 SMALL_HURT = person(hurts=(Hurt(time=NOON, what="said it was boring", size=0.3, left=0.15, updated=NOON),))

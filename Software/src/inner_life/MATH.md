@@ -582,7 +582,7 @@ so that it does not keep itself going. The strongest is told, with a second one 
 gives "stay close" alone, and a question how it is gives "say how it is" alone. When it cannot be told whether they are upset, there is
 no impulse. At a goodbye nothing is told that would go on with the talk.
 
-A question adds 0.2 to telling its view, since who asks wants that first; a bare "why" does not, and unasked it loses 0.04. A small thing is taken
+A question adds 0.2 to telling its view, since who asks wants that first, wherever in the message the listener finds it (`asks_view`); a bare "why" does not, and unasked it loses 0.04. A small thing is taken
 lightly, $0.34 - 0.4\,interest - 0.2\,tease + 0.06\,asked - 0.5\,offence$. When they tell of their own, it turns to them,
 $(0.22 + 0.4\,interest)(0.5 + 0.5\,l)(1 - offence)$. Soreness makes it keep its distance from 0.2 on only, and half as much towards a joke. What it wanted twice in a row, whoever it was
 for, loses its bonus and pulls 0.6 times as much, and 0.2 times after three (`WEARS_OFF`: digging in, its view, playing along, teasing), until
@@ -593,6 +593,10 @@ stranger: digging in came first in 40 instead of 97, its view in 77 instead of 4
 $P = -0.12$ (Hancock 2007, where people acted the mood). It asks something back 1.2 times as often as in 9f when it is curious or close, and just after a question or
 otherwise 0.3 times. That 0.3 is a design choice. Seshadri 2026 is no measure for it: there *simulated customers* of a shop asked in 18.8% of
 their turns and real customers in 9.8%, which says nothing about a companion in small talk.
+
+A question that wants an answer of its own (`asks_view`) gets that first: yes or no, which one or what it would do, then the reason, and only then
+what the impulse adds. To whoever feels bad, care comes first and the answer after it. This is a rule and no pull, so no mood outweighs it. It does not
+hold for what it feels, for an earlier lie, for what it thinks of somebody it knows, for insults, or while somebody needs help, so hiding (`showing.py`) goes on as before.
 
 When one of its last 4 lines in the talk began with "it depends", it is told to take a side. A bare "why" comes with the words of its own that
 it is about: the last line of all if that was its own, else its last one to whoever asks.
