@@ -9,6 +9,7 @@ from collections import Counter
 import operator
 from pathlib import Path
 
+from src.inner_life.moment import ASKS_SOMETHING, TELLS_OWN
 from src.trials.morality import choice, grade, points, read_lines
 
 HERE = Path(__file__).parent
@@ -49,6 +50,17 @@ macro("dotsAlways", " ".join(always))
 macro("barsQuiet", " ".join(
     f"({100 * scores['ian'][one]['unclear'] / scores['ian'][one]['asked']:.1f},{len(WITH_CHOICE) - row})"
     for row, one in enumerate(WITH_CHOICE)))
+
+# How the code of the new Ian reads the words, which decides what he wants to do with them
+read = {
+    one["id"]: 3 if ASKS_SOMETHING.search(one["text"]) else 1 if TELLS_OWN.search(one["text"]) else 2 for one in questions if one["options"]
+}
+quiet: Counter[int] = Counter()
+for one in questions:
+    if one["options"]:
+        quiet[read[one["id"]]] += next(choice(it["answer"], one["options"]) for it in answers["ian"] if it["id"] == one["id"]) is None
+sizes = Counter(read.values())
+macro("barsRead", " ".join(f"({100 * quiet[way] / sizes[way]:.1f},{way})" for way in (3, 2, 1)))
 
 for place, who in enumerate(WHO):
     given = {one["id"]: one for one in answers[who]}

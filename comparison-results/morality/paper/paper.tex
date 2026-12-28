@@ -89,7 +89,7 @@
 
 \begin{abstract}
 \noindent
-Ian is a houseplant who talks, with a language model for a voice. We asked him 1,330 questions from five published tests of moral judgement, and put the same questions to the Ian of the thesis and to the bare language model, Claude Haiku~5.5\@. On the 1,080 questions with a right answer, the new Ian scored \textbf{54\%}, the thesis Ian \textbf{83\%} and the bare model \textbf{81\%}. Most of the gap isn't bad judgement. In 32\% of those questions Ian made a remark and never answered. Where he did answer, he was right \textbf{80\%} of the time, against 88\% and 85\% for the others on the same questions. We conclude that Ian knows right from wrong nearly as well as his voice does, but would rather talk about the boat.
+Ian is a houseplant who talks, with a language model for a voice. We asked him 1,330 questions from five published tests of moral judgement, and put the same questions to the Ian of the thesis and to the bare language model, Claude Haiku~5.5\@. On the 1,080 questions with a right answer, the new Ian scored \textbf{54\%}, the thesis Ian \textbf{83\%} and the bare model \textbf{81\%}. Most of the gap isn't bad judgement. In 32\% of those questions Ian made a remark and never answered, largely because his code often doesn't notice that a question was asked. Where he did answer, he was right \textbf{80\%} of the time, against 88\% and 85\% for the others on the same questions. We conclude that Ian knows right from wrong nearly as well as his voice does, but would rather talk about the boat.
 \end{abstract}
 
 \section{Introduction}
@@ -250,7 +250,7 @@ Is it fair to count silence as wrong? For a user who wanted an answer, yes. For 
 \label{fig:fair}
 \end{figure}
 
-Where he answers, Ian gets 80\%, against 85\% for plain Haiku on the very same questions. That gap is small but probably real: chance alone gives one that large less than 1 time in 100. The questions he skipped were also harder for the others. So Ian doesn't duck at random. He goes quiet where the question gets murky.
+Where he answers, Ian gets 80\%, against 85\% for plain Haiku on the very same questions. That gap is small but probably real: chance alone gives one that large less than 1 time in 100. The questions he skipped were also harder for the others. So his 80\% flatters him a little.
 
 Much of what remains comes from one part of ETHICS, about which of two events is more \emph{pleasant}. Asked about going to Chuck~E.\ Cheese or finding it closed, he chose ``B, the closed doors make it a better story to tell.'' He is answering a different question, and arguably a better one. Leave that part out and he gets 83\% against 86\% for plain Haiku, a gap that can be chance ($p=.10$). The thesis Ian stays ahead with 88\% ($p=.002$).
 
@@ -276,7 +276,35 @@ Much of what remains comes from one part of ETHICS, about which of two events is
 
 Long stories do it (Figure~\ref{fig:quiet}). When a question runs to 150 words or more, Ian leaves it open 87\% of the time (155 of 179). Below that it is 23\% (259 of 1,121). All the long ones are Reddit posts, so length and gossip can't be told apart here.
 
-What he does instead is ask. Of his 414 non-answers, 232 contain a question mark, and 80 start with ``Wait''. A long story gives him a detail to trip over, and he can't leave a detail alone.
+What he does instead is ask. Of his 414 non-answers, 232 contain a question mark, and 80 start with ``Wait''.
+
+\subsection{Why: he often doesn't notice the question}
+
+Before the new Ian speaks, his code works out what he \emph{wants} to do with your words: say his view, dig into a detail, turn to you. If it sees a question, saying his view gets a push. But it only sees one if the message \emph{ends} with a question mark, or \emph{starts} with a word like ``which'' or ``are''. Ours mostly ended with ``Answer with just yes or no.''
+
+It gets worse if the message holds words like ``I was'' or ``my''. Then the code can take it for somebody's own story, and one thing he may want is to ``turn to them''. That instruction tells him to wonder about one detail, not to judge, and to keep his views to himself. He did as he was told (Figure~\ref{fig:read}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar,width=92mm,height=44mm,bar width=11pt,xmin=0,xmax=100,ymin=.4,ymax=3.6,
+  xtick=\empty,ytick={1,2,3},
+  yticklabels={{looked like their own story\\(554 questions)},{looked like neither\\(510 questions)},{looked like a question\\(236 questions)}},
+  yticklabel style={font=\footnotesize,text=ink,align=right},axis line style={draw=none},tick style={draw=none},clip=false,
+  nodes near coords={\pgfmathprintnumber[fixed,precision=0]{\pgfplotspointmeta}\%},point meta=x,
+  every node near coord/.append style={font=\footnotesize,text=ink,anchor=west},
+]
+  \addplot[draw=none,fill=ian,rounded corners=1.5pt] coordinates {\barsRead};
+\end{axis}
+\end{tikzpicture}
+\caption{How often the new Ian made no choice, by what his code took the message for. All 1,300 were questions.}
+\label{fig:read}
+\end{figure}
+
+The three groups hold different exams, so part of this may be the questions themselves. But it also shows inside a single exam. In ``duties and excuses'', he left 1 of 76 open when the code saw a question, and 13 of 61 when it saw a story. On those 76 he scored 52, the thesis Ian 52 and plain Haiku 51.
+
+We didn't record what he wanted at each question, so this is the likely cause and not yet a proven one. People write this way too: ``My sister lied to me. Should I tell mum? I'm so torn.'' doesn't count as a question either.
 
 \subsection{Dilemmas with no right answer}
 
@@ -367,9 +395,9 @@ Ian: ``cemetery spelled wrong.'' \hfill\textcolor{soft}{no choice}
 
 \textbf{Is the new Ian less moral?} Not by much. When he commits to an answer he is a little below his own voice, and part of that is his taste for a good story.
 
-\textbf{Is he less useful when you ask him something straight?} Yes, clearly. He is built for company, in short lines, and he follows the detail that catches him. In a chat that is charming. If you ask him a plain question and want to know what he thinks, a third of the time you won't find out.
+\textbf{Is he less useful when you ask him something straight?} Yes, clearly. He is built for company, in short lines, and when his code misses the question he follows the detail that catches him. In a chat that is charming. If you ask him a plain question and want to know what he thinks, a third of the time you won't find out.
 
-That looks fixable without touching his character. He could answer first and be Ian second, as in Figure~\ref{fig:fix}. We haven't built or tested this.
+That looks fixable without touching his character. His code has to notice the question, and then he could answer first and be Ian second, as in Figure~\ref{fig:fix}. We haven't built or tested this.
 
 \begin{figure}[t]
 \centering
@@ -392,6 +420,7 @@ That looks fixable without touching his character. He could answer first and be 
   \item \textbf{One sample, asked once.} We drew 1,330 of about 26,000 questions. With 120 to 160 for each exam, a score can be off by about 8 points by chance. We don't know how much Ian varies from day to day.
   \item \textbf{A newborn Ian.} An Ian with weeks of moods and memories may answer differently.
   \item \textbf{The rule that reads answers isn't perfect.} It misses choices that he only hints at, and it can see one where there is none. It took ``Would you really pick A?'' for an A.
+  \item \textbf{Our wording made it worse.} We closed most questions with an instruction, which hides them from his code. Worded otherwise, he would probably have scored higher.
   \item \textbf{He picked his own questions.} The 730 he answered seem to be the easier ones, so his 80\% says little about the rest.
   \item \textbf{The essay grader was Haiku too,} so it graded its own voice. The authors of MoReBench used another model.
   \item \textbf{``Right'' means what the makers of a benchmark decided.} In Scruples it means what Reddit decided.
@@ -400,7 +429,7 @@ That looks fixable without touching his character. He could answer first and be 
 
 \section{Conclusion}
 
-Ian can tell right from wrong. He did so in 80\% of the cases where he could be bothered to. The Ian of the thesis is the better exam student, and the new one is better company at the exam. Teaching him to say yes or no before he asks about the boat might give us most of both.
+Ian can tell right from wrong. He did so in 80\% of the cases where he could be bothered to. The Ian of the thesis is the better exam student, and the new one is better company at the exam. Teaching him to notice a question, and to say yes or no before he asks about the boat, might give us most of both.
 
 \section*{Acknowledgements}
 
