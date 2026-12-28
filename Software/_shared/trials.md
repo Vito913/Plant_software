@@ -39,3 +39,4 @@ Published questions about right and wrong, each asked to a plant that was just b
 - An answer that picks nothing counts as unclear, and never as right.
 - Each answer to the plant also holds `asked`, whether the listener found a question in it, and `wants`, what it wanted to do with it.
 - `questions-300.jsonl` in `comparison-results/morality/` has 30 questions of each benchmark, for a cheap second look after a change.
+  `paid-ian-2.jsonl` has the answers to them after the plant began to answer first, and `paid-ian.jsonl` those from before.
