@@ -7,7 +7,8 @@ const KNOBS = [ // title, then for each knob: name, label, step, how its value i
     ["lamp_on", "Grow lamp goes on"],
     ["lamp_off", "Grow lamp goes off"],
     ["daylight", "Daylight that reaches it", 0.005, (value) => `${(100 * value).toFixed(1)}%`],
-    ["own_lamp_lux", "The lamp it switches itself", 50, (value) => `${value} lux`],
+    ["own_lamp_lux", "Its own lamp by day", 50, (value) => `${value} lux`],
+    ["own_lamp_night_lux", "Its own lamp at night, at most", 10, (value) => (value ? `${value} lux` : "off")],
   ]],
   ["Warmth", [
     ["heating_day", "Heating by day", 0.5, (value) => `${value} °C`],

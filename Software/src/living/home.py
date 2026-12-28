@@ -75,11 +75,12 @@ type Finite = Annotated[float, Field(ge=-1000, le=1000)]
 class Knobs(Shape):
     """What people can turn in the simulated room. The defaults are how it is when nobody touches them."""
 
-    lamp_lux: Annotated[float, Field(ge=0, le=2000)] = 450.0  # of the grow lamp; 0 is no lamp
+    lamp_lux: Annotated[float, Field(ge=0, le=2000)] = 700.0  # of the grow lamp; 0 is no lamp
     lamp_on: ClockTime = "08:00"
     lamp_off: ClockTime = "20:00"
-    daylight: Annotated[float, Field(ge=0, le=0.2)] = 0.03  # share of the light outside that gets to the plant
-    own_lamp_lux: Annotated[float, Field(ge=100, le=4000)] = 1500.0  # of the lamp that the plant switches itself
+    daylight: Annotated[float, Field(ge=0, le=0.2)] = 0.05  # share of the light outside that gets to the plant
+    own_lamp_lux: Annotated[float, Field(ge=100, le=4000)] = 4000.0  # of the lamp that the plant switches itself
+    own_lamp_night_lux: Annotated[float, Field(ge=0, le=4000)] = 30.0  # the most that lamp gives while the curtains are closed
     heating_day: Annotated[float, Field(ge=5, le=30)] = 20.5
     heating_night: Annotated[float, Field(ge=5, le=30)] = 17.0
     warmer: Annotated[float, Field(ge=-20, le=20)] = 0.0  # degrees outside, on top of the season
@@ -214,6 +215,7 @@ class HomeSimulator(Simulator):
         is_covered = clock >= CURTAIN[0] or clock < CURTAIN[1]
         return around._replace(
             sun_lux=around.sun_lux * (CURTAIN_LIGHT if is_covered else 1.0),
+            lamp_lux=around.lamp_lux - (max(0.0, self._hands.lamp_lux - self.knobs.own_lamp_night_lux) if is_covered else 0.0),
             draft=airing[2] if airing and airing[0] <= time < airing[1] else around.draft,
         )
 

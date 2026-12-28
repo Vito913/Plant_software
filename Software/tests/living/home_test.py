@@ -364,12 +364,19 @@ def test_nothing_is_sent_over_the_network_by_the_room(tmp_path: Path, monkeypatc
 LOCAL = {"base_url": "http://localhost"}
 
 
-def test_the_usual_light_is_low_but_enough(tmp_path: Path) -> None:
-    room = HomeRoom(tmp_path / "room.json", HandClock(START), comfort=Comfort.from_plant_config(), seed=1)
-    by_hour = {(point["time"].astimezone(room._physics.scenario.zone).hour): point["light"] for point in room.forecast()}
-    assert 450 <= by_hour[10] < 700
-    assert by_hour[23] < 1
+def test_its_own_lamp_is_dim_at_night_and_bright_by_day(tmp_path: Path) -> None:
+    clock = HandClock(datetime(2026, 12, 22, 22, tzinfo=UTC))  # eleven in the evening in Amsterdam
+    room = HomeRoom(tmp_path / "room.json", clock, comfort=Comfort.from_plant_config(), seed=1)
+    assert room.forecast()[0]["light"] < 1
+    room.use("lamp", "on")
+    by_hour = {(point["time"].astimezone(room._physics.scenario.zone).hour): point["light"] for point in room.forecast()[:24]}
+    assert by_hour[23] == pytest.approx(30, abs=1)
+    assert by_hour[6] == pytest.approx(30, abs=1)
+    assert by_hour[9] > 4000
     assert not [point for point in room.forecast() if point["unmet"]]
+    bright = room.forecast(Knobs(own_lamp_night_lux=4000))
+    assert bright[0]["light"] == pytest.approx(4000, abs=1)
+    assert "rest" in bright[0]["unmet"]
 
 
 def test_a_forecast_changes_nothing_and_comes_true(tmp_path: Path) -> None:
@@ -405,14 +412,14 @@ def test_turned_knobs_last_and_leave_the_past_alone(tmp_path: Path) -> None:
     assert again.forecast() == room.forecast()
 
 
-def test_a_room_from_before_the_knobs_opens_with_the_lower_light(tmp_path: Path) -> None:
+def test_a_room_from_before_the_knobs_opens_with_the_dim_night(tmp_path: Path) -> None:
     clock, path = HandClock(START), tmp_path / "room.json"
     HomeRoom(path, clock, comfort=Comfort.from_plant_config(), seed=3)
     old = json.loads(path.read_text(encoding="utf-8"))
     del old["knobs"]
     path.write_text(json.dumps(old | {"lamp_lux": 4000.0, "soil": 31.5}), encoding="utf-8")
     room = HomeRoom(path, clock, comfort=Comfort.from_plant_config())
-    assert (room._pot.soil, room._hands.lamp_lux, room.knobs) == (31.5, 1500, Knobs())
+    assert (room._pot.soil, room._hands.lamp_lux, room.knobs) == (31.5, 4000, Knobs())
     assert not path.with_name("room.json.damaged").exists()
 
 

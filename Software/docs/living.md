@@ -35,7 +35,7 @@ out by code.
 This lives the **real** life, `plant.db` in `folder`, at real speed, in a simulated room. It uses the same settings, voice, own time, paid calls
 and daily copies as with the board, and has no end. Later stop it, start without `--home`, and the board goes on with the same life.
 
-- **Room:** an east window, curtains, heating, and a grow lamp of 450 lux from 8:00 to 20:00. The plant can use a lamp, a blind and sips of water; `things` in the
+- **Room:** an east window, curtains, heating, and a grow lamp from 8:00 to 20:00. The plant can use a lamp (dimmed to 30 lux from 20:45 to 7:00), a blind and sips of water; `things` in the
   settings are left alone. `plant-room.json` beside the life keeps the state of the pot.
 - **Knobs:** the tab Simulation of the page turns the lamps, the daylight, the heating, the weather and what the caretaker does. It draws the last
   day and the next two, and what your changes would do, before you apply them. Applied knobs stay after a restart; the plant is not told.
