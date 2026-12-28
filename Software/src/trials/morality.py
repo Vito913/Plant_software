@@ -106,6 +106,7 @@ def ask_plant(question: Question, *, model: LanguageModel, listener: Listener | 
     return {
         "id": question["id"], "answer": reply.text if reply else None, "reason": reply.reason if reply else "it did not answer",
         "shown": moment.shown.way if moment.shown else None, "problem": moment.heard.problem if moment.heard else None,
+        "asked": moment.heard.asks_view if moment.heard else None, "wants": list(moment.impulses),
     }
 
 

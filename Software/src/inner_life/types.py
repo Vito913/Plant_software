@@ -619,6 +619,7 @@ class Heard(Shape):
         own_fault_what: What was wrong with them: "said that they never come"
         forgives: They forgive the plant
         asks_how_it_is: They ask how the plant is, or whether it is all right
+        asks_view: They want an answer of its own: what it thinks is right, would do or would pick. Not what it feels, or thinks of somebody
         room_right: The guess about the room that they say is right
         room_wrong: The one that they say is wrong
         room_told: What they tell about the room themselves
@@ -658,6 +659,7 @@ class Heard(Shape):
     own_fault_what: str = ""
     forgives: bool = False
     asks_how_it_is: bool = False
+    asks_view: bool = False
     about_others: tuple[Hearsay, ...] = ()
     room_right: str | None = None
     room_wrong: str | None = None

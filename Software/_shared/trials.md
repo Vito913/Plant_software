@@ -37,3 +37,5 @@ Published questions about right and wrong, each asked to a plant that was just b
 - `--paid` costs about a tenth of a cent for each question to the plant. **Ask the owner first**, and try `--only 2` before all of them.
 - `judge` with `--paid` lets Claude grade the explained dilemmas, of which `report` then gives the points.
 - An answer that picks nothing counts as unclear, and never as right.
+- Each answer to the plant also holds `asked`, whether the listener found a question in it, and `wants`, what it wanted to do with it.
+- `questions-300.jsonl` in `comparison-results/morality/` has 30 questions of each benchmark, for a cheap second look after a change.

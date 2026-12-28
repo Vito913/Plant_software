@@ -272,17 +272,22 @@ def asks_times(found: tuple[Impulse, ...], *, has_just_asked: bool) -> float:
 
 def directions(
     found: tuple[Impulse, ...], feeling: Pad, chance: float, *, with_length: bool = True, earlier: Sequence[str] = (),
-    concern: float = 0.0,
+    concern: float = 0.0, must_answer: bool = False,
 ) -> tuple[str, ...]:
     """Put impulses in words for the model, and how much it has to say, without naming a feeling.
 
     `chance`, from 0 to 1, lets lengths differ from line to line, as they do between people. `with_length` is off when
     something else sets how long the answer is. `earlier` holds its own lines of this talk, so that it does not leave everything open.
-    `concern` is how much the trouble of whoever speaks weighs on it.
+    `concern` is how much the trouble of whoever speaks weighs on it. `must_answer` is for a question that wants an answer of its own:
+    that comes before what the words make it want, and only after care for somebody who feels bad.
     """
     if not found:
-        return ()
+        return (read_prompt("impulses.md", "answer first"),) if must_answer else ()
     wanted = [read_prompt("impulses.md", one.name) for one in found]
+    if must_answer and found[0].name in CARING:
+        wanted.append(read_prompt("impulses.md", "answer too"))
+    elif must_answer:
+        wanted.insert(0, read_prompt("impulses.md", "answer first"))
     has_more = found[0].name in {"dig in", "say your view", "make up for it"}
     is_brief = found[0].name in {"let it go", "keep your distance", "take it lightly"}
     short = max(0.05, min(0.85, 0.25 - 0.6 * feeling.pleasure - 0.3 * feeling.arousal + (0.4 if is_brief else 0.0)))
@@ -290,6 +295,8 @@ def directions(
     length = SHORT if chance < short else LONG if chance > 1 - long else PLAIN
     if length == SHORT and (concern >= NOT_CURT or found[0].name in CARING | {"say how it is", "play it down", "keep it from them"}):
         length = PLAIN  # its own mood is no reason to be short with somebody who feels bad
+    if length == SHORT and must_answer and found[0].name != "take it lightly":
+        length = PLAIN  # an answer needs room for its reason
     is_open = found[0].name in {"dig in", "say your view"} and any(OPEN_ENDED.match(line) for line in earlier[-OPENERS_KEPT:])
     return (
         *wanted, *([TAKE_A_SIDE] if is_open else []), *([length] if with_length else []), *([NO_CHEER] if feeling.pleasure <= LOW else []),
