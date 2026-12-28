@@ -2,10 +2,11 @@
 
 from datetime import datetime, timedelta
 import re
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from src.inner_life.body import look
 from src.inner_life.boredom import dullness
+from src.inner_life.config import Comfort
 from src.inner_life.emotions import closest_emotion, describe
 from src.inner_life.fading import strength_now
 from src.inner_life.moment import Life
@@ -15,8 +16,24 @@ from src.inner_life.response import feeling_in_words
 from src.inner_life.room import how_sure, who_told
 from src.inner_life.showing import shown_to_all
 from src.inner_life.store import SqliteStore
-from src.inner_life.types import BodyState, CharacterStep, Heard, Judgement, Moment, Need, NeedState, OwnMind, Pad, RoomPicture, Shown
+from src.inner_life.types import (
+    BodyState,
+    CharacterStep,
+    Heard,
+    Judgement,
+    Moment,
+    Need,
+    NeedState,
+    OwnMind,
+    Pad,
+    RoomPicture,
+    Sensor,
+    Shown,
+)
 from src.inner_life.wants import in_words as wants_in_words
+
+if TYPE_CHECKING:
+    from .home import HomeRoom
 
 WINDOWS: Final = (1, 7, 60)  # days to look back for recent moments, so that not all of them are read each time
 JOINING: Final = {"stay out": (), "could": ("A remark would do no harm.",), "good moment": ("It was a good moment to join in.",)}
@@ -27,6 +44,7 @@ HOW_SURE: Final = {
 }
 NAMELESS: Final = "somebody without a name"  # how the page calls them
 WEIGHS: Final = 0.2  # somebody's trouble from which the page says so, without a name
+MEASURED: Final = timedelta(hours=24)  # before now, on the charts of the simulated room
 MOMENT_TIME: Final = re.compile(r"(\S+?[+-]\d\d:\d\d)-[a-z_]+(?:-\d+)?")  # a moment's id begins with its time
 
 
@@ -169,6 +187,27 @@ def room_now(life: Life) -> dict[str, Any]:
     ]
     told = [{"text": _sentence(one.text), "source": "told", "by": who_told(one), "time": one.time} for one in reversed(room.told)]
     return {"is_on": life.switches.memory, "days": len(room.days), "guesses": guesses, "told": told}
+
+
+def simulation_now(room: "HomeRoom", comfort: Comfort, store: SqliteStore, now: datetime) -> dict[str, Any]:
+    """Return the knobs of the simulated room, what the board measured in the last day, and how the coming days go."""
+    knobs = room.knobs
+    limits = type(knobs).model_json_schema()["properties"]
+    measured: dict[int, dict[str, Any]] = {}
+    for one in store.between(now - MEASURED, now):  # the first of every ten minutes
+        measured.setdefault(int(one.time.timestamp() // 600), {
+            "time": one.time,
+            "light": one.values.get(Sensor.LIGHT),
+            **{str(sensor): one.values.get(sensor) for sensor in (Sensor.SOIL_MOISTURE, Sensor.TEMPERATURE, Sensor.HUMIDITY)},
+        })
+    return {
+        "knobs": knobs.model_dump(),
+        "usual": type(knobs)().model_dump(),
+        "limits": {name: [one["minimum"], one["maximum"]] for name, one in limits.items() if "minimum" in one},
+        "comfort": comfort.model_dump(include={"temperature", "humidity", "soil_moisture", "day_light_lux", "night_light_lux"}),
+        "measured": list(measured.values()),
+        "forecast": room.forecast(),
+    }
 
 
 def _sentence(text: str) -> str:

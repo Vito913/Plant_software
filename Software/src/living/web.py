@@ -13,11 +13,12 @@ import hmac
 from pathlib import Path
 import socket
 import threading
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urlsplit
 
 from flask import Flask, Response, abort, g, jsonify, request, send_from_directory
 from flask.json.provider import DefaultJSONProvider
+from pydantic import ValidationError
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import BaseWSGIServer, WSGIRequestHandler, make_server
 
@@ -45,9 +46,13 @@ from .views import (
     recent_moments,
     room_now,
     short,
+    simulation_now,
     why,
 )
 from .world import WaterError
+
+if TYPE_CHECKING:
+    from .home import HomeRoom, Knobs
 
 PAGE: Final = Path(__file__).resolve().parent / "page"
 OPEN: Final = frozenset({"page", "page_file", "health"})
@@ -89,6 +94,7 @@ def make_app(service: Service, token: str | None) -> Flask:
     _serve_health(app, service, token)
     _serve_life(app, service)
     _serve_water(app, service)
+    _serve_simulation(app, service)
     _serve_trials(app, service.config.trials_folder.expanduser())
     return app
 
@@ -316,6 +322,33 @@ def _serve_water(app: Flask, service: Service) -> None:
             abort(409, str(error))
         except BusyError as error:
             abort(503, str(error))
+
+
+def _serve_simulation(app: Flask, service: Service) -> None:
+    """Let people turn the knobs of a simulated room, and see before what that will do."""
+
+    def room() -> "HomeRoom":
+        return service.simulation or abort(404, "this plant does not live in a simulated room")
+
+    def turned() -> "Knobs":
+        try:
+            return type(room().knobs).model_validate({**room().knobs.model_dump(), **_given()})
+        except ValidationError as error:
+            first = error.errors()[0]
+            abort(400, f"{' '.join(map(str, first['loc'])) or 'knobs'}: {first['msg']}")
+
+    @app.get("/api/simulation")
+    def simulation() -> Response:
+        return jsonify(simulation_now(room(), service.life.comfort, service.store, service.now()))
+
+    @app.post("/api/simulation/forecast")
+    def forecast() -> Response:
+        return jsonify(forecast=room().forecast(turned()))
+
+    @app.post("/api/simulation")
+    def turn() -> Response:
+        room().turn(turned())
+        return simulation()
 
 
 @contextlib.contextmanager

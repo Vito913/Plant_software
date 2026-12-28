@@ -60,6 +60,7 @@ class SimulatedRoom:
 
     def __init__(self, hands: "Hands", clock: Callable[[], datetime]) -> None:
         self.blind = "open"
+        self.own_lamp_lux = LAMP_LUX
         self.sips: list[datetime] = []  # of the last day
         self._hands = hands
         self._clock = clock
@@ -87,7 +88,7 @@ class SimulatedRoom:
     def use(self, name: str, state: str) -> tuple[bool, str]:
         """Change the room."""
         if name == "lamp":
-            self._hands.lamp_lux = LAMP_LUX if state == "on" else 0.0
+            self._hands.lamp_lux = self.own_lamp_lux if state == "on" else 0.0
             return True, f"The lamp is {state}."
         if name == "blind":
             self.blind, self._hands.sun_share = state, BLIND[state]

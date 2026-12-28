@@ -42,6 +42,7 @@ from .world import EmptyWorld, WaterCan
 
 if TYPE_CHECKING:
     from .discord import Discord
+    from .home import HomeRoom
 
 LONGEST_PAUSE: Final = 600.0  # seconds between two tries when moments fail, because each try can cost money
 MOST_TALKING: Final = 4  # people answered or waiting at once
@@ -151,12 +152,13 @@ class Service:  # noqa: PLR0904 - each is something that the page, Discord or an
         world: World | None = None,
         neighbours: Neighbours | None = None,
         water: WaterCan | None = None,
+        simulation: "HomeRoom | None" = None,
     ) -> None:
         """Join the parts; nothing runs yet.
 
         `stopping` is shared with whatever has to give up when the service ends. `pace` is the clock of a simulated life,
         `world` holds what the plant can use by itself, `neighbours` are the plants that it can talk with, and
-        `water` is what people can water it with from the page.
+        `water` is what people can water it with from the page, `simulation` the room of which they can turn the knobs.
         """
         self.pace = pace
         self.life = life
@@ -172,6 +174,7 @@ class Service:  # noqa: PLR0904 - each is something that the page, Discord or an
         self.discord: Discord | None = None
         self.group: Group | None = None  # the people in its channel
         self.water = water
+        self.simulation = simulation
         self._clock = clock
         self._awake_until = self._last_sign()  # the last time of which it is known that it lived
         self.world = world or EmptyWorld()
@@ -685,6 +688,7 @@ class Service:  # noqa: PLR0904 - each is something that the page, Discord or an
             "discord": self.discord.health() if self.discord else None,
             "can_see": self.outside.eyes is not None,
             "can_water": self.water is not None,
+            "can_turn_knobs": self.simulation is not None,
             "last_look_ms": round(self._look_ms, 1),
             "memory_mb": memory_mb(),
             "last_copy": self.last_copy,

@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/page/page.css">
   <script src="/page/page.js" defer></script>
   <script src="/page/trials.js" defer></script>
+  <script src="/page/simulation.js" defer></script>
 </head>
 <body>
   <header>
@@ -23,6 +24,7 @@
   <nav aria-label="Parts of the page">
     <a id="tab-talk" href="#talk">Talk</a>
     <a id="tab-mind" href="#mind">Its mind</a>
+    <a id="tab-simulation" href="#simulation" hidden>Simulation</a>
     <a id="tab-trials" href="#trials">Trials</a>
   </nav>
 
@@ -141,6 +143,31 @@
           <p class="quiet">The instructions that its language model gets, word for word. You can read them here; they are changed in the files named below.</p>
           <div id="prompts"></div>
         </div>
+      </section>
+    </div>
+
+    <div id="view-simulation" class="view" hidden>
+      <section aria-labelledby="knobs-title">
+        <h2 id="knobs-title">Knobs</h2>
+        <p class="quiet">Moving a knob only changes the forecast. The room of the plant changes when you apply it, and the plant is not told: it notices what its sensors feel.</p>
+        <form id="knobs-form">
+          <div id="knobs"></div>
+          <div class="row">
+            <button id="knobs-apply" disabled>Apply to its room</button>
+            <button id="knobs-undo" type="button" class="plain" disabled>Undo changes</button>
+            <button id="knobs-usual" type="button" class="plain">Usual settings</button>
+          </div>
+        </form>
+        <p id="knobs-note" role="status"></p>
+      </section>
+
+      <section aria-labelledby="ahead-title">
+        <h2 id="ahead-title">Last day and next two days</h2>
+        <p class="legend"><span class="key as-is"></span> as it is <span id="key-changed" hidden><span class="key changed"></span> with your changes</span></p>
+        <div id="charts"></div>
+        <p class="quiet">Left of the line is what its sensors measured, right of it the forecast. That holds if nobody gives extra water and the plant leaves its own lamp and blind as they are. Shaded is where it is comfortable.</p>
+        <h3>Hours in the next two days that it lacks something</h3>
+        <table><thead id="lacks-head"></thead><tbody id="lacks"></tbody></table>
       </section>
     </div>
 

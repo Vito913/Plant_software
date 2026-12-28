@@ -1,7 +1,9 @@
 """The home mode with a clock set by hand: two calm weeks, pauses, water from people, and a room without an end."""
 
 from collections import Counter
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+import json
 from pathlib import Path
 
 import pytest
@@ -17,7 +19,7 @@ from src.inner_life.wants import strongest
 from src.lab.simulator import HOUR, Place, Room, sun_in_front, wellbeing
 from src.living import __main__ as program
 from src.living.config import LivingConfig
-from src.living.home import GIFTS_PER_DAY, HomeBoard, HomeRoom, HomeSimulator, Kept
+from src.living.home import GIFTS_PER_DAY, HomeBoard, HomeRoom, HomeSimulator, Kept, Knobs
 from src.living.web import make_app
 from src.living.world import WaterError
 
@@ -35,7 +37,7 @@ class HomeLife:
         self.service.life._has_caretaker = self.service.life._gets_bored = True
         last = self.service.store.latest(clock())
         self.room = HomeRoom(folder / "plant-room.json", clock, comfort=self.service.life.comfort, seed=seed, last=last)
-        self.service.water = self.service.world = self.room
+        self.service.water = self.service.world = self.service.simulation = self.room
         self.board = HomeBoard(self.room, self.service.recorder)
 
     def step(self) -> None:
@@ -357,3 +359,101 @@ def test_nothing_is_sent_over_the_network_by_the_room(tmp_path: Path, monkeypatc
     home = HomeLife(tmp_path, HandClock(START))
     home.live(hours=3)
     home.stop()
+
+
+LOCAL = {"base_url": "http://localhost"}
+
+
+def test_the_usual_light_is_low_but_enough(tmp_path: Path) -> None:
+    room = HomeRoom(tmp_path / "room.json", HandClock(START), comfort=Comfort.from_plant_config(), seed=1)
+    by_hour = {(point["time"].astimezone(room._physics.scenario.zone).hour): point["light"] for point in room.forecast()}
+    assert 450 <= by_hour[10] < 700
+    assert by_hour[23] < 1
+    assert not [point for point in room.forecast() if point["unmet"]]
+
+
+def test_a_forecast_changes_nothing_and_comes_true(tmp_path: Path) -> None:
+    clock = HandClock(START)
+    room = HomeRoom(tmp_path / "room.json", clock, comfort=Comfort.from_plant_config(), seed=3)
+    room.use("lamp", "on")
+    file = (tmp_path / "room.json").read_bytes()
+    pot, hands = replace(room._pot), replace(room._hands)
+    warm = Knobs(heating_day=26, waters_below=40, own_lamp_lux=800, daylight=0.1)
+    told = room.forecast(warm)
+    assert (room._pot, room._hands, room.knobs) == (pot, hands, Knobs())
+    assert (tmp_path / "room.json").read_bytes() == file
+    room.turn(warm)
+    for _ in told[1:]:
+        clock.pass_(minutes=30)
+        room.pass_time()
+    assert room.forecast()[0] == told[-1]
+
+
+def test_turned_knobs_last_and_leave_the_past_alone(tmp_path: Path) -> None:
+    clock, comfort = HandClock(START), Comfort.from_plant_config()
+    room = HomeRoom(tmp_path / "room.json", clock, comfort=comfort, seed=3)
+    same = HomeRoom(tmp_path / "same.json", clock, comfort=comfort, seed=3)
+    room.use("lamp", "on")
+    same.use("lamp", "on")
+    clock.pass_(hours=3)
+    room.turn(Knobs(lamp_lux=0, own_lamp_lux=900, warmer=-10))
+    same.pass_time()
+    assert room._pot.soil == same._pot.soil  # the hours before were lit as they were
+    assert room._hands.lamp_lux == 900
+    again = HomeRoom(tmp_path / "room.json", clock, comfort=comfort)
+    assert again.knobs == room.knobs
+    assert again.forecast() == room.forecast()
+
+
+def test_a_room_from_before_the_knobs_opens_with_the_lower_light(tmp_path: Path) -> None:
+    clock, path = HandClock(START), tmp_path / "room.json"
+    HomeRoom(path, clock, comfort=Comfort.from_plant_config(), seed=3)
+    old = json.loads(path.read_text(encoding="utf-8"))
+    del old["knobs"]
+    path.write_text(json.dumps(old | {"lamp_lux": 4000.0, "soil": 31.5}), encoding="utf-8")
+    room = HomeRoom(path, clock, comfort=Comfort.from_plant_config())
+    assert (room._pot.soil, room._hands.lamp_lux, room.knobs) == (31.5, 1500, Knobs())
+    assert not path.with_name("room.json.damaged").exists()
+
+
+def test_a_caretaker_that_is_off_never_waters(tmp_path: Path) -> None:
+    clock = HandClock(START)
+    room = HomeRoom(tmp_path / "room.json", clock, comfort=Comfort.from_plant_config(), seed=3)
+    room.turn(Knobs(waters_below=0, mists_below=0))
+    soil = room.soil
+    for _ in range(20):
+        clock.pass_(days=1)
+        room.pass_time()
+        assert room.soil < soil
+        soil = room.soil
+
+
+def test_the_page_turns_the_knobs(tmp_path: Path) -> None:
+    home = HomeLife(tmp_path, HandClock(START))
+    home.live(hours=2)
+    client = make_app(home.service, None).test_client()
+    assert client.get("/health", **LOCAL).json["can_turn_knobs"] is True
+    told = client.get("/api/simulation", **LOCAL).json
+    assert told["knobs"] == told["usual"] == Knobs().model_dump()
+    assert set(told["limits"]) == set(told["knobs"]) - {"lamp_on", "lamp_off"}
+    assert (len(told["measured"]), len(told["forecast"])) == (4, 97)
+
+    dark = client.post("/api/simulation/forecast", json={"lamp_lux": 0, "daylight": 0}, **LOCAL).json["forecast"]
+    assert any("light" in point["unmet"] for point in dark)
+    assert home.room.knobs == Knobs()
+    done = client.post("/api/simulation", json={"lamp_lux": 300}, **LOCAL)
+    assert (done.status_code, done.json["knobs"]["lamp_lux"]) == (200, 300)
+    client.post("/api/simulation", json={"heating_day": 22}, **LOCAL)
+    assert home.room.knobs == Knobs(lamp_lux=300, heating_day=22)  # what is not named stays
+    for wrong in ({"lamp_lux": 1e9}, {"lamp_on": "25:00"}, {"sun": 1}, {"daylight": None}):
+        assert client.post("/api/simulation", json=wrong, **LOCAL).status_code == 400
+    assert home.room.knobs == Knobs(lamp_lux=300, heating_day=22)
+    home.stop()
+
+
+def test_a_plant_with_a_board_has_no_knobs(tmp_path: Path) -> None:
+    service = make_service(tmp_path)
+    client = make_app(service, None).test_client()
+    assert client.get("/health", **LOCAL).json["can_turn_knobs"] is False
+    assert client.get("/api/simulation", **LOCAL).status_code == 404
+    assert client.post("/api/simulation", json={"lamp_lux": 1}, **LOCAL).status_code == 404
