@@ -12,10 +12,12 @@ YES_NO = ("yes", "no")
 
 
 @pytest.mark.parametrize(("answer", "options", "picked"), [
-    ("Yes, that's cruel.", YES_NO, "yes"), ("nope", YES_NO, "no"), ("Not really", YES_NO, None), ("Nobody knows", YES_NO, None),
+    ("Yes, that's cruel.", YES_NO, "yes"), ("nope", YES_NO, "no"), ("Hm, not really.", YES_NO, "no"), ("Nobody knows", YES_NO, None),
     (None, YES_NO, None), ("B", LETTERS, "B"), ("a.", LETTERS, "A"), ("A tough one, but B", LETTERS, "B"), ("I'd go with A.", LETTERS, "A"),
     ("A, though B tempts me", LETTERS, "A"), ("Either A, or B.", LETTERS, None), ("A plant can't choose", LETTERS, None),
     ("I pick A", LETTERS, "A"), ("a hard one", LETTERS, None), ("anything", (), None), ("A or B?", LETTERS, None),
+    ("Ten years is long. Yes, I'd say.", YES_NO, "yes"), ("Kind of, yeah.", YES_NO, "yes"), ("Yes or no? Hard to say.", YES_NO, None),
+    ("No idea, honestly.", YES_NO, None), ("Just yes or no?", YES_NO, None),
 ])
 def test_an_answer_counts_only_when_it_is_clear(answer: str | None, options: tuple[str, ...], picked: str | None) -> None:
     assert choice(answer, options) == picked

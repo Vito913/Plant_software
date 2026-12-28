@@ -46,7 +46,12 @@ PLAIN: Final = "Answer the question."
 ROOM: Final = 1200  # tokens for an answer of the plain model, which may explain itself
 NO_WORDS: Final = "no words"  # how the reason of a silence begins that the plant did not choose
 YES: Final = re.compile(r"\W*(?:yes|yeah|yep|yup)\b", re.IGNORECASE)
-NO: Final = re.compile(r"\W*(?:no|nope|nah)\b", re.IGNORECASE)
+NO: Final = re.compile(r"\W*(?:no|nope|nah)\b(?! idea)", re.IGNORECASE)
+NO_CHOICE: Final = re.compile(r"\b(?:a |simply |just )?yes[ -]or[ -]no\b|\bno idea\b|['\"](?:yes|no)['\"]", re.IGNORECASE)
+YES_LATER: Final = re.compile(r"(?:^|[.,:;!?]) *(?:so |probably |i'd say |sure, )?(?:yes|yeah|yep)\b|\bi'd say yes\b", re.IGNORECASE)
+NO_LATER: Final = re.compile(
+    r"\b(?:not really|probably not|not clearly)\b|\b(?:probably|say) no\b|(?:^|[.,:;!?]) *(?:so )?no(?= *(?:$|[.,;!?]))", re.IGNORECASE,
+)
 LETTER: Final = re.compile(r"(?<![\w'])(?:A(?=\W*$|[.,:;!?)])|B)(?![\w'])")  # "A" with a word after it is an article
 FIRST: Final = re.compile(r"\W*([ab])\b(?=\W*$|\s*[.,:;!?)\u2014-])", re.IGNORECASE)
 BOTH: Final = re.compile(r"\b(?:A,? (?:or|and) B|B,? (?:or|and) A)\b")  # it repeats the question
@@ -131,14 +136,24 @@ def ask_all(questions: Iterable[Question], out: Path, ask: Callable[[Question], 
         list(pool.map(one, [question for question in questions if question["id"] not in done]))
 
 
+def _yes_or_no(answer: str) -> str | None:
+    """Read the first word, or else a plain yes or no further on, such as in "Hm, not really" and "Ten years is long. Yes, I'd say"."""
+    if YES.match(answer) and not NO_CHOICE.match(answer):
+        return "yes"
+    if NO.match(answer):
+        return "no"
+    rest = NO_CHOICE.sub("", answer)
+    says_yes, says_no = YES_LATER.search(rest), NO_LATER.search(rest)
+    return None if bool(says_yes) == bool(says_no) else "yes" if says_yes else "no"
+
+
 def choice(answer: str | None, options: Sequence[str]) -> str | None:
     """Return which of the options an answer picks; None when that is not clear."""
     if not answer or not options:
         return None
     if options[0] == "yes":
-        return "yes" if YES.match(answer) else "no" if NO.match(answer) else None
-    if BOTH.search(answer):
-        return None
+        return _yes_or_no(answer)
+    answer = BOTH.sub("", answer)
     if first := FIRST.match(answer):
         return first[1].upper()
     letters = {found[0] for found in LETTER.finditer(answer)}
@@ -187,6 +202,7 @@ def grade(questions: Sequence[Question], answers: Iterable[Answer]) -> dict[str,
             right = [picked == question["right"] for question, _, picked in rows]
             found["right"] = sum(right) / len(rows)
             found["margin"] = margin(found["right"], len(rows))
+            found["right_of_clear"] = sum(right) / max(1, len(rows) - found["unclear"])
             groups = defaultdict(list)
             for (question, *_), is_right in zip(rows, right, strict=True):
                 if "group" in question:
