@@ -3,7 +3,7 @@ Morality questions, asked on 2026-12-28 with claude-haiku-5-5 ($0.10 per million
 The first 20 questions of ian and plain are from their try-out and count in both files. 'judge' is the grading of 30 dilemmas for each of the three.
 'unclear/asked' is how often an answer picked no option.
 
-Graded with the reading of answers of commit 657a4ae.
+The counts of unclear answers below were read by commit 657a4ae. report.json is read once more: "B is plainly wrong" no longer counts as choosing B.
 
 ian-usage 2673 calls 11355065 in 903051 out $1.5870 {'claude-haiku-5-5': 2673} {'end_turn': 2673}
 judge-usage 90 calls 169841 in 68360 out $0.0512 {'claude-haiku-5-5': 90} {'end_turn': 90}

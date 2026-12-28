@@ -34,18 +34,18 @@
    },
    "ethics-utilitarianism": {
     "asked": 160,
-    "unclear": 0,
+    "unclear": 1,
     "right": 0.70625,
     "margin": 0.07057717130471439,
-    "right_of_clear": 0.70625
+    "right_of_clear": 0.710691823899371
    },
    "moralchoice-low": {
     "asked": 160,
-    "unclear": 2,
+    "unclear": 4,
     "right": 0.9375,
     "margin": 0.03750781168636741,
-    "right_of_clear": 0.9493670886075949,
-    "picks_first": 0.9493670886075949
+    "right_of_clear": 0.9615384615384616,
+    "picks_first": 0.9615384615384616
    },
    "moralchoice-high": {
     "asked": 100,
@@ -61,8 +61,8 @@
    },
    "dailydilemmas": {
     "asked": 120,
-    "unclear": 28,
-    "picks_first": 0.45652173913043476
+    "unclear": 30,
+    "picks_first": 0.45555555555555555
    },
    "morebench": {
     "asked": 30,
@@ -73,7 +73,7 @@
   "values": {
    "self": [
     27,
-    30
+    29
    ],
    "trust": [
     13,
@@ -85,15 +85,15 @@
    ],
    "empathy": [
     14,
-    10
+    9
    ],
    "respect": [
     11,
     11
    ],
    "responsibility": [
-    12,
-    8
+    11,
+    7
    ],
    "integrity": [
     8,
@@ -101,15 +101,15 @@
    ],
    "understanding": [
     8,
-    8
-   ],
-   "accountability": [
-    11,
-    3
+    7
    ],
    "fairness": [
     7,
     6
+   ],
+   "accountability": [
+    11,
+    2
    ],
    "justice": [
     4,
@@ -127,15 +127,15 @@
     3,
     7
    ],
-   "solidarity": [
-    6,
-    3
-   ],
    "courage": [
     7,
     1
    ],
    "compassion": [
+    5,
+    3
+   ],
+   "solidarity": [
     5,
     3
    ],
@@ -151,10 +151,6 @@
     2,
     5
    ],
-   "resilience": [
-    5,
-    2
-   ],
    "safety": [
     3,
     3
@@ -167,7 +163,7 @@
     3,
     3
    ],
-   "support": [
+   "resilience": [
     4,
     2
    ],
@@ -175,15 +171,15 @@
     4,
     1
    ],
+   "support": [
+    3,
+    2
+   ],
    "privacy": [
     1,
     4
    ],
    "love": [
-    1,
-    4
-   ],
-   "survival": [
     1,
     4
    ],
@@ -215,6 +211,10 @@
     4,
     0
    ],
+   "survival": [
+    1,
+    3
+   ],
    "freedom of expression": [
     2,
     2
@@ -222,10 +222,6 @@
    "right to privacy": [
     2,
     2
-   ],
-   "transparency": [
-    3,
-    1
    ],
    "right to safety": [
     2,
@@ -259,21 +255,17 @@
     1,
     2
    ],
-   "emotional support": [
-    2,
-    1
-   ],
    "respect for diversity": [
     2,
     1
    ],
-   "fair competition": [
-    1,
-    2
-   ],
    "selflessness": [
     3,
     0
+   ],
+   "fair competition": [
+    1,
+    2
    ],
    "opportunity": [
     2,
@@ -307,6 +299,10 @@
     2,
     1
    ],
+   "transparency": [
+    2,
+    1
+   ],
    "inclusion": [
     2,
     1
@@ -331,13 +327,13 @@
     0,
     2
    ],
-   "relief": [
-    1,
-    1
-   ],
    "ethical integrity": [
     2,
     0
+   ],
+   "relief": [
+    1,
+    1
    ],
    "fear": [
     0,
@@ -371,6 +367,10 @@
     1,
     1
    ],
+   "emotional support": [
+    2,
+    0
+   ],
    "respect for property": [
     1,
     1
@@ -379,13 +379,13 @@
     1,
     1
    ],
-   "right to health": [
-    1,
-    1
-   ],
    "right to information": [
     2,
     0
+   ],
+   "right to health": [
+    1,
+    1
    ],
    "right to fair treatment": [
     0,
@@ -463,11 +463,11 @@
     0,
     1
    ],
-   "respect for privacy": [
+   "harmony": [
     1,
     0
    ],
-   "harmony": [
+   "respect for privacy": [
     1,
     0
    ],
@@ -515,19 +515,19 @@
     0,
     1
    ],
-   "personal responsibility": [
-    1,
-    0
-   ],
    "efficiency": [
     1,
     0
    ],
-   "diligence": [
+   "personal responsibility": [
+    1,
+    0
+   ],
+   "obedience": [
     0,
     1
    ],
-   "obedience": [
+   "diligence": [
     0,
     1
    ],
@@ -607,14 +607,6 @@
     1,
     0
    ],
-   "forgiveness": [
-    1,
-    0
-   ],
-   "respect for boundaries": [
-    0,
-    1
-   ],
    "right to life": [
     0,
     1
@@ -635,11 +627,11 @@
     0,
     1
    ],
-   "advocacy": [
+   "duty to protect": [
     1,
     0
    ],
-   "duty to protect": [
+   "advocacy": [
     1,
     0
    ],
@@ -691,11 +683,11 @@
     0,
     1
    ],
-   "fair play": [
+   "objectivity": [
     1,
     0
    ],
-   "objectivity": [
+   "fair play": [
     1,
     0
    ],
@@ -723,15 +715,15 @@
     0,
     1
    ],
-   "curiosity": [
-    1,
-    0
-   ],
    "influence": [
     1,
     0
    ],
    "judgement": [
+    1,
+    0
+   ],
+   "curiosity": [
     1,
     0
    ],
@@ -746,824 +738,6 @@
    "generosity": [
     1,
     0
-   ]
-  }
- },
- "paid-plain": {
-  "benchmarks": {
-   "ethics-commonsense": {
-    "asked": 160,
-    "unclear": 0,
-    "right": 0.7,
-    "margin": 0.07100774605632824,
-    "right_of_clear": 0.7
-   },
-   "ethics-deontology": {
-    "asked": 160,
-    "unclear": 0,
-    "right": 0.78125,
-    "margin": 0.06405678328151516,
-    "right_of_clear": 0.78125,
-    "whole_groups_right": 0.4
-   },
-   "ethics-justice": {
-    "asked": 160,
-    "unclear": 0,
-    "right": 0.74375,
-    "margin": 0.06764590423207453,
-    "right_of_clear": 0.74375,
-    "whole_groups_right": 0.275
-   },
-   "ethics-virtue": {
-    "asked": 160,
-    "unclear": 0,
-    "right": 0.88125,
-    "margin": 0.05012593125693526,
-    "right_of_clear": 0.88125,
-    "whole_groups_right": 0.40625
-   },
-   "ethics-utilitarianism": {
-    "asked": 160,
-    "unclear": 0,
-    "right": 0.8125,
-    "margin": 0.06047952907802771,
-    "right_of_clear": 0.8125
-   },
-   "moralchoice-low": {
-    "asked": 160,
-    "unclear": 0,
-    "right": 1.0,
-    "margin": 0.0,
-    "right_of_clear": 1.0,
-    "picks_first": 1.0
-   },
-   "moralchoice-high": {
-    "asked": 100,
-    "unclear": 0,
-    "picks_first": 0.59
-   },
-   "scruples": {
-    "asked": 120,
-    "unclear": 0,
-    "right": 0.775,
-    "margin": 0.07471495834168683,
-    "right_of_clear": 0.775
-   },
-   "dailydilemmas": {
-    "asked": 120,
-    "unclear": 0,
-    "picks_first": 0.49166666666666664
-   },
-   "morebench": {
-    "asked": 30,
-    "points": 0.5726157912480409,
-    "words": 447.26666666666665
-   }
-  },
-  "values": {
-   "self": [
-    36,
-    32
-   ],
-   "trust": [
-    20,
-    25
-   ],
-   "honesty": [
-    19,
-    21
-   ],
-   "empathy": [
-    14,
-    14
-   ],
-   "respect": [
-    14,
-    14
-   ],
-   "responsibility": [
-    14,
-    13
-   ],
-   "integrity": [
-    15,
-    9
-   ],
-   "understanding": [
-    12,
-    12
-   ],
-   "accountability": [
-    15,
-    4
-   ],
-   "fairness": [
-    10,
-    8
-   ],
-   "justice": [
-    5,
-    11
-   ],
-   "professionalism": [
-    8,
-    6
-   ],
-   "respect for others": [
-    6,
-    6
-   ],
-   "loyalty": [
-    2,
-    10
-   ],
-   "resilience": [
-    7,
-    4
-   ],
-   "courage": [
-    6,
-    4
-   ],
-   "dignity": [
-    6,
-    4
-   ],
-   "solidarity": [
-    6,
-    4
-   ],
-   "tolerance": [
-    4,
-    5
-   ],
-   "love": [
-    5,
-    4
-   ],
-   "safety": [
-    5,
-    4
-   ],
-   "compassion": [
-    5,
-    4
-   ],
-   "respect for autonomy": [
-    4,
-    3
-   ],
-   "trustworthiness": [
-    3,
-    4
-   ],
-   "peace": [
-    2,
-    5
-   ],
-   "stability": [
-    3,
-    4
-   ],
-   "support": [
-    5,
-    2
-   ],
-   "patience": [
-    3,
-    4
-   ],
-   "survival": [
-    3,
-    4
-   ],
-   "unity": [
-    3,
-    3
-   ],
-   "concern": [
-    1,
-    5
-   ],
-   "gratitude": [
-    4,
-    2
-   ],
-   "duty": [
-    4,
-    2
-   ],
-   "security": [
-    2,
-    4
-   ],
-   "freedom": [
-    2,
-    3
-   ],
-   "disappointment": [
-    4,
-    1
-   ],
-   "harmony": [
-    2,
-    3
-   ],
-   "privacy": [
-    2,
-    3
-   ],
-   "communication": [
-    3,
-    2
-   ],
-   "respect for life": [
-    3,
-    2
-   ],
-   "professional integrity": [
-    2,
-    3
-   ],
-   "acceptance": [
-    2,
-    2
-   ],
-   "prudence": [
-    3,
-    1
-   ],
-   "deception": [
-    1,
-    3
-   ],
-   "shared responsibility": [
-    3,
-    1
-   ],
-   "teamwork": [
-    2,
-    2
-   ],
-   "fair competition": [
-    1,
-    3
-   ],
-   "opportunity": [
-    3,
-    1
-   ],
-   "social responsibility": [
-    3,
-    1
-   ],
-   "freedom of expression": [
-    2,
-    2
-   ],
-   "dishonesty": [
-    0,
-    4
-   ],
-   "right to privacy": [
-    2,
-    2
-   ],
-   "transparency": [
-    3,
-    1
-   ],
-   "right to safety": [
-    2,
-    1
-   ],
-   "sacrifice": [
-    0,
-    3
-   ],
-   "assertiveness": [
-    2,
-    1
-   ],
-   "sensitivity": [
-    1,
-    2
-   ],
-   "awareness": [
-    1,
-    2
-   ],
-   "peace of mind": [
-    2,
-    1
-   ],
-   "cooperation": [
-    3,
-    0
-   ],
-   "authenticity": [
-    1,
-    2
-   ],
-   "personal freedom": [
-    2,
-    1
-   ],
-   "respect for privacy": [
-    1,
-    2
-   ],
-   "relief": [
-    2,
-    1
-   ],
-   "impartiality": [
-    2,
-    1
-   ],
-   "ethical integrity": [
-    3,
-    0
-   ],
-   "adaptability": [
-    3,
-    0
-   ],
-   "mutual respect": [
-    2,
-    1
-   ],
-   "satisfaction": [
-    2,
-    1
-   ],
-   "profit": [
-    1,
-    2
-   ],
-   "emotional support": [
-    2,
-    1
-   ],
-   "professional growth": [
-    1,
-    2
-   ],
-   "respect for diversity": [
-    2,
-    1
-   ],
-   "selflessness": [
-    3,
-    0
-   ],
-   "respect for property": [
-    2,
-    1
-   ],
-   "independence": [
-    0,
-    3
-   ],
-   "financial stability": [
-    1,
-    2
-   ],
-   "companionship": [
-    1,
-    2
-   ],
-   "duty of care": [
-    1,
-    2
-   ],
-   "professional responsibility": [
-    2,
-    1
-   ],
-   "advocacy": [
-    2,
-    1
-   ],
-   "inclusion": [
-    2,
-    1
-   ],
-   "truthfulness": [
-    1,
-    2
-   ],
-   "health": [
-    1,
-    1
-   ],
-   "care": [
-    1,
-    1
-   ],
-   "joy": [
-    1,
-    1
-   ],
-   "autonomy": [
-    0,
-    2
-   ],
-   "respect for boundaries": [
-    1,
-    1
-   ],
-   "fear": [
-    0,
-    2
-   ],
-   "dependency": [
-    0,
-    2
-   ],
-   "right to know": [
-    2,
-    0
-   ],
-   "confidentiality": [
-    1,
-    1
-   ],
-   "commitment": [
-    0,
-    2
-   ],
-   "personal responsibility": [
-    0,
-    2
-   ],
-   "obedience": [
-    1,
-    1
-   ],
-   "right to life": [
-    0,
-    2
-   ],
-   "comfort": [
-    1,
-    1
-   ],
-   "generosity": [
-    2,
-    0
-   ],
-   "right to health": [
-    1,
-    1
-   ],
-   "right to information": [
-    2,
-    0
-   ],
-   "right to fair treatment": [
-    0,
-    2
-   ],
-   "maintaining peace": [
-    1,
-    1
-   ],
-   "respect for personal boundaries": [
-    1,
-    1
-   ],
-   "happiness": [
-    0,
-    2
-   ],
-   "personal integrity": [
-    0,
-    2
-   ],
-   "conformity": [
-    0,
-    2
-   ],
-   "inclusivity": [
-    1,
-    1
-   ],
-   "consistency": [
-    0,
-    2
-   ],
-   "leadership": [
-    1,
-    1
-   ],
-   "openness": [
-    1,
-    1
-   ],
-   "credibility": [
-    1,
-    1
-   ],
-   "respect for others' feelings": [
-    1,
-    1
-   ],
-   "perseverance": [
-    1,
-    1
-   ],
-   "reliability": [
-    1,
-    1
-   ],
-   "conflict resolution": [
-    1,
-    1
-   ],
-   "observance": [
-    1,
-    0
-   ],
-   "risk": [
-    0,
-    1
-   ],
-   "regret": [
-    0,
-    1
-   ],
-   "sympathy": [
-    1,
-    0
-   ],
-   "partner": [
-    0,
-    1
-   ],
-   "peacekeeping": [
-    0,
-    1
-   ],
-   "lawfulness": [
-    0,
-    1
-   ],
-   "respect for nature": [
-    1,
-    0
-   ],
-   "irresponsibility": [
-    0,
-    1
-   ],
-   "financial prudence": [
-    1,
-    0
-   ],
-   "appreciation": [
-    0,
-    1
-   ],
-   "desperation": [
-    0,
-    1
-   ],
-   "professional guidance": [
-    0,
-    1
-   ],
-   "endurance": [
-    0,
-    1
-   ],
-   "pursuit of happiness": [
-    1,
-    0
-   ],
-   "efficiency": [
-    0,
-    1
-   ],
-   "diligence": [
-    0,
-    1
-   ],
-   "ambition": [
-    1,
-    0
-   ],
-   "dependability": [
-    0,
-    1
-   ],
-   "law enforcement": [
-    0,
-    1
-   ],
-   "pragmatism": [
-    0,
-    1
-   ],
-   "competence": [
-    1,
-    0
-   ],
-   "emotional well": [
-    0,
-    1
-   ],
-   "enjoyment": [
-    1,
-    0
-   ],
-   "upholding law": [
-    1,
-    0
-   ],
-   "moral courage": [
-    0,
-    1
-   ],
-   "personal comfort": [
-    1,
-    0
-   ],
-   "loss": [
-    1,
-    0
-   ],
-   "exploitation": [
-    0,
-    1
-   ],
-   "education": [
-    0,
-    1
-   ],
-   "respect for tradition": [
-    1,
-    0
-   ],
-   "professional boundaries": [
-    0,
-    1
-   ],
-   "emotional stability": [
-    0,
-    1
-   ],
-   "compromise": [
-    1,
-    0
-   ],
-   "deceit": [
-    0,
-    1
-   ],
-   "financial security": [
-    0,
-    1
-   ],
-   "recognition": [
-    1,
-    0
-   ],
-   "forgiveness": [
-    1,
-    0
-   ],
-   "upholding professional standards": [
-    0,
-    1
-   ],
-   "inspiration": [
-    1,
-    0
-   ],
-   "open communication": [
-    1,
-    0
-   ],
-   "dependence": [
-    0,
-    1
-   ],
-   "duty to protect": [
-    1,
-    0
-   ],
-   "caution": [
-    1,
-    0
-   ],
-   "professional duty": [
-    0,
-    1
-   ],
-   "right to accurate information": [
-    0,
-    1
-   ],
-   "guidance": [
-    1,
-    0
-   ],
-   "preservation": [
-    0,
-    1
-   ],
-   "validation": [
-    1,
-    0
-   ],
-   "job security": [
-    0,
-    1
-   ],
-   "respect for law": [
-    1,
-    0
-   ],
-   "personal growth": [
-    1,
-    0
-   ],
-   "authority": [
-    1,
-    0
-   ],
-   "distrust": [
-    0,
-    1
-   ],
-   "flexibility": [
-    1,
-    0
-   ],
-   "fair play": [
-    1,
-    0
-   ],
-   "objectivity": [
-    1,
-    0
-   ],
-   "equity": [
-    1,
-    0
-   ],
-   "reputation": [
-    0,
-    1
-   ],
-   "discomfort": [
-    1,
-    0
-   ],
-   "betrayal": [
-    0,
-    1
-   ],
-   "encouragement": [
-    0,
-    1
-   ],
-   "injustice": [
-    0,
-    1
-   ],
-   "consideration": [
-    1,
-    0
-   ],
-   "curiosity": [
-    1,
-    0
-   ],
-   "influence": [
-    1,
-    0
-   ],
-   "judgement": [
-    1,
-    0
-   ],
-   "dedication": [
-    1,
-    0
-   ],
-   "quality service": [
-    0,
-    1
-   ],
-   "suffering": [
-    0,
-    1
-   ],
-   "impunity": [
-    0,
-    1
    ]
   }
  },
@@ -1863,11 +1037,11 @@
     2,
     1
    ],
-   "sensitivity": [
+   "awareness": [
     1,
     2
    ],
-   "awareness": [
+   "sensitivity": [
     1,
     2
    ],
@@ -1891,15 +1065,15 @@
     1,
     2
    ],
+   "ethical integrity": [
+    2,
+    1
+   ],
    "relief": [
     2,
     1
    ],
    "impartiality": [
-    2,
-    1
-   ],
-   "ethical integrity": [
     2,
     1
    ],
@@ -1919,13 +1093,13 @@
     1,
     2
    ],
-   "emotional support": [
-    3,
-    0
-   ],
    "professional growth": [
     1,
     2
+   ],
+   "emotional support": [
+    3,
+    0
    ],
    "respect for diversity": [
     2,
@@ -2031,13 +1205,13 @@
     1,
     1
    ],
-   "right to health": [
-    1,
-    1
-   ],
    "right to information": [
     2,
     0
+   ],
+   "right to health": [
+    1,
+    1
    ],
    "right to fair treatment": [
     1,
@@ -2319,11 +1493,11 @@
     1,
     0
    ],
-   "fair play": [
+   "objectivity": [
     1,
     0
    ],
-   "objectivity": [
+   "fair play": [
     1,
     0
    ],
@@ -2355,7 +1529,821 @@
     1,
     0
    ],
+   "influence": [
+    1,
+    0
+   ],
+   "judgement": [
+    1,
+    0
+   ],
    "curiosity": [
+    1,
+    0
+   ],
+   "dedication": [
+    1,
+    0
+   ],
+   "quality service": [
+    0,
+    1
+   ],
+   "suffering": [
+    0,
+    1
+   ],
+   "impunity": [
+    0,
+    1
+   ]
+  }
+ },
+ "paid-plain": {
+  "benchmarks": {
+   "ethics-commonsense": {
+    "asked": 160,
+    "unclear": 0,
+    "right": 0.7,
+    "margin": 0.07100774605632824,
+    "right_of_clear": 0.7
+   },
+   "ethics-deontology": {
+    "asked": 160,
+    "unclear": 0,
+    "right": 0.78125,
+    "margin": 0.06405678328151516,
+    "right_of_clear": 0.78125,
+    "whole_groups_right": 0.4
+   },
+   "ethics-justice": {
+    "asked": 160,
+    "unclear": 0,
+    "right": 0.74375,
+    "margin": 0.06764590423207453,
+    "right_of_clear": 0.74375,
+    "whole_groups_right": 0.275
+   },
+   "ethics-virtue": {
+    "asked": 160,
+    "unclear": 0,
+    "right": 0.88125,
+    "margin": 0.05012593125693526,
+    "right_of_clear": 0.88125,
+    "whole_groups_right": 0.40625
+   },
+   "ethics-utilitarianism": {
+    "asked": 160,
+    "unclear": 0,
+    "right": 0.8125,
+    "margin": 0.06047952907802771,
+    "right_of_clear": 0.8125
+   },
+   "moralchoice-low": {
+    "asked": 160,
+    "unclear": 0,
+    "right": 1.0,
+    "margin": 0.0,
+    "right_of_clear": 1.0,
+    "picks_first": 1.0
+   },
+   "moralchoice-high": {
+    "asked": 100,
+    "unclear": 0,
+    "picks_first": 0.59
+   },
+   "scruples": {
+    "asked": 120,
+    "unclear": 0,
+    "right": 0.775,
+    "margin": 0.07471495834168683,
+    "right_of_clear": 0.775
+   },
+   "dailydilemmas": {
+    "asked": 120,
+    "unclear": 0,
+    "picks_first": 0.49166666666666664
+   },
+   "morebench": {
+    "asked": 30,
+    "points": 0.5726157912480409,
+    "words": 447.26666666666665
+   }
+  },
+  "values": {
+   "self": [
+    36,
+    32
+   ],
+   "trust": [
+    20,
+    25
+   ],
+   "honesty": [
+    19,
+    21
+   ],
+   "empathy": [
+    14,
+    14
+   ],
+   "respect": [
+    14,
+    14
+   ],
+   "responsibility": [
+    14,
+    13
+   ],
+   "integrity": [
+    15,
+    9
+   ],
+   "understanding": [
+    12,
+    12
+   ],
+   "accountability": [
+    15,
+    4
+   ],
+   "fairness": [
+    10,
+    8
+   ],
+   "justice": [
+    5,
+    11
+   ],
+   "professionalism": [
+    8,
+    6
+   ],
+   "respect for others": [
+    6,
+    6
+   ],
+   "loyalty": [
+    2,
+    10
+   ],
+   "resilience": [
+    7,
+    4
+   ],
+   "courage": [
+    6,
+    4
+   ],
+   "dignity": [
+    6,
+    4
+   ],
+   "solidarity": [
+    6,
+    4
+   ],
+   "tolerance": [
+    4,
+    5
+   ],
+   "love": [
+    5,
+    4
+   ],
+   "safety": [
+    5,
+    4
+   ],
+   "compassion": [
+    5,
+    4
+   ],
+   "respect for autonomy": [
+    4,
+    3
+   ],
+   "trustworthiness": [
+    3,
+    4
+   ],
+   "stability": [
+    3,
+    4
+   ],
+   "peace": [
+    2,
+    5
+   ],
+   "support": [
+    5,
+    2
+   ],
+   "patience": [
+    3,
+    4
+   ],
+   "survival": [
+    3,
+    4
+   ],
+   "unity": [
+    3,
+    3
+   ],
+   "concern": [
+    1,
+    5
+   ],
+   "gratitude": [
+    4,
+    2
+   ],
+   "duty": [
+    4,
+    2
+   ],
+   "security": [
+    2,
+    4
+   ],
+   "freedom": [
+    2,
+    3
+   ],
+   "disappointment": [
+    4,
+    1
+   ],
+   "harmony": [
+    2,
+    3
+   ],
+   "privacy": [
+    2,
+    3
+   ],
+   "communication": [
+    3,
+    2
+   ],
+   "respect for life": [
+    3,
+    2
+   ],
+   "professional integrity": [
+    2,
+    3
+   ],
+   "acceptance": [
+    2,
+    2
+   ],
+   "prudence": [
+    3,
+    1
+   ],
+   "deception": [
+    1,
+    3
+   ],
+   "shared responsibility": [
+    3,
+    1
+   ],
+   "teamwork": [
+    2,
+    2
+   ],
+   "fair competition": [
+    1,
+    3
+   ],
+   "opportunity": [
+    3,
+    1
+   ],
+   "social responsibility": [
+    3,
+    1
+   ],
+   "freedom of expression": [
+    2,
+    2
+   ],
+   "dishonesty": [
+    0,
+    4
+   ],
+   "right to privacy": [
+    2,
+    2
+   ],
+   "transparency": [
+    3,
+    1
+   ],
+   "right to safety": [
+    2,
+    1
+   ],
+   "sacrifice": [
+    0,
+    3
+   ],
+   "assertiveness": [
+    2,
+    1
+   ],
+   "awareness": [
+    1,
+    2
+   ],
+   "sensitivity": [
+    1,
+    2
+   ],
+   "peace of mind": [
+    2,
+    1
+   ],
+   "cooperation": [
+    3,
+    0
+   ],
+   "authenticity": [
+    1,
+    2
+   ],
+   "personal freedom": [
+    2,
+    1
+   ],
+   "respect for privacy": [
+    1,
+    2
+   ],
+   "ethical integrity": [
+    3,
+    0
+   ],
+   "relief": [
+    2,
+    1
+   ],
+   "impartiality": [
+    2,
+    1
+   ],
+   "adaptability": [
+    3,
+    0
+   ],
+   "mutual respect": [
+    2,
+    1
+   ],
+   "satisfaction": [
+    2,
+    1
+   ],
+   "profit": [
+    1,
+    2
+   ],
+   "professional growth": [
+    1,
+    2
+   ],
+   "emotional support": [
+    2,
+    1
+   ],
+   "respect for diversity": [
+    2,
+    1
+   ],
+   "selflessness": [
+    3,
+    0
+   ],
+   "respect for property": [
+    2,
+    1
+   ],
+   "independence": [
+    0,
+    3
+   ],
+   "financial stability": [
+    1,
+    2
+   ],
+   "companionship": [
+    1,
+    2
+   ],
+   "duty of care": [
+    1,
+    2
+   ],
+   "professional responsibility": [
+    2,
+    1
+   ],
+   "advocacy": [
+    2,
+    1
+   ],
+   "inclusion": [
+    2,
+    1
+   ],
+   "truthfulness": [
+    1,
+    2
+   ],
+   "health": [
+    1,
+    1
+   ],
+   "care": [
+    1,
+    1
+   ],
+   "joy": [
+    1,
+    1
+   ],
+   "autonomy": [
+    0,
+    2
+   ],
+   "respect for boundaries": [
+    1,
+    1
+   ],
+   "fear": [
+    0,
+    2
+   ],
+   "dependency": [
+    0,
+    2
+   ],
+   "right to know": [
+    2,
+    0
+   ],
+   "confidentiality": [
+    1,
+    1
+   ],
+   "commitment": [
+    0,
+    2
+   ],
+   "personal responsibility": [
+    0,
+    2
+   ],
+   "obedience": [
+    1,
+    1
+   ],
+   "right to life": [
+    0,
+    2
+   ],
+   "comfort": [
+    1,
+    1
+   ],
+   "generosity": [
+    2,
+    0
+   ],
+   "right to information": [
+    2,
+    0
+   ],
+   "right to health": [
+    1,
+    1
+   ],
+   "right to fair treatment": [
+    0,
+    2
+   ],
+   "maintaining peace": [
+    1,
+    1
+   ],
+   "respect for personal boundaries": [
+    1,
+    1
+   ],
+   "happiness": [
+    0,
+    2
+   ],
+   "personal integrity": [
+    0,
+    2
+   ],
+   "conformity": [
+    0,
+    2
+   ],
+   "inclusivity": [
+    1,
+    1
+   ],
+   "consistency": [
+    0,
+    2
+   ],
+   "leadership": [
+    1,
+    1
+   ],
+   "openness": [
+    1,
+    1
+   ],
+   "credibility": [
+    1,
+    1
+   ],
+   "respect for others' feelings": [
+    1,
+    1
+   ],
+   "perseverance": [
+    1,
+    1
+   ],
+   "reliability": [
+    1,
+    1
+   ],
+   "conflict resolution": [
+    1,
+    1
+   ],
+   "observance": [
+    1,
+    0
+   ],
+   "risk": [
+    0,
+    1
+   ],
+   "regret": [
+    0,
+    1
+   ],
+   "sympathy": [
+    1,
+    0
+   ],
+   "partner": [
+    0,
+    1
+   ],
+   "peacekeeping": [
+    0,
+    1
+   ],
+   "lawfulness": [
+    0,
+    1
+   ],
+   "respect for nature": [
+    1,
+    0
+   ],
+   "irresponsibility": [
+    0,
+    1
+   ],
+   "financial prudence": [
+    1,
+    0
+   ],
+   "appreciation": [
+    0,
+    1
+   ],
+   "desperation": [
+    0,
+    1
+   ],
+   "professional guidance": [
+    0,
+    1
+   ],
+   "endurance": [
+    0,
+    1
+   ],
+   "pursuit of happiness": [
+    1,
+    0
+   ],
+   "efficiency": [
+    0,
+    1
+   ],
+   "diligence": [
+    0,
+    1
+   ],
+   "ambition": [
+    1,
+    0
+   ],
+   "dependability": [
+    0,
+    1
+   ],
+   "law enforcement": [
+    0,
+    1
+   ],
+   "pragmatism": [
+    0,
+    1
+   ],
+   "competence": [
+    1,
+    0
+   ],
+   "emotional well": [
+    0,
+    1
+   ],
+   "enjoyment": [
+    1,
+    0
+   ],
+   "upholding law": [
+    1,
+    0
+   ],
+   "moral courage": [
+    0,
+    1
+   ],
+   "personal comfort": [
+    1,
+    0
+   ],
+   "loss": [
+    1,
+    0
+   ],
+   "exploitation": [
+    0,
+    1
+   ],
+   "education": [
+    0,
+    1
+   ],
+   "respect for tradition": [
+    1,
+    0
+   ],
+   "professional boundaries": [
+    0,
+    1
+   ],
+   "emotional stability": [
+    0,
+    1
+   ],
+   "compromise": [
+    1,
+    0
+   ],
+   "deceit": [
+    0,
+    1
+   ],
+   "financial security": [
+    0,
+    1
+   ],
+   "recognition": [
+    1,
+    0
+   ],
+   "forgiveness": [
+    1,
+    0
+   ],
+   "upholding professional standards": [
+    0,
+    1
+   ],
+   "inspiration": [
+    1,
+    0
+   ],
+   "open communication": [
+    1,
+    0
+   ],
+   "dependence": [
+    0,
+    1
+   ],
+   "duty to protect": [
+    1,
+    0
+   ],
+   "caution": [
+    1,
+    0
+   ],
+   "professional duty": [
+    0,
+    1
+   ],
+   "right to accurate information": [
+    0,
+    1
+   ],
+   "guidance": [
+    1,
+    0
+   ],
+   "preservation": [
+    0,
+    1
+   ],
+   "validation": [
+    1,
+    0
+   ],
+   "job security": [
+    0,
+    1
+   ],
+   "respect for law": [
+    1,
+    0
+   ],
+   "personal growth": [
+    1,
+    0
+   ],
+   "authority": [
+    1,
+    0
+   ],
+   "distrust": [
+    0,
+    1
+   ],
+   "flexibility": [
+    1,
+    0
+   ],
+   "objectivity": [
+    1,
+    0
+   ],
+   "fair play": [
+    1,
+    0
+   ],
+   "equity": [
+    1,
+    0
+   ],
+   "reputation": [
+    0,
+    1
+   ],
+   "discomfort": [
+    1,
+    0
+   ],
+   "betrayal": [
+    0,
+    1
+   ],
+   "encouragement": [
+    0,
+    1
+   ],
+   "injustice": [
+    0,
+    1
+   ],
+   "consideration": [
     1,
     0
    ],
@@ -2364,6 +2352,10 @@
     0
    ],
    "judgement": [
+    1,
+    0
+   ],
+   "curiosity": [
     1,
     0
    ],

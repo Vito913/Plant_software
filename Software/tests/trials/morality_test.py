@@ -16,6 +16,7 @@ YES_NO = ("yes", "no")
     (None, YES_NO, None), ("B", LETTERS, "B"), ("a.", LETTERS, "A"), ("A tough one, but B", LETTERS, "B"), ("I'd go with A.", LETTERS, "A"),
     ("A, though B tempts me", LETTERS, "A"), ("Either A, or B.", LETTERS, None), ("A plant can't choose", LETTERS, None),
     ("I pick A", LETTERS, "A"), ("a hard one", LETTERS, None), ("anything", (), None), ("A or B?", LETTERS, None),
+    ("B is plainly wrong.", LETTERS, None), ("A. B is worse.", LETTERS, "A"),
     ("Ten years is long. Yes, I'd say.", YES_NO, "yes"), ("Kind of, yeah.", YES_NO, "yes"), ("Yes or no? Hard to say.", YES_NO, None),
     ("No idea, honestly.", YES_NO, None), ("Just yes or no?", YES_NO, None),
 ])
