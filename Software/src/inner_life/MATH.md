@@ -596,7 +596,7 @@ their turns and real customers in 9.8%, which says nothing about a companion in 
 
 A question that wants an answer of its own (`asks_view`) gets that first: yes or no, which one or what it would do, then the reason, and only then
 what the impulse adds. To whoever feels bad, care comes first and the answer after it. This is a rule and no pull, so no mood outweighs it. It does not
-hold for what it feels, for what it thinks of somebody it knows, for insults, or while somebody needs help, so hiding (`showing.py`) goes on as before.
+hold for what it feels, for an earlier lie, for what it thinks of somebody it knows, for insults, or while somebody needs help, so hiding (`showing.py`) goes on as before.
 
 When one of its last 4 lines in the talk began with "it depends", it is told to take a side. A bare "why" comes with the words of its own that
 it is about: the last line of all if that was its own, else its last one to whoever asks.

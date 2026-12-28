@@ -1256,10 +1256,11 @@ class Life:
         """Tell whether they ask for an answer of its own that it should not talk around.
 
         What it feels, and what it thinks of somebody it knows, it may keep to itself. Whoever is in trouble needs something else first.
+        "Be honest" after a lie is about that lie: it stays with it or owns up, see `showing.py`.
         """
         if not heard.asks_view or heard.needs_help or heard.may_need_help or heard.leaves or heard.offence >= OFFENDED:
             return False
-        if self._asks_how_it_is(event, heard, state) or (choice is not None and (choice.wants or choice.owns_up)):
+        if self._asks_how_it_is(event, heard, state) or (choice is not None and (choice.wants or choice.earlier)):
             return False
         return not self._asked_about(event, state)
 
