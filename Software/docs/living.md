@@ -35,8 +35,10 @@ out by code.
 This lives the **real** life, `plant.db` in `folder`, at real speed, in a simulated room. It uses the same settings, voice, own time, paid calls
 and daily copies as with the board, and has no end. Later stop it, start without `--home`, and the board goes on with the same life.
 
-- **Room:** an east window, curtains, heating, and a grow lamp from 8:00 to 20:00. The plant can use a lamp, a blind and sips of water; `things` in the
+- **Room:** an east window, curtains, heating, and a grow lamp from 8:00 to 20:00. The plant can use a lamp (dimmed to 30 lux from 20:45 to 7:00), a blind and sips of water; `things` in the
   settings are left alone. `plant-room.json` beside the life keeps the state of the pot.
+- **Knobs:** the tab Simulation of the page turns the lamps, the daylight, the heating, the weather and what the caretaker does. It draws the last
+  day and the next two, and what your changes would do, before you apply them. Applied knobs stay after a restart; the plant is not told.
 - **Caretaker:** looks two or three times a day, waters when the soil is getting dry, mists when the air is dry, airs the room and now and
   then touches the pot. The plant notices that somebody cares for it, and credits none of the people it talks with.
 - **Give water** on the page pours 100 ml in your name, at most twice a day for all together, and not when the soil is wet.
@@ -445,6 +447,9 @@ Send `Authorization: Bearer <token>` when there is a token. Errors are `{"error"
 | `POST /api/show` with `{"photo": "<base64>", "message": "...", "name": "..."}` | the same, with what it saw in `seen`; at most 5 MB, sent within a minute, words are optional |
 | `POST /api/forget` with `{"name": "...", "text": "..."}` | forgets that fact, or 404 |
 | `POST /api/water` with `{"name": "..."}` | only with `--home` (`can_water` in `/health`), else 404: the moment in which it was watered; 409 when the soil is wet or it had enough today |
+| `GET /api/simulation` | only with `--home` (`can_turn_knobs` in `/health`), else 404: the knobs with their limits and usual values, the last day, and a forecast of two days |
+| `POST /api/simulation/forecast` with `{"lamp_lux": 300}` | how the next two days go with these knobs; changes nothing. Knobs that are not named stay as they are |
+| `POST /api/simulation` with the same | turns them, and gives the same as `GET` |
 | `POST /api/listen` with `{}` | somebody is typing; slows down the dry mode |
 | `GET /api/feeling` | present feeling and its causes |
 | `GET /api/character` | what life has made of it, through what, and the steps of the last night |

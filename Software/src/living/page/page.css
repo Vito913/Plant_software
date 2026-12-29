@@ -7,6 +7,8 @@
   --line: light-dark(#d8ded4, #3a443a);
   --green: light-dark(#2f6b3c, #8fcf9b);
   --alarm: light-dark(#96400d, #f0a873);
+  --as-is: light-dark(#257de0, #338ced);
+  --changed: light-dark(#f47230, #e76624);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -62,6 +64,33 @@ li button { margin: 0; padding: .1rem .6rem; font-size: .85rem; color: var(--gre
 #trial-days summary { font-weight: bold; }
 dialog { width: min(44rem, 94vw); color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: .5rem; }
 dialog h3 { margin: 1rem 0 0; font-size: 1rem; }
+.plain { color: var(--green); background: none; border: 1px solid var(--line); }
+#view-simulation { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 52rem) { #view-simulation { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+#knobs fieldset { margin: .75rem 0 0; padding: 0; border: 0; }
+#knobs legend { padding: 0; font-weight: bold; }
+.knob { margin-top: .5rem; }
+.knob label { display: flex; justify-content: space-between; gap: .5rem; color: inherit; }
+.knob output { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.knob input[type="range"] { padding: 0; accent-color: var(--green); }
+.knob.is-changed output { font-weight: bold; }
+.knob.is-changed label :last-child::after { content: " •"; color: var(--changed); }
+.legend { margin: 0; font-size: .9rem; }
+.key { display: inline-block; width: 1.25rem; height: 0; margin-left: .5rem; vertical-align: middle; border-top: 3px solid var(--as-is); }
+.key.changed { border-color: var(--changed); }
+#charts { display: grid; gap: .5rem 1.5rem; }
+#charts.is-old { opacity: .5; }
+.chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin: .5rem 0 0; font-variant-numeric: tabular-nums; }
+#charts svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+#charts text { fill: var(--quiet); font-size: 11px; }
+.comfort { fill: var(--green); opacity: .1; }
+.grid { stroke: var(--line); }
+.limit { stroke: var(--quiet); stroke-dasharray: 3 3; }
+.now, .aim { stroke: var(--quiet); }
+.line { fill: none; stroke: var(--as-is); stroke-width: 2; stroke-linejoin: round; }
+.line.changed { stroke: var(--changed); }
+th { padding: .25rem 0; color: var(--quiet); font-size: .9rem; font-weight: normal; text-align: left; }
+th + th { text-align: right; }
 @media (max-width: 30rem) {
   body { padding: .5rem; }
   section { padding: .75rem; }

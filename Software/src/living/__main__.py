@@ -96,7 +96,7 @@ def run(config: LivingConfig, *, stop: threading.Event, dry: argparse.Namespace 
         service = Service(
             life, store, recorder, source, outside, ledger, config=config, clock=clock, stopping=stopping, world=world,
             pace=clock if dry else None,
-            neighbours=load_neighbours(config, ledger=ledger, today=today), water=house,
+            neighbours=load_neighbours(config, ledger=ledger, today=today), water=house, simulation=house,
         )
         website = Website(make_app(service, token), config.http.host, config.http.port)
         bot = Discord(service, ledger, load_secret("DISCORD_TOKEN")) if config.discord.on else None

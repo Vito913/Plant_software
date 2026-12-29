@@ -152,18 +152,26 @@ function momentItem(moment) {
 
 // ---------- tabs: the address says which is open, so that a reload and the back button keep it ----------
 
-const TABS = ["talk", "mind", "trials"];
+const TABS = ["talk", "mind", "simulation", "trials"];
 let onlyTrials = false;
+let hasKnobs = false; // whether it lives in a simulated room
 
 function showTab() {
   const [asked, ...rest] = location.hash.slice(1).split("/");
-  const open = onlyTrials ? "trials" : TABS.includes(asked) ? asked : "talk";
+  const open = onlyTrials ? "trials" : TABS.includes(asked) && (hasKnobs || asked !== "simulation") ? asked : "talk";
   for (const tab of TABS) {
     at(`view-${tab}`).hidden = tab !== open;
-    at(`tab-${tab}`).hidden = onlyTrials && tab !== "trials";
+    at(`tab-${tab}`).hidden = onlyTrials ? tab !== "trials" : tab === "simulation" && !hasKnobs;
     at(`tab-${tab}`).setAttribute("aria-current", tab === open ? "page" : "false");
   }
   if (open === "trials") openTrials(...rest);
+  if (open === "simulation") lookAtSimulation();
+}
+
+function showKnobs({ can_turn_knobs: canTurn }) {
+  if (Boolean(canTurn) === hasKnobs) return;
+  hasKnobs = Boolean(canTurn);
+  showTab();
 }
 
 function showOnlyTrials() {
@@ -477,6 +485,7 @@ async function refresh() {
     showVoice(health);
     showName(health);
     showWater(health);
+    showKnobs(health);
     showLimit(health);
     const paths = ["/api/feeling", "/api/character", "/api/body", "/api/moments?limit=30", "/api/own-time?limit=20", "/api/opinions", "/api/room", "/api/own-mind"];
     const [feeling, character, body, recent, own, others, room, mind] = await Promise.all(paths.map((path) => ask(path)));

@@ -7,6 +7,7 @@ day follows from the seed and the date. The plant is told none of this: it has i
 """
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 import json
 import logging
@@ -20,12 +21,26 @@ from zoneinfo import ZoneInfo
 from pydantic import AwareDatetime, Field, ValidationError
 
 from src.inner_life.config import Comfort
-from src.inner_life.types import Reading, Sensor, Shape
-from src.lab.simulator import DAY, Board, Hands, Lamp, PlantState, Pot, Room, Scenario, Simulator, Surroundings
+from src.inner_life.types import Need, Reading, Sensor, Shape
+from src.lab.simulator import (
+    DAY,
+    Board,
+    ClockTime,
+    Hands,
+    Lamp,
+    Outdoor,
+    PlantState,
+    Pot,
+    Room,
+    Scenario,
+    Simulator,
+    Surroundings,
+    Truth,
+)
 from src.utils.logging_config import get_component_logger
 
 from .recorder import Recorder
-from .world import SIP_ML, SimulatedRoom, WaterError
+from .world import BLIND, SIP_ML, SimulatedRoom, WaterError
 
 WARMEST: Final = 60.0  # degrees in which the simulator can begin; a sensor can tell more
 STEP_SECONDS: Final = 60.0  # between two messages; the real board sends every 10 seconds, which fills the disk faster
@@ -34,24 +49,48 @@ PAUSE: Final = timedelta(minutes=30)  # a longer step is a time in which nobody 
 CLOCK_BACK: Final = timedelta(hours=1)  # a clock that was set back further than this is believed
 LONGEST_PAST: Final = timedelta(days=60)  # what was before that no longer shows
 
-# The room: an east window, a grow lamp on a timer, curtains
-ROOM: Final = Room(window="east", lamp=Lamp(on="08:00", off="20:00", lux=700, kelvin=4000))
+# The room: an east window, a grow lamp on a timer, curtains. What people can turn is in Knobs
+LAMP_KELVIN: Final = 4000.0
 CURTAIN: Final = ("20:45", "07:00")
 CURTAIN_LIGHT: Final = 0.1  # share of the light that comes through
 
 # The caretaker, by the true state. Comfort begins at 10% soil moisture and ends at 60%, for air at 30 and 80%
-WATERS_BELOW: Final = 26.0
 WATERS_UP_TO: Final = 44.0
-MISTS_BELOW: Final = 42.0
 MIST_ML: Final = 25.0
 WET_ENOUGH: Final = 56.0  # nobody gives water that would bring the soil above this
 AIRS: Final = 0.35  # chance on a working day
 TOUCHES: Final = 0.3
 
+FORECAST: Final = timedelta(hours=48)
+FORECAST_STEP: Final = timedelta(minutes=30)
+
+WELL: Final = 0.9  # a need that is met less than this is told as unmet
+
 GIFT_ML: Final = 100.0
 GIFTS_PER_DAY: Final = 2
 
 type Finite = Annotated[float, Field(ge=-1000, le=1000)]
+
+
+class Knobs(Shape):
+    """What people can turn in the simulated room. The defaults are how it is when nobody touches them."""
+
+    lamp_lux: Annotated[float, Field(ge=0, le=2000)] = 700.0  # of the grow lamp; 0 is no lamp
+    lamp_on: ClockTime = "08:00"
+    lamp_off: ClockTime = "20:00"
+    daylight: Annotated[float, Field(ge=0, le=0.2)] = 0.05  # share of the light outside that gets to the plant
+    own_lamp_lux: Annotated[float, Field(ge=100, le=4000)] = 4000.0  # of the lamp that the plant switches itself
+    own_lamp_night_lux: Annotated[float, Field(ge=0, le=4000)] = 30.0  # the most that lamp gives while the curtains are closed
+    heating_day: Annotated[float, Field(ge=5, le=30)] = 20.5
+    heating_night: Annotated[float, Field(ge=5, le=30)] = 17.0
+    warmer: Annotated[float, Field(ge=-20, le=20)] = 0.0  # degrees outside, on top of the season
+    waters_below: Annotated[float, Field(ge=0, le=40)] = 26.0  # soil moisture; at 0 the caretaker never waters
+    mists_below: Annotated[float, Field(ge=0, le=70)] = 42.0  # humidity; at 0 the caretaker never mists
+
+    def room(self) -> Room:
+        """Return the room as the simulator knows it."""
+        lamp = Lamp(on=self.lamp_on, off=self.lamp_off, lux=self.lamp_lux, kelvin=LAMP_KELVIN) if self.lamp_lux else None
+        return Room(window="east", lamp=lamp, heating_day=self.heating_day, heating_night=self.heating_night)
 
 
 class Kept(Shape):
@@ -70,6 +109,7 @@ class Kept(Shape):
     blind: Literal["open", "half closed", "closed"] = "open"
     sips: tuple[AwareDatetime, ...] = ()
     gifts: tuple[AwareDatetime, ...] = ()
+    knobs: Knobs = Knobs()
 
 
 class Day(NamedTuple):
@@ -103,13 +143,21 @@ def day_of(seed: int, day: date, zone: ZoneInfo) -> Day:
 class HomeSimulator(Simulator):
     """The physics of the simulator without an end, with curtains, and with fresh air on the days that have it."""
 
-    def __init__(self, seed: int, started: datetime, *, comfort: Comfort, plant_id: int, hands: Hands) -> None:
+    def __init__(self, seed: int, started: datetime, *, comfort: Comfort, plant_id: int, hands: Hands, knobs: Knobs) -> None:
         zone = ZoneInfo(comfort.timezone)
         start = started.astimezone(zone).replace(tzinfo=None, microsecond=0)
-        plan = Scenario(name="home", purpose="A calm home.", start=start, days=1, timezone=comfort.timezone, plant_id=plant_id, room=ROOM)
+        plan = Scenario(name="home", purpose="A calm home.", start=start, days=1, timezone=comfort.timezone, plant_id=plant_id)
         super().__init__(plan, seed, comfort=comfort, hands=hands)
         self.board = Board(plant_id, seed)
         self._days: dict[date, Day] = {}
+        self.turn(knobs)
+
+    def turn(self, knobs: Knobs) -> None:
+        """Change the room from now on. How much daylight gets to the plant belongs to the pot."""
+        self.knobs = knobs
+        usual = Outdoor()
+        outdoor = usual.model_copy(update={"year_mean": usual.year_mean + knobs.warmer})
+        self.scenario = self.scenario.model_copy(update={"room": knobs.room(), "outdoor": outdoor})
 
     def day(self, time: float) -> Day:
         """Return what happens on the day of a time."""
@@ -128,13 +176,38 @@ class HomeSimulator(Simulator):
             day += timedelta(days=1)
         return found
 
-    def flow(self, pot: Pot, since: float, until: float) -> None:
-        """Let time pass."""
+    def live(self, pot: Pot, since: float, until: float) -> int:
+        """Let time pass, with what people do in it; return how often the pot was touched."""
+        taps = 0
+        for time, what in self.doings(since, until):
+            self._flow(pot, since, time)
+            since = time
+            taps += self._do(pot, what)
         self._flow(pot, since, until)
+        return taps
+
+    def _do(self, pot: Pot, what: str) -> int:
+        if what == "touch":
+            pot.touch(1)
+            return 1
+        if what == "evening":
+            self._hands.lamp_lux = 0.0  # so that the night is dark
+            return 0
+        self._hands.sun_share = BLIND["open"]
+        soil = pot.soil + pot.soaking
+        if soil < self.knobs.waters_below:
+            pot.water(10 * (WATERS_UP_TO - soil))  # 10 ml for each percent
+        if pot.humidity < self.knobs.mists_below:
+            pot.mist(MIST_ML)
+        return 0
+
+    def truth(self, pot: Pot, time: float) -> Truth:
+        """Return how it really is."""
+        return self._truth(pot, time, 0)
 
     def measured(self, pot: Pot, time: float) -> dict[str, Any]:
         """Return the message that the board sends now."""
-        return self.board.measure(max(0.0, time - self._start) / DAY, self._truth(pot, time, 0), {})
+        return self.board.measure(max(0.0, time - self._start) / DAY, self.truth(pot, time), {})
 
     def _surroundings(self, time: float) -> Surroundings:
         around, airing = super()._surroundings(time), self.day(time).airing
@@ -142,6 +215,7 @@ class HomeSimulator(Simulator):
         is_covered = clock >= CURTAIN[0] or clock < CURTAIN[1]
         return around._replace(
             sun_lux=around.sun_lux * (CURTAIN_LIGHT if is_covered else 1.0),
+            lamp_lux=around.lamp_lux - (max(0.0, self._hands.lamp_lux - self.knobs.own_lamp_night_lux) if is_covered else 0.0),
             draft=airing[2] if airing and airing[0] <= time < airing[1] else around.draft,
         )
 
@@ -176,11 +250,13 @@ class HomeRoom(SimulatedRoom):
         self._taps = 0  # that the board did not send yet
         self._pot = Pot(
             soil=kept.soil, soaking=kept.soaking, temperature=kept.temperature, vapour=kept.vapour, disturbance=kept.disturbance,
-            light_share=PlantState().light_share,
+            light_share=kept.knobs.daylight,
         )
         super().use("blind", kept.blind)
-        self._hands.lamp_lux, self.sips = kept.lamp_lux, list(kept.sips)
-        self._physics = HomeSimulator(kept.seed, kept.started, comfort=comfort, plant_id=plant_id, hands=self._hands)
+        self.own_lamp_lux = kept.knobs.own_lamp_lux
+        self._hands.lamp_lux, self.sips = self.own_lamp_lux if kept.lamp_lux else 0.0, list(kept.sips)
+        self._comfort, self._plant_id = comfort, plant_id
+        self._physics = self._simulator(kept.knobs, self._hands)
         self.pass_time()
         self.save()
 
@@ -198,13 +274,9 @@ class HomeRoom(SimulatedRoom):
             if now <= self._time:
                 self._time = now if self._time - now > CLOCK_BACK else self._time
                 return
-            is_pause, taps = now - self._time > PAUSE, 0
-            since, until = self._time.timestamp(), now.timestamp()
-            for time, what in self._physics.doings(since, until):
-                self._physics.flow(self._pot, since, time)
-                since = time
-                taps += self._do(what)
-            self._physics.flow(self._pot, since, until)
+            is_pause = now - self._time > PAUSE
+            taps = self._physics.live(self._pot, self._time.timestamp(), now.timestamp())
+            self.blind = next(state for state, share in BLIND.items() if share == self._hands.sun_share)  # the caretaker opens it
             self._time = now
             self._taps = 0 if is_pause else self._taps + taps
             if now - self._saved >= SAVE_EVERY:
@@ -221,20 +293,55 @@ class HomeRoom(SimulatedRoom):
         with self._lock:
             return self._physics.measured(self._pot, self._time.timestamp())
 
-    def _do(self, what: str) -> int:
-        """Let somebody do something in the room; return how often the pot was touched."""
-        if what == "touch":
-            self._pot.touch(1)
-            return 1
-        if what == "evening":
-            super().use("lamp", "off")  # so that the night is dark
-            return 0
-        super().use("blind", "open")
-        if self.soil < WATERS_BELOW:
-            self._pot.water(10 * (WATERS_UP_TO - self.soil))  # 10 ml for each percent
-        if self._pot.humidity < MISTS_BELOW:
-            self._pot.mist(MIST_ML)
-        return 0
+    # ---------- the knobs ----------
+
+    @property
+    def knobs(self) -> Knobs:
+        """How they stand now."""
+        return self._physics.knobs
+
+    def turn(self, knobs: Knobs) -> None:
+        """Change the room from now on, not the time before."""
+        with self._lock:
+            self.pass_time()
+            self._physics.turn(knobs)
+            self._pot.light_share, self.own_lamp_lux = knobs.daylight, knobs.own_lamp_lux
+            if self._hands.lamp_lux:
+                self._hands.lamp_lux = self.own_lamp_lux
+            self.save()
+
+    def forecast(self, knobs: Knobs | None = None) -> list[dict[str, Any]]:
+        """Return how the coming days go with these knobs, or as they stand, if the plant and people do nothing but the usual.
+
+        It works on a copy, so the room stays as it is. The first point is now.
+        """
+        with self._lock:
+            self.pass_time()
+            knobs, time = knobs or self.knobs, self._time
+            pot = replace(self._pot, light_share=knobs.daylight)
+            hands = Hands(lamp_lux=knobs.own_lamp_lux if self._hands.lamp_lux else 0.0, sun_share=self._hands.sun_share)
+        physics, end = self._simulator(knobs, hands), time + FORECAST
+        points = [self._point(physics, pot, time)]
+        while time < end:
+            physics.live(pot, time.timestamp(), (time + FORECAST_STEP).timestamp())
+            time += FORECAST_STEP
+            points.append(self._point(physics, pot, time))
+        return points
+
+    def _simulator(self, knobs: Knobs, hands: Hands) -> HomeSimulator:
+        return HomeSimulator(self.seed, self._started, comfort=self._comfort, plant_id=self._plant_id, hands=hands, knobs=knobs)
+
+    @staticmethod
+    def _point(physics: HomeSimulator, pot: Pot, time: datetime) -> dict[str, Any]:
+        truth = physics.truth(pot, time.timestamp())
+        return {
+            "time": time,
+            "light": round(truth.light_lux, 1),
+            "soil_moisture": round(truth.soil_moisture, 1),
+            "temperature": round(truth.temperature, 1),
+            "humidity": round(truth.humidity, 1),
+            "unmet": [need for need, met in truth.wellbeing.items() if met is not None and met < WELL and need != Need.CALM],
+        }
 
     # ---------- what the plant and people do ----------
 
@@ -289,7 +396,7 @@ class HomeRoom(SimulatedRoom):
             kept = Kept(
                 seed=self.seed, started=self._started, time=self._time, soil=pot.soil, soaking=pot.soaking, temperature=pot.temperature,
                 vapour=pot.vapour, disturbance=pot.disturbance, lamp_lux=self._hands.lamp_lux, blind=self.blind, sips=tuple(self.sips),
-                gifts=tuple(self._gifts),
+                gifts=tuple(self._gifts), knobs=self.knobs,
             )
             try:
                 with partial.open("w", encoding="utf-8") as file:
