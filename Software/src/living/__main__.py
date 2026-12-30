@@ -19,7 +19,7 @@ import threading
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
-from src.inner_life.config import Comfort, Switches
+from src.inner_life.config import EASYGOING, Comfort, Switches
 from src.inner_life.moment import Life
 from src.inner_life.store import LocalEmbedder, SqliteStore, StoreError
 from src.utils import get_time
@@ -87,6 +87,7 @@ def run(config: LivingConfig, *, stop: threading.Event, dry: argparse.Namespace 
             listener=outside.listener,
             comfort=comfort,
             switches=Switches(judge="rules" if outside.judge_reason else "jev", talking=True, impulses=True, own_mind=True, hides=True),
+            settings=EASYGOING,
             name=config.name,
             neighbours=tuple(one.name for one in config.neighbours),
             has_caretaker=is_home,

@@ -73,6 +73,7 @@ from .mood import (
     faded,
     felt,
     grip_of,
+    met_by,
     reflected,
     released,
     stirred,
@@ -96,6 +97,7 @@ from .opinions import (
     is_hurt_by,
     key_of,
     lean,
+    shrugged_off,
     soreness,
     spoke_nameless,
     taken_lightly,
@@ -1038,6 +1040,8 @@ class Life:
                 situation = self._situation(event, local)
             moment, state = self._beside(moment_id, situation, state, before, heard, person)
             return self._kept(moment, event, state, state.urge, (), new, notes)
+        if heard is not None:
+            before = met_by(before, key_of(state.talks_with), settings)
         recalled = self._recalled(situation, before, moment_id, now, state.model_copy(update={"opinions": opinions}), new)
         colour = self._colour(event, heard, person, state, now)
         judgement = None
@@ -1589,7 +1593,7 @@ class Life:
             **({"to": event.to} if event.to else {}),
         )
         heard = as_a_guess(heard, event.message, event.who, state, now, is_open=self._is_overheard, name=self.name)
-        heard = taken_lightly(as_meant(heard))
+        heard = shrugged_off(taken_lightly(as_meant(heard)), self.settings)
         if heard.problem:
             notes.append(f"heard by {heard.listener}, because {heard.problem}")
         if heard.name and (self._is_plant(heard.name) or key_of(heard.name) == key_of(self.name)):
