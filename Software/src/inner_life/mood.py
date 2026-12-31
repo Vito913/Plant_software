@@ -8,6 +8,7 @@ What `MoodState` holds:
 - `held` is where a need that stays unmet keeps the emotion. Until it is met, the emotion fades to that instead of to zero.
 - `talk` is what words stir up, a difference too. Nothing but words and time moves it, so a comfortable body cannot
   wash away a joke or a sting between two messages.
+- `stung` is the part of the emotion that harsh words did, so that it can pass sooner than a thirst and is not taken out on others.
 - The one current feeling is the sum of the three.
 - `end` of an open episode is that episode's own feeling, which fades like an emotion.
 
@@ -16,11 +17,13 @@ Formulas and reasons: MATH.md.
 
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
+import math
 from typing import Final
 
 from .body import NEED_NAMES, SENSOR_OF, discomfort_of
 from .config import Settings
 from .emotions import EMOTIONS
+from .opinions import key_of
 from .types import (
     NEUTRAL,
     Appraisal,
@@ -101,8 +104,14 @@ def faded(state: MoodState, now: datetime, settings: Settings) -> MoodState:
     emotion, is_held = _emotion_faded(state, hours, settings), state.held_until is not None and now < state.held_until
     mood_gone = 1 - 0.5 ** (hours / settings.mood_half_life_hours)
     rest = settings.temperament
+    slowly = 0.5 ** (hours / settings.emotion_half_life_hours)
+    left = 0.5 ** (hours / (settings.sting_half_life_hours or settings.emotion_half_life_hours))
+    if left < slowly:
+        emotion = _without_sting(emotion, _times(state.stung, slowly - left), state.held if is_held else NEUTRAL)
     return MoodState(
         updated=now,
+        stung=_times(state.stung, left),
+        stung_by=state.stung_by,
         talk=_talk_faded(state.talk, 60 * hours, settings),
         talk_by=state.talk_by,
         concerns=_concerns_eased(state.concerns, 0.5 ** (hours / settings.concern_half_life_hours)),
@@ -122,6 +131,30 @@ def _emotion_faded(state: MoodState, hours: float, settings: Settings) -> Pad:
     half = settings.emotion_half_life_hours
     emotion = state.emotion.towards(state.held, 1 - 0.5 ** (held / half)) if held else state.emotion
     return emotion.towards(NEUTRAL, 1 - 0.5 ** ((hours - held) / half))
+
+
+def _times(feeling: Pad, share: float) -> Pad:
+    return Pad.clipped(*(share * value for value in feeling.values))
+
+
+def _without_sting(emotion: Pad, gone: Pad, held: Pad) -> Pad:
+    """Take some of what words did out of an emotion, but nothing of what an unmet need holds, and never past calm."""
+    left = []
+    for at, sting, need in zip(emotion.values, gone.values, held.values, strict=True):
+        above = at - need
+        left.append(at - math.copysign(min(abs(sting), abs(above)), above) if above * sting > 0 else at)
+    return Pad.clipped(*left)
+
+
+def met_by(state: MoodState, key: str, settings: Settings) -> MoodState:
+    """Leave behind most of what somebody else's words did to its mood when this person speaks, who has nothing to do with it."""
+    share = settings.sting_carried
+    if share < 1 and state.talk.pleasure < 0 and state.talk_by != key:
+        state = state.model_copy(update={"talk": _times(state.talk, share)})
+    if share < 1 and state.stung != NEUTRAL and state.stung_by != key:
+        emotion = _without_sting(state.emotion, _times(state.stung, 1 - share), state.held)
+        state = state.model_copy(update={"emotion": emotion, "stung": _times(state.stung, share)})
+    return state
 
 
 def _concerns_eased(concerns: Mapping[str, tuple[Concern, ...]], left: float) -> dict[str, tuple[Concern, ...]]:
@@ -288,6 +321,21 @@ def _holding(state: MoodState, held: Pad, situation: Situation, settings: Settin
     return state
 
 
+def _with_sting(before: MoodState, after: MoodState, situation: Situation) -> MoodState:
+    """Keep which part of the emotion harsh words did. What lifts it takes from that too; what the body made worse hides it."""
+    moved = after.emotion.pleasure - before.emotion.pleasure
+    if moved < 0 and situation.event.message is None:
+        return after.model_copy(update={"stung": NEUTRAL})
+    if moved < 0:
+        changes = zip(before.stung.values, before.emotion.values, after.emotion.values, strict=True)
+        pleasure, arousal, dominance = (sting + new - old for sting, old, new in changes)
+        stung = Pad.clipped(min(0.0, pleasure), max(0.0, arousal), min(0.0, dominance))
+        return after.model_copy(update={"stung": stung, "stung_by": key_of(situation.event.who)})
+    if moved > 0 and before.stung.pleasure < 0:
+        return after.model_copy(update={"stung": _times(before.stung, max(0.0, 1 + moved / before.stung.pleasure))})
+    return after
+
+
 def released(state: MoodState, body: BodyState | None, now: datetime, settings: Settings) -> MoodState:
     """Let go of what an unmet need held, once no need is unmet any more, also when that was no event of its own."""
     if state.held_until is None or body is None or not any(_known(body, need) for need in Need) or _any_unmet(body):
@@ -308,7 +356,7 @@ def felt(
     `is_small_talk` says that a person's words did neither good nor harm, so that they are no cause of what is felt.
     """
     state = faded(state, situation.time, settings)
-    after = _take_in(state, appraisal, situation, settings)
+    after = _with_sting(state, _take_in(state, appraisal, situation, settings), situation)
     episodes = _with_episode(state, lasting(after), appraisal, situation, settings, is_small_talk=is_small_talk)
     return after.model_copy(update={"episodes": episodes})
 

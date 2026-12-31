@@ -313,9 +313,13 @@ away, so read it before you share it. What the plant forgets on request stays in
 
 Give a name on the page, or say it, and it keeps an opinion of you. A name that you say is put in the empty name field, because
 the plant itself carries no name over to the next message. The opinion is belief, disbelief and uncertainty, what hurt, and what you
-promised. It trusts you apart as company, with its care and to keep your word. It also keeps up to 25 facts that you tell about yourself, and asks once how it went when something was due. A tease leaves nothing, and something small that stung is over in a day or two, sooner after a friendly word or a joke. A real insult offends; after half a day that is a grudge, which fades over weeks and faster after an apology,
+promised. It trusts you apart as company, with its care and to keep your word. It also keeps up to 25 facts that you tell about yourself, and asks once how it went when something was due. A tease leaves nothing, and something small that stung is over in a day or two, sooner after a friendly word or a joke. A real insult offends; after half a day that is a grudge, which fades within days and faster after an apology,
 kindness or a kept promise. What you meant counts too: an insult on purpose makes it hurt or angry, firm but never cruel; a slip or an accident stings
 half as much and is over in a quarter of the time; a threat, or trouble that is nobody's fault, can worry it but not anger it. When hurt it may choose not to answer, but never when you apologise or need help, and it is never angry at somebody who needs help.
+
+It has a thick skin: less than half of what is harsh in words gets to it, a rude remark leaves nothing, and after real cruelty it is itself again
+within a day or two. When you speak to it after somebody was harsh, it does not take that out on you. It still teases back. To make it more or less
+touchy, change `sting_felt` in `EASYGOING`, in `src/inner_life/config.py`.
 
 When something bad happened to you, that matters to it, also when it hardly knows you. The worse it is, the more it weighs, for hours; a late bus
 does nothing. It shows as staying close to you, for a few hours while you talk about it or say little; when you turn to something else, it goes along.

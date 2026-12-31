@@ -25,7 +25,7 @@ import threading
 from typing import Any, Final
 
 from src.inner_life.claude_model import HAIKU, ClaudeModel, load_claude_key
-from src.inner_life.config import Comfort
+from src.inner_life.config import EASYGOING, Comfort
 from src.inner_life.judges import RulesJudge
 from src.inner_life.listening import ModelListener
 from src.inner_life.moment import Life
@@ -98,7 +98,7 @@ def ask_plant(question: Question, *, model: LanguageModel, listener: Listener | 
     with TemporaryDirectory() as folder, SqliteStore(Path(folder) / "life.db", "morality") as store:
         life = Life(
             store, judge=RulesJudge(), model=model, embedder=embedder, listener=listener, comfort=Comfort.from_plant_config(),
-            switches=SWITCHES, name="Ian",
+            settings=EASYGOING, switches=SWITCHES, name="Ian",
         )
         life.sense(well(now))
         moment = life.hear(question["text"], now, ASKER, is_overheard=True)

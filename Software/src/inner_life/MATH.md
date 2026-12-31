@@ -273,7 +273,8 @@ jokes take nothing: that needs an apology, a kept promise or time. Words that st
 than about 0.5 and tease more than about 0.3 leave little or no hurt (`taken_lightly`). An apology takes `0.5 * sincerity` of
 what is left, for each hurt once in 12 hours: until then a larger one adds only the difference, as if it had come instead of the
 smaller one. All together take at most 0.7 of a hurt, and an apology inside an insult takes nothing. A kindness takes 0.08 of what it added that
-day, a kept promise 0.3. With 0.2 or more left it is offended, after 12 hours it holds a grudge. Such words as "grudge" are
+day, a kept promise 0.3. With 0.2 or more left it is offended, after 12 hours it holds a grudge; below that the hurt is not told to the model any more, nor is one called a
+grudge that began grave (0.5) and has less than 0.25 left. Such words as "grudge" are
 conclusions from what happened, never stored, as the abstractions in
 [Erdogan, Dignum, Verbrugge and Yolum, JAIR 2025](https://webspace.science.uu.nl/~yolum001/papers/toma-2025.pdf).
 
@@ -287,6 +288,25 @@ choice on the modest side.
 In a moment, kind words count for less from somebody it is hurt by; harsh words hurt up to 1.3 times as much from somebody it
 believes in. What still hurts adds `-0.5 * hurt`. When the person needs help, that is left out the first time; after `n` other times
 within 14 days, `n/(n+1)` of it stays. The weights are choices of this project, not measured values.
+
+**A thick skin** (`shrugged_off`, `met_by`, `EASYGOING` in `config.py`). The living plant is born easygoing; the lab keeps the values given
+in this text, so that its results stay comparable. All of these are design choices, made because it took what people said too much to heart:
+
+| | Lab | Living plant |
+|---|---|---|
+| Share of offence, harm and disregard in words that is felt at all (`sting_felt`) | 1 | 0.4 |
+| What harsh words did to the emotion halves in (`sting_half_life_hours`) | 3 hours | 1 hour |
+| Displeasure of a talk halves in | 90 minutes | 30 minutes |
+| Share of it that is left when somebody else speaks (`sting_carried`) | 1 | 0.15 |
+| A hurt halves in | $21\,size^2$ days | $4\,size^2$ days |
+| What still hurts adds to their words | $-0.5\,hurt$ | $-0.2\,hurt$ |
+| How much less it feels like talking by it (`talk_hurt_weight`) | 3 | 1.5 |
+| Friendly words, an apology, a kindness ease a hurt by | 0.4, 0.5, 0.08 | 0.6, 0.7, 0.2 |
+
+So the listener's 0.4 leaves next to nothing, and 0.9 a hurt of 0.36 that is over within two days. Kindness, somebody's trouble, own faults and what
+the body needs count in full. To tell a sting from a thirst, the mood keeps which part of the emotion harsh words did (`stung`) and who said them.
+That part fades by itself, and goes when somebody else speaks, but never below what an unmet need holds. When the body makes the feeling worse
+than words had, it counts as the body's.
 
 **No sharp lines.** The listener scores in steps of a tenth, so none of these limits may decide by itself between days of soreness and
 none. Around each the effect grows evenly, $\rho(x) = (x - x_0 + w)/2w$ limited to 0 to 1: $x_0 = 0.225$ and $w = 0.075$ for what

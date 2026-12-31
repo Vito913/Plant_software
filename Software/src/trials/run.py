@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Final, NamedTuple
 
 from src.inner_life.claims import is_noted
 from src.inner_life.claude_model import HAIKU, ClaudeModel, load_claude_key
-from src.inner_life.config import Comfort, Switches
+from src.inner_life.config import EASYGOING, Comfort, Switches
 from src.inner_life.judges import RulesJudge
 from src.inner_life.listening import ModelListener
 from src.inner_life.moment import Life
@@ -172,7 +172,7 @@ def run_trial(
             life = Life(
                 store, judge=RulesJudge(), model=model, embedder=embedder or StandInEmbedder(), listener=listener,
                 comfort=Comfort.from_plant_config(),
-                switches=SWITCHES, name=plant,
+                settings=EASYGOING, switches=SWITCHES, name=plant,
             )
             room = Lamp()
             for day in range(writer.done_days + 1, len(script.days) + 1):

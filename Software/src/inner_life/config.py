@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, Final, Literal, Self
 
 from pydantic import Field, model_validator
 
@@ -102,6 +102,8 @@ class Settings(Shape):
     # mood
     temperament: Pad = NEUTRAL
     emotion_half_life_hours: Positive = 3.0
+    sting_half_life_hours: Positive | None = None  # of what harsh words did to the emotion; None is as long as any emotion
+    sting_carried: Unit = 1.0  # share of what one person's words did to its mood that is still there when somebody else speaks
     mood_half_life_hours: Positive = 48.0
     mood_uptake: Unit = 0.15  # share of an emotion that settles into mood
     episode_importance: Unit = 0.6
@@ -161,6 +163,7 @@ class Settings(Shape):
     apology_eases: Unit = 0.5  # share of what is left of a hurt that a sincere apology takes away
     kindness_eases: Unit = 0.08
     kept_promise_eases: Unit = 0.3
+    sting_felt: Unit = 1.0  # share of the harm in words that gets to it at all; a thick skin has less
     grudge_weight: Unit = 0.5  # how much an old hurt weighs when its cause speaks again
     event_lean: Unit = 0.15
     regret_weight: Unit = 0.5  # how much it hurts to hear that its own words were wrong
@@ -228,3 +231,20 @@ class Settings(Shape):
     quiet_least_hours: Positive = 1.0
     long_silence_hours: Positive = 12.0  # the first words of somebody after this long are always answered
     urgent_comfort: Unit = 0.4  # a need met less than this is told, whether it feels like talking or not
+
+
+# How the living plant takes what people say: it shrugs most of it off, is over the rest soon, and takes nothing out on the next person.
+# What its body needs, somebody's trouble, kindness and a broken promise count as before. The lab keeps the values above, so that its
+# results stay comparable. To make it more or less touchy, change `sting_felt` first
+EASYGOING: Final = Settings(
+    sting_felt=0.4,
+    sting_half_life_hours=1.0,
+    sting_carried=0.15,
+    talk_hurt_half_life_minutes=30.0,
+    talk_hurt_weight=1.5,
+    hurt_half_life_days=4.0,
+    small_hurt_eases=0.6,
+    apology_eases=0.7,
+    kindness_eases=0.2,
+    grudge_weight=0.2,
+)

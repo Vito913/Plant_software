@@ -262,6 +262,11 @@ def taken_lightly(heard: Heard) -> Heard:
     return _milder(heard, 1 - play) if play else heard
 
 
+def shrugged_off(heard: Heard, settings: Settings) -> Heard:
+    """Return words with only that part of their harm that gets through its skin. Kindness and somebody's trouble stay as they are."""
+    return _milder(heard, settings.sting_felt) if settings.sting_felt < 1 else heard
+
+
 # ---------- who it is about ----------
 
 
@@ -792,7 +797,8 @@ def in_words(opinion: Opinion, now: datetime, settings: Settings, *, to_others: 
     `to_others` is for when somebody else speaks: it leaves out what passed between the plant and this person, except hurts.
     """
     name, view = "this person" if opinion.name == SOMEONE else opinion.name, stance(opinion, now, settings)
-    is_grave = any(hurt.size >= GRAVE for hurt in opinion.hurts)
+    left_of = [(hurt, _left(hurt.left, hurt.updated, now, _hurt_half_life(hurt, settings))) for hurt in opinion.hurts]
+    is_grave = any(hurt.size >= GRAVE and left >= OFFENCE for hurt, left in left_of)  # one that is mostly over is no grudge any more
     told = [
         {
             "offended": f"You are offended by {name}." if is_grave else
@@ -805,9 +811,8 @@ def in_words(opinion: Opinion, now: datetime, settings: Settings, *, to_others: 
     if view == "hardly knows them" and not to_others and (fair := _nothing_bad(opinion)):
         told.append(fair)
     told += [found] if (found := by_topic(opinion, now, settings)) else []
-    for hurt in opinion.hurts:
-        left = _left(hurt.left, hurt.updated, now, _hurt_half_life(hurt, settings))
-        if left >= SORE / 2:
+    for hurt, left in left_of:
+        if left >= SORE / 2 and view in {"offended", "holds a grudge"}:  # what no longer shows is no subject, nor stuff for a joke
             share = left / hurt.size
             faded = "It has hardly faded" if share > 0.75 else "Part of it has faded" if share > 0.4 else "Most of it has faded"
             sorry = f" They said sorry{'' if hurt.apologies == 1 else ' more than once'}." if hurt.apologies else ""

@@ -371,6 +371,8 @@ class MoodState(Shape):
     talk: Pad = NEUTRAL
     talk_by: str = ""  # the key of the name of whoever stirred that up most
     emotion: Pad = NEUTRAL
+    stung: Pad = NEUTRAL  # the part of the emotion that harsh words did
+    stung_by: str = ""  # the key of the name of whoever said them last
     concerns: dict[str, tuple[Concern, ...]] = {}  # what people told of their own trouble, by the key of their name
     held: Pad = NEUTRAL  # what a need that is still unmet holds the emotion at; it fades to this instead of to nothing
     held_until: AwareDatetime | None = None  # unless the body tells of it again before
